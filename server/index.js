@@ -1,5 +1,6 @@
 // Splat Party game server: static file hosting + WebSocket game protocol.
 import http from 'node:http';
+import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -137,7 +138,7 @@ const server = http.createServer(async (req, res) => {
       if (!st.isFile()) throw new Error('not a file');
       const body = await readFile(file);
       const type = MIME[path.extname(file)] || 'application/octet-stream';
-      entry = { body, type };
+      entry = { body, type, etag: '"' + crypto.createHash('sha1').update(body).digest('base64url').slice(0, 20) + '"' };
       // Pre-compress text assets once (brotli + gzip) and keep them in memory.
       if (/^(text|application\/(json|manifest))|svg/.test(type) && body.length > 1024) {
         entry.br = zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: body.length > 1e6 ? 9 : 11 } });
@@ -152,12 +153,14 @@ const server = http.createServer(async (req, res) => {
     const headers = {
       'content-type': entry.type,
       'cache-control': route.immutable ? 'public, max-age=31536000, immutable'
-        : entry.type.startsWith('text/html') ? 'no-cache' : 'public, max-age=300',
+        : 'no-cache',     // always check for a newer version (answers 304 when unchanged), so updates show up right away
+      etag: entry.etag,
       'x-content-type-options': 'nosniff',
       'content-length': out.length,
       vary: 'accept-encoding',
     };
     if (enc) headers['content-encoding'] = enc;
+    if (!route.immutable && req.headers['if-none-match'] === entry.etag) { delete headers['content-length']; res.writeHead(304, headers); return res.end(); }
     res.writeHead(200, headers);
     res.end(req.method === 'HEAD' ? undefined : out);
   } catch {
