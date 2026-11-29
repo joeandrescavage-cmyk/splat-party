@@ -321,7 +321,9 @@ export function buildArena(scene, info, { colors, quality }) {
     const node = new B.TransformNode('prop_' + p.p, scene);
     node.parent = root;
     node.position.set(p.x + p.w / 2, 0, -(p.y + p.h / 2));
-    node.rotation.y = p.flip ? PI : 0;
+    // Every prop faces the camera (south), so players see its recognizable front.
+    // Rect footprints are symmetric under a 180° turn, so collision is unchanged.
+    node.rotation.y = PI;
     const k = new Kit(scene, node);
     const extras = [];
     const helpers = {
@@ -345,6 +347,11 @@ export function buildArena(scene, info, { colors, quality }) {
     skin.parent = node;
     mesh.computeWorldMatrix(true);
     skin.computeWorldMatrix(true);
+    if (quality === 'high' || quality === 'medium') {
+      mesh.renderOutline = true;
+      mesh.outlineWidth = quality === 'high' ? 0.07 : 0.05;
+      mesh.outlineColor = new B.Color3(0.1, 0.07, 0.14);
+    }
     const bb = mesh.getHierarchyBoundingVectors(true);
     propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1 });
   }
