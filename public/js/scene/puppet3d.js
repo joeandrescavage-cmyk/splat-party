@@ -1,7 +1,8 @@
-// 3D characters: anime-style axolotl teens. Glowing axolotl gill-frills in the
-// team color, big anime eyes, their own hair and outfit. In ink they morph into
-// a glowing axolotl. Body = one merged mesh; jaw, arms and legs are separate
-// meshes so the mouth can flap and the limbs can walk and swing.
+// 3D characters: anime axolotl teens in streetwear. Teen proportions, feathery
+// axolotl gill-frills, a long spotted axolotl tail, their own hair and outfit.
+// Team color shows on the tail spots, gill tips, shoe stripes and a clothing
+// accent. In ink they morph into a glowing axolotl. Body = one merged mesh; the
+// head, jaw, arms, legs and tail are separate meshes so they can animate.
 /* global BABYLON */
 import { Kit } from './materials.js';
 const B = BABYLON;
@@ -10,237 +11,479 @@ const PI = Math.PI;
 const MOUTH = '#5a1a28';
 const TONGUE = '#ff7a8f';
 
-// Each teen's look. topType: hoodie | jacket | tee | vest | jersey.
+// Each teen's look.
+//  outer: hoodie | flannel | varsity | vest | sweater | denim | track | longsleeve | patchwork | offshoulder
+//  legs:  jeans | ripped | baggy | cargo | joggers | leggings | wide | skirt
+//  shoes: hitop | chunky | boots | platform | runner | canvas
 const LOOKS = {
-  kai:   { skin: '#f2c9a8', hair: '#ff6fa8', style: 'spiky', iris: '#2ad4ff', top: '#22252e', topType: 'hoodie', pants: '#3b3f4a', acc: 'goggles' },
-  rook:  { skin: '#8d5a3b', hair: '#241812', style: 'buzz', iris: '#e0a030', top: '#55613a', topType: 'jacket', pants: '#2d2a26', acc: 'cap', build: 1.12 },
-  nova:  { skin: '#ffd9c2', hair: '#9b6bff', style: 'buns', iris: '#ff5ca8', top: '#f4f1ff', topType: 'tee', pants: '#2b2b48', acc: 'headphones' },
-  juno:  { skin: '#c98f6a', hair: '#ff9d3a', style: 'bob', iris: '#4fd17a', top: '#ffd23f', topType: 'hoodie', pants: '#41505e', acc: 'none', sleepy: true },
-  zuri:  { skin: '#5a3a2a', hair: '#f4f4f4', style: 'ponytail', iris: '#2fe0c8', top: '#2e6bff', topType: 'jacket', pants: '#1f2a44', acc: 'none' },
-  dex:   { skin: '#ffe0c7', hair: '#ffd23f', style: 'spikyTall', iris: '#ff3b3b', top: '#e0313f', topType: 'jacket', pants: '#2a2a2a', acc: 'none' },
-  sage:  { skin: '#b97d55', hair: '#3fbf7f', style: 'locs', iris: '#7a5230', top: '#6c7a5a', topType: 'tee', pants: '#d9c9a3', acc: 'sunglasses' },
-  atlas: { skin: '#f0c09a', hair: '#3a2a1e', style: 'undercut', iris: '#7a5230', top: '#ff7a00', topType: 'jersey', pants: '#2b3a55', acc: 'none', build: 1.18 },
-  luna:  { skin: '#f1ddff', hair: '#6fd8ff', style: 'long', iris: '#a678ff', top: '#2b2b48', topType: 'jacket', pants: '#3a3a5a', acc: 'none' },
-  mika:  { skin: '#ffcfb8', hair: '#ff5c8a', style: 'wavy', iris: '#ffc23d', top: '#7b5cff', topType: 'vest', pants: '#3b2f5e', acc: 'beanie' },
+  kai:   { skin: '#f2c9a8', axo: '#ffa98a', hair: '#1fb3a6', hair2: '#0d7f80', style: 'shaggy', iris: '#ffb347',
+           outer: 'flannel', top: '#c4612a', top2: '#4a2a18', inner: '#c9c9cc', legs: 'ripped', pants: '#9fb6cf', shoes: 'hitop', shoe: '#1d1d22' },
+  rook:  { skin: '#7a4a2e', axo: '#ff9fb0', hair: '#2a1a12', hair2: '#4a2e1e', style: 'curly', iris: '#d9a35a',
+           outer: 'vest', top: '#4d5338', top2: '#2e3322', inner: '#ece4cf', sleeve2: '#202024', legs: 'cargo', pants: '#1f1f24', shoes: 'chunky', shoe: '#2b2b30', build: 1.06 },
+  nova:  { skin: '#ffe0cc', axo: '#ffa8a0', hair: '#ffe08a', hair2: '#ff8fc0', style: 'longwavy', iris: '#2fd0c8',
+           outer: 'varsity', top: '#1f2440', top2: '#f4f1ea', inner: '#ffffff', legs: 'skirt', pants: '#1f2440', socks: '#ffffff', shoes: 'platform', shoe: '#ff9fb8', female: true },
+  juno:  { skin: '#f6d8c6', axo: '#ffaed0', hair: '#b79cf0', hair2: '#8f74d8', style: 'bob', iris: '#9b8cff',
+           outer: 'patchwork', top: '#3a7bd5', inner: '#1b1b22', legs: 'baggy', pants: '#6f8fb8', shoes: 'chunky', shoe: '#c9b8ff', sleepy: true },
+  zuri:  { skin: '#5a3424', axo: '#ff8f9a', hair: '#1d1416', hair2: '#e05a8a', style: 'braids', iris: '#c0602a',
+           outer: 'offshoulder', top: '#f07a6a', legs: 'cargo', pants: '#6b6844', shoes: 'boots', shoe: '#6a2230', female: true },
+  dex:   { skin: '#f3d3bd', axo: '#ff9fa8', hair: '#16161c', hair2: '#2b2b38', style: 'messy', iris: '#8a5a3a',
+           outer: 'denim', top: '#4f7fb0', inner: '#151518', legs: 'jeans', pants: '#22252e', shoes: 'canvas', shoe: '#1b1b20', acc: 'glasses' },
+  sage:  { skin: '#f7ebe6', axo: '#ffb0a0', hair: '#f2f2f6', hair2: '#c9cad6', style: 'fluffy', iris: '#a7a2b8',
+           outer: 'hoodie', top: '#c9c3b8', legs: 'joggers', pants: '#26262c', shoes: 'runner', shoe: '#f2f2f2', acc: 'headphones' },
+  atlas: { skin: '#f5d5c8', axo: '#ffaec8', hair: '#ff9ec7', hair2: '#e070a0', style: 'swoop', iris: '#4fb0e8',
+           outer: 'longsleeve', top: '#6b4a8a', legs: 'wide', pants: '#c2ab88', shoes: 'canvas', shoe: '#e8dcc6', build: 1.12 },
+  luna:  { skin: '#9fd4b0', axo: '#ff8a66', hair: '#ff7a4a', hair2: '#e0502a', style: 'highpony', iris: '#ffd23f',
+           outer: 'track', top: '#ff7a6a', top2: '#1b1b22', legs: 'leggings', pants: '#1b1b22', shoes: 'runner', shoe: '#ff7a6a', female: true },
+  mika:  { skin: '#ffd9e0', axo: '#ff9cc0', hair: '#ff8fbf', hair2: '#e86aa2', style: 'bobbangs', iris: '#7a4a6a',
+           outer: 'sweater', top: '#ff9cc0', inner: '#ffffff', legs: 'skirt', pants: '#b9b2d8', socks: null, spots: true, shoes: 'boots', shoe: '#1b1b20', female: true },
 };
 
 // Main color per character (Locker swatches & swim-form accent).
 export const CHAR_COLORS = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.hair]));
 
-const HEAD_Y = 3.85, HEAD_D = 2.25;            // big anime head
-const HAND = [1.25, 1.75, 1.6];                 // where the gear is held
+// Body layout (world units inside the character).
+const HEAD_POS = [0, 5.72, 0.02], HEAD_S = 0.58;   // head is built at "chibi" size, then scaled
+const SH_Y = 4.72, SH_X = 0.72;                     // shoulders
+const HIP_Y = 3.1, HIP_X = 0.27;                    // hips
+const HAND = [0.78, 3.8, 0.9];                      // where the gear is held
 
 function shade(hex, amt) {
   const c = B.Color3.FromHexString(hex);
   const f = v => Math.max(0, Math.min(1, amt < 0 ? v * (1 + amt) : v + (1 - v) * amt));
   return new B.Color3(f(c.r), f(c.g), f(c.b)).toHexString();
 }
+function mix(a, b, t) {
+  const x = B.Color3.FromHexString(a), y = B.Color3.FromHexString(b);
+  return B.Color3.Lerp(x, y, t).toHexString();
+}
 
-// While a character is being built, arms and legs go into their own meshes.
+// While a character is being built, the animated parts go into their own meshes.
 let RIG = null;
 
-/** A cylinder from point a to point b (optionally capped with a ball). */
-function limb(k, color, from, to, thick, cap) {
-  const a = new B.Vector3(...from), b = new B.Vector3(...to);
-  const mid = a.add(b).scale(0.5);
-  const m = k.cyl(color, thick, thick, B.Vector3.Distance(a, b), [mid.x, mid.y, mid.z], null, 10);
-  const dir = b.subtract(a).normalize(), up = new B.Vector3(0, 1, 0), axis = B.Vector3.Cross(up, dir);
+/** Point mesh m's local +Y from a to b, centered between them. */
+function orient(m, a, b) {
+  const A = new B.Vector3(...a), Bv = new B.Vector3(...b);
+  const mid = A.add(Bv).scale(0.5); m.position.copyFrom(mid);
+  const dir = Bv.subtract(A).normalize(), up = new B.Vector3(0, 1, 0), axis = B.Vector3.Cross(up, dir);
   if (axis.length() > 1e-4) m.rotationQuaternion = B.Quaternion.RotationAxis(axis.normalize(), Math.acos(Math.max(-1, Math.min(1, B.Vector3.Dot(up, dir)))));
-  if (cap) k.sphere(cap, thick * 1.35, to, null, 8);
+  else if (dir.y < 0) m.rotationQuaternion = B.Quaternion.RotationAxis(new B.Vector3(1, 0, 0), PI);
+  return B.Vector3.Distance(A, Bv);
 }
+/** A tube from a to b (optionally tapering, optionally capped with a ball). */
+function limb(k, color, from, to, thick, cap, thick2 = thick) {
+  const len = B.Vector3.Distance(new B.Vector3(...from), new B.Vector3(...to));
+  const m = k.cyl(color, thick2, thick, len, null, null, 10);
+  orient(m, from, to);
+  if (cap) k.sphere(cap, thick2 * 1.3, to, null, 8);
+  return m;
+}
+/** A hair lock: a cone, wide at `from`, pointed at `to`. */
+function spike(k, color, from, to, w) {
+  const len = B.Vector3.Distance(new B.Vector3(...from), new B.Vector3(...to));
+  const m = k.cyl(color, 0, w, len, null, null, 7);
+  orient(m, from, to);
+  return m;
+}
+const rnd = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+// ---------------------------------------------------------------- head (built at chibi size around the origin, then scaled)
 
 function eye(k, x, y, z, L, side) {
   (k.eyes ||= []).push({ x, y, z, d: 0.62 });
-  k.sphere('#ffffff', 0.82, [x, y, z], [0.8, 1.15, 0.35], 14);                          // white
-  k.sphere(L.iris, 0.68, [x + side * 0.02, y - 0.04, z + 0.08], [0.78, 1.08, 0.3], 14);  // big iris
-  k.sphere(shade(L.iris, 0.35), 0.4, [x + side * 0.02, y - 0.16, z + 0.1], [0.8, 0.7, 0.3], 10);   // lighter lower iris
-  k.sphere(shade(L.iris, -0.6), 0.32, [x + side * 0.02, y - 0.02, z + 0.13], [0.85, 1.05, 0.3], 10);
-  k.sphere('#ffffff', 0.22, [x - 0.1, y + 0.16, z + 0.17], null, 6);                     // anime highlights
-  k.sphere('#ffffff', 0.09, [x + 0.1, y - 0.18, z + 0.17], null, 4);
-  k.box('#1a1420', 0.66, 0.08, 0.07, [x + side * 0.03, y + 0.47, z + 0.04], [0, 0, side * 0.15]);   // lash line
-  k.box('#1a1420', 0.14, 0.06, 0.05, [x + side * 0.36, y + 0.42, z + 0.02], [0, 0, side * 0.6]);    // lash flick
+  k.sphere('#ffffff', 0.78, [x, y, z], [0.82, 1.08, 0.35], 14);                          // white
+  k.sphere(L.iris, 0.64, [x + side * 0.03, y - 0.05, z + 0.08], [0.78, 1.05, 0.3], 14);  // big iris
+  k.sphere(shade(L.iris, 0.4), 0.38, [x + side * 0.03, y - 0.17, z + 0.1], [0.8, 0.7, 0.3], 10);   // lighter lower iris
+  k.sphere(shade(L.iris, -0.65), 0.3, [x + side * 0.03, y - 0.03, z + 0.13], [0.85, 1.05, 0.3], 10);
+  k.sphere('#ffffff', 0.2, [x - 0.1, y + 0.14, z + 0.17], null, 6);                      // anime highlights
+  k.sphere('#ffffff', 0.08, [x + 0.1, y - 0.18, z + 0.17], null, 4);
+  k.box('#1a1420', 0.68, 0.09, 0.07, [x + side * 0.03, y + 0.43, z + 0.04], [0, 0, side * 0.16]);   // lash line
+  k.box('#1a1420', L.female ? 0.22 : 0.12, 0.06, 0.05, [x + side * 0.38, y + 0.37, z + 0.02], [0, 0, side * 0.65]);
+  if (L.female) k.box('#1a1420', 0.16, 0.05, 0.05, [x + side * 0.4, y + 0.24, z + 0.02], [0, 0, side * 0.35]);
   if (L.sleepy) {
-    const lid = B.MeshBuilder.CreateSphere('lid', { diameter: 0.86, segments: 10, slice: 0.5 }, k.scene);
-    lid.position.set(x, y + 0.02, z + 0.02); lid.scaling.set(0.82, 1.17, 0.42); lid.rotation.x = -0.25;
+    const lid = B.MeshBuilder.CreateSphere('lid', { diameter: 0.82, segments: 10, slice: 0.5 }, k.scene);
+    lid.position.set(x, y + 0.02, z + 0.02); lid.scaling.set(0.84, 1.1, 0.42); lid.rotation.x = -0.25;
     k._place(lid, L.skin);
   }
 }
 
-function hair(k, L) {
-  const hy = HEAD_Y, c = L.hair, d = shade(c, -0.18);
-  if (L.style !== 'buzz') {
-    const cap = B.MeshBuilder.CreateSphere('hcap', { diameter: HEAD_D * 1.08, segments: 16, slice: 0.55 }, k.scene);
-    cap.position.set(0, hy + 0.08, -0.18); cap.rotation.x = -0.5;
-    k._place(cap, c);
-    // Bangs: three soft swoops sweeping to one side.
-    k.sphere(c, 1.0, [-0.45, hy + 0.88, 0.62], [1.05, 0.45, 0.55], 10, [0.4, 0, 0.35]);
-    k.sphere(d, 0.95, [0.1, hy + 0.95, 0.66], [1.0, 0.42, 0.5], 10, [0.4, 0, 0.15]);
-    k.sphere(c, 0.85, [0.6, hy + 0.85, 0.55], [0.9, 0.42, 0.5], 10, [0.4, 0, -0.25]);
-    for (const sd of [-1, 1]) k.sphere(c, 0.7, [sd * 1.0, hy + 0.2, 0.25], [0.45, 1.2, 0.6], 8);   // side locks by the cheeks
-  } else {
-    const cap = B.MeshBuilder.CreateSphere('hcap', { diameter: HEAD_D * 1.03, segments: 14, slice: 0.5 }, k.scene);
-    cap.position.set(0, hy, -0.02); cap.rotation.x = -0.3;
-    k._place(cap, c);
+/** Feathery axolotl gill-frills: three fronds per side, team-colored tips. */
+function gills(k, axo, team, scale, at) {
+  const [cx, cy, cz] = at, base = shade(axo, -0.12), tipC = mix(axo, team, 0.6);
+  const fronds = [[0.95, 1.3], [0.38, 1.5], [-0.2, 1.2]];
+  for (const s of [-1, 1]) fronds.forEach(([ang, len], i) => {
+    const b = [cx + s * 0.9 * scale, cy + (0.32 - i * 0.3) * scale, cz - i * 0.06 * scale];
+    const dir = new B.Vector3(s * Math.cos(ang), Math.sin(ang), -0.3).normalize();
+    const e = [b[0] + dir.x * len * scale, b[1] + dir.y * len * scale, b[2] + dir.z * len * scale];
+    limb(k, base, b, e, 0.16 * scale, null, 0.07 * scale);
+    const phi = Math.atan2(dir.y, dir.x);
+    for (let j = 1; j <= 6; j++) {
+      const t = j / 6.6, p = [b[0] + (e[0] - b[0]) * t, b[1] + (e[1] - b[1]) * t, b[2] + (e[2] - b[2]) * t];
+      const lb = (0.5 - t * 0.22) * scale, col = t > 0.62 ? tipC : (j % 2 ? axo : shade(axo, 0.15));
+      for (const off of [-1.0, 1.0]) {
+        const psi = phi + off;
+        k.sphere(col, lb, [p[0] + Math.cos(psi) * lb * 0.42, p[1] + Math.sin(psi) * lb * 0.42, p[2]], [0.3, 1, 0.3], 5, [0, 0, psi - PI / 2]);
+      }
+    }
+    k.sphere(tipC, 0.24 * scale, e, [1, 1.4, 1], 6, [0, 0, phi - PI / 2]);
+  });
+}
+
+function bangs(k, c, d, n, { tipY = 0.5, spread = 1.5, sweep = 0.25, w = 0.55, z = 1.0 } = {}) {
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0.5 : i / (n - 1), x = -spread / 2 + t * spread;
+    const yTop = 1.0 - Math.abs(x) * 0.25;
+    spike(k, i % 2 ? d : c, [x * 0.85, yTop, 0.45], [x + sweep, tipY - Math.abs(x) * 0.12, z - Math.abs(x) * 0.25], w);
   }
+}
+/** Spikes radiating out of the crown and back of the head (messy anime hair). */
+function crown(k, c, d, R, { n = 14, len = 0.55, w = 0.62, lift = 0.15, minY = -0.2 } = {}) {
+  for (let i = 0; i < n; i++) {
+    const az = R() * PI * 2, el = minY + R() * (1.35 - minY);
+    const dir = new B.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    if (dir.z > 0.35 && dir.y < 0.75) dir.z = -dir.z;            // keep the face clear
+    const b = dir.scale(0.85), tip = dir.scale(1.12 + len * (0.7 + R() * 0.6)).add(new B.Vector3(0, lift, 0));
+    spike(k, i % 3 ? c : d, [b.x, b.y + 0.1, b.z - 0.08], [tip.x, tip.y + 0.1, tip.z - 0.08], w);
+  }
+}
+function capOf(k, c, slice = 0.56, tilt = -0.55, size = 2.42) {
+  const cap = B.MeshBuilder.CreateSphere('hcap', { diameter: size, segments: 16, slice }, k.scene);
+  cap.position.set(0, 0.1, -0.1); cap.rotation.x = tilt; cap.scaling.set(0.94, 1, 1);
+  k._place(cap, c);
+  const fr = B.MeshBuilder.CreateSphere('hfr', { diameter: 2.36, segments: 16, slice: 0.24 }, k.scene);   // covers the forehead
+  fr.position.set(0, 0, 0.02); fr.scaling.set(0.93, 1, 1);
+  k._place(fr, c);
+}
+/** A smooth tapered strand of hair through the given points. */
+function strand(k, pts, d0, d1, c0, c1 = c0) {
+  const n = pts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = d0 + (d1 - d0) * (i / n), b = d0 + (d1 - d0) * ((i + 1) / n);
+    limb(k, mix(c0, c1, i / n), pts[i], pts[i + 1], a, null, b);
+    k.sphere(mix(c0, c1, (i + 1) / n), b, pts[i + 1], null, 8);
+  }
+}
+function sideLocks(k, c, len = 0.95) {
+  for (const s of [-1, 1]) spike(k, c, [s * 0.92, 0.55, 0.35], [s * 1.0, 0.55 - len, 0.55], 0.45);
+}
+
+function hair(k, L, R) {
+  const c = L.hair, d = L.hair2 || shade(c, -0.2);
   switch (L.style) {
-    case 'spiky':
-      for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; k.cyl(i % 2 ? c : d, 0, 0.45, 0.9, [Math.sin(a) * 0.7, hy + 1.1, -0.2 + Math.cos(a) * 0.1], [-0.5, 0, -a * 0.7], 6); }
+    case 'shaggy':     // teal messy (Kai)
+      capOf(k, c); crown(k, c, d, R, { n: 16, len: 0.55 });
+      bangs(k, c, d, 5, { tipY: 0.42, sweep: 0.2 }); sideLocks(k, c);
+      for (let i = 0; i < 4; i++) spike(k, d, [-0.45 + i * 0.3, -0.2, -0.85], [-0.55 + i * 0.36, -1.15, -0.95], 0.5);   // nape
       break;
-    case 'spikyTall':
-      for (let i = 0; i < 6; i++) { const a = -1 + i * 0.4; k.cyl(i % 2 ? c : d, 0, 0.5, 1.4, [Math.sin(a) * 0.55, hy + 1.35, -0.1], [-0.25, 0, -a * 0.5], 6); }
+    case 'messy':      // black messy (Dex)
+      capOf(k, c); crown(k, c, d, R, { n: 20, len: 0.6, w: 0.66 });
+      bangs(k, c, d, 6, { tipY: 0.32, sweep: -0.15, spread: 1.6 }); sideLocks(k, c, 1.05);
       break;
-    case 'buns':
-      for (const s of [-1, 1]) { k.sphere(c, 0.8, [s * 0.75, hy + 1.05, -0.2], null, 10); k.torus('#ff5ca8', 0.6, 0.08, [s * 0.75, hy + 0.85, -0.2], [0.3, 0, s * 0.4], 10); }
+    case 'fluffy':     // soft white (Sage)
+      capOf(k, c, 0.6); crown(k, c, d, R, { n: 18, len: 0.4, w: 0.75, lift: 0.05 });
+      bangs(k, c, d, 7, { tipY: 0.3, sweep: 0.3, spread: 1.7, w: 0.6 }); sideLocks(k, c, 1.0);
       break;
-    case 'bob':
-      for (const s of [-1, 1]) k.sphere(c, 1.1, [s * 0.95, hy - 0.25, -0.15], [0.55, 1.15, 0.9], 10);
-      k.sphere(d, 0.4, [0.5, hy + 1.1, 0.1], [1, 0.6, 1], 6);
+    case 'curly':      // tight dark curls (Rook)
+      capOf(k, c, 0.6, -0.4);
+      for (let i = 0; i < 34; i++) {
+        const az = R() * PI * 2, el = 0.15 + R() * 1.35;
+        let x = Math.sin(az) * Math.cos(el), y = Math.sin(el), z = Math.cos(az) * Math.cos(el);
+        if (z > 0.45 && y < 0.7) z = -z;
+        const r = 1.05 + R() * 0.15;
+        k.sphere(i % 3 ? c : d, 0.5 + R() * 0.15, [x * r, y * r + 0.22, z * r - 0.05], null, 6);
+      }
+      for (let i = 0; i < 6; i++) k.sphere(d, 0.42, [-0.65 + i * 0.26, 0.92 + Math.sin(i) * 0.04, 0.58], null, 6);   // hairline
       break;
-    case 'ponytail':
-      for (let i = 0; i < 5; i++) k.sphere(i % 2 ? c : d, 0.7 - i * 0.07, [0, hy + 0.55 - i * 0.42, -1.15 - i * 0.12], null, 8);
-      k.torus('#2e6bff', 0.45, 0.09, [0, hy + 0.6, -1.0], [PI / 2, 0, 0], 10);
+    case 'longwavy': { // long blond-to-pink waves (Nova)
+      capOf(k, c);
+      spike(k, c, [-0.7, 1.0, 0.4], [0.75, 0.45, 1.0], 0.85); spike(k, d, [-0.2, 1.05, 0.45], [0.95, 0.15, 0.8], 0.6);   // side-swept bangs
+      spike(k, c, [0.6, 0.9, 0.4], [1.0, 0.0, 0.7], 0.5);
+      for (let i = 0; i < 5; i++) {                                                    // back: smooth wavy sheet of strands
+        const x = -0.9 + i * 0.45, w = Math.sin(i * 1.7) * 0.12;
+        strand(k, [[x * 0.9, 0.6, -0.75], [x + w, -0.4, -0.95], [x * 1.08 - w, -1.5, -1.05], [x * 1.12 + w, -2.6, -1.0], [x * 1.1, -3.4, -0.9]], 0.75, 0.42, c, d);
+      }
+      for (const s of [-1, 1]) strand(k, [[s * 0.92, 0.35, 0.3], [s * 1.0, -0.6, 0.45], [s * 1.08 + 0.08, -1.6, 0.75], [s * 1.12 - 0.06, -2.6, 0.95], [s * 1.1, -3.2, 0.95]], 0.55, 0.3, c, d);
       break;
-    case 'locs':
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; if (Math.sin(a) > 0.55) continue; limb(k, i % 2 ? c : d, [Math.cos(a) * 0.85, hy + 0.3, Math.sin(a) * 0.85 - 0.1], [Math.cos(a) * 1.0, hy - 1.15, Math.sin(a) * 1.0 - 0.15], 0.2); }
+    }
+    case 'bob':        // lilac bob (Juno)
+    case 'bobbangs': { // pink bob with straight bangs (Mika)
+      capOf(k, c, 0.6);
+      k.sphere(c, 2.3, [0, -0.1, -0.45], [1.02, 0.92, 0.72], 12);                       // back of the bob
+      for (const s of [-1, 1]) {
+        k.sphere(c, 1.5, [s * 0.88, -0.25, 0.05], [0.42, 0.95, 0.85], 10);              // sides to the chin
+        k.sphere(d, 0.55, [s * 0.82, -0.85, 0.42], [0.8, 0.6, 0.8], 7);                 // tips curling in
+      }
+      if (L.style === 'bobbangs') {
+        for (let i = 0; i < 7; i++) { const x = -0.78 + i * 0.26; k.box(i % 2 ? d : c, 0.3, 0.55, 0.3, [x, 0.66, 0.92 - Math.abs(x) * 0.3], [0.25, 0, 0]); }
+      } else bangs(k, c, d, 5, { tipY: 0.4, sweep: 0.1, spread: 1.4, w: 0.6 });
       break;
-    case 'undercut':
-      k.sphere(c, 1.5, [0, hy + 0.85, 0.15], [0.9, 0.4, 1], 10);
+    }
+    case 'braids': {   // long box braids (Zuri)
+      capOf(k, c, 0.62, -0.45);
+      k.box(shade(c, 0.25), 0.05, 0.02, 0.9, [0.2, 1.12, 0.1], [0.15, 0, 0]);           // part line
+      for (let i = 0; i < 18; i++) {
+        const az = PI * 0.25 + (i / 17) * PI * 1.5, sx = Math.sin(az), sz = Math.cos(az);
+        const front = sz > 0.1;
+        const a = [sx * 0.95, 0.45, sz * 0.85 - 0.1];
+        const b = [sx * 1.15, -1.2, front ? 0.45 : sz * 1.0 - 0.45];
+        const e = [sx * 1.2, front ? -3.0 : -3.6, front ? 0.85 : sz * 0.9 - 0.85];
+        const col = i % 5 === 2 ? d : c;
+        limb(k, col, a, b, 0.2); limb(k, col, b, e, 0.2, null, 0.16);
+        k.sphere('#e8c25a', 0.22, e, [1, 1.4, 1], 5);                                    // gold cuffs
+      }
       break;
-    case 'long':
-      k.sphere(c, 1.9, [0, hy - 0.7, -0.75], [1.05, 1.5, 0.4], 12);
-      for (const s of [-1, 1]) k.sphere(c, 0.75, [s * 0.95, hy - 0.6, 0.15], [0.5, 1.8, 0.6], 8);
+    }
+    case 'swoop':      // pink undercut with a big swoop (Atlas)
+      capOf(k, shade(c, -0.25), 0.62, -0.35, 2.36);
+      for (let i = 0; i < 8; i++) {
+        const z = 0.7 - i * 0.24, x = -0.55 + Math.sin(i) * 0.15;
+        spike(k, i % 2 ? c : d, [x, 0.95, z], [x + 1.1, 1.55 - i * 0.04, z + 0.25], 0.8);
+      }
+      spike(k, c, [-0.4, 1.0, 0.6], [0.85, 0.75, 1.05], 0.7);
       break;
-    case 'wavy':
-      k.sphere(c, 1.9, [0, hy - 0.6, -0.7], [1.08, 1.35, 0.45], 12);
-      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.sphere(i % 2 ? c : d, 0.6, [s * (1.0 + (i % 2) * 0.12), hy - 0.1 - i * 0.5, 0.05], null, 8);
-      break;
-  }
-}
-
-function accessory(k, L) {
-  const hy = HEAD_Y;
-  switch (L.acc) {
-    case 'goggles':
-      k.torus('#222', 2.2, 0.12, [0, hy + 0.55, -0.05], [-0.25, 0, 0], 20);
-      for (const s of [-1, 1]) { k.cyl('#c0c8d0', 0.55, 0.55, 0.3, [s * 0.38, hy + 0.85, 0.82], [PI / 2 - 0.5, 0, 0], 12); k.cyl('#7fe6ff', 0.42, 0.42, 0.32, [s * 0.38, hy + 0.85, 0.83], [PI / 2 - 0.5, 0, 0], 12); }
-      break;
-    case 'cap':
-      k.sphere('#e0313f', HEAD_D * 1.06, [0, hy + 0.2, -0.05], [1, 0.62, 1], 12);
-      k.box('#e0313f', 1.2, 0.1, 0.9, [0, hy + 0.4, -1.3], [-0.2, 0, 0]);               // brim, worn backwards
-      k.sphere('#ffffff', 0.25, [0, hy + 0.9, 0], null, 6);
-      break;
-    case 'headphones':
-      k.torus('#1b1b24', 2.35, 0.14, [0, hy + 0.15, -0.05], [0, 0, PI / 2], 20);
-      for (const s of [-1, 1]) { k.cyl('#1b1b24', 0.75, 0.75, 0.35, [s * 1.15, hy, 0], [0, 0, PI / 2], 14); k.cyl('#ff5ca8', 0.55, 0.55, 0.37, [s * 1.15, hy, 0], [0, 0, PI / 2], 14); }
-      break;
-    case 'sunglasses':
-      for (const s of [-1, 1]) k.box('#111', 0.6, 0.32, 0.08, [s * 0.38, hy + 0.05, 1.02]);
-      k.box('#111', 0.3, 0.06, 0.06, [0, hy + 0.12, 1.04]);
-      k.box('#55c1ff', 0.4, 0.06, 0.02, [-0.42, hy + 0.12, 1.07], [0, 0, 0.3]);
-      break;
-    case 'beanie': {
-      const b = B.MeshBuilder.CreateSphere('bean', { diameter: HEAD_D * 1.1, segments: 14, slice: 0.5 }, k.scene);
-      b.position.set(0, hy + 0.2, -0.05); b.rotation.x = -0.15;
-      k._place(b, '#ffffff');
-      k.torus('#e8e8ee', 2.2, 0.28, [0, hy + 0.22, -0.05], [-0.15, 0, 0], 20);
-      k.sphere('#ff5c8a', 0.55, [0, hy + 1.45, -0.2], null, 8);
+    case 'highpony': { // orange high ponytail (Luna)
+      capOf(k, c);
+      spike(k, c, [-0.8, 1.0, 0.4], [0.5, 0.45, 1.0], 0.8); spike(k, d, [0.1, 1.05, 0.5], [0.9, 0.35, 0.85], 0.55);
+      sideLocks(k, c, 1.2);
+      k.torus('#1b1b22', 0.55, 0.16, [0, 1.12, -0.7], [0.9, 0, 0], 12);                 // scrunchie
+      const pts = [[0, 1.2, -0.8], [0, 1.6, -1.2], [0.05, 1.2, -1.65], [0.1, 0.2, -1.85], [0.05, -1.0, -1.8], [-0.05, -2.2, -1.6], [0, -3.2, -1.35]];
+      for (let i = 0; i < pts.length - 1; i++) limb(k, mix(c, d, i / 6), pts[i], pts[i + 1], 0.95 - i * 0.1, null, 0.85 - i * 0.1);
+      for (let i = 1; i < pts.length; i++) k.sphere(mix(c, d, i / 6), 0.95 - i * 0.1, pts[i], null, 7);
       break;
     }
   }
 }
 
-function top(k, L, team) {
-  const t = L.top, dk = shade(t, -0.2);
-  k.cyl(t, 1.55, 1.75, 1.45, [0, 2.3, 0], null, 16);                                   // torso
-  k.sphere(t, 1.8, [0, 2.95, 0], [1, 0.45, 0.85], 12);                                 // shoulders
-  k.cyl(L.pants, 1.7, 1.6, 0.5, [0, 1.45, 0], null, 16);                               // waist / hips
-  k.cyl(L.skin, 0.55, 0.6, 0.4, [0, 3.15, 0.05], null, 10);                            // neck
-  switch (L.topType) {
+function headAccessory(k, L) {
+  if (L.acc === 'glasses') {
+    for (const s of [-1, 1]) {
+      const r = k.torus('#151518', 0.82, 0.07, [s * 0.43, -0.04, 1.02], [PI / 2, 0, 0], 16);
+      r.scaling.set(1, 1, 0.82);
+      k.box('#151518', 0.06, 0.06, 1.0, [s * 0.86, 0.05, 0.5]);                       // arms
+    }
+    k.box('#151518', 0.16, 0.05, 0.05, [0, 0.02, 1.05]);
+  }
+}
+
+// ---------------------------------------------------------------- body
+
+/** Position on the torso surface (elliptical cylinder) at angle th (0 = front). */
+function onTorso(th, y, rx = 0.62, rz = 0.42) { return [Math.sin(th) * rx, y, Math.cos(th) * rz]; }
+function patch(k, color, th, y, w, h, out = 0.02, rx, rz) {
+  const p = onTorso(th, y, (rx ?? 0.62) + out, (rz ?? 0.42) + out);
+  return k.box(color, w, h, 0.04, p, [0, th, 0]);
+}
+
+function torso(k, L, team) {
+  const fem = L.female, big = L.outer === 'longsleeve' || L.outer === 'hoodie';
+  const shW = (fem ? 1.16 : 1.3) * (big ? 1.08 : 1), waist = (fem ? 0.9 : 1.02) * (big ? 1.12 : 1);
+  const t = L.top, dk = shade(t, -0.25), lt = shade(t, 0.2);
+  const base = L.outer === 'vest' ? L.inner : t;
+  const sq = m => { m.scaling.z = 0.66; return m; };
+  const offSh = L.outer === 'offshoulder';
+  sq(k.cyl(base, shW, waist, offSh ? 1.32 : 1.62, [0, offSh ? 3.86 : 3.98, 0], null, 18));          // torso
+  k.sphere(offSh ? L.skin : base, shW * 1.02, [0, SH_Y - 0.04, 0], [1, 0.42, 0.66], 14);             // shoulders
+  k.cyl(L.skin, 0.34, 0.4, 0.55, [0, 5.0, 0.02], null, 10);                                          // neck
+  const FZ = 0.43;
+  switch (L.outer) {
     case 'hoodie':
-      k.torus(dk, 1.3, 0.35, [0, 3.05, -0.25], [0.5, 0, 0], 16);                         // hood around the neck
-      k.box(dk, 1.0, 0.45, 0.12, [0, 1.95, 0.83]);                                       // front pocket
-      for (const s of [-1, 1]) k.cyl(team, 0.07, 0.07, 0.6, [s * 0.2, 2.6, 0.85], null, 4);   // team drawstrings
+      k.torus(dk, 1.0, 0.26, [0, 4.92, -0.12], [0.5, 0, 0], 16);                       // hood around the neck
+      k.sphere(dk, 0.85, [0, 4.98, -0.45], [1.1, 0.75, 0.6], 10);
+      k.box(dk, 0.72, 0.34, 0.06, [0, 3.58, FZ - 0.02]);                               // pocket
+      for (const s of [-1, 1]) k.cyl(team, 0.045, 0.045, 0.45, [s * 0.12, 4.5, FZ + 0.02], null, 4);   // team drawstrings
+      sq(k.torus(dk, waist * 1.02, 0.12, [0, 3.2, 0], null, 18));
       break;
-    case 'jacket':
-      k.box(dk, 0.08, 1.4, 0.05, [0, 2.3, 0.86]);                                        // zipper
-      for (const s of [-1, 1]) k.box(team, 0.08, 1.35, 0.06, [s * 0.75, 2.3, 0.6], [0, s * 0.6, 0]);   // team stripes
-      k.torus(dk, 1.15, 0.2, [0, 3.05, 0], null, 14);                                   // collar
+    case 'flannel':
+      k.box(L.inner, 0.46, 1.5, 0.06, [0, 3.96, FZ]);                                  // hoodie showing through the open shirt
+      for (const s of [-1, 1]) k.cyl(team, 0.045, 0.045, 0.42, [s * 0.1, 4.5, FZ + 0.04], null, 4);
+      k.torus(shade(L.inner, -0.15), 1.0, 0.26, [0, 4.92, -0.12], [0.5, 0, 0], 16);    // hood
+      k.sphere(shade(L.inner, -0.15), 0.8, [0, 4.98, -0.45], [1.1, 0.75, 0.6], 10);
+      for (const y of [3.45, 3.9, 4.35]) sq(k.torus(L.top2, (y > 4 ? shW : waist) * 1.01 + 0.03, 0.035, [0, y, 0], null, 18));   // plaid
+      for (const th of [-1.9, -1.1, -0.45, 0.45, 1.1, 1.9, PI]) patch(k, L.top2, th, 3.95, 0.05, 1.55, 0.03);
+      for (const s of [-1, 1]) k.box(dk, 0.3, 0.06, 0.4, [s * 0.22, 4.86, 0.28], [0.3, s * 0.5, s * 0.3]);   // collar
       break;
-    case 'tee':
-      k.disc(team, 0.38, [0, 2.45, 0.87], [0, PI, 0], 16);                              // team logo
+    case 'varsity':
+      k.box(L.inner, 0.42, 1.5, 0.06, [0, 3.96, FZ]);
+      for (const [y, col] of [[3.17, '#ff8fb0'], [3.27, '#ffffff'], [3.37, '#ff8fb0']]) sq(k.torus(col, waist * 1.02, 0.06, [0, y, 0], null, 18));
+      sq(k.torus('#ff8fb0', 0.62, 0.08, [0, 4.88, 0.02], null, 14));
+      patch(k, team, 0.5, 4.3, 0.24, 0.3, 0.04);                                         // letter patch
+      patch(k, '#ffffff', 0.5, 4.3, 0.12, 0.2, 0.06);
+      for (let i = 0; i < 4; i++) k.sphere('#e8e2d6', 0.07, [0.24, 3.55 + i * 0.3, FZ + 0.03], null, 4);   // snaps
       break;
-    case 'vest':
-      for (let i = 0; i < 4; i++) k.torus(dk, 1.72 - i * 0.03, 0.09, [0, 1.85 + i * 0.32, 0], null, 18);   // puffer quilting
-      k.box(team, 0.08, 1.3, 0.05, [0, 2.3, 0.88]);
+    case 'vest': {
+      sq(k.cyl(t, shW * 1.06, waist * 1.08, 1.25, [0, 4.1, 0], null, 18));             // tactical vest
+      for (const s of [-1, 1]) for (const y of [3.75, 4.15]) { patch(k, L.top2, s * 0.35, y, 0.26, 0.24, 0.07, 0.68, 0.46); patch(k, dk, s * 0.35, y + 0.1, 0.28, 0.06, 0.09, 0.68, 0.46); }
+      for (const s of [-1, 1]) k.box(L.top2, 0.14, 0.1, 0.95, [s * 0.4, SH_Y + 0.12, 0], [0, 0, 0]);   // shoulder straps
+      patch(k, team, -0.35, 4.48, 0.18, 0.08, 0.09, 0.68, 0.46);                          // team tab
+      sq(k.torus('#2a2a2e', waist * 1.03, 0.07, [0, 3.2, 0], null, 18));                  // belt
       break;
-    case 'jersey':
-      k.box('#ffffff', 0.7, 0.55, 0.05, [0, 2.4, 0.88]);
-      k.box(team, 0.5, 0.38, 0.06, [0, 2.4, 0.9]);
-      for (const s of [-1, 1]) k.box('#ffffff', 0.1, 1.2, 0.05, [s * 0.72, 2.3, 0.62], [0, s * 0.6, 0]);
+    }
+    case 'sweater':
+      for (const y of [3.17, 3.27]) sq(k.torus(dk, waist * 1.03, 0.07, [0, y, 0], null, 18));
+      for (const s of [-1, 1]) k.box(L.inner, 0.26, 0.05, 0.2, [s * 0.14, 4.95, 0.27], [0.5, s * 0.4, s * 0.45]);   // white collar
+      for (let i = 0; i < 9; i++) patch(k, lt, -1.2 + i * 0.3, 3.95, 0.03, 1.4, 0.02);   // knit ribs
+      patch(k, team, 0, 4.35, 0.14, 0.14, 0.04);                                         // heart pin
+      break;
+    case 'denim':
+      k.box(L.inner, 0.44, 1.5, 0.06, [0, 3.96, FZ]);
+      k.box('#e8e8e8', 0.3, 0.22, 0.03, [0, 4.25, FZ + 0.04]);                          // band tee print
+      for (const s of [-1, 1]) {
+        k.box(dk, 0.3, 0.06, 0.42, [s * 0.22, 4.86, 0.28], [0.3, s * 0.5, s * 0.3]);    // collar
+        patch(k, dk, s * 0.5, 4.3, 0.22, 0.2, 0.04);                                     // chest pockets
+      }
+      patch(k, team, -0.62, 3.85, 0.17, 0.17, 0.05); patch(k, '#ffd23f', 0.75, 3.75, 0.13, 0.13, 0.05); patch(k, '#e0313f', -0.5, 4.32, 0.1, 0.1, 0.07);
+      sq(k.torus(dk, waist * 1.03, 0.08, [0, 3.2, 0], null, 18));
+      break;
+    case 'track':
+      for (const s of [-1, 1]) patch(k, L.top2, s * 1.35, 3.95, 0.35, 1.5, 0.02);        // black side panels
+      k.box('#e8e8e8', 0.04, 1.5, 0.04, [0, 3.95, FZ + 0.02]);                           // zipper
+      k.cyl(t, 0.52, 0.58, 0.3, [0, 5.0, 0.02], null, 14);                               // high collar
+      k.cyl(L.top2, 0.54, 0.54, 0.06, [0, 5.15, 0.02], null, 14);
+      patch(k, team, 0.5, 4.35, 0.12, 0.12, 0.04);
+      sq(k.torus(L.top2, waist * 1.03, 0.1, [0, 3.2, 0], null, 18));
+      break;
+    case 'longsleeve':
+      patch(k, '#9fd8ff', 0, 4.1, 0.58, 0.58, 0.03, 0.66, 0.46);                          // graphic print
+      k.disc(team, 0.17, [0, 4.12, 0.52], [0, PI, 0], 14);
+      k.disc('#ff9ec7', 0.07, [0.15, 4.25, 0.53], [0, PI, 0], 10);
+      sq(k.torus(dk, waist * 1.03, 0.1, [0, 3.2, 0], null, 18));
+      break;
+    case 'patchwork': {
+      k.box(L.inner, 0.46, 1.5, 0.06, [0, 3.96, FZ]);
+      k.box('#ffffff', 0.22, 0.22, 0.03, [0, 4.2, FZ + 0.04]);                          // tee graphic
+      k.disc(team, 0.07, [0, 4.2, FZ + 0.06], [0, PI, 0], 10);
+      const cols = ['#ff5c6c', '#ffd23f', '#4fd17a', '#3a9bff', '#b06bff', '#ff9a3c', '#3fd6d0'];
+      let n = 0;
+      for (let row = 0; row < 4; row++) for (let col = 0; col < 10; col++) {
+        const th = -PI + 0.3 + col * 0.63;
+        if (Math.abs(th) < 0.32) continue;                                               // open front
+        patch(k, cols[(n++ * 3 + row) % cols.length], th, 3.38 + row * 0.38, 0.4, 0.37, 0.04, 0.6 + row * 0.035, 0.41 + row * 0.02);
+      }
+      for (const s of [-1, 1]) k.box('#2b5ab8', 0.28, 0.06, 0.42, [s * 0.22, 4.86, 0.28], [0.3, s * 0.5, s * 0.3]);
+      break;
+    }
+    case 'offshoulder':
+      sq(k.torus(shade(t, -0.12), shW * 0.97, 0.16, [0, 4.5, 0], null, 18));            // off-shoulder neckline
+      for (let i = 0; i < 9; i++) patch(k, shade(t, 0.15), -1.2 + i * 0.3, 3.85, 0.03, 1.15, 0.02);
+      k.torus('#e8c25a', 0.5, 0.03, [0, 4.82, 0.08], [0.35, 0, 0], 14);                  // necklace
+      k.sphere(team, 0.08, [0, 4.62, 0.3], null, 5);
+      sq(k.torus(shade(t, -0.12), waist * 1.03, 0.09, [0, 3.2, 0], null, 18));
       break;
   }
-  // Little axolotl tail peeking out the back.
-  k.sphere(L.skin, 1.0, [0, 1.45, -1.05], [0.45, 0.4, 1.3], 10, [0.35, 0, 0]);
-  k.sphere(shade(team, 0.3), 0.7, [0, 1.65, -1.25], [0.12, 0.6, 1.1], 8, [0.35, 0, 0]);
+  // Waist / hips.
+  if (L.legs === 'skirt') {
+    const skirt = sq(k.cyl(L.pants, waist * 1.02, 1.6, 0.78, [0, 2.84, 0], null, 16));
+    skirt.scaling.z = 0.74;
+    for (let i = 0; i < 14; i++) { const th = (i / 14) * PI * 2; k.box(shade(L.pants, -0.2), 0.035, 0.74, 0.03, [Math.sin(th) * 0.66, 2.84, Math.cos(th) * 0.48], [Math.cos(th) * 0.2, th, -Math.sin(th) * 0.2]); }
+    if (L.outer === 'varsity') for (const y of [2.55, 2.63]) { const r = k.torus('#ffffff', 1.5 - (y - 2.55) * 0.5, 0.04, [0, y, 0], null, 20); r.scaling.z = 0.74; }
+  } else {
+    sq(k.cyl(L.pants, waist * 1.02, waist + 0.06, 0.42, [0, 3.08, 0], null, 16));
+    if (L.outer === 'denim') for (let i = 0; i < 5; i++) k.torus('#c8ccd4', 0.11, 0.025, [0.42 + i * 0.03, 2.95 - i * 0.12, 0.3 - i * 0.05], [0.3, 0, PI / 2], 6);   // wallet chain
+  }
 }
 
-/** Glowing axolotl gill-frills in the team color, three on each side of the head. */
-function gills(k, team, hy, scale = 1, z = -0.1) {
-  const g = shade(team, 0.15), tip = shade(team, 0.45);
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const a = 0.55 - i * 0.55;
-    const base = [s * 1.0 * scale, hy + 0.25 * scale - i * 0.3 * scale, z - i * 0.15 * scale];
-    const end = [s * (1.75 - i * 0.1) * scale, hy + (0.75 - i * 0.55) * scale + Math.sin(a) * 0.2, z - (0.3 + i * 0.35) * scale];
-    limb(k, g, base, end, 0.16 * scale);
-    for (let f = 1; f <= 3; f++) {                                                   // feathery fronds
-      const t = f / 3.4, px = base[0] + (end[0] - base[0]) * t, py = base[1] + (end[1] - base[1]) * t, pz = base[2] + (end[2] - base[2]) * t;
-      k.sphere(tip, 0.22 * scale, [px, py + 0.12 * scale, pz], [0.6, 1.3, 0.6], 6);
-    }
-    k.sphere(tip, 0.24 * scale, end, null, 6);
+/** Long axolotl tail with a fin ridge and team-colored spots (easy to read from behind). */
+function tail(k, L, team) {
+  const pt = t => [0.32 * t * t * t, 3.0 - 4.1 * t + 1.55 * t * t, -0.3 - 1.25 * t - 0.95 * t * t];
+  const fin = shade(L.axo, 0.25), spot = team;
+  for (let i = 0; i <= 26; i++) {
+    const t = i / 26, p = pt(t), r = 0.36 * Math.pow(1 - t, 0.85) + 0.05;
+    k.sphere(i % 6 === 3 ? shade(L.axo, -0.08) : L.axo, r * 2, p, [0.62, 1, 1], 8);
+    if (i > 2) k.sphere(fin, r * 1.9, [p[0], p[1] + r * 0.85, p[2] + 0.05], [0.14, 1, 1.1], 6);   // fin ridge
+    if (i > 12) k.sphere(fin, r * 1.4, [p[0], p[1] - r * 0.8, p[2]], [0.14, 1, 1], 6);
+    if (i > 2 && i < 22 && i % 3 === 0) for (const s of [-1, 1]) k.sphere(spot, r * 0.55, [p[0] + s * r * 0.58, p[1] + r * 0.15, p[2]], [0.5, 1, 1], 5);
   }
 }
 
 function legsAndShoes(L, team) {
   for (const s of [-1, 1]) {
-    const k = s < 0 ? RIG.footL : RIG.footR;
-    RIG[s < 0 ? 'hipL' : 'hipR'] = [s * 0.45, 1.45, 0];
-    k.cyl(L.pants, 0.55, 0.48, 1.15, [s * 0.45, 0.95, 0], null, 10);
-    k.sphere(team, 0.85, [s * 0.45, 0.26, 0.15], [0.95, 0.6, 1.5], 10);            // team sneakers
-    k.box('#ffffff', 0.72, 0.13, 1.2, [s * 0.45, 0.06, 0.15]);
-    k.box('#ffffff', 0.42, 0.06, 0.06, [s * 0.45, 0.48, 0.55]);
+    const k = s < 0 ? RIG.footL : RIG.footR, x = s * HIP_X;
+    RIG[s < 0 ? 'hipL' : 'hipR'] = [x, HIP_Y, 0];
+    const hip = [x, HIP_Y, 0], knee = [x * 1.04, 1.78, 0.04], ank = [x * 1.04, 0.45, 0];
+    const p = L.pants;
+    const w = { jeans: [0.42, 0.36], ripped: [0.42, 0.36], baggy: [0.56, 0.6], cargo: [0.5, 0.42], joggers: [0.46, 0.34], leggings: [0.36, 0.27], wide: [0.58, 0.64] }[L.legs];
+    if (w) {
+      limb(k, p, hip, knee, w[0], null, (w[0] + w[1]) / 2); limb(k, p, knee, ank, (w[0] + w[1]) / 2, null, w[1]);
+      k.sphere(p, (w[0] + w[1]) / 2, knee, null, 8);
+      if (L.legs === 'ripped') for (const y of [1.78, 2.2]) { k.disc(L.skin, 0.07, [x * 1.04, y, 0.24], [0, PI, 0], 10); k.box('#f2f2f2', 0.16, 0.02, 0.02, [x * 1.04, y + 0.06, 0.245]); }
+      if (L.legs === 'baggy') k.torus(shade(p, 0.15), 0.6, 0.1, [ank[0], 0.55, 0], null, 14);   // rolled cuff
+      if (L.legs === 'cargo') {
+        k.box(shade(p, -0.15), 0.08, 0.38, 0.32, [x + s * 0.27, 2.25, 0.02]);            // thigh pocket
+        k.cyl(shade(p, -0.2), 0.46, 0.46, 0.12, [ank[0], 0.55, 0], null, 12);           // ankle cinch
+        if (L.outer === 'vest') k.box('#111', 0.05, 0.05, 0.5, [x + s * 0.2, 2.6, 0], [0.5, 0, 0]);   // strap
+      }
+      if (L.legs === 'joggers') k.cyl(shade(p, -0.2), 0.36, 0.36, 0.14, [ank[0], 0.55, 0], null, 12);
+      if (L.legs === 'leggings') k.box(L.top || team, 0.04, 2.6, 0.04, [x + s * 0.17, 1.8, 0]);
+    } else {                                                                            // skirt: legs, socks
+      const leg = L.spots ? mix(L.skin, L.axo, 0.45) : L.skin;
+      limb(k, leg, [x, HIP_Y - 0.2, 0], knee, 0.32, null, 0.28); limb(k, leg, knee, ank, 0.28, null, 0.22);
+      k.sphere(leg, 0.29, knee, null, 8);
+      if (L.spots) for (let i = 0; i < 6; i++) k.sphere(shade(L.axo, -0.15), 0.08, [x + s * (i % 2 ? 0.12 : -0.05), 0.8 + i * 0.32, 0.12], null, 4);
+      if (L.socks) {
+        limb(k, L.socks, [x * 1.04, 2.1, 0.03], ank, 0.31, null, 0.25);
+        for (const y of [1.88, 1.98]) k.cyl(team, 0.32, 0.32, 0.05, [x * 1.04, y, 0.03], null, 10);   // team stripes
+      }
+    }
+    // Shoes.
+    const sh = L.shoe, sole = { boots: '#2a1a14', canvas: '#f4f2ea', runner: '#f8f8f8' }[L.shoes] || '#f4f4f4';
+    const soleH = { chunky: 0.18, platform: 0.24, boots: 0.14 }[L.shoes] || 0.1;
+    const fx = ank[0];
+    k.box(sole, 0.44, soleH, 0.82, [fx, soleH / 2, 0.14]);
+    k.sphere(sh, 0.5, [fx, soleH + 0.12, 0.2], [0.85, 0.62, 1.55], 10);                  // toe box
+    k.cyl(sh, 0.4, 0.44, 0.3, [fx, soleH + 0.18, -0.02], null, 10);                      // heel
+    if (L.shoes === 'hitop' || L.shoes === 'boots') k.cyl(sh, 0.42, 0.42, L.shoes === 'boots' ? 0.7 : 0.35, [fx, soleH + (L.shoes === 'boots' ? 0.55 : 0.4), 0], null, 10);
+    if (L.shoes === 'canvas' || L.shoes === 'hitop') k.sphere(sole, 0.3, [fx, soleH + 0.06, 0.48], [1.2, 0.6, 0.9], 6);
+    for (let i = 0; i < 3; i++) k.box(L.shoes === 'boots' ? '#c9a46a' : '#f4f4f4', 0.2, 0.03, 0.04, [fx, soleH + 0.24 + i * 0.1, 0.28 - i * 0.08], [0.6, 0, 0]);   // laces
+    k.box(team, 0.03, 0.1, 0.42, [fx + s * 0.22, soleH + 0.12, 0.12]);                   // team stripe
   }
 }
 
-function armsAndHands(L) {
-  const sleeve = L.topType === 'tee' || L.topType === 'jersey' ? L.skin : L.top;
-  RIG.shoulderL = [-0.92, 2.9, 0]; RIG.shoulderR = [0.92, 2.9, 0];
-  limb(RIG.armL, L.top, [-0.92, 2.9, 0], [-1.1, 2.35, 0.15], 0.5);
-  limb(RIG.armL, sleeve, [-1.1, 2.35, 0.15], [-1.15, 1.75, 0.35], 0.42, L.skin);
-  limb(RIG.armR, L.top, [0.92, 2.9, 0], [1.1, 2.4, 0.5], 0.5);
-  limb(RIG.armR, sleeve, [1.1, 2.4, 0.5], HAND, 0.42, L.skin);
+function armsAndHands(L, team) {
+  const up = L.outer === 'varsity' ? L.top2 : L.outer === 'vest' ? L.inner : L.top;
+  const fore = L.sleeve2 || up;
+  const wide = L.outer === 'longsleeve' || L.outer === 'hoodie' ? 1.15 : 1;
+  const cuff = { varsity: '#ff8fb0', track: L.top2, sweater: shade(L.top, -0.25), hoodie: shade(L.top, -0.25) }[L.outer];
+  const patchCols = ['#ffd23f', '#4fd17a'];
+  for (const s of [-1, 1]) {
+    const k = s < 0 ? RIG.armL : RIG.armR;
+    const sh = [s * SH_X, SH_Y - 0.06, 0];
+    const el = s < 0 ? [-0.86, 3.92, 0.02] : [0.88, 4.0, 0.32];
+    const wr = s < 0 ? [-0.9, 3.28, 0.1] : [0.8, 3.84, 0.78];
+    const hand = s < 0 ? [-0.9, 3.12, 0.13] : HAND;
+    const upC = L.outer === 'patchwork' ? patchCols[(s + 1) / 2] : up, foreC = L.outer === 'patchwork' ? patchCols[(1 - s) / 2] : fore;
+    k.sphere(L.outer === 'offshoulder' ? L.skin : upC, 0.42 * wide, sh, null, 8);
+    limb(k, upC, sh, el, 0.38 * wide, null, 0.34 * wide);
+    k.sphere(upC, 0.34 * wide, el, null, 8);
+    limb(k, foreC, el, wr, 0.33 * wide, null, 0.3 * wide);
+    if (L.outer === 'vest') limb(k, L.inner, sh, [sh[0] + (el[0] - sh[0]) * 0.45, sh[1] + (el[1] - sh[1]) * 0.45, sh[2] + (el[2] - sh[2]) * 0.45], 0.42, null, 0.4);   // tee sleeve
+    if (L.outer === 'track') limb(k, L.top2, [sh[0] + s * 0.17, sh[1], sh[2]], [wr[0] + s * 0.14, wr[1], wr[2]], 0.05);
+    if (cuff) limb(k, cuff, [wr[0] + (el[0] - wr[0]) * 0.15, wr[1] + (el[1] - wr[1]) * 0.15, wr[2] + (el[2] - wr[2]) * 0.15], wr, 0.33 * wide);
+    k.sphere(L.skin, 0.27, hand, [0.85, 1.1, 0.95], 8);                                  // hand
+    k.sphere(L.skin, 0.12, [hand[0] - s * 0.11, hand[1] + 0.04, hand[2] + 0.06], null, 5);   // thumb
+    if (L.outer === 'longsleeve') k.disc('#9fd8ff', 0.08, [sh[0] + s * 0.2, 4.2, 0.08], [0, -s * PI / 2, 0], 8);
+  }
+  RIG.shoulderL = [-SH_X, SH_Y - 0.06, 0]; RIG.shoulderR = [SH_X, SH_Y - 0.06, 0];
 }
 
 function hashStr(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
-// Holiday outfits (every teen shares proportions, so one placement fits all).
-function addOutfit(k, L, outfit) {
-  const hy = HEAD_Y + 1.0;
+// Holiday outfits. Hats are built in head space; the scarf on the body.
+function addOutfit(kh, k, outfit) {
+  const hy = 1.0;
   if (outfit === 'santa') {
     const R = '#d7192b', W = '#ffffff';
-    k.cyl(R, 0.9, 1.9, 1.2, [0, hy + 0.5, -0.1], [-0.15, 0, 0], 14);
-    k.cyl(R, 0.12, 0.9, 1.0, [0, hy + 1.3, -0.5], [-1.0, 0, 0], 12);
-    k.torus(W, 1.95, 0.4, [0, hy, -0.1], [-0.15, 0, 0], 18);
-    k.sphere(W, 0.6, [0, hy + 1.45, -1.05], null, 8);
-    k.torus(R, 1.4, 0.32, [0, 3.1, 0.05], null, 20);                                  // scarf
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.sphere(W, 0.32, [Math.cos(a) * 0.7, 3.1, 0.05 + Math.sin(a) * 0.7], null, 6); }
-    k.box(R, 0.4, 0.9, 0.15, [0.35, 2.65, 0.75], [0.2, 0, 0.15]);
+    kh.cyl(R, 0.9, 1.95, 1.2, [0, hy + 0.5, -0.1], [-0.15, 0, 0], 14);
+    kh.cyl(R, 0.12, 0.9, 1.0, [0, hy + 1.3, -0.5], [-1.0, 0, 0], 12);
+    kh.torus(W, 2.0, 0.4, [0, hy, -0.1], [-0.15, 0, 0], 18);
+    kh.sphere(W, 0.6, [0, hy + 1.45, -1.05], null, 8);
+    k.torus(R, 0.72, 0.22, [0, 4.98, 0.04], [0.15, 0, 0], 18);                          // scarf
+    k.box(R, 0.2, 0.6, 0.08, [0.18, 4.6, 0.42], [0.2, 0, 0.15]);
   } else if (outfit === 'party') {
     const G = '#ffd23f', P = '#7b5cff';
     for (let i = 0; i < 4; i++) {
       const d0 = 1.5 * (1 - i / 4), d1 = 1.5 * (1 - (i + 1) / 4);
-      k.cyl(i % 2 ? P : G, d1, d0, 0.5, [0.3, hy + 0.15 + i * 0.5, 0.1], [0, 0, -0.25], 14);
+      kh.cyl(i % 2 ? P : G, d1, d0, 0.5, [0.3, hy + 0.15 + i * 0.5, 0.1], [0, 0, -0.25], 14);
     }
-    k.sphere('#ff3fa4', 0.5, [0.8, hy + 2.05, 0.1], null, 8);
+    kh.sphere('#ff3fa4', 0.5, [0.8, hy + 2.05, 0.1], null, 8);
   }
 }
 
@@ -254,46 +497,62 @@ function partyGlasses(k, eyes) {
 /** Build a character. Returns nodes to animate. */
 export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit }) {
   const L = LOOKS[char] || LOOKS.kai;
+  const R = rnd(hashStr(char) + 11);
   const root = new B.TransformNode('pup' + id, scene);
   const tilt = new B.TransformNode('tilt' + id, scene); tilt.parent = root;
-  if (L.build) tilt.scaling.set(L.build, 1, L.build);
-  const k = new Kit(scene, tilt);
-  const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
+  const frame = new B.TransformNode('frame' + id, scene); frame.parent = tilt;
+  const bw = L.build || 1;
+  frame.scaling.set(bw, 1, bw);
+  const k = new Kit(scene, frame);
+  const headNode = new B.TransformNode('head' + id, scene); headNode.parent = frame;
+  headNode.position.set(...HEAD_POS); headNode.scaling.set(HEAD_S / bw, HEAD_S, HEAD_S / bw);
+  const kh = new Kit(scene, headNode);
+  const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = headNode;
   const kj = new Kit(scene, jawPivot);
-  RIG = { armL: new Kit(scene, tilt), armR: new Kit(scene, tilt), footL: new Kit(scene, tilt), footR: new Kit(scene, tilt) };
+  RIG = { armL: new Kit(scene, frame), armR: new Kit(scene, frame), footL: new Kit(scene, frame), footR: new Kit(scene, frame), tail: new Kit(scene, frame) };
   const rig = RIG;
 
-  top(k, L, teamColor);
-  k.sphere(L.skin, HEAD_D, [0, HEAD_Y, 0], [1, 0.97, 0.95], 16);                      // head
-  k.sphere(L.skin, 1.2, [0, HEAD_Y - 0.55, 0.45], [1.05, 0.7, 0.9], 12);               // soft anime chin
-  eye(k, -0.43, HEAD_Y - 0.02, 0.85, L, -1);
-  eye(k, 0.43, HEAD_Y - 0.02, 0.85, L, 1);
-  for (const s of [-1, 1]) k.disc('#ff9fb6', 0.19, [s * 0.72, HEAD_Y - 0.4, 0.9], [0, PI + s * 0.55, 0], 12);   // blush
-  for (const s of [-1, 1]) k.box(shade(L.hair, -0.35), 0.38, 0.07, 0.06, [s * 0.43, HEAD_Y + 0.62, 0.95], [0, 0, s * -0.12]);   // brows
-  k.sphere(shade(L.skin, -0.12), 0.12, [0, HEAD_Y - 0.15, 1.08], null, 6);              // tiny nose
-  hair(k, L);
-  gills(k, teamColor, HEAD_Y);
-  accessory(k, L);
-  // Small anime mouth with a hinged lower lip that opens when firing.
-  const mouth = { y: HEAD_Y - 0.48, z: 0.98, w: 0.2 };
-  k.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.05], [1, 0.4, 0.4], 10);
+  torso(k, L, teamColor);
+  tail(rig.tail, L, teamColor);
+  if (L.acc === 'headphones') {
+    k.torus('#1b1b24', 0.78, 0.09, [0, 4.98, 0.06], [0.3, 0, 0], 18);
+    for (const s of [-1, 1]) { k.cyl('#1b1b24', 0.34, 0.34, 0.14, [s * 0.36, 4.9, 0.22], [0, 0, PI / 2], 14); k.cyl(teamColor, 0.24, 0.24, 0.15, [s * 0.37, 4.9, 0.22], [0, 0, PI / 2], 14); }
+  }
+
+  // Head (chibi-size coordinates, scaled by headNode).
+  kh.sphere(L.skin, 2.25, [0, 0, 0], [0.9, 1, 0.92], 16);
+  kh.sphere(L.skin, 1.0, [0, -0.72, 0.42], [1.0, 0.75, 0.85], 12);                      // narrow anime chin
+  eye(kh, -0.42, -0.04, 0.84, L, -1);
+  eye(kh, 0.42, -0.04, 0.84, L, 1);
+  for (const s of [-1, 1]) kh.disc('#ff9fb6', 0.17, [s * 0.68, -0.42, 0.86], [0, PI + s * 0.55, 0], 12);   // blush
+  const brow = L.style === 'fluffy' ? '#b8b8c6' : shade(L.hair2 || L.hair, -0.35);
+  for (const s of [-1, 1]) kh.box(brow, 0.36, 0.07, 0.06, [s * 0.42, 0.58, 0.93], [0, 0, s * -0.1]);   // brows
+  kh.sphere(shade(L.skin, -0.12), 0.11, [0, -0.25, 1.04], null, 6);                     // tiny nose
+  hair(kh, L, R);
+  gills(kh, L.axo, teamColor, 1, [0, 0.05, -0.15]);
+  headAccessory(kh, L);
+  const mouth = { y: -0.56, z: 0.95, w: 0.18 };
+  kh.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.05], [1, 0.4, 0.4], 10);
   jawPivot.position.set(0, mouth.y - 0.03, mouth.z - 0.3);
-  kj.sphere(L.skin, 0.55, [0, -0.04, 0.32], [1, 0.35, 0.5], 8);
-  kj.sphere(TONGUE, 0.25, [0, 0.03, 0.34], [1, 0.4, 0.6], 6);
+  kj.sphere(L.skin, 0.5, [0, -0.04, 0.3], [1, 0.35, 0.5], 8);
+  kj.sphere(TONGUE, 0.22, [0, 0.03, 0.32], [1, 0.4, 0.6], 6);
 
   legsAndShoes(L, teamColor);
-  armsAndHands(L);
+  armsAndHands(L, teamColor);
   buildGear(rig.armR, gear, teamColor, HAND, k);
   RIG = null;
-  if (outfit) addOutfit(k, L, outfit);
-  if (outfit === 'party' && k.eyes?.length) partyGlasses(k, k.eyes.slice(0, 2));
+  if (outfit) addOutfit(kh, k, outfit);
+  if (outfit === 'party' && kh.eyes?.length) partyGlasses(kh, kh.eyes.slice(0, 2));
 
   const body = k.merge('body' + id, material);
   const jawMesh = kj.merge('jawm' + id, material);
+  const headMesh = kh.merge('headm' + id, material);
+  if (headMesh) headMesh.setPivotPoint(new B.Vector3(0, -1.3, 0));
   const limbMesh = (kit, name, pivot) => { const m = kit.merge(name + id, material); if (m && pivot) m.setPivotPoint(new B.Vector3(...pivot)); return m; };
   const limbs = {
     armL: limbMesh(rig.armL, 'armL', rig.shoulderL), armR: limbMesh(rig.armR, 'armR', rig.shoulderR),
     footL: limbMesh(rig.footL, 'footL', rig.hipL), footR: limbMesh(rig.footR, 'footR', rig.hipR),
+    tail: limbMesh(rig.tail, 'tail', [0, 3.0, -0.3]), head: headMesh,
   };
 
   // Swim form: a glowing axolotl in the team color with the teen's hair color on its head.
@@ -305,7 +564,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   kn.sphere(L.hair, 0.8, [0, 1.05, 1.1], [1, 0.35, 0.8], 8);                              // hair-color spot
   kn.sphere(teamColor, 1.4, [0, 0.55, -1.35], [0.25, 0.55, 1.4], 8);                      // tail fin
   for (const [x, zz] of [[-0.75, 0.75], [0.75, 0.75], [-0.7, -0.6], [0.7, -0.6]]) kn.sphere(shade(teamColor, -0.15), 0.42, [x, 0.22, zz], [1, 0.5, 1.2], 6);
-  gills(kn, teamColor, 0.85, 0.55, 1.15);
+  gills(kn, L.axo, teamColor, 0.5, [0, 0.85, 1.05]);
   for (const s of [-1, 1]) { kn.sphere('#111', 0.24, [s * 0.5, 0.95, 1.8], null, 6); kn.sphere('#fff', 0.08, [s * 0.47, 1.0, 1.9], null, 4); }
   kn.torus(MOUTH, 0.55, 0.06, [0, 0.6, 2.0], [PI / 2 - 0.4, 0, 0], 10);                // happy smile
   if (outfit === 'santa') { kn.cyl('#d7192b', 0, 0.75, 0.85, [0, 1.45, 1.2], [-0.3, 0, 0], 10); kn.sphere('#fff', 0.28, [0, 1.85, 1.0], null, 6); }
@@ -327,32 +586,34 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
 export function buildGear(k, gear, teamColor, at, kBody = k) {
   const [x, y, z] = at;
   if (gear === 'pistol') {
-    k.box('#ffd23f', 0.35, 0.4, 0.9, [x, y, z + 0.2]);
-    k.box('#ffd23f', 0.3, 0.55, 0.3, [x, y - 0.35, z - 0.1], [0.3, 0, 0]);
-    k.cyl(teamColor, 0.18, 0.22, 0.4, [x, y + 0.3, z + 0.1]);
-    k.cyl('#ff4d6d', 0.12, 0.12, 0.3, [x, y + 0.05, z + 0.75], [PI / 2, 0, 0], 6);
+    k.box('#ffd23f', 0.3, 0.34, 0.8, [x, y + 0.05, z + 0.2]);
+    k.box('#ffd23f', 0.26, 0.48, 0.26, [x, y - 0.25, z - 0.05], [0.3, 0, 0]);
+    k.cyl(teamColor, 0.16, 0.2, 0.36, [x, y + 0.34, z + 0.1]);
+    k.cyl('#ff4d6d', 0.1, 0.1, 0.3, [x, y + 0.08, z + 0.7], [PI / 2, 0, 0], 6);
   } else if (gear === 'soaker') {
-    k.box('#2e9cff', 0.4, 0.45, 1.8, [x, y, z + 0.5]);
-    k.cyl('#ff9f1c', 0.32, 0.32, 0.7, [x, y - 0.15, z + 0.8], [PI / 2, 0, 0], 10);
-    k.cyl(teamColor, 0.6, 0.6, 0.8, [x, y + 0.45, z + 0.1], [PI / 2, 0, 0], 12);
-    k.cyl('#ffffff', 0.15, 0.15, 0.4, [x, y + 0.05, z + 1.5], [PI / 2, 0, 0], 6);
+    k.box('#2e9cff', 0.36, 0.4, 1.6, [x, y + 0.05, z + 0.45]);
+    k.cyl('#ff9f1c', 0.28, 0.28, 0.6, [x, y - 0.12, z + 0.75], [PI / 2, 0, 0], 10);
+    k.cyl(teamColor, 0.52, 0.52, 0.7, [x, y + 0.45, z + 0.1], [PI / 2, 0, 0], 12);
+    k.cyl('#ffffff', 0.13, 0.13, 0.36, [x, y + 0.08, z + 1.35], [PI / 2, 0, 0], 6);
   } else if (gear === 'tank') {
-    kBody.cyl(teamColor, 0.9, 0.9, 1.6, [0, 2.4, -1.0], null, 12);                    // backpack tank on the body
-    kBody.cyl('#9aa0aa', 0.95, 0.95, 0.15, [0, 3.15, -1.0], null, 12);
-    k.box('#9b5de5', 0.35, 0.35, 1.4, [x, y, z + 0.3]);
-    k.cyl('#ffffff', 0.18, 0.18, 0.4, [x, y, z + 1.1], [PI / 2, 0, 0], 6);
+    kBody.cyl(teamColor, 0.72, 0.72, 1.25, [0, 4.15, -0.62], null, 12);                // backpack tank
+    kBody.cyl('#9aa0aa', 0.76, 0.76, 0.12, [0, 4.8, -0.62], null, 12);
+    for (const s of [-1, 1]) kBody.box('#2a2a30', 0.08, 0.9, 0.06, [s * 0.32, 4.3, 0.4]);   // straps
+    k.box('#9b5de5', 0.3, 0.3, 1.25, [x, y + 0.05, z + 0.3]);
+    k.cyl('#ffffff', 0.16, 0.16, 0.36, [x, y + 0.05, z + 1.05], [PI / 2, 0, 0], 6);
   } else if (gear === 'roller') {
-    k.cyl('#8b5a2b', 0.12, 0.12, 2.0, [x, y - 0.3, z + 0.7], [1.0, 0, 0], 6);
-    k.cyl(teamColor, 0.7, 0.7, 2.2, [x - 0.2, 0.4, z + 1.6], [0, 0, PI / 2], 12);
-    k.box('#bbbbbb', 0.08, 0.08, 1.1, [x - 0.2, 0.75, z + 1.2], [0.4, 0, 0]);
+    const end = [x - 0.15, 0.85, z + 1.7];
+    limb(k, '#8b5a2b', [x, y + 0.1, z - 0.1], end, 0.12);
+    k.cyl(teamColor, 0.62, 0.62, 1.9, [end[0], 0.36, end[2] + 0.2], [0, 0, PI / 2], 12);
+    k.box('#bbbbbb', 0.08, 0.5, 0.08, [end[0], 0.62, end[2] + 0.1]);
   } else if (gear === 'brush') {
-    k.cyl('#c4813d', 0.14, 0.18, 1.6, [x, y, z + 0.4], [PI / 2 - 0.3, 0, 0], 6);
-    k.box('#cfcfd6', 0.55, 0.3, 0.35, [x, y + 0.25, z + 1.2], [-0.3, 0, 0]);
-    k.box(teamColor, 0.6, 0.35, 0.5, [x, y + 0.35, z + 1.55], [-0.3, 0, 0]);
+    k.cyl('#c4813d', 0.12, 0.16, 1.4, [x, y + 0.1, z + 0.4], [PI / 2 - 0.3, 0, 0], 6);
+    k.box('#cfcfd6', 0.5, 0.26, 0.3, [x, y + 0.32, z + 1.1], [-0.3, 0, 0]);
+    k.box(teamColor, 0.55, 0.3, 0.45, [x, y + 0.42, z + 1.42], [-0.3, 0, 0]);
   } else if (gear === 'bucket') {
-    k.cyl('#c9ccd6', 1.0, 0.8, 0.9, [x, y - 0.1, z + 0.3], null, 12);
-    k.cyl(teamColor, 0.92, 0.92, 0.05, [x, y + 0.33, z + 0.3], null, 12);
-    k.torus('#555555', 0.9, 0.05, [x, y + 0.5, z + 0.3], [0, 0, PI / 2], 10);
+    k.cyl('#c9ccd6', 0.85, 0.68, 0.78, [x, y - 0.15, z + 0.3], null, 12);
+    k.cyl(teamColor, 0.78, 0.78, 0.05, [x, y + 0.23, z + 0.3], null, 12);
+    k.torus('#555555', 0.78, 0.05, [x, y + 0.38, z + 0.3], [0, 0, PI / 2], 10);
   }
 }
 

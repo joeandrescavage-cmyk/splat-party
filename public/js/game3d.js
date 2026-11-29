@@ -751,6 +751,7 @@ export class Game {
     view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
     p.tilt.scaling.set(view.puff, view.puff * (1 + breath - Math.abs(s) * 0.04 * a), view.puff);
     // Feet step; arms swing opposite; the gear arm kicks back while firing.
+    if (L.tail) L.tail.rotation.y = Math.sin(t * 2.6 + view.p.seed) * 0.16 + s * 0.22 * a;   // tail swish
     if (L.footL) { L.footL.rotation.x = s * 0.7 * a; L.footL.position.y = Math.max(0, -s) * 0.25 * a; }
     if (L.footR) { L.footR.rotation.x = -s * 0.7 * a; L.footR.position.y = Math.max(0, s) * 0.25 * a; }
     if (L.armL) L.armL.rotation.x = -s * 0.55 * a + Math.sin(t * 1.7 + view.p.seed) * 0.05;
@@ -814,7 +815,7 @@ export class Game {
       this.hudEls.tags.appendChild(tag);
       this.nameTags.set(id, tag);
     }
-    const pos = B.Vector3.Project(new B.Vector3(toX(x), 6.2, toZ(y)), B.Matrix.Identity(), this.scene.getTransformMatrix(),
+    const pos = B.Vector3.Project(new B.Vector3(toX(x), 7.6, toZ(y)), B.Matrix.Identity(), this.scene.getTransformMatrix(),
       this.cam.viewport.toGlobal(this.engine.getRenderWidth(), this.engine.getRenderHeight()));
     const sx = pos.x / this.dpr, sy = pos.y / this.dpr;
     const show = pos.z > 0 && pos.z < 1 && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
@@ -841,13 +842,15 @@ export class Game {
         if (!tpl) continue;
         v = tpl.createInstance ? tpl.clone('pj' + id) : tpl.clone();
         v.setEnabled(true);
+        v.born = now;
         this.projViews.set(id, v);
         if (kind !== 'stream' && kind !== 'shot') this.audio?.fire(kind);
       }
       const q = prevMap.get(id) || p;
       const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
       const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
-      v.position.set(toX(px), (hgt || baseY) + pz * U, toZ(py));
+      const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 1.9 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
+      v.position.set(toX(px), (hgt || baseY) + pz * U + lift, toZ(py));
       if (kind === 'bowl') v.rotation.x += 0.2;
       if (kind === 'balloon') v.rotation.y += 0.05;
       if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.15) this.burst(team, px, py, 1, 1.4, 0.3);

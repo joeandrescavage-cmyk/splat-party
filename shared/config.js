@@ -95,16 +95,16 @@ export const SPECIALS = {
 // Playable characters: anime-style axolotl teens. In ink they morph into a
 // glowing axolotl to swim and refill. Each has one small passive ability.
 export const CHARACTERS = {
-  kai:   { name: 'Kai', species: 'Pink spikes, goggles, dark hoodie', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
-  rook:  { name: 'Rook', species: 'Backwards cap, bulky jacket', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },
-  nova:  { name: 'Nova', species: 'Twin buns, DJ headphones', desc: 'Always has a playlist for the match.', ability: 'Big Tank', abilityDesc: '20% bigger ink tank.' },
-  juno:  { name: 'Juno', species: 'Messy bob, sleepy eyes', desc: 'Looks half asleep. Is not.', ability: 'Bounce Back', abilityDesc: 'Respawns 1 second faster.' },
-  zuri:  { name: 'Zuri', species: 'White ponytail, track jacket', desc: 'Picks you off from across the map.', ability: 'Long Shot', abilityDesc: 'Main gear reaches 12% farther.' },
-  dex:   { name: 'Dex', species: 'Blond spikes, red bomber', desc: 'Goes out with a bang. Every time.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of his team\'s ink.' },
-  sage:  { name: 'Sage', species: 'Green locs, sunglasses', desc: 'Unbothered. Moisturized. Painting.', ability: 'Chill', abilityDesc: 'Enemy ink barely slows him and hurts half as much.' },
-  atlas: { name: 'Atlas', species: 'Undercut, big build, jersey', desc: 'The team\'s tank and hype man.', ability: 'Tough', abilityDesc: '120 health instead of 100.', maxHp: 120 },
-  luna:  { name: 'Luna', species: 'Long ice-blue hair, windbreaker', desc: 'Quiet, glowy, a little electric.', ability: 'Static Sting', abilityDesc: 'Enemies who get too close get zapped.' },
-  mika:  { name: 'Mika', species: 'Wavy pink hair, beanie', desc: 'Main character energy.', ability: 'Hype', abilityDesc: 'Special gauge fills 15% faster.' },
+  kai:   { name: 'Kai', species: 'Teal messy hair, flannel over a hoodie, ripped jeans', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
+  rook:  { name: 'Rook', species: 'Curly hair, tactical vest, cargo pants', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },
+  nova:  { name: 'Nova', species: 'Blond-to-pink waves, varsity jacket, pleated skirt', desc: 'Always has a playlist for the match.', ability: 'Big Tank', abilityDesc: '20% bigger ink tank.' },
+  juno:  { name: 'Juno', species: 'Lilac bob, patchwork jacket, baggy jeans', desc: 'Looks half asleep. Is not.', ability: 'Bounce Back', abilityDesc: 'Respawns 1 second faster.' },
+  zuri:  { name: 'Zuri', species: 'Box braids, coral sweater, cargos and boots', desc: 'Picks you off from across the map.', ability: 'Long Shot', abilityDesc: 'Main gear reaches 12% farther.' },
+  dex:   { name: 'Dex', species: 'Messy black hair, glasses, patched denim jacket', desc: 'Goes out with a bang. Every time.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of his team\'s ink.' },
+  sage:  { name: 'Sage', species: 'Fluffy white hair, oversized hoodie, headphones', desc: 'Unbothered. Moisturized. Painting.', ability: 'Chill', abilityDesc: 'Enemy ink barely slows him and hurts half as much.' },
+  atlas: { name: 'Atlas', species: 'Pink swoop undercut, oversized graphic tee', desc: 'The team\'s tank and hype man.', ability: 'Tough', abilityDesc: '120 health instead of 100.', maxHp: 120 },
+  luna:  { name: 'Luna', species: 'Orange high ponytail, track jacket, leggings', desc: 'Quiet, glowy, a little electric.', ability: 'Static Sting', abilityDesc: 'Enemies who get too close get zapped.' },
+  mika:  { name: 'Mika', species: 'Pink bob, cozy sweater, pleated skirt', desc: 'Main character energy.', ability: 'Hype', abilityDesc: 'Special gauge fills 15% faster.' },
 };
 
 // Numeric tuning for character abilities (used by server and client prediction).

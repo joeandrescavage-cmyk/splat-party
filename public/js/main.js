@@ -185,7 +185,7 @@ function startPreview() {
     const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, alpha: true });
     const scene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
-    const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.2, 15, new BABYLON.Vector3(0, 2.3, 0), scene);
+    const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.3, 15, new BABYLON.Vector3(0, 3.5, 0), scene);
     cam.fov = 0.6;
     new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene).intensity = 1.0;
     const mat = glossMaterial(scene, 'pv'); mat.specularColor = new BABYLON.Color3(0.4, 0.4, 0.4);
