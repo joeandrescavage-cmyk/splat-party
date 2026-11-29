@@ -177,14 +177,14 @@ export class Matchmaker {
   }
 
   /** Private match with just the party (+ bots). */
-  startLobby(client) {
+  startLobby(client, versus = false) {
     const lobby = this.lobbyOf(client);
     if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     const per = MODES[lobby.mode].perTeam;
     if (lobby.members.length > per * 2) return client.send({ t: 'error', msg: 'Too many players for that mode.' });
     let teams;
-    if (lobby.members.length <= per) teams = [lobby.members.slice(), []];   // friends team up
+    if (lobby.members.length <= per && !(versus && lobby.members.length > 1)) teams = [lobby.members.slice(), []];   // friends team up
     else {
       const a = [], b = [];
       lobby.members.forEach((m, i) => (i % 2 ? b : a).push(m));          // or split evenly

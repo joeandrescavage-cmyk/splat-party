@@ -466,6 +466,8 @@ function showParty() {
   for (const b of $$('.mode-pick')) { b.classList.toggle('on', b.dataset.mode === p.mode); b.onclick = () => net.send({ t: 'mode', mode: b.dataset.mode }); }
   $('#party-queue').onclick = () => { net.send({ t: 'queueParty', mode: p.mode }); showQueue(p.mode); };
   $('#party-start').onclick = () => net.send({ t: 'start' });
+  $('#party-versus').onclick = () => net.send({ t: 'start', versus: true });
+  $('#party-versus').hidden = p.players.length < 2;
   renderVoiceBox();
 }
 $('#party-leave').onclick = () => { net.send({ t: 'leave' }); S.party = null; S.voice?.setParty(null); show('home'); };
@@ -485,6 +487,24 @@ function confirmBlock(name, done) {
 // ===================================================================== friends
 $('#btn-friends').onclick = () => { $('#friends-panel').classList.toggle('hidden'); renderFriends(); };
 $('#friends-panel .close').onclick = () => $('#friends-panel').classList.add('hidden');
+// Find-a-friend: search as you type.
+{
+  const input = $('#friend-add input'), box = $('#friend-search');
+  let timer = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    timer = setTimeout(() => net.send({ t: 'friendSearch', q }), 350);
+  });
+  net.on('friendSearch', m => {
+    if (m.q !== input.value.trim()) return;
+    box.innerHTML = m.list.length ? m.list.map(u => `<div class="friend ${u.online ? 'online' : ''}"><span class="dot"></span><div class="who"><b>${esc(u.username)}</b> <small>Lv ${u.level}</small></div>
+      ${u.status === 'friends' ? '<small>Friends ✓</small>' : u.status ? '<small>Request pending</small>' : `<button data-add="${esc(u.username)}">Add</button>`}</div>`).join('')
+      : '<p class="hint">No players found with that name.</p>';
+    for (const b of box.querySelectorAll('[data-add]')) b.onclick = () => { net.send({ t: 'friendAdd', username: b.dataset.add }); b.disabled = true; b.textContent = 'Sent'; };
+  });
+}
 $('#friend-add').onsubmit = e => { e.preventDefault(); const u = e.target.u.value.trim(); if (u) net.send({ t: 'friendAdd', username: u }); e.target.reset(); };
 
 function activity(f) {
@@ -647,7 +667,7 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
 
 // ===================================================================== full screen on phones
 setAutoFullscreen(store.get('sp_fs', true));
-autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play');
+autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play, #party-versus');
 
 // ===================================================================== in-match push-to-talk button (phones and PCs)
 function updateMic() {
@@ -691,8 +711,8 @@ const HELP = {
     <p>Talk with <b>friends in your party</b> while you play. It's push-to-talk: nobody hears you unless you hold the button.</p>
     <ol>
       <li><b>Sign in.</b> Guests can't use voice chat.</li>
-      <li><b>Add friends:</b> open 👥 Friends and send a friend request by username.</li>
-      <li><b>Make a party:</b> tap 🎉 Make a Party and share the code, or invite friends from your friends list.</li>
+      <li><b>Add friends:</b> open 👥 Friends and type the start of a player's name to find them, then tap Add.</li>
+      <li><b>Make a party:</b> tap 🎉 Squad Up, then send the 🔗 invite link, or use Join / Invite next to a friend in your friends list.</li>
       <li>On the Party screen, find <b>🎙️ Party voice chat</b> and tap <b>Turn voice on</b>. Say yes when your browser asks to use the microphone.</li>
       <li><b>Hold to talk:</b> in a match, hold the 🎙️ button (top left) or the <kbd>V</kbd> key. Let go to stop.</li>
     </ol>

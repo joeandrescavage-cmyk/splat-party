@@ -96,6 +96,7 @@ export function openDb(dataDir) {
     delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
     purgeSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
     leaderboard: db.prepare('SELECT username, xp, level, wins FROM users ORDER BY xp DESC LIMIT ?'),
+    searchUsers: db.prepare("SELECT id, username, level FROM users WHERE username LIKE ? ESCAPE '\\' ORDER BY last_login DESC LIMIT ?"),
     addHistory: db.prepare('INSERT INTO match_history (user_id, played_at, mode, stage, result, painted, splats, deaths, xp) VALUES (?,?,?,?,?,?,?,?,?)'),
     history: db.prepare('SELECT played_at, mode, stage, result, painted, splats, deaths, xp FROM match_history WHERE user_id = ? ORDER BY played_at DESC LIMIT 20'),
     trimHistory: db.prepare('DELETE FROM match_history WHERE user_id = ? AND id NOT IN (SELECT id FROM match_history WHERE user_id = ? ORDER BY played_at DESC LIMIT 50)'),
@@ -160,6 +161,8 @@ export function openDb(dataDir) {
     delSession: hash => q.delSession.run(hash),
     purgeSessions: () => q.purgeSessions.run(Date.now()),
     leaderboard: (n = 25) => q.leaderboard.all(n),
+    /** Usernames starting with `prefix` (letters/numbers only are matched literally). */
+    searchUsers: (prefix, n = 8) => q.searchUsers.all(String(prefix).replace(/[\\%_]/g, c => '\\' + c) + '%', n),
     addHistory(userId, h) {
       q.addHistory.run(userId, Date.now(), h.mode, h.stage, h.result, h.painted, h.splats, h.deaths, h.xp);
       q.trimHistory.run(userId, userId);

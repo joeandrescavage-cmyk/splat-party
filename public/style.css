@@ -690,3 +690,6 @@ body {
 #rotation-list .stage b, #rotation-list .stage > span:first-child { font-family: var(--display); font-weight: 400; font-size: 18px; }
 #queue-title { animation: tagWobble 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .card h2, #locker h2, .modes .mode, #queue-title, .title-play { animation: none !important; } }
+
+#friend-search { margin: 6px 0 10px; } #friend-search .friend { padding: 6px 10px; }
+#party-versus[hidden] { display: none !important; }

@@ -183,6 +183,19 @@ try {
     ok(fin.some(c => c.id === ch.id) && fin.length === new Set(fin.map(c => c.id)).size, 'finishing a challenge pays out once');
   }
 
+  console.log('Find a friend');
+  A.send({ t: 'friendSearch', q: 'shel' });
+  const fs1 = await A.wait(m => m.t === 'friendSearch', 3000, 'friend search');
+  ok(fs1.list.length === 0, 'search hides players you have blocked');
+  B.send({ t: 'friendSearch', q: 'zzzz' });
+  ok((await B.wait(m => m.t === 'friendSearch', 3000)).list.length === 0, 'search with no match returns nothing');
+  A.send({ t: 'unblock', id: bId });
+  await A.wait(m => m.t === 'friends', 3000, 'unblocked');
+  await new Promise(r => setTimeout(r, 350));
+  A.send({ t: 'friendSearch', q: 'shel' });
+  const fs2 = await A.wait(m => m.t === 'friendSearch', 3000, 'friend search 2');
+  ok(fs2.list.some(u => u.username === 'ShelbyCan') && !fs2.list.some(u => u.username === 'Coral_Fan'), 'search finds players by the start of their name (not yourself)');
+
   console.log('Leaderboard');
   const lb = await (await fetch(`${BASE}/api/leaderboard`)).json();
   ok(lb.top.length === 2 && lb.top[0].xp > 0, 'leaderboard lists players by XP');

@@ -235,6 +235,7 @@ export function createSocial({ db, mm, log }) {
   // ------------------------------------------------------------ message router
   function handle(client, msg) {
     switch (msg.t) {
+      case 'friendSearch':
       case 'friendAdd': case 'friendAccept': case 'friendDecline': case 'friendRemove':
       case 'block': case 'blockName': case 'unblock': case 'joinFriend': case 'inviteFriend': case 'report':
       case 'voiceSetup': case 'voiceOn': case 'voiceOff': case 'voiceStrike': case 'rtc':
@@ -248,6 +249,17 @@ export function createSocial({ db, mm, log }) {
     }
     const num = v => (Number.isInteger(v) ? v : -1);
     switch (msg.t) {
+      case 'friendSearch': {       // find players by the start of their username
+        const q = String(msg.q || '').trim().slice(0, 16), now = Date.now();
+        if (q.length < 2 || now - (client.lastSearch || 0) < 300) break;
+        client.lastSearch = now;
+        const list = db.searchUsers(q, 10)
+          .filter(u => u.id !== client.user.id && !db.isBlocked(client.user.id, u.id))
+          .slice(0, 8)
+          .map(u => ({ username: u.username, level: u.level, online: !!online.get(u.id)?.size, status: db.friendship(client.user.id, u.id)?.status || null }));
+        client.send({ t: 'friendSearch', q, list });
+        break;
+      }
       case 'friendAdd': addFriend(client, msg.username); break;
       case 'friendAccept': acceptFriend(client, num(msg.id)); break;
       case 'friendDecline': case 'friendRemove': removeFriend(client, num(msg.id)); break;

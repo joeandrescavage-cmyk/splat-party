@@ -227,7 +227,7 @@ wss.on('connection', (ws, req) => {
       case 'create': mm.createLobby(client, String(msg.mode)); break;
       case 'join': mm.joinLobby(client, msg.code); break;
       case 'mode': mm.setLobbyMode(client, String(msg.mode)); break;
-      case 'start': mm.startLobby(client); break;
+      case 'start': mm.startLobby(client, msg.versus === true); break;
       case 'ping': client.send({ t: 'pong', c: msg.c }); break;
       default: social.handle(client, msg);
     }

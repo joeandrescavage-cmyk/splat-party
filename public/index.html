@@ -118,7 +118,8 @@
           </div>
           <div class="row">
             <button id="party-queue" class="big">🔎 Find a Match <small>party plays together</small></button>
-            <button id="party-start" class="big secondary">🏠 Private Match <small>bots fill empty spots</small></button>
+            <button id="party-start" class="big secondary">🤝 Private: Team Up <small>friends together vs bots</small></button>
+            <button id="party-versus" class="big secondary">⚔️ Private: Versus <small>friends on opposite teams</small></button>
           </div>
         </div>
         <p><button id="party-invite" class="secondary">🔗 Copy invite link</button> <span class="hint">Send it to a friend. One tap and they're in your party.</span></p>
@@ -141,7 +142,8 @@
   <!-- Friends side panel -->
   <aside id="friends-panel" class="panel hidden" aria-label="Friends">
     <div class="panel-head"><h2>Friends</h2><button class="close">✕</button></div>
-    <form id="friend-add"><input name="u" placeholder="Add by exact username" maxlength="16" autocomplete="off"><button>Add</button></form>
+    <form id="friend-add"><input name="u" placeholder="Find a player by name" maxlength="16" autocomplete="off"><button>Add</button></form>
+    <div id="friend-search"></div>
     <div id="friend-requests"></div>
     <div id="friend-list"></div>
     <p class="hint">Friends can see when you're online and join your party.</p>
