@@ -16,7 +16,7 @@ const SUBS = ['balloon', 'beetle', 'sprinkler'];
 const SPS = ['storm', 'bubble', 'frog'];
 const BOT_HATS = ['cap', 'beanie', 'bucket', 'headphones', 'goggles', 'visor', 'horns'];
 const BOT_OUTFITS = ['midnight', 'snow', 'camo', 'neon', 'sunset'];
-const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika'];
+const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika', 'finn', 'cole', 'jax'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const displayName = c => (c.user ? c.user.username : c.name);
 

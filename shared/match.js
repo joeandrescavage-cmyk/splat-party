@@ -355,7 +355,7 @@ export class Match {
     if (enemy && p.hp > PLAYER.enemyPaintFloor && p.frog <= 0) {
       p.hp = Math.max(PLAYER.enemyPaintFloor, p.hp - PLAYER.enemyPaintDps * (ABILITY.turfDamageMul[p.char] || 1) * (p.perkFx?.turfDamageMul || 1));
       p.lastHurt = this.tick;
-    } else if (this.tick - p.lastHurt > PLAYER.regenDelay && p.hp < p.maxHp) {
+    } else if (this.tick - p.lastHurt > PLAYER.regenDelay * (ABILITY.regenDelayMul[p.char] || 1) && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + PLAYER.regenRate * (own && p.form === 1 ? 2 : 1));
     }
 
@@ -431,7 +431,7 @@ export class Match {
   }
 
   useSub(p) {
-    const s = SUBS[p.sub];
+    const s = { ...SUBS[p.sub], cost: SUBS[p.sub].cost * (ABILITY.subCostMul[p.char] || 1) };
     if (p.ink < s.cost) return;
     if (p.sub === 'sprinkler') {
       // Only one active sprinkler per player.

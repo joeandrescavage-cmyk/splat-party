@@ -74,7 +74,7 @@ export function moveSpeed(world, p, firing) {
 /** Dash: press to get a 1-second speed burst, then a cooldown. Shared by server & prediction. */
 export function stepDash(p, inp) {
   if (inp.ds && !p.prevDs && (p.dashCd || 0) <= 0 && p.frog <= 0) {
-    p.dashT = PLAYER.dashTicks; p.dashCd = PLAYER.dashCooldown;
+    p.dashT = PLAYER.dashTicks; p.dashCd = Math.round(PLAYER.dashCooldown * (ABILITY.dashCdMul[p.char] || 1));
   }
   p.prevDs = !!inp.ds;
   if (p.dashT > 0) p.dashT--;

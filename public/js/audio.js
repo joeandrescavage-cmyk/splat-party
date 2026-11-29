@@ -259,7 +259,7 @@ export class Audio {
 
   /** Cartoony gibberish "ha-HA!" in each character's own voice pitch. */
   voice(char) {
-    const pitch = { kai: 1.6, rook: 1.1, nova: 1.0, juno: 0.6, zuri: 1.3, dex: 1.2, sage: 0.75, atlas: 0.55, luna: 1.8, mika: 0.5 }[char] || 1;
+    const pitch = { kai: 1.6, rook: 1.1, nova: 1.0, juno: 0.6, zuri: 1.3, dex: 1.2, sage: 0.75, atlas: 0.55, luna: 1.8, mika: 0.5, finn: 0.9, cole: 0.8, jax: 0.65 }[char] || 1;
     const syll = [[0, 0.09], [0.11, 0.14]];
     for (const [t, d] of syll) {
       const f = 240 * pitch * (t ? 1.35 : 1);

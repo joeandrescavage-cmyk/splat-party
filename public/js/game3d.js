@@ -770,7 +770,7 @@ export class Game {
     // Weight shift when idle; waddle + hip sway when walking.
     const idleSway = (1 - a) * Math.sin(t * 0.9 + view.p.seed) * 0.035;
     p.tilt.rotation.z = s * 0.07 * a + view.bank + idleSway + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
-    p.tilt.rotation.y = Math.cos(view.walk) * 0.1 * a;
+    p.tilt.rotation.y = Math.cos(view.walk) * (0.12 + 0.08 * Math.min(1, pace / 1.2)) * a;   // shoulders twist against the hips
     // Head stays steadier than the body and glances around when idle.
     if (L.head) {
       L.head.rotation.x = -p.tilt.rotation.x * 0.6 + Math.sin(view.walk * 2) * 0.03 * a;
@@ -788,31 +788,47 @@ export class Game {
     view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
     const sq = 1 - view.land * 0.2 + view.stretch * 0.12;
     p.tilt.scaling.set(view.puff * (1 + (1 - sq) * 0.6), view.puff * (1 + breath - Math.abs(s) * 0.04 * a) * sq, view.puff * (1 + (1 - sq) * 0.6));
-    // Feet step; arms swing opposite; the gear arm kicks back while firing.
-    if (L.tail) L.tail.rotation.y = Math.sin(t * 2.6 + view.p.seed) * 0.16 + s * 0.22 * a;   // tail swish
-    if (L.footL) { L.footL.rotation.x = s * 0.7 * a; L.footL.position.y = Math.max(0, -s) * 0.25 * a; }
-    if (L.footR) { L.footR.rotation.x = -s * 0.7 * a; L.footR.position.y = Math.max(0, s) * 0.25 * a; }
-    if (L.armL) L.armL.rotation.x = -s * 0.55 * a + Math.sin(t * 1.7 + view.p.seed) * 0.05;
-    // Knees fold as each leg swings forward; elbows bend into a running pump.
-    const c = Math.cos(view.walk);
-    if (L.shinL) L.shinL.rotation.x = a * (0.15 + 1.0 * Math.max(0, -c));
-    if (L.shinR) L.shinR.rotation.x = a * (0.15 + 1.0 * Math.max(0, c));
-    if (L.foreL) L.foreL.rotation.x = -0.12 - a * (0.95 + 0.25 * s);
-    if (L.foreR) L.foreR.rotation.x = lerp(L.foreR.rotation.x, firing ? -0.08 : -0.1 * a, Math.min(1, dt * 15));
-    if (L.armR) {
-      const recoil = firing ? -0.18 * Math.abs(Math.sin(t * 22)) : 0;
-      L.armR.rotation.x = lerp(L.armR.rotation.x, recoil + s * 0.15 * a, Math.min(1, dt * 20));
-    }
-    // In the air: tuck the feet, throw the arms up.
+    // ---- Limbs: every joint eases toward a target pose, so motion stays loose and springy.
+    const ease = (m, ax, target, rate = 14) => { if (m) m.rotation[ax] = lerp(m.rotation[ax], target, Math.min(1, dt * rate)); };
+    const c = Math.cos(view.walk), run = Math.min(1, pace / 1.2);          // run: 0 walk .. 1 sprint
+    const stride = (0.62 + 0.38 * run) * a, back = (view.fwd || 0) < -20 ? 0.6 : 1;
+    let hipL = s * stride * back, hipR = -s * stride * back;
+    // Knees: fold high on the forward swing, stay soft on the planted leg (never locked straight).
+    let kneeL = a * (0.22 + (0.95 + 0.45 * run) * Math.max(0, -c)), kneeR = a * (0.22 + (0.95 + 0.45 * run) * Math.max(0, c));
+    // Arms: opposite the legs, pumping harder at speed, elbows flexing through the swing.
+    let shL = -s * (0.5 + 0.45 * run) * a + Math.sin(t * 1.7 + view.p.seed) * 0.05 * (1 - a);
+    let elL = -0.14 - a * (0.75 + 0.35 * run) - a * 0.35 * Math.max(0, s);
+    let shR = (firing ? -0.18 * Math.abs(Math.sin(t * 22)) : 0) + s * (firing ? 0.08 : 0.3 + 0.2 * run) * a;
+    let elR = firing ? -0.08 : -0.1 * a - a * 0.25 * Math.max(0, -s);
+    let liftL = Math.max(0, -s) * (0.22 + 0.16 * run) * a, liftR = Math.max(0, s) * (0.22 + 0.16 * run) * a;
+    // Sidestepping: legs cross and open sideways instead of only swinging front to back.
+    const sideAmt = Math.max(-1, Math.min(1, (view.side || 0) / 120));
+    const splay = Math.abs(sideAmt) * 0.22 * Math.abs(s);
+    // In the air: rise = knees tucked, arm thrown up; fall = legs reach for the ground, arm out for balance.
+    const zNow = p.root.position.y; view.zv = lerp(view.zv || 0, (zNow - (view.zPrev ?? zNow)) / Math.max(dt, 1e-3), Math.min(1, dt * 12)); view.zPrev = zNow;
     if (view.air) {
-      if (L.footL) L.footL.rotation.x = -0.6;
-      if (L.footR) L.footR.rotation.x = -0.4;
-      if (L.armL) L.armL.rotation.x = -1.2;
-      if (L.shinL) L.shinL.rotation.x = 1.1;
-      if (L.shinR) L.shinR.rotation.x = 0.7;
-      if (L.foreL) L.foreL.rotation.x = -0.9;
-      p.tilt.scaling.y *= 1.06;
+      const up = Math.max(0, Math.min(1, view.zv / 8)), down = Math.max(0, Math.min(1, -view.zv / 8));
+      hipL = -0.9 * up - 0.25 * down; hipR = -0.55 * up + 0.15 * down;
+      kneeL = 1.5 * up + 0.35 * down; kneeR = 1.1 * up + 0.2 * down;
+      shL = -2.2 * up - 1.1 * down; elL = -0.5 * up - 0.2 * down;
+      shR += -0.25 * up; liftL = liftR = 0;
+      p.tilt.scaling.y *= 1 + 0.07 * up;
     }
+    // Landing: knees soak it up for a moment.
+    if (view.land > 0) { kneeL += view.land * 0.9; kneeR += view.land * 0.9; hipL -= view.land * 0.45; hipR -= view.land * 0.45; elL -= view.land * 0.4; }
+    if (L.tail) L.tail.rotation.y = Math.sin(t * 2.6 + view.p.seed) * 0.16 + s * 0.22 * a;
+    ease(L.footL, 'x', hipL, 18); ease(L.footR, 'x', hipR, 18);
+    for (const [m, lift, sign] of [[L.footL, liftL, -1], [L.footR, liftR, 1]]) {
+      if (!m) continue;
+      m.baseZ ??= m.rotation.z;                       // the built-in stance (feet apart)
+      m.position.y = lerp(m.position.y, lift, k);
+      m.rotation.z = m.baseZ + sign * splay;
+    }
+    ease(L.shinL, 'x', kneeL, 18); ease(L.shinR, 'x', kneeR, 18);
+    ease(L.armL, 'x', shL, 16); ease(L.foreL, 'x', elL, 16);
+    ease(L.armR, 'x', shR, 20); ease(L.foreR, 'x', elR, 15);
+    // Shoulders roll a little with the stride; arms hang slightly away from the body when sprinting.
+    ease(L.armL, 'z', -0.06 - 0.1 * run * a, 10); ease(L.armR, 'z', 0.04 * run * a, 10);
     // Idle fidget every few seconds: a little hop of the shoulders.
     const fidget = !moving && !firing ? Math.max(0, Math.sin(t * 0.7 + view.p.seed) - 0.97) * 6 : 0;
     p.tilt.position.y += fidget * 0.4;

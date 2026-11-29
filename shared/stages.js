@@ -208,7 +208,7 @@ export function buildStage(id, w, h) {
   // Layouts are fractions of the map. On big maps, props keep a normal size (as on a
   // 120x80 map) while the layout spreads out; extra copies of the stage's own props
   // then fill the new open floor (below).
-  const sw = Math.min(w, REF_W), sh = Math.min(h, REF_H);
+  const sw = Math.max(90, Math.min(w, REF_W)), sh = Math.max(62, Math.min(h, REF_H));   // small maps: props shrink only a little
   for (const s of stage.shapes) {
     curH = PROP_HEIGHTS[s.p] ?? 3;
     if (s.c) {

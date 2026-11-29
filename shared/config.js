@@ -32,7 +32,7 @@ export const PLAYER = {
   inkMax: 100,
   inkRegenImp: 0.22,       // slow refill while not shooting (swimming is much faster)
   inkRegenSwim: 1.4,
-  specialCells: 320,       // newly painted floor cells to fill the special gauge (higher = rarer specials)
+  specialCells: 1400,       // newly painted floor cells to fill the special gauge (higher = rarer specials)
   dashTicks: 30,           // 1 second burst
   dashCooldown: 120,       // 4 seconds between dashes
   dashMul: 1.8,
@@ -51,28 +51,28 @@ export const COLOR_PAIRS = [
 export const MAINS = {
   pistol: {
     name: 'Squirt Pistol', desc: 'Rapid-fire water pistol. Short range, easy to use.',
-    kind: 'shot', cooldown: 3, cost: 0.6, speed: 9, range: 175, spread: 0.12,
-    damage: 32, splash: 1.6, trail: true, moveMul: 1, proj: 'shot',
+    kind: 'shot', cooldown: 3, cost: 0.7, speed: 9, range: 170, spread: 0.12,
+    damage: 30, splash: 1.5, trail: true, moveMul: 1, proj: 'shot',
   },
   soaker: {
     name: 'Pump Soaker', desc: 'Pump-action water gun. Slow, long-range bursting blobs.',
-    kind: 'shot', cooldown: 20, cost: 5.5, speed: 8, range: 330, spread: 0.02,
-    damage: 75, splash: 4, blast: 32, blastDamage: 35, trail: true, moveMul: 0.9, proj: 'blob',
+    kind: 'shot', cooldown: 17, cost: 5, speed: 8.5, range: 330, spread: 0.02,
+    damage: 78, splash: 4.6, blast: 36, blastDamage: 35, trail: true, moveMul: 0.9, proj: 'blob',
   },
   tank: {
     name: 'Tank Blaster', desc: 'Backpack-tank water gun. Steady mid-range stream that drinks ink.',
-    kind: 'shot', cooldown: 2, cost: 0.7, speed: 10, range: 215, spread: 0.05,
-    damage: 20, splash: 1.3, trail: true, moveMul: 0.8, proj: 'stream',
+    kind: 'shot', cooldown: 2, cost: 1.05, speed: 10, range: 205, spread: 0.06,
+    damage: 16, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
     name: 'Paint Roller', desc: 'Roll to paint a wide lane. Flick when standing still.',
-    kind: 'roller', cooldown: 14, cost: 0.16, flickCost: 5, width: 3, rollDamage: 9,
-    speed: 8, range: 110, damage: 45, splash: 2, moveMul: 0.85, fan: 5, fanStep: 0.16, proj: 'shot',
+    kind: 'roller', cooldown: 13, cost: 0.13, flickCost: 4.5, width: 3.8, rollDamage: 11,
+    speed: 8, range: 110, damage: 45, splash: 2.2, moveMul: 0.92, fan: 5, fanStep: 0.16, proj: 'shot',
   },
   brush: {
     name: 'Paint Brush', desc: 'Dash while painting a thin trail. Quick short flicks.',
-    kind: 'roller', cooldown: 7, cost: 0.1, flickCost: 2.5, width: 1.6, rollDamage: 6,
-    speed: 8.5, range: 90, damage: 28, splash: 1.5, moveMul: 1.25, fan: 3, fanStep: 0.22, proj: 'shot',
+    kind: 'roller', cooldown: 6, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
+    speed: 9, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
   },
   bucket: {
     name: 'Slosh Bucket', desc: 'Throw big splashes over walls to where you aim.',
@@ -107,6 +107,9 @@ export const CHARACTERS = {
   sage:  { name: 'Sage', species: 'Fluffy white hair, oversized hoodie, headphones', desc: 'Unbothered. Moisturized. Painting.', ability: 'Chill', abilityDesc: 'Enemy ink barely slows him and hurts half as much.' },
   atlas: { name: 'Atlas', species: 'Pink swoop undercut, oversized graphic tee', desc: 'The team\'s tank and hype man.', ability: 'Tough', abilityDesc: '120 health instead of 100.', maxHp: 120 },
   luna:  { name: 'Luna', species: 'Orange high ponytail, track jacket, leggings', desc: 'Quiet, glowy, a little electric.', ability: 'Static Sting', abilityDesc: 'Enemies who get too close get zapped.' },
+  finn:  { name: 'Finn', species: 'Blond surfer hair, zip hoodie, board shorts', desc: 'Laid back until the match starts.', ability: 'Quick Dash', abilityDesc: 'Dash recharges 25% faster.' },
+  cole:  { name: 'Cole', species: 'Brown hair, backwards cap, baseball jersey', desc: 'Team captain. Never stops talking.', ability: 'Deep Pockets', abilityDesc: 'Sub gear uses 25% less paint.' },
+  jax:   { name: 'Jax', species: 'Dark fade, bomber jacket, joggers', desc: 'Cool under pressure.', ability: 'Second Wind', abilityDesc: 'Starts healing 40% sooner.' },
   mika:  { name: 'Mika', species: 'Pink bob, cozy sweater, pleated skirt', desc: 'Main character energy.', ability: 'Hype', abilityDesc: 'Special gauge fills 15% faster.' },
 };
 
@@ -121,6 +124,9 @@ export const ABILITY = {
   turfDamageMul: { sage: 0.5 },
   stingRange: 24, stingDps: 2.2,
   chargeMul: { mika: 1.15 },
+  dashCdMul: { finn: 0.75 },
+  subCostMul: { cole: 0.75 },
+  regenDelayMul: { jax: 0.6 },
 };
 export const maxHpFor = c => CHARACTERS[c]?.maxHp || PLAYER.maxHp;
 export const inkMaxFor = c => ABILITY.inkMax[c] || PLAYER.inkMax;
