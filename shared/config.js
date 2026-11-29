@@ -11,9 +11,10 @@ export const JUDGE_SECONDS = 5;           // janitor judging animation before re
 export const GALLONS_PER_CELL = 0.25;     // the janitors measure spilled paint in gallons
 
 export const MODES = {
+  // Roughly the same floor per player in every mode (bigger teams, bigger maps).
   '1v1': { perTeam: 1, w: 80, h: 56 },
-  '2v2': { perTeam: 2, w: 100, h: 68 },
-  '4v4': { perTeam: 4, w: 120, h: 80 },
+  '2v2': { perTeam: 2, w: 112, h: 78 },
+  '4v4': { perTeam: 4, w: 160, h: 112 },
 };
 
 export const PLAYER = {

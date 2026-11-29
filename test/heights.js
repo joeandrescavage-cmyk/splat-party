@@ -19,7 +19,8 @@ const cellOf = p => Math.floor(p.y / CELL) * w.w + Math.floor(p.x / CELL);
 // Find a desk (height 2.8) with open floor to its left.
 let target = -1;
 for (let i = 0; i < w.walls.length && target < 0; i++) {
-  if (Math.abs(w.heights[i] - 2.8) < 0.01 && !w.walls[i - 1] && !w.walls[i - 2] && !w.walls[i - 3] && !w.walls[i - 4] && w.heights[i + 1] > 2) target = i;
+  if (Math.abs(w.heights[i] - 2.8) < 0.01 && Math.abs(w.heights[i - w.w] - 2.8) < 0.01 && Math.abs(w.heights[i + w.w] - 2.8) < 0.01   // middle row of a desk
+    && [1, 2, 3, 4].every(d => !w.walls[i - d] && !w.walls[i - d - w.w] && !w.walls[i - d + w.w]) && w.heights[i + 1] > 2) target = i;
 }
 ok(target >= 0, 'found a desk to test with');
 const tx = target % w.w, ty = Math.floor(target / w.w);
@@ -28,7 +29,7 @@ me.x = (tx - 3) * CELL; me.y = (ty + 0.5) * CELL; me.z = 0; me.vz = 0;
 console.log('Jumping');
 run(20, () => ({ mx: 1, my: 0 }));
 ok(me.x < tx * CELL, 'walking into a desk without jumping is blocked');
-run(30, i => ({ mx: 1, my: 0, j: i === 0 }));
+run(16, i => ({ mx: 1, my: 0, j: i === 0 }));   // jump, land, stop before the far edge
 ok(w.walls[cellOf(me)] && Math.abs(me.z - 2.8) < 0.05, `jumped up onto the desk (standing at height ${me.z.toFixed(2)})`);
 
 console.log('Walking off');
@@ -38,7 +39,7 @@ ok(!w.walls[cellOf(me)] && me.z === 0, 'walked off the edge and dropped back to 
 console.log('Climbing');
 // Find tall lockers (6.3) with floor in front (below them in the grid).
 let L = -1;
-for (let i = 0; i < w.walls.length && L < 0; i++) if (Math.abs(w.heights[i] - 6.3) < 0.01 && !w.walls[i + w.w] && !w.walls[i + 2 * w.w] && !w.walls[i + 3 * w.w]) L = i;
+for (let i = 0; i < w.walls.length && L < 0; i++) if (Math.abs(w.heights[i] - 6.3) < 0.01 && [1, 2, 3, 4, 5, 6].every(d => [-1, 0, 1].every(o => !w.walls[i + d * w.w + o]))) L = i;
 ok(L >= 0, 'found lockers to test with');
 const lx = L % w.w, ly = Math.floor(L / w.w);
 me.x = (lx + 0.5) * CELL; me.y = (ly + 3.5) * CELL; me.z = 0;

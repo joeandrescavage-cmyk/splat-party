@@ -185,6 +185,8 @@ export const BORDER_HEIGHT = 99;   // outer walls: never climbable
  * a wall cell (0 for floor) and props are in cell units:
  *   { p, x, y, w, h, flip, floor }   (x,y,w,h = bounding box)
  */
+const REF_W = 120, REF_H = 80;   // prop sizes are designed for this map size
+
 export function buildStage(id, w, h) {
   const stage = stageById(id);
   const walls = new Uint8Array(w * h);
@@ -203,24 +205,64 @@ export function buildStage(id, w, h) {
     // Skip the mirror copy for props that are centered on the middle.
     if (Math.abs(mx - x) > 0.5 || Math.abs(my - y) > 0.5) props.push({ p, x: mx, y: my, w: bw, h: bh, flip: true, floor, round });
   };
+  // Layouts are fractions of the map. On big maps, props keep a normal size (as on a
+  // 120x80 map) while the layout spreads out; extra copies of the stage's own props
+  // then fill the new open floor (below).
+  const sw = Math.min(w, REF_W), sh = Math.min(h, REF_H);
   for (const s of stage.shapes) {
     curH = PROP_HEIGHTS[s.p] ?? 3;
     if (s.c) {
-      const cx = s.c[0] * w, cy = s.c[1] * h, r = s.c[2] * Math.min(w, h) * 1.4;
+      const cx = s.c[0] * w, cy = s.c[1] * h, r = s.c[2] * Math.min(sw, sh) * 1.4;
       addProp(s.p, cx - r, cy - r, r * 2, r * 2, !!s.floor, true);
       if (s.floor) continue;
       for (let y = Math.floor(cy - r); y <= cy + r; y++)
         for (let x = Math.floor(cx - r); x <= cx + r; x++)
           if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) set(x, y);
     } else {
-      const x0 = Math.round(s.r[0] * w), y0 = Math.round(s.r[1] * h);
-      const x1 = Math.max(x0 + 1, Math.round((s.r[0] + s.r[2]) * w));
-      const y1 = Math.max(y0 + 1, Math.round((s.r[1] + s.r[3]) * h));
+      const bw = Math.max(1, Math.round(s.r[2] * sw)), bh = Math.max(1, Math.round(s.r[3] * sh));
+      // Props touching an edge stay against it; others keep their center.
+      const x0 = s.r[0] <= 0.001 ? 0 : s.r[0] + s.r[2] >= 0.999 ? w - bw : Math.round((s.r[0] + s.r[2] / 2) * w - bw / 2);
+      const y0 = s.r[1] <= 0.001 ? 0 : s.r[1] + s.r[3] >= 0.999 ? h - bh : Math.round((s.r[1] + s.r[3] / 2) * h - bh / 2);
+      const x1 = x0 + bw, y1 = y0 + bh;
       addProp(s.p, x0, y0, x1 - x0, y1 - y0, !!s.floor, false);
       if (s.floor) continue;
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y);
     }
   }
+  // Big maps: scatter extra copies of the stage's own (smaller) props into open floor.
+  const extra = Math.round(Math.max(0, (w * h) / (REF_W * REF_H) - 1) * stage.shapes.filter(s => !s.floor).length * 1.4);
+  if (extra > 0) {
+    let seed = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) || 1;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pool = stage.shapes.filter(s => !s.floor && (s.c ? s.c[2] < 0.05 : s.r[2] * s.r[3] < 0.012));
+    const nestL = { x: 6, y: Math.floor(h / 2) };
+    const free = (x0, y0, x1, y1, m) => {
+      if (x0 - m < 1 || y0 - m < 1 || x1 + m > w - 1 || y1 + m > h - 1) return false;
+      for (let y = y0 - m; y < y1 + m; y++) for (let x = x0 - m; x < x1 + m; x++) if (walls[y * w + x]) return false;
+      for (const p of props) if (p.floor && x1 + m > p.x && x0 - m < p.x + p.w && y1 + m > p.y && y0 - m < p.y + p.h) return false;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      return Math.hypot(cx - nestL.x, cy - nestL.y) > NEST_RADIUS + 12 && Math.hypot(cx - (w - 1 - nestL.x), cy - (h - 1 - nestL.y)) > NEST_RADIUS + 12;
+    };
+    for (let n = 0, tries = 0; n < extra && pool.length && tries < extra * 60; tries++) {
+      const s = pool[Math.floor(rand() * pool.length)];
+      curH = PROP_HEIGHTS[s.p] ?? 3;
+      const bw = s.c ? 0 : Math.max(1, Math.round(s.r[2] * sw)), bh = s.c ? 0 : Math.max(1, Math.round(s.r[3] * sh));
+      const r = s.c ? s.c[2] * Math.min(sw, sh) * 1.4 : 0;
+      const ww = s.c ? Math.ceil(r * 2) : bw, hh = s.c ? Math.ceil(r * 2) : bh;
+      const x0 = Math.floor(w * 0.1 + rand() * (w * 0.46 - ww - w * 0.1)), y0 = Math.floor(h * 0.06 + rand() * (h * 0.88 - hh));
+      if (!free(x0, y0, x0 + ww, y0 + hh, 2)) continue;
+      n++;
+      if (s.c) {
+        const cx = x0 + r, cy = y0 + r;
+        addProp(s.p, cx - r, cy - r, r * 2, r * 2, false, true);
+        for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) set(x, y);
+      } else {
+        addProp(s.p, x0, y0, bw, bh, false, false);
+        for (let y = y0; y < y0 + bh; y++) for (let x = x0; x < x0 + bw; x++) set(x, y);
+      }
+    }
+  }
+
   // Border.
   for (let x = 0; x < w; x++) { walls[x] = 1; walls[(h - 1) * w + x] = 1; heights[x] = heights[(h - 1) * w + x] = BORDER_HEIGHT; }
   for (let y = 0; y < h; y++) { walls[y * w] = 1; walls[y * w + w - 1] = 1; heights[y * w] = heights[y * w + w - 1] = BORDER_HEIGHT; }

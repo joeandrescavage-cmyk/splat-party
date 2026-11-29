@@ -14,7 +14,7 @@ const canvas = document.getElementById('c');
 const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new BABYLON.Scene(engine);
 const st = stageById(id);
-const info = { ...buildStage(id, 120, 80), theme: st.theme };
+const info = { ...buildStage(id, Number(q.get('w') || 160), Number(q.get('h') || 112)), theme: st.theme };
 const colors = id === 'workshop' ? ['#e3262f', '#1fa64a'] : id === 'countdown' ? ['#ffd23f', '#7b5cff'] : ['#ff3fa4', '#2ff0c4'];
 const QL = q.get('q') || 'high';
 Kit.detail = QL === 'ultra' ? 2.4 : 1.8;
