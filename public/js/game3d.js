@@ -1,0 +1,952 @@
+// The live match screen: 3D scene, client-side prediction for your own
+// character, interpolation for everyone else, input (keyboard/mouse/touch),
+// effects, and the in-match HUD.
+/* global BABYLON */
+import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, maxHpFor } from '/shared/config.js';
+import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged } from '/shared/sim.js';
+import { stageById, buildStage } from '/shared/stages.js';
+import { ITEM_CODES, ITEMS } from '/shared/items.js';
+import { Kit, glossMaterial, blobTexture, setupPostFX } from './scene/materials.js';
+import { buildArena } from './scene/arena.js';
+import { buildPuppet, buildFrog } from './scene/puppet3d.js';
+import { drawOwl } from './puppets.js';
+import { TouchControls } from './touch.js';
+
+const B = BABYLON;
+const PI = Math.PI;
+const U = 1 / CELL;                       // world px -> 3D units
+const toX = x => x * U, toZ = y => -y * U;
+const INTERP_MS = 110;
+const CAM_OFFSET = new B.Vector3(0, 27, -27);
+const CAM_LOOK = new B.Vector3(0, 0, 4);
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const fmtTime = ticks => { const s = Math.ceil(ticks / TICK_RATE); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+export function detectQuality() {
+  try { const q = localStorage.getItem('sp_quality'); if (q && q !== 'auto') return q; } catch {}
+  const mobile = /Android|iPhone|iPad|Mobile|CrOS/i.test(navigator.userAgent);
+  const cores = navigator.hardwareConcurrency || 4;
+  if (mobile && cores <= 4) return 'low';
+  if (mobile || cores <= 4) return 'medium';
+  return 'high';
+}
+
+export class Game {
+  /**
+   * @param {object} opts { canvas, hud, net, init, audio, onEnd(endMsg), training }
+   */
+  constructor({ canvas, hud, net, init, audio, onEnd, tutorial }) {
+    this.canvas = canvas; this.hud = hud; this.net = net; this.init = init; this.audio = audio;
+    this.onEnd = onEnd; this.tutorial = tutorial || null;
+    this.quality = detectQuality();
+    Kit.detail = this.quality === 'high' ? 1.8 : this.quality === 'medium' ? 1.3 : 1;
+    this.disposers = [];
+    this.setupWorld();
+    this.setupScene();
+    this.setupInput();
+    this.setupHud();
+    this.bindNet();
+    this.lastFrame = performance.now();
+    this.acc = 0;
+    this.engine.runRenderLoop(() => this.frame());
+    // Controls are sampled on a steady 30 Hz clock, independent of frame rate,
+    // so slow devices stay responsive and match the server's tick exactly.
+    this.inputNext = performance.now();
+    const inputLoop = () => {
+      if (this.destroyed) return;
+      const now = performance.now();
+      let n = 0;
+      while (now >= this.inputNext && n++ < 6) { this.inputNext += 1000 / TICK_RATE; this.inputTick(); }
+      if (now - this.inputNext > 500) this.inputNext = now;   // tab was asleep: don't flood
+      this.inputTimer = setTimeout(inputLoop, Math.max(1, this.inputNext - performance.now()));
+    };
+    inputLoop();
+    this.onResize = () => this.engine.resize();
+    window.addEventListener('resize', this.onResize);
+    this.audio?.startMusic(init.stage.id);
+  }
+
+  // ------------------------------------------------------------------ setup
+  setupWorld() {
+    const m = this.init;
+    this.w = m.w; this.h = m.h;
+    this.world = { w: m.w, h: m.h, walls: fromB64(m.walls), paint: fromB64(m.paint), nest: buildNestGrid(m.w, m.h, m.nests) };
+    this.colors = m.colors;
+    this.rgb = m.colors.map(hexRGB);
+    this.myId = m.you;
+    this.infos = new Map(m.players.map(p => [p.id, p]));
+    const me = this.infos.get(this.myId);
+    this.myTeam = me.team;
+    this.me = {
+      id: me.id, team: me.team, char: me.char, main: me.main, x: 0, y: 0, vx: 0, vy: 0, form: 0, a: 0,
+      alive: true, hp: maxHpFor(me.char), maxHp: maxHpFor(me.char), speedMul: 1, slowed: false, frog: 0,
+      ink: 100, charge: 0, buffSecs: 0, dashT: 0, dashCd: 0, prevDs: false,
+    };
+    this.snaps = [];
+    this.pending = [];
+    this.seq = 0;
+    this.left = m.duration - m.tick;
+    this.state = 'play';
+    this.havePos = false;
+    this.renderOffset = { x: 0, y: 0 };
+    this.item = null;
+  }
+
+  setupScene() {
+    const engine = new B.Engine(this.canvas, this.quality === 'high', { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false);
+    this.engine = engine;
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1);
+    engine.setHardwareScalingLevel(1 / this.dpr);
+    const scene = new B.Scene(engine);
+    this.scene = scene;
+    scene.skipPointerMovePicking = true;
+    scene.autoClearDepthAndStencil = true;
+
+    const st = stageById(this.init.stage.id);
+    // The client rebuilds prop placement from the same shared stage definition
+    // the server used, so visuals line up exactly with the collision walls.
+    const built = buildStage(st.id, this.w, this.h);
+    const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, theme: this.init.stage.theme || st.theme };
+    this.arena = buildArena(scene, info, { colors: this.colors, quality: this.quality });
+    // Seed paint from the initial state.
+    this.paintData = this.arena.paintData;
+    for (let i = 0; i < this.world.paint.length; i++) this.setPaintTexel(i, this.world.paint[i]);
+    this.paintDirty = true;
+
+    this.charMat = glossMaterial(scene, 'charMat');
+    this.charMat.specularColor = new B.Color3(0.35, 0.35, 0.35);
+    this.charMat.specularPower = 24;
+
+    // Camera.
+    const cam = new B.UniversalCamera('cam', new B.Vector3(this.w / 2, 27, -this.h / 2 - 27), scene);
+    cam.fov = 0.85; cam.minZ = 1; cam.maxZ = 600;
+    cam.inputs.clear();
+    this.cam = cam;
+    this.camTarget = new B.Vector3(this.w / 2, 0, -this.h / 2);
+    this.fx = setupPostFX(scene, cam, this.quality);
+
+    // Shared effect resources.
+    this.blobTex = blobTexture(scene, 'blob', 'rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+    this.shadowTex = blobTexture(scene, 'shadow', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0)');
+    this.teamMats = this.colors.map((c, i) => {
+      const m = new B.StandardMaterial('teamMat' + i, scene);
+      m.diffuseColor = B.Color3.FromHexString(c);
+      m.emissiveColor = B.Color3.FromHexString(c).scale(0.45);
+      m.specularColor = new B.Color3(0.6, 0.6, 0.6);
+      return m;
+    });
+    this.buildProjectileTemplates();
+    this.particles = this.colors.map((c, i) => this.makeParticles(c, i));
+    this.puppets = new Map();
+    this.projViews = new Map();
+    this.gadgetViews = new Map();
+    this.buildItemView();
+  }
+
+  setPaintTexel(i, v) {
+    const o = i * 4;
+    this.paintData[o] = v === 1 ? 255 : 0;
+    this.paintData[o + 1] = v === 2 ? 255 : 0;
+    this.paintData[o + 2] = 0;
+    this.paintData[o + 3] = v ? 255 : 0;
+  }
+
+  // ------------------------------------------------------------------ effects resources
+  buildProjectileTemplates() {
+    const s = this.scene;
+    this.projTemplates = {};
+    const mk = (kind, buildFn) => {
+      this.projTemplates[kind] = this.colors.map((c, t) => {
+        const mesh = buildFn(t);
+        mesh.isPickable = false;
+        mesh.setEnabled(false);
+        return mesh;
+      });
+    };
+    const sphere = (d, t, sy = 1) => { const m = B.MeshBuilder.CreateSphere('pj', { diameter: d, segments: 8 }, s); m.scaling.y = sy; m.material = this.teamMats[t]; return m; };
+    mk('shot', t => sphere(0.9, t));
+    mk('stream', t => sphere(0.6, t));
+    mk('blob', t => sphere(1.8, t));
+    mk('lob', t => sphere(1.6, t));
+    mk('balloon', t => {
+      const k = new Kit(s, null);
+      k.sphere(this.colors[t], 1.8, [0, 0.9, 0], [1, 1.15, 1], 10);
+      k.cyl(this.colors[t], 0.4, 0, 0.4, [0, 0.0, 0], null, 6);
+      const m = k.merge('balloon', this.charMat); return m;
+    });
+    mk('beetle', t => {
+      const k = new Kit(s, null);
+      k.sphere(this.colors[t], 1.4, [0, 0.4, 0], [1, 0.55, 1.3], 8);
+      k.sphere('#222', 0.7, [0, 0.4, 0.8], null, 6);
+      for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) k.cyl('#222', 0.08, 0.08, 0.6, [sx * 0.6, 0.2, -0.4 + i * 0.4], [0, 0, sx * 1.2], 4);
+      return k.merge('beetle', this.charMat);
+    });
+    mk('bowl', t => {
+      const k = new Kit(s, null);
+      k.sphere(this.colors[t], 3.4, [0, 1.7, 0], null, 14);
+      for (const [x, y] of [[0.4, 2.6], [-0.3, 2.7], [0.05, 3.1]]) k.sphere('#111', 0.5, [x, y, 1.45], null, 6);
+      return k.merge('bowl', this.charMat);
+    });
+    mk('firework', t => {
+      const k = new Kit(s, null);
+      k.cyl(this.colors[t], 0.6, 0.6, 1.6, [0, 0, 0], null, 10);
+      k.cyl('#ffd23f', 0, 0.7, 0.7, [0, 1.1, 0], null, 10);
+      return k.merge('firework', this.charMat);
+    });
+    // Gadgets.
+    this.gadgetTemplates = {
+      sprinkler: this.colors.map((c, t) => {
+        const k = new Kit(s, null);
+        k.cyl('#555', 1.2, 1.4, 0.6, [0, 0.3, 0], null, 10);
+        k.cyl(c, 0.3, 0.3, 1.2, [0, 1.0, 0], null, 6);
+        k.box(c, 2.2, 0.2, 0.3, [0, 1.6, 0]);
+        const m = k.merge('sprinkler', this.charMat); m.setEnabled(false); return m;
+      }),
+      storm: this.colors.map((c, t) => {
+        const k = new Kit(s, null);
+        for (let i = 0; i < 7; i++) k.sphere(i % 2 ? '#e8e8f0' : '#d0d0dc', 4 + (i % 3), [Math.cos(i) * 3, 12 + (i % 2), Math.sin(i * 1.3) * 2.5], [1, 0.7, 1], 8);
+        for (let i = 0; i < 18; i++) k.cyl(c, 0.12, 0.12, 2.4, [Math.cos(i * 2.3) * 4, 6 + (i % 4) * 1.5, Math.sin(i * 1.7) * 4], null, 4);
+        const m = k.merge('storm', this.charMat); m.setEnabled(false); return m;
+      }),
+    };
+  }
+
+  makeParticles(color, team) {
+    const cap = this.quality === 'low' ? 250 : this.quality === 'medium' ? 600 : 1200;
+    const ps = new B.ParticleSystem('paint' + team, cap, this.scene);
+    ps.particleTexture = this.blobTex;
+    const c = B.Color3.FromHexString(color);
+    ps.color1 = new B.Color4(c.r, c.g, c.b, 1);
+    ps.color2 = new B.Color4(Math.min(1, c.r * 1.2), Math.min(1, c.g * 1.2), Math.min(1, c.b * 1.2), 1);
+    ps.colorDead = new B.Color4(c.r, c.g, c.b, 0);
+    ps.minSize = 0.3; ps.maxSize = 0.9;
+    ps.minLifeTime = 0.25; ps.maxLifeTime = 0.6;
+    ps.gravity = new B.Vector3(0, -30, 0);
+    ps.minEmitPower = 6; ps.maxEmitPower = 14;
+    ps.direction1 = new B.Vector3(-1, 1.5, -1); ps.direction2 = new B.Vector3(1, 3, 1);
+    ps.emitRate = 0;
+    ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+    ps.emitter = new B.Vector3(0, 0, 0);
+    ps.start();
+    return ps;
+  }
+
+  burst(team, x, y, count, height = 1, power = 1) {
+    const ps = this.particles[team];
+    if (!ps) return;
+    const scale = this.quality === 'low' ? 0.4 : this.quality === 'medium' ? 0.7 : 1;
+    ps.emitter = new B.Vector3(toX(x), height, toZ(y));
+    ps.minEmitPower = 6 * power; ps.maxEmitPower = 14 * power;
+    ps.manualEmitCount = Math.round(count * scale);
+  }
+
+  buildItemView() {
+    const def = this.init.item;
+    if (!def) return;
+    const s = this.scene;
+    const k = new Kit(s, null);
+    const gold = '#ffd23f';
+    switch (def.id) {
+      case 'hallpass': k.box(gold, 2.6, 1.6, 0.2, [0, 0, 0]); k.box('#fff', 2.0, 0.3, 0.22, [0, 0.3, 0]); break;
+      case 'bowling': k.sphere('#7b2cbf', 2.4, [0, 0, 0], null, 14); for (const [x, y] of [[0.3, 0.6], [-0.3, 0.6], [0, 0.95]]) k.sphere('#111', 0.4, [x, y, 1.0], null, 6); break;
+      case 'skates': for (const sx of [-0.8, 0.8]) { k.box('#ff3fa4', 1.0, 1.2, 1.6, [sx, 0.3, 0]); for (const z of [-0.5, 0.5]) k.cyl(gold, 0.6, 0.6, 0.35, [sx, -0.45, z], [0, 0, PI / 2], 10); k.cyl('#ff7a00', 0.3, 0.6, 0.8, [sx, 0, -1.1], [PI / 2, 0, 0], 8); } break;
+      case 'smoothie': k.cyl('#ff9fd8', 1.4, 1.1, 2.2, [0, 0, 0], null, 12); k.sphere('#fff', 1.5, [0, 1.1, 0], [1, 0.5, 1], 10); k.cyl('#e01e37', 0.15, 0.15, 1.6, [0.3, 1.6, 0], [0, 0, 0.3], 6); break;
+      case 'cheatcode': k.box('#ffd23f', 2.6, 0.6, 1.4, [0, 0, 0]); for (const sx of [-1, 1]) k.sphere(gold, 1.2, [sx * 1.1, -0.1, 0.2], [1, 0.5, 1.2], 10); k.cyl('#e01e37', 0.4, 0.4, 0.3, [0.8, 0.4, 0], null, 8); break;
+      case 'ticket': k.box(gold, 3.0, 1.4, 0.15, [0, 0, 0]); k.box('#ff7a00', 2.4, 0.9, 0.17, [0, 0, 0]); break;
+      case 'snowglobe': k.cyl('#8b5a2b', 1.6, 1.8, 0.6, [0, -0.9, 0], null, 12); k.sphere('#bfeaff', 2.2, [0, 0.4, 0], null, 14); k.sphere('#fff', 0.8, [0, 0, 0], null, 8); break;
+      case 'firework': k.cyl('#7b5cff', 0.9, 0.9, 2.2, [0, 0, 0], null, 10); k.cyl(gold, 0, 1.0, 1.0, [0, 1.6, 0], null, 10); k.cyl('#c0c0c0', 0.08, 0.08, 1.0, [0, -1.5, 0], null, 4); break;
+      default: k.sphere(gold, 2, [0, 0, 0], null, 10);
+    }
+    const mesh = k.merge('itemMesh', this.charMat);
+    const halo = B.MeshBuilder.CreateTorus('itemHalo', { diameter: 4.4, thickness: 0.25, tessellation: 24 }, s);
+    const hm = new B.StandardMaterial('haloMat', s); hm.emissiveColor = B.Color3.FromHexString('#ffd23f'); hm.disableLighting = true; halo.material = hm;
+    const beam = B.MeshBuilder.CreateCylinder('itemBeam', { diameterTop: 0.4, diameterBottom: 3, height: 30, tessellation: 16 }, s);
+    const bm = new B.StandardMaterial('beamMat', s); bm.emissiveColor = B.Color3.FromHexString('#fff3a0'); bm.alpha = 0.18; bm.disableLighting = true; beam.material = bm;
+    this.itemView = { mesh, halo, beam };
+    for (const m of [mesh, halo, beam]) m.setEnabled(false);
+  }
+
+  // ------------------------------------------------------------------ networking
+  bindNet() {
+    this.disposers.push(this.net.on('s', m => this.onSnapshot(m)));
+    this.disposers.push(this.net.on('end', m => this.finish(m)));
+  }
+
+  onSnapshot(m) {
+    const now = performance.now();
+    // Paint diffs.
+    const pd = m.pd;
+    for (let i = 0; i < pd.length; i++) {
+      const v = pd[i] & 3, idx = pd[i] >> 2;
+      this.world.paint[idx] = v;
+      this.setPaintTexel(idx, v);
+    }
+    if (pd.length) this.paintDirty = true;
+    this.left = m.l;
+    if (m.fm && !this.finalMinute) { this.finalMinute = true; this.audio?.overdrive(true); this.banner('FINAL MINUTE!', 'final'); }
+    if (m.st === 'judging' && this.state === 'play') this.startJudging();
+
+    // My stats.
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd] = m.me;
+    if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
+    if (ink >= 100 && this.me.ink < 97 && this.me.form === 1) this.audio?.ding();
+    if (ink < 15 && this.me.ink >= 15) this.audio?.lowInk();
+    this.me.ink = ink; this.me.charge = charge; this.me.shield = shield; this.me.buffSecs = buffSecs;
+    this.me.speedMul = speedMul || 1; this.me.slowed = !!slowed;
+    this.item = m.it;
+
+    // Players.
+    const players = new Map();
+    for (const a of m.p) {
+      players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12] });
+    }
+    this.snaps.push({ t: now, players, proj: m.pr, gad: m.g });
+    while (this.snaps.length > 30) this.snaps.shift();
+
+    // Reconcile my predicted position with the server.
+    const meS = players.get(this.myId);
+    if (meS) {
+      const wasAlive = this.me.alive;
+      this.me.alive = meS.life > 0;
+      this.me.hp = meS.hp; this.me.frog = meS.frog; this.me.respawn = meS.life <= 0 ? -meS.life : 0;
+      if (!this.me.alive) { this.me.x = meS.x; this.me.y = meS.y; this.pending = []; }
+      if (this.me.alive && !wasAlive && this.havePos) this.audio?.respawn();
+      else {
+        const before = { x: this.me.x, y: this.me.y };
+        this.me.x = meS.x; this.me.y = meS.y; this.me.form = meS.form;
+        this.me.dashT = dashT || 0; this.me.dashCd = dashCd || 0;
+        this.pending = this.pending.filter(p => p.s > m.ack);
+        this.me.prevDs = false;
+        for (const p of this.pending) this.predictStep(p);
+        if (this.havePos && wasAlive) {
+          // Smooth out the correction instead of snapping.
+          const dx = before.x - this.me.x, dy = before.y - this.me.y;
+          if (dx * dx + dy * dy < 40 * 40) { this.renderOffset.x += dx; this.renderOffset.y += dy; }
+        }
+        this.havePos = true;
+      }
+    }
+
+    for (const e of m.ev) this.onEvent(e);
+  }
+
+  onEvent(e) {
+    const info = id => this.infos.get(id);
+    switch (e.e) {
+      case 'splat': {
+        this.burst(e.t, e.x, e.y, 70, 2, 1.6);
+        this.audio?.splat();
+        const v = info(e.v), k = info(e.k);
+        if (v) this.feed(k ? `${k.name} splatted ${v.name}` : `${v.name} got splatted`, e.t);
+        if (k && e.k === this.myId) setTimeout(() => this.audio?.voice(k.char), 120);
+        if (e.v === this.myId) this.flash('splatted');
+        break;
+      }
+      case 'boom': this.burst(e.t, e.x, e.y, 30, 1, 1.2); this.audio?.boom(); break;
+      case 'special': {
+        this.audio?.special();
+        const p = info(e.v);
+        if (p) this.feed(`${p.name} used ${SPECIALS[e.k]?.name}!`, e.t);
+        break;
+      }
+      case 'itemSpawn': this.banner(`${this.init.item.icon} ${this.init.item.name} appeared!`, 'item'); this.audio?.fanfare(true); break;
+      case 'itemTake': {
+        const p = info(e.v);
+        if (p) this.banner(`${p.id === this.myId ? 'You' : p.name} grabbed the ${this.init.item.name}!`, e.t === this.myTeam ? 'good' : 'bad');
+        if (e.v === this.myId) { this.toast(this.init.item.desc); this.audio?.sparkle(); }
+        break;
+      }
+      case 'freeze': this.audio?.whistle(); break;
+      case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
+      case 'hit':
+        if (e.k === this.myId) this.audio?.hit();
+        else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); }
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------ input
+  setupInput() {
+    this.keys = new Set();
+    this.mouse = { x: 0, y: 0, down: false, right: false };
+    this.edge = { sb: false, sp: false };
+    const binds = this.binds = loadBinds();
+    const kd = e => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      this.keys.add(k);
+      if (k === binds.sub) this.edge.sb = true;
+      if (k === binds.special) this.edge.sp = true;
+      if (k === 'tab' || k === binds.map) { e.preventDefault(); this.hudEls.map.classList.add('big'); }
+      if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+    };
+    const ku = e => {
+      const k = e.key.toLowerCase();
+      this.keys.delete(k);
+      if (k === 'tab' || k === binds.map) this.hudEls.map.classList.remove('big');
+    };
+    // Pointer events (the 3D engine cancels the older mouse events).
+    const mm = e => { if (e.pointerType === 'touch') return; const r = this.canvas.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.usingMouse = true; };
+    const md = e => { if (e.pointerType === 'touch') return; mm(e); if (e.button === 0) this.mouse.down = true; if (e.button === 2) { this.mouse.right = true; this.edge.sb = true; } this.audio?.ensure(); };
+    const mu = e => { if (e.pointerType === 'touch') return; if (e.button === 0) this.mouse.down = false; if (e.button === 2) this.mouse.right = false; };
+    const cm = e => e.preventDefault();
+    const blur = () => { this.keys.clear(); this.mouse.down = false; };
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+    this.canvas.addEventListener('pointermove', mm); this.canvas.addEventListener('pointerdown', md);
+    window.addEventListener('pointerup', mu); this.canvas.addEventListener('contextmenu', cm);
+    window.addEventListener('blur', blur);
+    this.disposers.push(() => {
+      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku);
+      this.canvas.removeEventListener('pointermove', mm); this.canvas.removeEventListener('pointerdown', md);
+      window.removeEventListener('pointerup', mu); this.canvas.removeEventListener('contextmenu', cm);
+      window.removeEventListener('blur', blur);
+    });
+    // Touch controls (phones, tablets, touchscreen Chromebooks).
+    this.touch = new TouchControls(this.hud, { onPress: () => this.audio?.ensure() });
+    this.disposers.push(() => this.touch.destroy());
+    // Gamepad support comes for free via the Gamepad API.
+  }
+
+  /** Read current controls into one input frame. */
+  readInput() {
+    const k = this.keys, b = this.binds;
+    let mx = 0, my = 0;
+    if (k.has(b.left) || k.has('arrowleft')) mx -= 1;
+    if (k.has(b.right) || k.has('arrowright')) mx += 1;
+    if (k.has(b.up) || k.has('arrowup')) my -= 1;
+    if (k.has(b.down) || k.has('arrowdown')) my += 1;
+    let fire = this.mouse.down || k.has(b.fire2);
+    let newt = k.has(b.swim);
+    let dash = k.has(b.dash) || k.has('shift');
+    let aim = null, dist = 140;
+
+    const t = this.touch.state();
+    if (t.active) {
+      if (t.move) { mx = t.move.x; my = t.move.y; }
+      if (t.aim) { aim = Math.atan2(t.aim.y, t.aim.x); dist = 60 + t.aim.mag * 200; fire = fire || t.aim.mag > 0.35; }
+      newt = newt || t.swim;
+      dash = dash || t.dash;
+      if (t.sub) this.edge.sb = true;
+      if (t.special) this.edge.sp = true;
+    }
+    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
+    if (gp) {
+      const dz = v => (Math.abs(v) < 0.18 ? 0 : v);
+      if (dz(gp.axes[0]) || dz(gp.axes[1])) { mx = dz(gp.axes[0]); my = dz(gp.axes[1]); }
+      const ax = dz(gp.axes[2]), ay = dz(gp.axes[3]);
+      if (ax || ay) { aim = Math.atan2(ay, ax); dist = 60 + Math.hypot(ax, ay) * 200; }
+      fire = fire || gp.buttons[7]?.pressed;
+      newt = newt || gp.buttons[6]?.pressed;
+      dash = dash || gp.buttons[1]?.pressed || gp.buttons[4]?.pressed;
+      if (gp.buttons[5]?.pressed && !this.gpSb) this.edge.sb = true; this.gpSb = gp.buttons[5]?.pressed;
+      if (gp.buttons[3]?.pressed && !this.gpSp) this.edge.sp = true; this.gpSp = gp.buttons[3]?.pressed;
+    }
+
+    if (aim === null) {
+      if (this.usingMouse) {
+        const p = this.groundPoint(this.mouse.x, this.mouse.y);
+        if (p) {
+          const wx = p.x / U, wy = -p.z / U;
+          aim = Math.atan2(wy - this.me.y, wx - this.me.x);
+          dist = Math.hypot(wx - this.me.x, wy - this.me.y);
+        }
+      }
+      if (aim === null) aim = (mx || my) ? Math.atan2(my, mx) : this.me.a;
+    }
+    this.me.a = aim;
+    const inp = { t: 'in', s: ++this.seq, mx, my, a: aim, d: dist, f: !!fire, n: !!newt, ds: !!dash, sb: this.edge.sb, sp: this.edge.sp };
+    this.edge.sb = false; this.edge.sp = false;
+    return inp;
+  }
+
+  groundPoint(sx, sy) {
+    const ray = this.scene.createPickingRay(sx, sy, B.Matrix.Identity(), this.cam);
+    if (Math.abs(ray.direction.y) < 1e-4) return null;
+    const t = -ray.origin.y / ray.direction.y;
+    if (t < 0) return null;
+    return ray.origin.add(ray.direction.scale(t));
+  }
+
+  /** Apply one input to my local copy (prediction). Uses the shared movement code. */
+  predictStep(inp) {
+    const p = this.me;
+    if (!p.alive) return;
+    p.form = inp.n && !p.frog ? 1 : 0;
+    stepDash(p, inp);
+    stepMovement(this.world, p, inp);
+    if (p.form === 0) ejectFromWalls(this.world, p);
+  }
+
+  // ------------------------------------------------------------------ frame
+  frame() {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    this.time = (this.time || 0) + dt;
+
+    // (Input + prediction run on their own 30 Hz clock: see inputTick.)
+    // Ease out prediction corrections.
+    const k = Math.min(1, dt * 10);
+    this.renderOffset.x -= this.renderOffset.x * k;
+    this.renderOffset.y -= this.renderOffset.y * k;
+
+    if (this.paintDirty) { this.arena.paintTex.update(this.paintData); this.paintDirty = false; }
+    for (const m of this.arena.gooMats) m.setFloat('time', this.time);
+    for (const l of this.arena.live) {
+      if (l.tick) l.tick(this.time);
+      else if ((this.liveT = (this.liveT || 0) + dt) > 0.25) { l.draw(l.tex.getContext(), this.time); l.tex.update(); }
+    }
+    if (this.liveT > 0.25) this.liveT = 0;
+
+    this.renderPlayers(now, dt);
+    this.renderProjectiles(now);
+    this.renderItem();
+    this.updateCamera(dt);
+    this.fadeOccluders(dt);
+    this.updateHud(dt);
+    this.adaptQuality(dt);
+    this.scene.render();
+  }
+
+  interp(now) {
+    const t = now - INTERP_MS;
+    const s = this.snaps;
+    if (!s.length) return null;
+    let i = s.length - 1;
+    while (i > 0 && s[i - 1].t > t) i--;
+    const b = s[i], a = s[Math.max(0, i - 1)];
+    const f = b.t === a.t ? 1 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
+    return { a, b, f };
+  }
+
+  renderPlayers(now, dt) {
+    const ip = this.interp(now);
+    if (!ip) return;
+    const { a, b, f } = ip;
+    this.nameTags ||= new Map();
+    for (const [id, info] of this.infos) {
+      let view = this.puppets.get(id);
+      if (!view) view = this.makePuppetView(id, info);
+      const pb = b.players.get(id), pa = a.players.get(id) || pb;
+      if (!pb) continue;
+      let x, y, ang, form = pb.form, alive = pb.life > 0, hidden = pb.hidden;
+      if (id === this.myId && this.me.alive) {
+        x = this.me.x + this.renderOffset.x; y = this.me.y + this.renderOffset.y; ang = this.me.a; form = this.me.form; alive = true; hidden = 0;
+      } else {
+        if (pa.hidden || pb.hidden) { x = pb.x; y = pb.y; } else { x = lerp(pa.x, pb.x, f); y = lerp(pa.y, pb.y, f); }
+        ang = lerpAng(pa.a, pb.a, f);
+      }
+      const moving = Math.hypot(x - (view.lx ?? x), y - (view.ly ?? y)) > 0.05;
+      const mvAng = moving ? Math.atan2(y - view.ly, x - view.lx) : (view.mvAng ?? ang);
+      view.lx = x; view.ly = y; view.mvAng = mvAng;
+
+      const show = alive && !hidden;
+      view.p.root.setEnabled(show);
+      view.shadow.setEnabled(show && form === 0);
+      if (!show) { this.setTag(id, null); continue; }
+      view.p.root.position.set(toX(x), 0, toZ(y));
+      view.shadow.position.set(toX(x), 0.06, toZ(y));
+
+      const submerged = pb.sub && form === 1;
+      const mine = id === this.myId;
+      const ally = info.team === this.myTeam;
+      // Forms.
+      const imp = form === 0;
+      view.p.tilt.setEnabled(imp);
+      view.p.newtNode.setEnabled(form === 1 && !submerged);
+      view.p.subNode.setEnabled(form === 1 && submerged);
+      if (view.frog) view.frog.setEnabled(!!pb.frog);
+      if (pb.frog) {
+        if (!view.frog) { view.frog = buildFrog(this.scene, this.colors[info.team], this.charMat); view.frog.parent = view.p.root; }
+        view.p.tilt.position.y = 3.2;
+      } else view.p.tilt.position.y = 0;
+
+      const ry = Math.atan2(Math.cos(imp ? ang : mvAng), -Math.sin(imp ? ang : mvAng));
+      view.p.root.rotation.y = ry;
+      // Bouncy walk, puffer inflates when firing, jaw flaps while firing.
+      const t = this.time + id;
+      view.jaw = lerp(view.jaw || 0, (mine ? this.isFiring() : pb.firing) ? 0.5 + 0.25 * Math.sin(t * 28) : 0, Math.min(1, dt * 14));
+      view.p.jawPivot.rotation.x = view.jaw;
+      const bob = moving && imp ? Math.abs(Math.sin(t * 12)) * 0.35 : 0;
+      view.p.tilt.position.y += bob;
+      view.p.tilt.rotation.z = moving && imp ? Math.sin(t * 12) * 0.08 : 0;
+      const puff = info.char === 'puffer' && (mine ? this.isFiring() : pb.firing) ? 1.18 : 1;
+      view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
+      view.p.tilt.scaling.setAll(view.puff);
+      if (form === 1 && !submerged) view.p.newtNode.rotation.z = Math.sin(t * 16) * (moving ? 0.15 : 0.03);
+      // Enemy submerged-but-close shimmer: show only the eyes subtly.
+      view.p.subMesh.visibility = ally ? 0.9 : 0.6;
+      // Bubble shield & buff glow.
+      view.bubble.setEnabled(!!pb.bubble);
+      if (pb.bubble) view.bubble.position.set(toX(x), 2.5, toZ(y));
+      view.glow.setEnabled(!!pb.buff);
+      if (pb.buff) { view.glow.position.set(toX(x), 0.1, toZ(y)); view.glow.rotation.y = t * 2; }
+      // Muzzle spray particles for anyone firing.
+      if ((mine ? this.isFiring() : pb.firing) && imp && Math.random() < 0.35) {
+        const hx = x + Math.cos(ang) * 14, hy = y + Math.sin(ang) * 14;
+        this.burst(info.team, hx, hy, 2, 1.8, 0.5);
+      }
+      this.setTag(id, view, x, y, pb, info, mine);
+    }
+  }
+
+  inputTick() {
+    if (this.state !== 'play') return;
+    try {
+      const inp = this.readInput();
+      this.net.send(inp);
+      if (this.havePos) { const prevForm = this.me.form; this.predictStep(inp); this.pending.push(inp); this.moveSounds(prevForm, inp); }
+      if (this.pending.length > 90) this.pending.shift();
+      this.tutorial?.onInput?.(inp, this);
+    } catch (err) { console.error(err); }
+  }
+
+  /** Little movement sounds: dive/surface, swim bubbles, footsteps, wall squeaks. */
+  moveSounds(prevForm, inp) {
+    const me = this.me, a = this.audio;
+    if (!a || !me.alive) return;
+    const under = paintUnder(this.world, me);
+    const own = under === me.team + 1;
+    if (prevForm === 0 && me.form === 1 && own) a.dive();
+    if (prevForm === 1 && me.form === 0) a.surface();
+    const moving = Math.hypot(me.vx || 0, me.vy || 0) > 0.5;
+    this.stepT = (this.stepT || 0) + 1;
+    const w = this.world, ci = Math.floor(me.y / CELL) * w.w + Math.floor(me.x / CELL);
+    if (me.form === 1 && moving && own && this.stepT % 5 === 0) a.bubble();
+    if (me.form === 1 && moving && w.walls[ci] && this.stepT % 6 === 0) a.squeak();
+    if (me.form === 0 && moving && under && this.stepT % 9 === 0) a.step(!own);
+  }
+
+  isFiring() {
+    if (!this.me.alive || this.me.form !== 0) return false;
+    const t = this.touch.peek();
+    return this.mouse.down || this.keys.has(this.binds.fire2) || (t.active && t.aim && t.aim.mag > 0.35);
+  }
+
+  makePuppetView(id, info) {
+    const p = buildPuppet(this.scene, {
+      char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
+    });
+    if (this.quality !== 'low') for (const m of [p.body, p.jawMesh, p.newtMesh]) { m.renderOutline = true; m.outlineWidth = 0.05; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
+    const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);
+    const sm = new B.StandardMaterial('shMat' + id, this.scene);
+    sm.diffuseTexture = this.shadowTex; sm.useAlphaFromDiffuseTexture = true; sm.opacityTexture = this.shadowTex; sm.disableLighting = true;
+    shadow.material = sm; shadow.isPickable = false;
+    const bubble = B.MeshBuilder.CreateSphere('bubble' + id, { diameter: (SPECIALS.bubble.radius * 2) * U, segments: 16 }, this.scene);
+    const bm = new B.StandardMaterial('bubMat' + id, this.scene);
+    bm.diffuseColor = B.Color3.FromHexString(this.colors[info.team]); bm.alpha = 0.22; bm.emissiveColor = bm.diffuseColor.scale(0.6);
+    bm.emissiveFresnelParameters = new B.FresnelParameters(); bm.emissiveFresnelParameters.bias = 0.2; bm.emissiveFresnelParameters.power = 2;
+    bubble.material = bm; bubble.isPickable = false; bubble.setEnabled(false);
+    const glow = B.MeshBuilder.CreateTorus('glow' + id, { diameter: 4.2, thickness: 0.35, tessellation: 24 }, this.scene);
+    const gm = new B.StandardMaterial('glowMat' + id, this.scene); gm.emissiveColor = B.Color3.FromHexString('#ffd23f'); gm.disableLighting = true; glow.material = gm;
+    glow.setEnabled(false);
+    const view = { p, shadow, bubble, glow };
+    this.puppets.set(id, view);
+    return view;
+  }
+
+  setTag(id, view, x, y, pb, info, mine) {
+    let tag = this.nameTags.get(id);
+    if (!view) { if (tag) tag.style.display = 'none'; return; }
+    if (!tag) {
+      tag = document.createElement('div');
+      tag.className = 'nametag' + (info.team === this.myTeam ? ' ally' : ' enemy');
+      tag.innerHTML = `<span class="nm"></span><span class="hp"><i></i></span>`;
+      tag.querySelector('.nm').textContent = mine ? '' : info.name;
+      this.hudEls.tags.appendChild(tag);
+      this.nameTags.set(id, tag);
+    }
+    const pos = B.Vector3.Project(new B.Vector3(toX(x), 6.2, toZ(y)), B.Matrix.Identity(), this.scene.getTransformMatrix(),
+      this.cam.viewport.toGlobal(this.engine.getRenderWidth(), this.engine.getRenderHeight()));
+    const sx = pos.x / this.dpr, sy = pos.y / this.dpr;
+    const show = pos.z > 0 && pos.z < 1 && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
+    tag.style.display = show ? '' : 'none';
+    tag.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
+    const max = maxHpFor(info.char);
+    const hp = Math.max(0, Math.min(1, pb.hp / max));
+    tag.querySelector('.hp').style.display = hp < 0.999 ? '' : 'none';
+    tag.querySelector('.hp i').style.width = `${hp * 100}%`;
+  }
+
+  renderProjectiles(now) {
+    const ip = this.interp(now);
+    if (!ip) return;
+    const { a, b, f } = ip;
+    const prevMap = new Map(a.proj.map(p => [p[0], p]));
+    const seen = new Set();
+    for (const p of b.proj) {
+      const [id, kind, x, y, team, z] = p;
+      seen.add(id);
+      let v = this.projViews.get(id);
+      if (!v) {
+        const tpl = this.projTemplates[kind]?.[team];
+        if (!tpl) continue;
+        v = tpl.createInstance ? tpl.clone('pj' + id) : tpl.clone();
+        v.setEnabled(true);
+        this.projViews.set(id, v);
+        if (kind !== 'stream' && kind !== 'shot') this.audio?.fire(kind);
+      }
+      const q = prevMap.get(id) || p;
+      const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
+      const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
+      v.position.set(toX(px), baseY + pz * U, toZ(py));
+      if (kind === 'bowl') v.rotation.x += 0.2;
+      if (kind === 'balloon') v.rotation.y += 0.05;
+      if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.15) this.burst(team, px, py, 1, 1.4, 0.3);
+    }
+    for (const [id, v] of this.projViews) if (!seen.has(id)) { v.dispose(); this.projViews.delete(id); }
+
+    // Gadgets (sprinklers, storms).
+    const gseen = new Set();
+    for (const g of b.gad) {
+      const [id, kind, x, y, team] = g;
+      gseen.add(id);
+      let v = this.gadgetViews.get(id);
+      if (!v) {
+        v = this.gadgetTemplates[kind]?.[team]?.clone('g' + id);
+        if (!v) continue;
+        v.setEnabled(true);
+        this.gadgetViews.set(id, v);
+      }
+      v.position.set(toX(x), 0, toZ(y));
+      v.rotation.y += kind === 'sprinkler' ? 0.25 : 0.01;
+      if (kind === 'storm' && Math.random() < 0.6) this.burst(team, x + (Math.random() - 0.5) * 120, y + (Math.random() - 0.5) * 120, 3, 8, 0.2);
+    }
+    for (const [id, v] of this.gadgetViews) if (!gseen.has(id)) { v.dispose(); this.gadgetViews.delete(id); }
+  }
+
+  renderItem() {
+    const v = this.itemView;
+    if (!v) return;
+    const on = !!this.item;
+    for (const m of [v.mesh, v.halo, v.beam]) m.setEnabled(on);
+    if (!on) return;
+    const x = toX(this.item[0]), z = toZ(this.item[1]);
+    const t = this.time;
+    v.mesh.position.set(x, 3 + Math.sin(t * 3) * 0.6, z);
+    v.mesh.rotation.y = t * 2;
+    v.halo.position.set(x, 0.2, z); v.halo.scaling.setAll(1 + Math.sin(t * 5) * 0.08);
+    v.beam.position.set(x, 15, z);
+  }
+
+  updateCamera(dt) {
+    const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
+    if (!this.havePos) { this.cam.position.set(this.w / 2, 70, -this.h / 2 - 60); this.cam.setTarget(new B.Vector3(this.w / 2, 0, -this.h / 2)); return; }
+    // Portrait phones: pull back so you can see enough of the arena.
+    const aspect = this.engine.getRenderWidth() / this.engine.getRenderHeight();
+    const pull = aspect < 1 ? 1.45 : aspect < 1.4 ? 1.15 : 1;
+    const goal = new B.Vector3(tx, 0, tz).add(CAM_LOOK);
+    const k = 1 - Math.pow(0.0015, dt);
+    this.camTarget = B.Vector3.Lerp(this.camTarget, goal, this.camSnapped ? k : 1);
+    this.camSnapped = true;
+    this.cam.position.copyFrom(this.camTarget.add(CAM_OFFSET.scale(pull)));
+    this.cam.setTarget(this.camTarget);
+    // Light shake on getting splatted.
+    if (this.shake > 0) {
+      this.shake -= dt;
+      if (!this.reducedMotion) this.cam.position.addInPlace(new B.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6));
+    }
+  }
+
+  /** Fade tall props standing between the camera and your character. */
+  fadeOccluders(dt) {
+    const px = toX(this.me.x), pz = toZ(this.me.y);
+    for (const pm of this.arena.propMeshes) {
+      // The camera is south of you (-z), so a prop just south of you can hide you.
+      const behind = this.state === 'play' && px > pm.min.x - 1 && px < pm.max.x + 1 && pz > pm.max.z && pz < pm.max.z + pm.max.y * 0.95 && pm.max.y > 3;
+      pm.fade = lerp(pm.fade, behind ? 0.3 : 1, Math.min(1, dt * 8));
+      pm.mesh.visibility = pm.fade;
+      pm.skin.visibility = pm.fade;
+      for (const e of pm.extras) e.visibility = pm.fade;
+    }
+  }
+
+  adaptQuality(dt) {
+    // If frames are slow for a few seconds, lower the internal resolution.
+    this.fpsT = (this.fpsT || 0) + dt;
+    this.fpsN = (this.fpsN || 0) + 1;
+    if (this.fpsT < 3) return;
+    const fps = this.fpsN / this.fpsT;
+    this.fpsT = 0; this.fpsN = 0;
+    if (fps < 40 && this.dpr > 0.6) { this.dpr *= 0.8; this.engine.setHardwareScalingLevel(1 / this.dpr); }
+    else if (fps > 58 && this.dpr < Math.min(2, window.devicePixelRatio || 1)) { this.dpr = Math.min(window.devicePixelRatio || 1, this.dpr * 1.1); this.engine.setHardwareScalingLevel(1 / this.dpr); }
+    if (fps < 30 && this.fx) { this.fx.dispose(); this.fx = null; }
+  }
+
+  // ------------------------------------------------------------------ HUD
+  setupHud() {
+    const h = this.hud;
+    h.innerHTML = `
+      <div class="hud-top">
+        <div class="team-dot" style="background:${this.colors[this.myTeam]}"></div>
+        <div class="timer">3:00</div>
+        <div class="team-dot" style="background:${this.colors[1 - this.myTeam]}"></div>
+      </div>
+      <div class="goal-tip">Paint the floor with your color. Most paint wins!</div>
+      <div class="tags"></div>
+      <div class="feed"></div>
+      <div class="banner"></div>
+      <div class="center-msg"></div>
+      <div class="hud-bottom">
+        <div class="ink"><div class="ink-fill"></div><span>INK</span></div>
+        <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
+        <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>💨</b><span>DASH</span></div>
+        <div class="buff"></div>
+      </div>
+      <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
+      <div class="hurt"></div>
+      <canvas class="owls"></canvas>`;
+    const q = s => h.querySelector(s);
+    this.hudEls = {
+      timer: q('.timer'), tags: q('.tags'), feed: q('.feed'), banner: q('.banner'), center: q('.center-msg'),
+      ink: q('.ink-fill'), inkBox: q('.ink'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
+      map: q('.minimap'), hurt: q('.hurt'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
+    };
+    q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
+    this.hudEls.inkBox.style.setProperty('--team', this.colors[this.myTeam]);
+    this.hudEls.special.style.setProperty('--team', this.colors[this.myTeam]);
+    setTimeout(() => this.hudEls.tip?.classList.add('hide'), 6000);
+    this.mapCtx = this.hudEls.map.getContext('2d');
+    this.mapImg = this.mapCtx.createImageData(this.w, this.h);
+    this.mapT = 0;
+    this.banner(`${this.init.stage.name}`, 'stage');
+  }
+
+  updateHud(dt) {
+    const e = this.hudEls;
+    e.timer.textContent = fmtTime(this.left);
+    e.timer.classList.toggle('final', this.left <= 60 * TICK_RATE);
+    if (this.state === 'play' && this.left <= 10 * TICK_RATE && this.left > 0) {
+      const s = Math.ceil(this.left / TICK_RATE);
+      if (s !== this.lastCount) { this.lastCount = s; e.center.textContent = s; e.center.className = 'center-msg count'; this.audio?.blip(); }
+    }
+    e.ink.style.height = `${this.me.ink}%`;
+    e.inkBox.classList.toggle('low', this.me.ink < 20);
+    const full = this.me.charge >= 100;
+    e.spFg.style.strokeDashoffset = `${97.4 * (1 - this.me.charge / 100)}`;
+    e.special.classList.toggle('full', full);
+    const cd = this.me.dashCd / PLAYER.dashCooldown;
+    e.dashFg.style.strokeDashoffset = `${97.4 * cd}`;
+    e.dash.classList.toggle('ready', cd <= 0);
+    e.buff.textContent = this.me.buffSecs > 0 ? `${this.init.item.icon} ${this.me.buffSecs}s` : '';
+    e.buff.style.display = this.me.buffSecs > 0 ? '' : 'none';
+    // Damage vignette & respawn message.
+    const hpFrac = this.me.hp / this.me.maxHp;
+    e.hurt.style.opacity = this.me.alive ? Math.max(0, (0.7 - hpFrac) * 1.2) : 0;
+    if (!this.me.alive && this.state === 'play') {
+      e.center.className = 'center-msg respawn';
+      e.center.textContent = `Splatted! Back in ${this.me.respawn || ''}...`;
+      this.wasDead = true;
+    } else if (this.wasDead) { this.wasDead = false; e.center.textContent = ''; e.center.className = 'center-msg'; }
+    // Enemy-paint warning: sticky feet.
+    const under = paintUnder(this.world, this.me);
+    if (under && under !== this.myTeam + 1 && this.me.alive) e.inkBox.classList.add('sticky'); else e.inkBox.classList.remove('sticky');
+
+    // Minimap (refresh ~5x/sec).
+    this.mapT += dt;
+    if (this.mapT > 0.2) {
+      this.mapT = 0;
+      const d = this.mapImg.data, wl = this.world.walls, pt = this.world.paint;
+      const [ra, ga, ba] = this.rgb[0], [rb, gb, bb] = this.rgb[1];
+      for (let i = 0; i < pt.length; i++) {
+        const o = i * 4;
+        if (wl[i]) { d[o] = 40; d[o + 1] = 34; d[o + 2] = 60; d[o + 3] = 255; }
+        else if (pt[i] === 1) { d[o] = ra; d[o + 1] = ga; d[o + 2] = ba; d[o + 3] = 255; }
+        else if (pt[i] === 2) { d[o] = rb; d[o + 1] = gb; d[o + 2] = bb; d[o + 3] = 255; }
+        else { d[o] = 230; d[o + 1] = 230; d[o + 2] = 235; d[o + 3] = 200; }
+      }
+      this.mapCtx.putImageData(this.mapImg, 0, 0);
+      // Allies & me as dots.
+      const last = this.snaps[this.snaps.length - 1];
+      if (last) for (const [id, p] of last.players) {
+        const info = this.infos.get(id);
+        if (info.team !== this.myTeam || p.life <= 0) continue;
+        this.mapCtx.fillStyle = id === this.myId ? '#fff' : '#222';
+        this.mapCtx.beginPath(); this.mapCtx.arc(p.x / CELL, p.y / CELL, id === this.myId ? 2.6 : 1.8, 0, 7); this.mapCtx.fill();
+      }
+      if (this.item) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.fillRect(this.item[0] / CELL - 2, this.item[1] / CELL - 2, 4, 4); }
+    }
+    if (this.judging) this.drawOwls(dt);
+  }
+
+  banner(text, kind) {
+    const b = this.hudEls.banner;
+    b.textContent = text; b.className = `banner show ${kind || ''}`;
+    clearTimeout(this.bannerT);
+    this.bannerT = setTimeout(() => { b.className = 'banner'; }, 2600);
+  }
+
+  toast(text) { window.dispatchEvent(new CustomEvent('sp-toast', { detail: { msg: text, kind: 'info' } })); }
+
+  feed(text, team) {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.borderColor = this.colors[team];
+    this.hudEls.feed.prepend(el);
+    setTimeout(() => el.remove(), 4500);
+    while (this.hudEls.feed.children.length > 4) this.hudEls.feed.lastChild.remove();
+  }
+
+  flash() { this.shake = 0.25; }
+
+  // ------------------------------------------------------------------ end of match
+  startJudging() {
+    this.state = 'judging';
+    this.judging = { t: 0 };
+    this.hudEls.center.className = 'center-msg judge';
+    this.hudEls.center.textContent = "TIME'S UP!";
+    this.audio?.stopMusic();
+    setTimeout(() => { if (this.hudEls) this.hudEls.center.textContent = 'The Owl Judges are counting...'; }, 1400);
+    // Pull the camera up for a view of the whole arena.
+    this.havePos = true;
+    this.camSnapped = true;
+    this.me.x = this.w * CELL / 2; this.me.y = this.h * CELL / 2 + 40; this.renderOffset = { x: 0, y: 0 };
+    CAM_OFFSET.set(0, 70, -55);
+  }
+
+  drawOwls(dt) {
+    const c = this.hudEls.owls;
+    const W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== W) { c.width = W; c.height = H; }
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    this.judging.t += dt;
+    const t = this.judging.t;
+    [{}, { monocle: true }].forEach((o, i) => {
+      const dir = i === 0 ? 1 : -1;
+      const x = i === 0 ? -100 + t * W * 0.28 : W + 100 - t * W * 0.28;
+      const y = H * (0.3 + 0.12 * i) + Math.sin(t * 3 + i) * 20;
+      drawOwl(ctx, x, y, { t, scale: Math.min(2.2, W / 600), look: Math.PI / 2, monocle: o.monocle, flip: dir < 0, seed: 11 + i });
+    });
+  }
+
+  finish(endMsg) {
+    this.state = 'done';
+    this.audio?.stopMusic();
+    this.audio?.fanfare(endMsg.result.winner === this.myTeam);
+    setTimeout(() => this.onEnd?.(endMsg, this), 300);
+  }
+
+  destroy() {
+    this.destroyed = true;
+    clearTimeout(this.inputTimer);
+    for (const d of this.disposers) d();
+    window.removeEventListener('resize', this.onResize);
+    this.engine.stopRenderLoop();
+    this.scene.dispose();
+    this.engine.dispose();
+    this.hud.innerHTML = '';
+    this.hudEls = null;
+    this.audio?.stopMusic();
+  }
+}
+
+// Key bindings (saved per device; remappable in Settings).
+export const DEFAULT_BINDS = { up: 'w', down: 's', left: 'a', right: 'd', swim: ' ', dash: 'shift', sub: 'q', special: 'e', fire2: 'f', map: 'm' };
+export function loadBinds() {
+  try { return { ...DEFAULT_BINDS, ...JSON.parse(localStorage.getItem('sp_binds') || '{}') }; } catch { return { ...DEFAULT_BINDS }; }
+}
+export function saveBinds(b) { try { localStorage.setItem('sp_binds', JSON.stringify(b)); } catch {} }

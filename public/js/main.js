@@ -1,0 +1,530 @@
+// Menus, accounts, friends, parties, results: everything outside the match.
+/* global BABYLON */
+import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, DEFAULT_LOADOUT, sanitizeLoadout } from '/shared/config.js';
+import { STAGES, stageById } from '/shared/stages.js';
+import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel } from '/shared/progression.js';
+import { eventBadgeInfo } from '/shared/events.js';
+import { itemForStage } from '/shared/items.js';
+import { Net, LocalServer } from './net.js';
+import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
+import { Audio } from './audio.js';
+import { Training } from './training.js';
+import { Voice } from './voice.js';
+import { buildPuppet, CHAR_COLORS } from './scene/puppet3d.js';
+import { glossMaterial } from './scene/materials.js';
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const audio = new Audio();
+const net = new Net();
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+const S = {
+  user: null, googleEnabled: false, rotation: null, events: [],
+  loadout: sanitizeLoadout(store.get('sp_loadout', DEFAULT_LOADOUT)),
+  guestName: store.get('sp_guest', 'Guest' + Math.floor(Math.random() * 9000 + 1000)),
+  friends: [], blocked: [], party: null, queue: null, game: null, lastEnd: null, voice: null,
+};
+store.set('sp_guest', S.guestName);
+window.addEventListener('sp-toast', e => toast(e.detail.msg, e.detail.kind));
+
+// ===================================================================== screens
+function show(id) {
+  for (const s of $$('.screen')) s.classList.toggle('hidden', s.id !== id);
+  $('#game').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  if (id === 'home') { refreshHome(); startPreview(); } else stopPreview();
+}
+for (const b of $$('.screen .back:not(#party-leave)')) b.onclick = () => { audio.click(); show('home'); };
+
+function toast(msg, kind = 'info', actions = []) {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `<span>${esc(msg)}</span>`;
+  for (const [label, fn] of actions) {
+    const b = document.createElement('button'); b.textContent = label; b.onclick = () => { fn(); el.remove(); };
+    el.appendChild(b);
+  }
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), actions.length ? 12000 : 4200);
+}
+
+function modal(html, onMount) {
+  $('#modal-body').innerHTML = html;
+  $('#modal').classList.remove('hidden');
+  onMount?.($('#modal-body'));
+}
+const closeModal = () => $('#modal').classList.add('hidden');
+$('#modal .close').onclick = closeModal;
+$('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+
+const displayName = () => (S.user ? S.user.username : S.guestName);
+
+// ===================================================================== account
+async function refreshMe() {
+  try {
+    const r = await (await fetch('/api/me', { cache: 'no-store' })).json();
+    S.user = r.user; S.googleEnabled = r.googleEnabled; S.history = r.history || [];
+    if (S.user?.loadout) S.loadout = sanitizeLoadout(S.user.loadout);
+  } catch {}
+  renderTop();
+}
+
+function renderTop() {
+  $('#me-name').textContent = displayName();
+  $('#me-level').textContent = S.user ? `Lv ${S.user.level}` : '';
+  $('#btn-friends').hidden = !S.user;
+  const on = S.friends.filter(f => f.status === 'friends' && f.online).length;
+  $('#friends-online').textContent = on || '';
+}
+
+function authModal(tab = 'login') {
+  const g = S.googleEnabled ? `<button type="button" class="google" id="g-signin"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.3 13.5 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.7-4-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button><p class="hint" style="text-align:center">or</p>` : '';
+  modal(`
+    <h2>Save your progress</h2>
+    <p class="hint">Keep your XP, levels and badges, add friends, and join parties.</p>
+    <div class="tabs"><button data-t="login">Log in</button><button data-t="register">Sign up</button></div>
+    ${g}
+    <form id="auth-form">
+      <input name="username" placeholder="Username" autocomplete="username" maxlength="16" required>
+      <input name="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" maxlength="128" required>
+      <div class="err"></div>
+      <button id="auth-go">Log in</button>
+      <p class="hint">Pick a username that isn't your real name. We never ask for your email.</p>
+    </form>`, body => {
+    let mode = tab;
+    const setTab = t => {
+      mode = t;
+      body.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+      body.querySelector('#auth-go').textContent = t === 'login' ? 'Log in' : 'Create account';
+      body.querySelector('[name=password]').autocomplete = t === 'login' ? 'current-password' : 'new-password';
+    };
+    setTab(tab);
+    body.querySelectorAll('.tabs button').forEach(b => (b.onclick = () => setTab(b.dataset.t)));
+    body.querySelector('#g-signin')?.addEventListener('click', () => { location.href = '/api/auth/google'; });
+    body.querySelector('#auth-form').onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const err = body.querySelector('.err');
+      err.textContent = '';
+      try {
+        const r = await fetch(`/api/${mode}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: fd.get('username'), password: fd.get('password') }) });
+        const j = await r.json();
+        if (!r.ok) { err.textContent = j.error || 'Something went wrong.'; return; }
+        closeModal();
+        await refreshMe();
+        net.reconnect();   // the socket picks up the new login
+        toast(mode === 'login' ? `Welcome back, ${S.user.username}!` : `Welcome to Splat Party, ${S.user.username}!`, 'friend');
+        saveLoadout();
+      } catch { err.textContent = 'Could not reach the server.'; }
+    };
+  });
+}
+
+async function logout() {
+  await fetch('/api/logout', { method: 'POST' });
+  S.user = null; S.friends = [];
+  renderTop(); net.reconnect(); show('home');
+}
+
+function saveLoadout() {
+  store.set('sp_loadout', S.loadout);
+  net.send({ t: 'hello', name: displayName(), loadout: S.loadout });
+}
+
+// ===================================================================== home
+function refreshHome() {
+  renderLoadoutSummary();
+  const r = S.rotation;
+  const list = $('#rotation-list');
+  if (r) {
+    const items = [...r.stages.map(id => ({ id, ev: false })), ...(r.eventStages || []).map(id => ({ id, ev: true }))];
+    list.innerHTML = items.map(({ id, ev }) => {
+      const st = stageById(id), it = itemForStage(id);
+      return `<div class="stage ${ev ? 'event' : ''}"><span><b>${esc(st.name)}</b><br><small>${esc(st.blurb || '')}</small></span><small title="${esc(it.desc)}">${it.icon}</small></div>`;
+    }).join('');
+    const mins = Math.max(0, Math.round((r.endsAt - Date.now()) / 60000));
+    $('#rotation-timer').textContent = `New stages in ${Math.floor(mins / 60)}h ${mins % 60}m`;
+  }
+  const ev = (S.rotation?.events || [])[0];
+  const banner = $('#event-banner');
+  if (ev) {
+    const days = Math.ceil((ev.end - Date.now()) / 86400000);
+    banner.hidden = false;
+    banner.className = `event ${ev.id}`;
+    banner.innerHTML = `${ev.id === 'newyear' ? '🎆' : '🎄'} ${esc(ev.name)} is on! <small>Holiday stage, holiday outfits and a limited badge. ${days} day${days === 1 ? '' : 's'} left.</small>`;
+  } else banner.hidden = true;
+  fetch('/api/leaderboard').then(r => r.json()).then(j => {
+    $('#leaderboard').innerHTML = j.top.slice(0, 8).map(p => `<li><b>${esc(p.username)}</b> <small>Lv ${p.level} · ${esc(p.rank)}</small></li>`).join('') || '<li class="hint">Be the first!</li>';
+  }).catch(() => {});
+}
+
+function renderLoadoutSummary() {
+  const l = S.loadout, c = CHARACTERS[l.char];
+  $('#loadout-summary').innerHTML = `<b>${esc(c.name)}</b> the ${esc(c.species)}, <i>${esc(c.ability)}</i>: ${esc(c.abilityDesc)}<br>
+    🔫 <b>${esc(MAINS[l.main].name)}</b> · 💣 <b>${esc(SUBS[l.sub].name)}</b> · ✨ <b>${esc(SPECIALS[l.special].name)}</b>`;
+}
+
+// Spinning 3D preview of your character on the home screen.
+let preview = null;
+function startPreview() {
+  stopPreview();
+  const canvas = $('#char-preview');
+  if (!window.BABYLON || !canvas.offsetParent) return;
+  try {
+    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, alpha: true });
+    const scene = new BABYLON.Scene(engine);
+    scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
+    const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.2, 15, new BABYLON.Vector3(0, 2.3, 0), scene);
+    cam.fov = 0.6;
+    new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene).intensity = 1.0;
+    const mat = glossMaterial(scene, 'pv'); mat.specularColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+    const outfit = (S.rotation?.events || [])[0]?.outfit || null;
+    const p = buildPuppet(scene, { char: S.loadout.char, teamColor: '#ff3fa4', gear: S.loadout.main, id: 1, material: mat, outfit });
+    for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.04; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
+    let t = 0;
+    engine.runRenderLoop(() => {
+      t += engine.getDeltaTime() / 1000;
+      p.root.rotation.y = Math.PI + Math.sin(t * 0.8) * 0.7;
+      p.jawPivot.rotation.x = Math.max(0, Math.sin(t * 3)) * 0.5;
+      p.tilt.position.y = Math.abs(Math.sin(t * 3)) * 0.2;
+      scene.render();
+    });
+    preview = { engine, scene };
+  } catch { preview = null; }
+}
+function stopPreview() { if (preview) { preview.engine.dispose(); preview = null; } }
+
+// ===================================================================== locker
+function renderLocker() {
+  const l = S.loadout;
+  const opt = (kind, id, inner, extra = '') => `<button class="opt ${l[kind] === id ? 'on' : ''}" data-kind="${kind}" data-id="${id}">${extra}${inner}</button>`;
+  $('#char-grid').innerHTML = Object.entries(CHARACTERS).map(([id, c]) =>
+    opt('char', id, `<b>${esc(c.name)}</b>${esc(c.species)}<br><span class="ab">⭐ ${esc(c.ability)}</span><br><small>${esc(c.abilityDesc)}</small>`, `<span class="sw" style="background:${CHAR_COLORS[id]}"></span>`)).join('');
+  $('#main-grid').innerHTML = Object.entries(MAINS).map(([id, g]) => opt('main', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
+  $('#sub-grid').innerHTML = Object.entries(SUBS).map(([id, g]) => opt('sub', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
+  $('#special-grid').innerHTML = Object.entries(SPECIALS).map(([id, g]) => opt('special', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
+  for (const b of $$('#locker .opt')) b.onclick = () => {
+    audio.click();
+    S.loadout = sanitizeLoadout({ ...S.loadout, [b.dataset.kind]: b.dataset.id });
+    saveLoadout(); renderLocker();
+  };
+}
+$('#btn-locker').onclick = () => { audio.click(); renderLocker(); show('locker'); };
+
+// ===================================================================== play
+for (const b of $$('.modes .mode')) b.onclick = () => { audio.click(); audio.ensure(); saveLoadout(); net.send({ t: 'queue', mode: b.dataset.mode }); showQueue(b.dataset.mode); };
+$('#btn-party').onclick = () => { audio.click(); saveLoadout(); net.send({ t: 'create', mode: '4v4' }); };
+$('#btn-joincode').onclick = () => modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Party code" maxlength="8" style="text-transform:uppercase" required><button>Join</button></form>`, b => {
+  b.querySelector('#jf').onsubmit = e => { e.preventDefault(); saveLoadout(); net.send({ t: 'join', code: new FormData(e.target).get('c') }); closeModal(); };
+});
+$('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hint">Plays right in your browser. No waiting, no pressure.</p>
+  <form id="pf"><select name="mode"><option>1v1</option><option>2v2</option><option selected>4v4</option></select>
+  <select name="stage">${STAGES.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button>Start</button></form>`, b => {
+  b.querySelector('#pf').onsubmit = e => {
+    e.preventDefault(); const fd = new FormData(e.target); closeModal();
+    startLocal({ mode: fd.get('mode'), stageId: fd.get('stage') });
+  };
+});
+$('#btn-train').onclick = () => { audio.click(); audio.ensure(); startTraining(); };
+
+function startLocal(opts) {
+  audio.ensure();
+  const local = new LocalServer({ ...opts, loadout: S.loadout, name: displayName() });
+  const off = local.on('start', init => { off(); startGame(init, local); });
+}
+
+function startTraining() {
+  const local = new LocalServer({ mode: '1v1', stageId: 'homeroom', loadout: S.loadout, name: displayName(), seconds: 3600, passiveBots: true });
+  const off = local.on('start', init => { off(); startGame(init, local, new Training(local, { onDone: () => {
+    toast('Training complete! You are ready to splat. 🎉', 'friend');
+    store.set('sp_trained', true);
+    setTimeout(() => { local.stop(); endGameToHome(); }, 2500);
+  } })); });
+}
+
+// Queue overlay.
+function showQueue(mode) {
+  S.queue = { mode };
+  $('#queue-title').textContent = `Finding players for ${mode}...`;
+  $('#queue-count').textContent = '';
+  $('#queue-bots').textContent = '';
+  $('#queue-overlay').classList.remove('hidden');
+}
+function hideQueue() { S.queue = null; $('#queue-overlay').classList.add('hidden'); clearInterval(S.queueTimer); }
+$('#queue-cancel').onclick = () => { net.send({ t: S.party ? 'leave' : 'cancel' }); hideQueue(); if (S.party) net.send({ t: 'joinParty', code: S.party.code }); };
+net.on('queued', m => {
+  if ($('#queue-overlay').classList.contains('hidden')) showQueue(m.mode);
+  $('#queue-count').textContent = `${m.count} of ${m.need} players found`;
+  const skew = Date.now() - m.now;
+  clearInterval(S.queueTimer);
+  const tick = () => {
+    const s = Math.max(0, Math.ceil((m.fillAt + skew - Date.now()) / 1000));
+    $('#queue-bots').textContent = s > 0 ? `If we can't find enough players, friendly bots fill in after ${s}s.` : 'Adding bots...';
+  };
+  tick(); S.queueTimer = setInterval(tick, 500);
+});
+
+// ===================================================================== match
+function startGame(init, conn, tutorial) {
+  hideQueue(); closeModal(); stopPreview();
+  if (S.game) { S.game.destroy(); S.game = null; }
+  $('#app').classList.add('hidden');
+  $('#game').classList.remove('hidden');
+  S.game = new Game({
+    canvas: $('#view'), hud: $('#hud'), net: conn, init, audio, tutorial,
+    onEnd: (endMsg, game) => showResults(endMsg, game, conn),
+  });
+  $('#view').focus?.();
+}
+net.on('start', init => startGame(init, net));
+
+$('#quit').onclick = () => {
+  if (!S.game) return;
+  if (!confirm('Leave this match? A bot will take your place.')) return;
+  if (S.game.net === net) net.send({ t: S.party ? 'leaveMatch' : 'leave' });
+  else S.game.net.stop?.();
+  endGameToHome();
+};
+
+function endGameToHome() {
+  if (S.game) { S.game.destroy(); S.game = null; }
+  if (S.party) showParty(); else show('home');
+}
+
+function showResults(endMsg, game, conn) {
+  const res = endMsg.result, you = endMsg.you;
+  const colors = game.colors, myTeam = game.myTeam;
+  const won = res.winner === myTeam, draw = res.winner === -1;
+  const prog = endMsg.progress;
+  game.destroy(); S.game = null;
+  $('#app').classList.remove('hidden'); $('#game').classList.add('hidden');
+  const teamBlock = t => `<div class="res-team" style="border-color:${colors[t]}">
+    <b>${t === myTeam ? 'Your team' : 'Other team'}: ${res.percent[t]}%</b>
+    ${res.players.filter(p => p.team === t).sort((a, b) => b.painted - a.painted).map(p => `
+      <div class="res-row ${p.id === you ? 'me' : ''}">
+        <span class="nm">${esc(p.name)}${p.bot ? ' 🤖' : ''}</span>
+        ${p.medals.map(m => `<span class="medal" title="${esc(MEDALS[m]?.name)}">${MEDALS[m]?.icon || ''}</span>`).join('')}
+        <small>🎨 ${p.painted} · 💥 ${p.splats} · 💫 ${p.deaths}</small>
+        ${S.user && !p.bot && p.id !== you ? `<button class="small secondary addf" data-name="${esc(p.name)}">+ Friend</button>` : ''}
+      </div>`).join('')}</div>`;
+  let xp = '';
+  if (prog) {
+    const newB = prog.newAwards.map(id => {
+      const a = AWARDS.find(x => x.id === id) || eventBadgeInfo(id);
+      return a ? `<span class="newbadge">${a.icon} ${esc(a.name)}</span>` : '';
+    }).join('');
+    xp = `<div class="xp-box"><h2>+${prog.xpGained} XP ${prog.levelAfter > prog.levelBefore ? `<span class="newbadge">⬆️ Level ${prog.levelAfter}!</span>` : ''}</h2>
+      ${prog.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
+      ${newB ? `<h2 class="mt">New badges!</h2>${newB}` : ''}</div>`;
+    S.user = prog.profile; renderTop();
+  } else if (conn === net) {
+    xp = `<div class="xp-box"><p>Playing as a guest, so this match's XP wasn't saved.</p><button id="res-signup">Create a free account</button></div>`;
+  }
+  const isLocal = conn !== net;
+  $('#results-body').innerHTML = `
+    <div class="verdict">
+      <p class="hint">🦉 The Owl Judges have spoken...</p>
+      <h1 class="${won ? 'win' : 'lose'}">${draw ? "IT'S A TIE!" : won ? 'VICTORY!' : 'SO CLOSE!'}</h1>
+      <div class="bars"><div style="background:${colors[myTeam]}" id="bar-a">${res.percent[myTeam]}%</div><div style="background:${colors[1 - myTeam]}" id="bar-b">${res.percent[1 - myTeam]}%</div></div>
+      <p class="hint">${esc(res.stageName)} · ${esc(res.mode)}</p>
+    </div>
+    <div class="res-players">${teamBlock(myTeam)}${teamBlock(1 - myTeam)}</div>
+    ${xp}
+    <div class="row" style="justify-content:center;margin-top:16px">
+      ${S.party ? '<button id="res-party" class="big">🎉 Back to Party</button>' : `<button id="res-again" class="big">▶ Play Again</button>`}
+      <button id="res-home" class="big secondary">🏠 Home</button>
+    </div>`;
+  show('results');
+  requestAnimationFrame(() => setTimeout(() => {
+    $('#bar-a').style.flexGrow = Math.max(0.1, res.percent[myTeam]);
+    $('#bar-b').style.flexGrow = Math.max(0.1, res.percent[1 - myTeam]);
+  }, 200));
+  for (const b of $$('.addf')) b.onclick = () => { net.send({ t: 'friendAdd', username: b.dataset.name }); b.disabled = true; b.textContent = 'Sent'; };
+  $('#res-signup')?.addEventListener('click', () => authModal('register'));
+  $('#res-home').onclick = () => { if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
+  $('#res-party')?.addEventListener('click', showParty);
+  $('#res-again')?.addEventListener('click', () => {
+    if (isLocal) startLocal({ mode: res.mode, stageId: res.stage });
+    else { net.send({ t: 'queue', mode: res.mode }); showQueue(res.mode); }
+  });
+}
+
+// ===================================================================== party
+net.on('lobby', m => {
+  S.party = { ...m };
+  hideQueue();
+  if (!S.game) showParty();
+  else S.game.partyNote = m;
+  S.voice?.setParty(m.code);
+});
+function showParty() {
+  const p = S.party;
+  if (!p) return show('home');
+  show('party');
+  $('#party-code').textContent = p.code;
+  $('#party-members').innerHTML = p.players.map(pl => `<div class="member ${pl.playing ? 'playing' : ''}">
+    <b>${esc(pl.name)}</b><br><span class="tag">${pl.host ? '👑 Leader' : ''}${pl.playing ? ' 🎮 In a match' : ''}</span>
+    <br><small class="hint">${esc(CHARACTERS[pl.char]?.name || '')}</small></div>`).join('');
+  $('#party-status').textContent = p.inMatch ? `Your party is in a ${p.inMatch.mode} match on ${p.inMatch.stage} (${p.inMatch.secondsLeft}s left). You'll play together next round!`
+    : p.queued ? `Searching for a ${p.queued} match...` : p.isHost ? 'Pick a mode and start!' : 'Waiting for the party leader to start...';
+  $('#party-host-controls').classList.toggle('hidden', !p.isHost || !!p.inMatch);
+  for (const b of $$('.mode-pick')) { b.classList.toggle('on', b.dataset.mode === p.mode); b.onclick = () => net.send({ t: 'mode', mode: b.dataset.mode }); }
+  $('#party-queue').onclick = () => { net.send({ t: 'queueParty', mode: p.mode }); showQueue(p.mode); };
+  $('#party-start').onclick = () => net.send({ t: 'start' });
+  renderVoiceBox();
+}
+$('#party-leave').onclick = () => { net.send({ t: 'leave' }); S.party = null; S.voice?.setParty(null); show('home'); };
+net.on('menu', () => { if (!S.game && S.party) { S.party = null; show('home'); } });
+
+// ===================================================================== friends
+$('#btn-friends').onclick = () => { $('#friends-panel').classList.toggle('hidden'); renderFriends(); };
+$('#friends-panel .close').onclick = () => $('#friends-panel').classList.add('hidden');
+$('#friend-add').onsubmit = e => { e.preventDefault(); const u = e.target.u.value.trim(); if (u) net.send({ t: 'friendAdd', username: u }); e.target.reset(); };
+
+function activity(f) {
+  if (!f.online) return 'Offline';
+  switch (f.where) {
+    case 'match': { const s = Math.max(0, Math.round((f.endsAt - Date.now()) / 1000)); return `🎮 In a ${f.mode} match on ${f.stage} (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left)`; }
+    case 'queue': return `🔎 Searching for a ${f.mode} match`;
+    case 'lobby': return `🎉 In a party (${f.size} player${f.size === 1 ? '' : 's'})${f.inMatch ? ', mid-match' : ''}`;
+    default: return '🏠 In menus';
+  }
+}
+function renderFriends() {
+  const reqs = S.friends.filter(f => f.status === 'incoming');
+  const out = S.friends.filter(f => f.status === 'outgoing');
+  const fr = S.friends.filter(f => f.status === 'friends').sort((a, b) => (b.online - a.online) || a.username.localeCompare(b.username));
+  $('#friend-requests').innerHTML = (reqs.length ? '<h3>Friend requests</h3>' : '') + reqs.map(f => `<div class="friend"><div class="who"><b>${esc(f.username)}</b><small>wants to be friends</small></div>
+      <button data-a="accept" data-id="${f.id}">✓</button><button class="secondary" data-a="decline" data-id="${f.id}">✕</button></div>`).join('')
+    + out.map(f => `<div class="friend"><div class="who"><b>${esc(f.username)}</b><small>request sent</small></div><button class="ghost" data-a="decline" data-id="${f.id}">Cancel</button></div>`).join('');
+  $('#friend-list').innerHTML = fr.length ? fr.map(f => {
+    const busy = f.where === 'match' || f.where === 'lobby' || f.where === 'queue';
+    return `<div class="friend ${f.online ? 'online' : ''}"><span class="dot"></span>
+      <div class="who"><b>${esc(f.username)}</b> <small>Lv ${f.level}</small><small>${esc(activity(f))}</small></div>
+      ${f.online ? `<button data-a="join" data-id="${f.id}" title="${busy ? 'Join their party, or wait for their match to end' : 'Start a party together'}">${f.where === 'match' ? 'Join & Wait' : f.where === 'lobby' ? 'Join' : 'Invite'}</button>` : ''}
+      <button class="ghost" data-a="more" data-id="${f.id}" data-name="${esc(f.username)}">⋯</button></div>`;
+  }).join('') : '<p class="hint">No friends yet. Add someone by their exact username, or add players after a match!</p>';
+  for (const b of $$('#friends-panel [data-a]')) b.onclick = () => {
+    const id = Number(b.dataset.id);
+    if (b.dataset.a === 'accept') net.send({ t: 'friendAccept', id });
+    if (b.dataset.a === 'decline') net.send({ t: 'friendDecline', id });
+    if (b.dataset.a === 'join') { saveLoadout(); net.send({ t: 'joinFriend', id }); }
+    if (b.dataset.a === 'more') modal(`<h2>${esc(b.dataset.name)}</h2><div class="row">
+        <button class="secondary" id="fm-remove">Remove friend</button><button class="danger" id="fm-block">Block</button><button class="danger" id="fm-report">Report</button></div>`, m => {
+      m.querySelector('#fm-remove').onclick = () => { net.send({ t: 'friendRemove', id }); closeModal(); };
+      m.querySelector('#fm-block').onclick = () => { net.send({ t: 'block', id }); closeModal(); };
+      m.querySelector('#fm-report').onclick = () => { net.send({ t: 'report', username: b.dataset.name, reason: 'reported from friends list' }); closeModal(); };
+    });
+  };
+}
+net.on('friends', m => { S.friends = m.list; S.blocked = m.blocked; renderTop(); renderFriends(); });
+net.on('friend', m => {
+  const i = S.friends.findIndex(f => f.id === m.f.id);
+  if (i >= 0) S.friends[i] = { ...S.friends[i], ...m.f }; else S.friends.push(m.f);
+  renderTop(); renderFriends();
+});
+net.on('invite', m => toast(`${m.from} invited you to their party!`, 'party', [['Join', () => { saveLoadout(); net.send({ t: 'joinParty', code: m.code }); }]]));
+net.on('toast', m => toast(m.msg, m.kind));
+net.on('error', m => { hideQueue(); toast(m.msg, 'error'); });
+
+// ===================================================================== profile
+$('#btn-profile').onclick = () => { audio.click(); if (!S.user) return authModal('register'); renderProfile(); show('profile'); };
+function renderProfile() {
+  const u = S.user, s = u.stats;
+  const cur = xpForLevel(u.level), nxt = xpForLevel(u.level + 1);
+  const pct = Math.min(100, ((u.xp - cur) / (nxt - cur)) * 100);
+  const eventBadges = u.awards.filter(a => a.startsWith('event:')).map(eventBadgeInfo).filter(Boolean);
+  $('#profile-body').innerHTML = `
+    <div class="card profile-top">
+      <div class="lvl">${u.level}</div>
+      <div><h2>${esc(u.username)}</h2><div>${esc(u.rank)}</div>
+        <div class="xpbar"><i style="width:${pct}%"></i></div><small class="hint">${u.xp - cur} / ${nxt - cur} XP to level ${u.level + 1}</small></div>
+      <div class="spacer" style="flex:1"></div>
+      <button class="secondary small" id="pf-rename">Change username</button>
+      <button class="ghost small" id="pf-logout">Log out</button>
+    </div>
+    <div class="stats">
+      ${[['Matches', s.matches], ['Wins', s.wins], ['Turf Points', s.turf.toLocaleString()], ['Splats', s.splats], ['Best streak', s.bestStreak], ['Win rate', s.matches ? Math.round(s.wins / s.matches * 100) + '%' : '-']]
+        .map(([k, v]) => `<div class="stat"><small class="hint">${k}</small><b>${v}</b></div>`).join('')}
+    </div>
+    <h2>Badges <small>${u.awards.length} earned</small></h2>
+    <div class="badges">
+      ${eventBadges.map(b => `<div class="badge event"><span class="ic">${b.icon}</span><b>${esc(b.name)}</b><br>${esc(b.desc)}</div>`).join('')}
+      ${AWARDS.map(a => `<div class="badge ${u.awards.includes(a.id) ? '' : 'locked'}"><span class="ic">${a.icon}</span><b>${esc(a.name)}</b><br>${esc(a.desc)}</div>`).join('')}
+    </div>
+    <h2 class="mt">Ranks</h2><p class="hint">${RANKS.map((r, i) => `${i * 5 + 1}+: ${esc(r)}`).join(' · ')}</p>
+    <h2 class="mt">Recent matches</h2>
+    ${(S.history || []).slice(0, 10).map(h => `<div class="res-row"><span class="nm">${h.result === 'win' ? '🏆' : h.result === 'draw' ? '🤝' : '💧'} ${esc(stageById(h.stage).name)} · ${esc(h.mode)}</span><small>🎨 ${h.painted} · 💥 ${h.splats} · +${h.xp} XP</small></div>`).join('') || '<p class="hint">No matches yet.</p>'}`;
+  $('#pf-logout').onclick = logout;
+  $('#pf-rename').onclick = () => modal(`<h2>Change username</h2><form id="rn"><input name="u" value="${esc(u.username)}" maxlength="16" required><div class="err"></div><button>Save</button></form>`, b => {
+    b.querySelector('#rn').onsubmit = async e => {
+      e.preventDefault();
+      const r = await fetch('/api/rename', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: e.target.u.value }) });
+      const j = await r.json();
+      if (!r.ok) { b.querySelector('.err').textContent = j.error; return; }
+      S.user = j.user; renderTop(); renderProfile(); closeModal(); net.reconnect();
+    };
+  });
+}
+
+// ===================================================================== settings
+$('#btn-settings').onclick = () => {
+  const binds = loadBinds();
+  const q = store.get('sp_quality', 'auto');
+  modal(`<h2>Settings</h2>
+    <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
+    <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label>
+    <h3>Graphics</h3>
+    <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
+    <h3>Controls</h3>
+    <p class="hint">Move WASD/arrows · Aim with mouse · Shoot left-click · Swim hold Space · Dash Shift · Sub Q or right-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
+    <div class="stats">${Object.keys(DEFAULT_BINDS).map(k => `<label class="stat"><small class="hint">${k}</small><input data-bind="${k}" value="${esc(binds[k] === ' ' ? 'space' : binds[k])}" maxlength="10" style="width:100%"></label>`).join('')}</div>
+    <button id="st-save">Save</button>`, b => {
+    b.querySelector('#st-q').value = q;
+    b.querySelector('#st-music').oninput = e => audio.setVolumes(Number(e.target.value), audio.sfxVol);
+    b.querySelector('#st-sfx').oninput = e => audio.setVolumes(audio.musicVol, Number(e.target.value));
+    b.querySelector('#st-save').onclick = () => {
+      const nb = {};
+      for (const i of b.querySelectorAll('[data-bind]')) { const v = i.value.trim().toLowerCase(); nb[i.dataset.bind] = v === 'space' ? ' ' : (v || DEFAULT_BINDS[i.dataset.bind]); }
+      saveBinds(nb);
+      store.set('sp_quality', b.querySelector('#st-q').value);
+      closeModal(); toast('Settings saved');
+    };
+  });
+};
+
+// ===================================================================== voice chat (party, friends only)
+function renderVoiceBox() {
+  const box = $('#voice-box');
+  if (!S.user) { box.innerHTML = '<b>🎙️ Party voice chat</b><p class="hint">Log in to voice chat with friends in your party.</p>'; return; }
+  S.voice ||= new Voice(net, { onChange: renderVoiceBox, onToast: toast });
+  box.innerHTML = S.voice.renderHtml();
+  S.voice.bind(box);
+}
+
+// ===================================================================== boot
+net.on('welcome', async m => {
+  S.rotation = m.rotation;
+  S.ice = m.ice;
+  if (m.user && !S.user) await refreshMe();
+  S.voice?.setIce(m.ice);
+  saveLoadout();
+  if (!$('#home').classList.contains('hidden')) refreshHome();
+  $('#loading').classList.add('hidden');
+});
+net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lost. Reconnecting...', 'error'); endGameToHome(); } });
+
+(async () => {
+  await refreshMe();
+  const err = new URLSearchParams(location.search).get('auth_error');
+  if (err) { toast(err, 'error'); history.replaceState(null, '', '/'); }
+  show('home');
+  setTimeout(() => $('#loading').classList.add('hidden'), 4000);   // works offline too (Practice/Training)
+  if (!store.get('sp_trained', false)) setTimeout(() => toast('New here? Try Training Island. It takes 3 minutes!', 'party', [['Start training', startTraining]]), 1500);
+})();

@@ -58,7 +58,17 @@ export function isSubmerged(world, p) {
 }
 
 export function moveSpeed(world, p, firing) {
-  return baseSpeed(world, p, firing) * (p.speedMul || 1) * (p.slowed ? 0.45 : 1);
+  return baseSpeed(world, p, firing) * (p.speedMul || 1) * (p.slowed ? 0.45 : 1) * (p.dashT > 0 ? PLAYER.dashMul : 1);
+}
+
+/** Dash: press to get a 1-second speed burst, then a cooldown. Shared by server & prediction. */
+export function stepDash(p, inp) {
+  if (inp.ds && !p.prevDs && (p.dashCd || 0) <= 0 && p.frog <= 0) {
+    p.dashT = PLAYER.dashTicks; p.dashCd = PLAYER.dashCooldown;
+  }
+  p.prevDs = !!inp.ds;
+  if (p.dashT > 0) p.dashT--;
+  if (p.dashCd > 0) p.dashCd--;
 }
 
 function baseSpeed(world, p, firing) {

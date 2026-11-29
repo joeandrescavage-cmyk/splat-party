@@ -1,0 +1,10 @@
+{
+  "name": "Splat Party",
+  "short_name": "Splat Party",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1b1033",
+  "theme_color": "#1b1033",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

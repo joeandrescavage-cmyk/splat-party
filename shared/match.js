@@ -6,7 +6,7 @@ import {
 import { buildStage, stageById } from './stages.js';
 import { activeEvents, eventById } from './events.js';
 import {
-  buildNestGrid, cellIndex, paintUnder, stepMovement, ejectFromWalls, isSubmerged, collides,
+  buildNestGrid, cellIndex, paintUnder, stepMovement, stepDash, ejectFromWalls, isSubmerged, collides,
 } from './sim.js';
 import { BotBrain } from './bot.js';
 import { itemForStage, ITEM_SPAWN_SECONDS_LEFT, ITEM_PICKUP_RADIUS, BUFF_TICKS, ITEM_CODES } from './items.js';
@@ -69,7 +69,7 @@ export class Match {
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'clownfish',
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
-        cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false,
+        cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false,
         input: { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false, seq: 0 },
         prevSb: false, prevSp: false, prevF: false,
         painted: 0, splats: 0, deaths: 0, specials: 0, lastSeq: 0, disconnected: false, inQ: [],
@@ -163,7 +163,7 @@ export class Match {
     const inp = {
       mx: num(msg.mx, -1, 1), my: num(msg.my, -1, 1), a: num(msg.a, -10, 10),
       d: num(msg.d, 0, 1000),
-      f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp,
+      f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp, ds: !!msg.ds,
       seq: Math.max(0, Math.floor(num(msg.s, 0, 1e9))),
     };
     // Inputs are queued and consumed one per tick so client prediction matches.
@@ -226,6 +226,7 @@ export class Match {
     if (ABILITY.armorStill[target.char] && target.form === 0 && Math.hypot(target.vx, target.vy) < 0.3) amount *= ABILITY.armorStill[target.char];
     target.hp -= amount;
     target.lastHurt = this.tick;
+    if (attacker && amount >= 3 && (target._hitT || 0) + 4 <= this.tick) { target._hitT = this.tick; this.events.push({ e: 'hit', k: attacker.id, v: target.id }); }
     if (target.hp <= 0) this.splat(target, attacker);
   }
 
@@ -303,6 +304,9 @@ export class Match {
     // Form: hold to be a Slime-Newt (not while riding the frog).
     const wantNewt = inp.n && p.frog <= 0;
     p.form = wantNewt ? 1 : 0;
+    const dashBefore = p.dashT;
+    stepDash(p, inp);
+    if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id });
     stepMovement(this.world, p, inp);
     if (p.form === 0) ejectFromWalls(this.world, p);
 
@@ -658,7 +662,8 @@ export class Match {
         t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state,
         ack: me.lastSeq,
         me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
-             me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0],
+             me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
+             me.dashT, me.dashCd],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev,
       });

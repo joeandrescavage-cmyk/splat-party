@@ -196,5 +196,6 @@ export class BotBrain {
       if (p.ink > SUBS[p.sub].cost + 25 && Math.random() < 0.004) inp.sb = true;
     }
     if (p.charge >= PLAYER.specialCells && (enemy || Math.random() < 0.02)) inp.sp = true;
+    if ((m.item && Math.random() < 0.03) || (enemy && p.hp < 50 && Math.random() < 0.05)) inp.ds = true;
   }
 }

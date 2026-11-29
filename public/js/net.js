@@ -1,0 +1,87 @@
+// Connection to the game server (WebSocket) with automatic reconnect, plus a
+// LocalServer that runs the same match simulation inside the browser for
+// Training and offline Practice.
+import { Match } from '/shared/match.js';
+
+export class Net {
+  constructor() {
+    this.handlers = new Map();
+    this.queue = [];
+    this.connected = false;
+    this.backoff = 500;
+    this.connect();
+  }
+
+  connect() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/ws`);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.connected = true; this.backoff = 500;
+      for (const m of this.queue.splice(0)) ws.send(m);
+      this.emit('open');
+    };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } this.emit(m.t, m); this.emit('*', m); };
+    ws.onclose = () => {
+      const was = this.connected;
+      this.connected = false;
+      this.emit('close', { was });
+      setTimeout(() => this.connect(), this.backoff);
+      this.backoff = Math.min(8000, this.backoff * 2);
+    };
+    ws.onerror = () => {};
+  }
+
+  /** Reconnect now (e.g. after logging in so the socket carries the new session). */
+  reconnect() { try { this.ws.close(); } catch {} }
+
+  send(obj) {
+    const s = JSON.stringify(obj);
+    if (this.connected && this.ws.readyState === 1) this.ws.send(s);
+    else if (obj.t !== 'in') this.queue.push(s);
+  }
+
+  on(type, fn) { if (!this.handlers.has(type)) this.handlers.set(type, new Set()); this.handlers.get(type).add(fn); return () => this.handlers.get(type).delete(fn); }
+  emit(type, m) { for (const fn of this.handlers.get(type) || []) fn(m); }
+}
+
+/**
+ * Runs a Match in the browser. Talks to the game exactly like the server does,
+ * so the game screen doesn't know the difference.
+ */
+export class LocalServer {
+  constructor({ mode = '1v1', stageId, loadout, name, seconds, passiveBots = false, bots = true }) {
+    this.handlers = new Map();
+    const per = { '1v1': 1, '2v2': 2, '4v4': 4 }[mode];
+    const conn = { send: m => setTimeout(() => this.emit(m.t, m), 0) };
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const players = [{ conn, name, loadout }];
+    const names = ['Bubbles', 'Finnegan', 'Kelpie', 'Snorkel', 'Pebbles', 'Glimmer', 'Ziggy'];
+    const chars = ['clownfish', 'hermit', 'octopus', 'blobfish', 'narwhal', 'puffer', 'cucumber', 'turtle', 'jelly', 'manatee'];
+    for (let i = 1; i < per * 2; i++) {
+      players.push({ bot: true, name: names[i - 1], loadout: {
+        main: pick(['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket']), sub: pick(['balloon', 'beetle', 'sprinkler']),
+        special: pick(['storm', 'bubble', 'frog']), char: pick(chars),
+      } });
+    }
+    this.match = new Match({ mode, stageId, players, seconds, onEnd: () => this.stop() });
+    if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = { mx: 0, my: 0, a: p.a, f: false, n: false, sb: false, sp: false }; };
+    this.timer = null;
+    setTimeout(() => {
+      conn.send(this.match.initMessage(this.match.players[0]));
+      let next = performance.now();
+      const loop = () => {
+        if (!this.timer) return;
+        this.match.step();
+        next += 1000 / 30;
+        this.timer = setTimeout(loop, Math.max(0, next - performance.now()));
+      };
+      this.timer = setTimeout(loop, 0);
+    }, 0);
+  }
+  get me() { return this.match.players[0]; }
+  send(obj) { if (obj.t === 'in') this.match.setInput(1, obj); }
+  stop() { clearTimeout(this.timer); this.timer = null; }
+  on(type, fn) { if (!this.handlers.has(type)) this.handlers.set(type, new Set()); this.handlers.get(type).add(fn); return () => this.handlers.get(type).delete(fn); }
+  emit(type, m) { for (const fn of this.handlers.get(type) || []) fn(m); }
+}

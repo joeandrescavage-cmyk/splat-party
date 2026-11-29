@@ -30,6 +30,9 @@ export const PLAYER = {
   inkRegenImp: 0.12,
   inkRegenSwim: 1.4,
   specialCells: 220,       // newly painted floor cells to fill the special gauge
+  dashTicks: 30,           // 1 second burst
+  dashCooldown: 120,       // 4 seconds between dashes
+  dashMul: 1.8,
 };
 
 // Team color pairs (high contrast). One pair is picked per match.
