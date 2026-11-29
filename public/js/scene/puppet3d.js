@@ -17,6 +17,7 @@ export const CHAR_COLORS = {
 };
 
 function eye(k, x, y, z, d, opts = {}) {
+  (k.eyes ||= []).push({ x, y, z, d });
   k.sphere(EYE, d, [x, y, z], null, 12);
   const pz = z + d * 0.42;
   k.sphere('#111111', d * (opts.pupil || 0.45), [x + (opts.px || 0), y + (opts.py || 0), pz], [1, 1, 0.45], 10);
@@ -87,7 +88,31 @@ function addOutfit(k, char, outfit) {
     }
     k.box(R, 0.45, 1.0, 0.16, [nd * 0.25, ny - 0.5, nz + nd * 0.45], [0.2, 0, 0.15]);
     k.box(W, 0.46, 0.14, 0.17, [nd * 0.25, ny - 0.75, nz + nd * 0.47], [0.2, 0, 0.15]);
+  } else if (outfit === 'party') {
+    const [x, y, z, sc, tilt] = a.hat;
+    const G = '#ffd23f', P = '#7b5cff';
+    // Striped cone party hat with a tinsel pom.
+    for (let i = 0; i < 4; i++) {
+      const d0 = 1.5 * sc * (1 - i / 4), d1 = 1.5 * sc * (1 - (i + 1) / 4);
+      k.cyl(i % 2 ? P : G, d1, d0, 0.5 * sc, [x, y + (0.25 + i * 0.5) * sc, z], [tilt, 0, 0], 14);
+    }
+    k.sphere('#ff3fa4', 0.5 * sc, [x, y + 2.1 * sc, z - 0.25 * sc * Math.sign(-tilt || 1)], null, 8);
+    for (let i = 0; i < 6; i++) k.cyl('#c0c0c0', 0.02, 0.06, 0.5 * sc, [x, y + 2.25 * sc, z], [Math.cos(i) * 0.9, 0, Math.sin(i) * 0.9], 4);
+    k.cyl('#ffffff', 0.04, 0.04, 1.6 * sc, [x - 0.6 * sc, y - 0.4, z + 0.4], [0.2, 0, 0.5], 4); // elastic strap
   }
+}
+
+/** Novelty New Year glasses, placed over the eyes. */
+function partyGlasses(k, eyes) {
+  for (const e of eyes) {
+    k.torus('#ffd23f', e.d * 1.25, 0.12, [e.x, e.y, e.z + e.d * 0.5], [Math.PI / 2, 0, 0], 14);
+    k.cyl('#7b5cff', e.d * 1.15, e.d * 1.15, 0.05, [e.x, e.y, e.z + e.d * 0.5], [Math.PI / 2, 0, 0], 14);
+    for (let i = 0; i < 5; i++) {                      // star points sparkle around each lens
+      const a = (i / 5) * Math.PI * 2;
+      k.cyl('#ffd23f', 0, 0.16, 0.35, [e.x + Math.cos(a) * e.d * 0.75, e.y + Math.sin(a) * e.d * 0.75, e.z + e.d * 0.5], [0, 0, a - Math.PI / 2], 4);
+    }
+  }
+  if (eyes.length === 2) k.box('#ffd23f', Math.abs(eyes[1].x - eyes[0].x) - eyes[0].d, 0.1, 0.1, [(eyes[0].x + eyes[1].x) / 2, eyes[0].y, eyes[0].z + eyes[0].d * 0.5]);
 }
 
 // Each builder adds body parts to k and jaw parts to kj (jaw pivot sits at the
@@ -290,6 +315,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   kj.sphere(TONGUE, mouth.w * 1.2, [0, 0.08, 0.5], [1, 0.3, 0.8], 8);
   buildGear(k, gear, teamColor, HAND);
   if (outfit) addOutfit(k, char, outfit);
+  if (outfit === 'party' && k.eyes?.length) partyGlasses(k, k.eyes.slice(0, 2));
 
   const body = k.merge('body' + id, material);
   const jawMesh = kj.merge('jawm' + id, material);
@@ -302,7 +328,10 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   kn.sphere(teamColor, 1.2, [0, 0.4, -1.5], [0.6, 0.25, 1.2], 8);
   eye(kn, -0.35, 1.05, 1.0, 0.55); eye(kn, 0.35, 1.05, 1.0, 0.55);
   signature(kn, char);
-  if (outfit === 'santa') {
+  if (outfit === 'party') {
+    kn.cyl('#ffd23f', 0, 0.8, 1.0, [0, 1.6, 0.3], [-0.3, 0, 0], 10);
+    kn.sphere('#ff3fa4', 0.3, [0, 2.1, 0.15], null, 6);
+  } else if (outfit === 'santa') {
     kn.cyl('#d7192b', 0, 0.8, 0.9, [0, 1.55, 0.3], [-0.3, 0, 0], 10);
     kn.torus('#ffffff', 0.8, 0.18, [0, 1.15, 0.42], [-0.3, 0, 0], 12);
     kn.sphere('#ffffff', 0.3, [0, 2.0, 0.1], null, 6);

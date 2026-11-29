@@ -113,6 +113,21 @@ export const STAGES = [
       { p: 'snowRug', r: [0.38, 0.28, 0.24, 0.44], floor: true },
     ],
   },
+  {
+    id: 'countdown', name: 'Midnight Countdown Party', theme: 'newyear', event: 'newyear',
+    blurb: 'A rooftop party under the fireworks. Paint before the ball drops!',
+    shapes: [
+      { p: 'countdownSign', r: [0.43, 0.42, 0.14, 0.16] },
+      { p: 'djBooth', r: [0.08, 0.04, 0.13, 0.08] },
+      { p: 'balloonArch', r: [0.20, 0.27, 0.16, 0.035] },
+      { p: 'snackTable', r: [0.24, 0.62, 0.12, 0.06] },
+      { p: 'photoBooth', r: [0.38, 0.06, 0.08, 0.10] },
+      { p: 'confettiCannon', c: [0.32, 0.46, 0.022] },
+      { p: 'confettiCannon', c: [0.12, 0.82, 0.022] },
+      { p: 'speaker', r: [0.42, 0.80, 0.05, 0.09] },
+      { p: 'danceFloor', r: [0.36, 0.30, 0.28, 0.40], floor: true },
+    ],
+  },
 ];
 
 export const ROTATION_MS = 2 * 60 * 60 * 1000;

@@ -11,6 +11,8 @@ import { Matchmaker } from './matchmaker.js';
 import { openDb } from './db.js';
 import { createAuth, publicProfile } from './auth.js';
 import { applyMatch } from '../shared/progression.js';
+import { setEventTimezone } from '../shared/events.js';
+setEventTimezone(process.env.EVENT_TIMEZONE);
 
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 const PORT = Number(env('PORT', 8080));

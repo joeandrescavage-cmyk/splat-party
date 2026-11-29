@@ -13,24 +13,60 @@ export const EVENTS = [
     id: 'winter',
     name: 'Holiday Splatacular',
     holiday: { month: 12, day: 25 },   // Christmas
-    startDays: 30,                       // a month before
-    endDays: 7,                          // a week after (→ Jan 1)
+    startDays: 30,                       // about a month before (Nov 25)
+    endDays: 1,                          // through Dec 26, then New Year's takes over
     stage: 'workshop',
     colors: ['#e3262f', '#1fa64a'],      // Christmas red vs Christmas green
     outfit: 'santa',
     badgeIcon: '🎅',
+  },
+  {
+    id: 'newyear',
+    name: "New Year's Countdown",
+    holiday: { month: 1, day: 1 },     // New Year's Day
+    startDays: 5,                        // Dec 27
+    endDays: 0,                          // until midnight at the end of Jan 1
+    stage: 'countdown',
+    colors: ['#ffd23f', '#7b5cff'],      // gold vs midnight purple
+    outfit: 'party',
+    badgeIcon: '🎆',
   },
   // Ready for later (needs a stage + outfit art before enabling):
   // { id: 'halloween', name: 'Spooky Splat', holiday: { month: 10, day: 31 }, startDays: 30, endDays: 7, stage: 'haunted', colors: ['#ff7a00', '#8a2be2'], outfit: 'witch', badgeIcon: '🎃' },
   // { id: 'valentine', name: 'Sweetheart Splash', holiday: { month: 2, day: 14 }, startDays: 14, endDays: 7, stage: 'candyshop', colors: ['#ff3f7f', '#ffffff'], outfit: 'hearts', badgeIcon: '💘' },
 ];
 
+// All event times are midnights in this time zone, so "midnight" is the same
+// moment for every player. Override with the EVENT_TIMEZONE env var on the server.
+export let EVENT_TIMEZONE = 'America/New_York';
+export function setEventTimezone(tz) { if (tz) EVENT_TIMEZONE = tz; }
+
 const DAY = 86400000;
 
-/** The [start, end) window for an event around a given year's holiday (UTC). */
+/** Epoch ms of local midnight starting `y-m-d` in a time zone (handles DST). */
+export function zonedMidnight(y, m, d, tz = EVENT_TIMEZONE) {
+  const guess = Date.UTC(y, m - 1, d);
+  const offsetAt = t => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date(t));
+    const g = k => Number(parts.find(p => p.type === k).value);
+    return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - t;
+  };
+  let t = guess - offsetAt(guess);
+  t = guess - offsetAt(t); // second pass fixes DST edges
+  return t;
+}
+
+/** The [start, end) window for an event around a given year's holiday. */
 export function eventWindow(ev, year) {
-  const h = Date.UTC(year, ev.holiday.month - 1, ev.holiday.day);
-  return { start: h - ev.startDays * DAY, end: h + (ev.endDays + 1) * DAY, year };
+  const h = new Date(Date.UTC(year, ev.holiday.month - 1, ev.holiday.day));
+  const shift = days => {
+    const d = new Date(h.getTime() + days * DAY);
+    return zonedMidnight(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  };
+  return { start: shift(-ev.startDays), end: shift(ev.endDays + 1), year, holidayAt: shift(0) };
 }
 
 /** Events active at `now`, each with its window. */
