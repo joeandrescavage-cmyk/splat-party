@@ -24,8 +24,10 @@ services:
     image: caddy:2
     restart: unless-stopped
     ports: ["80:80", "443:443"]
-    command: caddy reverse-proxy --from ${DOMAIN} --to game:8080
+    environment:
+      - DOMAIN=${DOMAIN}
     volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
 volumes:
   gamedata:

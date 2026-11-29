@@ -171,7 +171,7 @@ function refreshHome() {
 
 function renderLoadoutSummary() {
   const l = S.loadout, c = CHARACTERS[l.char];
-  $('#loadout-summary').innerHTML = `<b>${esc(c.name)}</b> the ${esc(c.species)}, <i>${esc(c.ability)}</i>: ${esc(c.abilityDesc)}<br>
+  $('#loadout-summary').innerHTML = `<b>${esc(c.name)}</b> · ${esc(c.species)}<br><i>${esc(c.ability)}</i>: ${esc(c.abilityDesc)}<br>
     🔫 <b>${esc(MAINS[l.main].name)}</b> · 💣 <b>${esc(SUBS[l.sub].name)}</b> · ✨ <b>${esc(SPECIALS[l.special].name)}</b>`;
 }
 
@@ -210,7 +210,7 @@ function renderLocker() {
   const l = S.loadout;
   const opt = (kind, id, inner, extra = '') => `<button class="opt ${l[kind] === id ? 'on' : ''}" data-kind="${kind}" data-id="${id}">${extra}${inner}</button>`;
   $('#char-grid').innerHTML = Object.entries(CHARACTERS).map(([id, c]) =>
-    opt('char', id, `<b>${esc(c.name)}</b>${esc(c.species)}<br><span class="ab">⭐ ${esc(c.ability)}</span><br><small>${esc(c.abilityDesc)}</small>`, `<span class="sw" style="background:${CHAR_COLORS[id]}"></span>`)).join('');
+    opt('char', id, `<b>${esc(c.name)}</b><br><small>${esc(c.species)}</small><br><span class="ab">⭐ ${esc(c.ability)}</span><br><small>${esc(c.abilityDesc)}</small>`, `<span class="sw" style="background:${CHAR_COLORS[id]}"></span>`)).join('');
   $('#main-grid').innerHTML = Object.entries(MAINS).map(([id, g]) => opt('main', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
   $('#sub-grid').innerHTML = Object.entries(SUBS).map(([id, g]) => opt('sub', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
   $('#special-grid').innerHTML = Object.entries(SPECIALS).map(([id, g]) => opt('special', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
