@@ -1,0 +1,29 @@
+<!doctype html><html><body><script type="module">
+import { Audio, MUSIC_STYLES } from '../public/js/audio.js';
+window.test = async (id, secs) => {
+  const a = new Audio(); a.ensure(); await a.ctx.resume();
+  const an = a.ctx.createAnalyser(); an.fftSize = 2048; a.master.connect(an);
+  a.startMusic(id);
+  const buf = new Float32Array(2048); let peak = 0, sum = 0, n = 0;
+  const end = performance.now() + secs * 1000;
+  while (performance.now() < end) { an.getFloatTimeDomainData(buf); for (const v of buf) { peak = Math.max(peak, Math.abs(v)); sum += v * v; n++; } await new Promise(r => setTimeout(r, 30)); }
+  a.stopMusic(); await a.ctx.close();
+  return { peak: +peak.toFixed(2), rms: +Math.sqrt(sum / n).toFixed(3) };
+};
+window.sfx = async () => {
+  const a = new Audio(); a.ensure(); await a.ctx.resume();
+  const an = a.ctx.createAnalyser(); an.fftSize = 2048; a.comp.connect(an);
+  const buf = new Float32Array(2048), out = {};
+  const names = ['fire', 'splat', 'boom', 'special', 'whistle', 'blip', 'click', 'dive', 'surface', 'jump', 'bubble', 'dash', 'step', 'hit', 'ouch', 'squeak', 'chime', 'ding', 'lowInk', 'sparkle', 'respawn'];
+  for (const n of [...names, 'fire:blob', 'fanfare:win', 'fanfare:lose', 'voice:kai']) {
+    const [m, arg] = n.split(':'); let peak = 0;
+    a[m](arg === 'win' ? true : arg === 'lose' ? false : arg);
+    const end = performance.now() + 900;
+    while (performance.now() < end) { an.getFloatTimeDomainData(buf); for (const v of buf) peak = Math.max(peak, Math.abs(v)); await new Promise(r => setTimeout(r, 15)); }
+    out[n] = +peak.toFixed(2);
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return out;
+};
+window.ids = Object.keys(MUSIC_STYLES).filter(k => k !== 'default'); window.done = true;
+</script></body></html>
