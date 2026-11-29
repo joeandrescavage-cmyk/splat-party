@@ -8,8 +8,8 @@ import { findBanned } from '/shared/wordfilter.js';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 export class Voice {
-  constructor(net, { onChange, onToast, onBlock }) {
-    this.net = net; this.onChange = onChange; this.onToast = onToast; this.onBlock = onBlock;
+  constructor(net, { onChange, onToast, onBlock, onHelp }) {
+    this.net = net; this.onChange = onChange; this.onToast = onToast; this.onBlock = onBlock; this.onHelp = onHelp;
     this.status = null;          // from server: { allowed, reason, canTalk, mutedUntil, banned, strikes }
     this.on = false;             // user turned voice on
     this.stream = null; this.track = null;
@@ -31,6 +31,7 @@ export class Voice {
     this.keydown = e => { if (e.key.toLowerCase() === 'v' && e.target.tagName !== 'INPUT' && !e.repeat) this.startTalking(); };
     this.keyup = e => { if (e.key.toLowerCase() === 'v') this.stopTalking(); };
     window.addEventListener('keydown', this.keydown);
+    net.send({ t: 'voiceSetup' });   // ask for our voice status (the one sent at connect may have arrived before this existed)
     window.addEventListener('keyup', this.keyup);
   }
 
@@ -55,7 +56,7 @@ export class Voice {
             <button class="small ghost" data-v="mute" data-cid="${p.cid}">${p.localMute ? 'Unmute' : 'Mute'}</button>
             <button class="small ghost" data-v="block" data-name="${p.name}">Block</button>
             <button class="small ghost" data-v="report" data-name="${p.name}">Report</button></span>`).join('') : '<span class="hint">No friends with voice on in this party yet.</span>'}</div>` : ''}
-        <p class="hint">Push-to-talk only · friends in your party only · bad words and sharing contact info get you muted.</p>`;
+        <p class="hint">Push-to-talk only · friends in your party only · bad words and sharing contact info get you muted. <a href="#" data-v="help">How does voice chat work?</a></p>`;
     }
     return `<b>🎙️ Party voice chat</b>${body}`;
   }
@@ -65,6 +66,7 @@ export class Voice {
       const v = b.dataset.v;
       if (v === 'on') b.onclick = () => this.turnOn();
       if (v === 'off') b.onclick = () => this.turnOff();
+      if (v === 'help') { b.onclick = e => { e.preventDefault(); this.onHelp?.(); }; continue; }
       if (v === 'ptt') {
         b.onpointerdown = () => this.startTalking();
         b.onpointerup = b.onpointerleave = () => this.stopTalking();

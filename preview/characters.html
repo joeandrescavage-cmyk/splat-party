@@ -24,7 +24,9 @@ const teams = ['#ff3fa4','#2ff0c4'];
 const mode = new URLSearchParams(location.search).get('mode') || 'front';
 chars.forEach((ch, i) => {
   const team = i % 2;
-  const p = buildPuppet(scene, { char: ch, team, teamColor: teams[team], gear: gears[i], id: i + 1, material: mat, outfit: Q.get('outfit'), style: Q.get('style') || undefined, axo: Q.get('axo') === '1' });
+  const p = buildPuppet(scene, { char: ch, team, teamColor: teams[team], gear: gears[i], id: i + 1, material: mat, outfit: Q.get('outfit'), style: Q.get('style') || undefined, axo: Q.get('axo') === '1',
+    hat: Q.get('hats') ? ['cap','beanie','bucket','headphones','goggles','visor','horns','crown','cap','beanie'][i] : undefined,
+    recolor: Q.get('hats') ? [null,{top:'#1d1d24',pants:'#2a2a33',inner:'#3a3a46'},null,{top:'#39ff88',pants:'#1b1b22',inner:'#ff3fa4'},null,{top:'#e8b923',pants:'#2a2116',inner:'#fff1b8'},null,{top:'#ff8a3c',pants:'#5a2d82',inner:'#ffd23f'},null,null][i] : undefined });
   p.root.position.set((i - (chars.length - 1) / 2) * Number(Q.get('gap') || 5.6), 0, 0);
   for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   p.root.rotation.y = Math.PI + (mode === 'side' ? -0.9 : -0.25 + (i % 3) * 0.2);

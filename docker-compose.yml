@@ -17,11 +17,19 @@ services:
       - TURN_USER=${TURN_USER:-}
       - TURN_PASS=${TURN_PASS:-}
       - EVENT_TIMEZONE=${EVENT_TIMEZONE:-America/New_York}
+      # Sized for a 1 CPU / 2 GB server: plenty of headroom (one core runs ~200 4v4 matches).
+      - MAX_MATCHES=${MAX_MATCHES:-120}
+      - MAX_CONNECTIONS=${MAX_CONNECTIONS:-1500}
+      - NODE_OPTIONS=--max-old-space-size=1024
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }   # keep logs from filling the disk
     volumes:
       - gamedata:/data
     stop_grace_period: 210s   # lets running matches finish during updates
   caddy:
     image: caddy:2
+    logging: *logs
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     environment:

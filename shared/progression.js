@@ -22,8 +22,8 @@ export function levelFromXp(xp) {
 }
 
 export const RANKS = [
-  'Felt Rookie', 'Button Eye', 'Stitch Sprinter', 'Goo Guppy', 'Splat Scout',
-  'Turf Tumbler', 'Slime Skipper', 'Paint Prodigy', 'Gloop Legend', 'Mop-Approved',
+  'Fresh Paint', 'Drip Kid', 'Spray Runner', 'Turf Tagger', 'Splat Scout',
+  'Street Splasher', 'Turf Boss', 'Paint Prodigy', 'Splat Legend', 'Mop-Approved',
 ];
 export function rankForLevel(level) {
   return RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 5))];
@@ -49,7 +49,7 @@ export const AWARDS = [
   { id: 'untouchable', name: 'Untouchable', desc: 'Win without being splatted.', icon: '🫧', check: (s, m) => m.won && m.deaths === 0 },
   { id: 'special_delivery', name: 'Special Delivery', desc: 'Use 4 specials in one match.', icon: '📦', check: (s, m) => m.specials >= 4 },
   { id: 'streak3', name: 'Hot Streak', desc: 'Win 3 matches in a row.', icon: '🔥', check: s => s.bestStreak >= 3 },
-  { id: 'streak10', name: 'Unstoppable Felt', desc: 'Win 10 matches in a row.', icon: '☄️', check: s => s.bestStreak >= 10 },
+  { id: 'streak10', name: 'Unstoppable', desc: 'Win 10 matches in a row.', icon: '☄️', check: s => s.bestStreak >= 10 },
   { id: 'globetrotter', name: 'Field Trip', desc: 'Play on all 6 stages.', icon: '🚌', check: s => s.stages.length >= 6 },
   { id: 'gear_head', name: 'Gear Head', desc: 'Win with every main gear.', icon: '🔧', check: s => s.mainsWon.length >= 6 },
   { id: 'all_modes', name: 'Triple Threat', desc: 'Win in 1v1, 2v2 and 4v4.', icon: '🎪', check: s => s.modesWon.length >= 3 },

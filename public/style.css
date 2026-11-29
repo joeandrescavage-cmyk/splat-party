@@ -533,3 +533,72 @@ input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px var(--lime); }
 .mic small { font-size: 9px; font-weight: 900; margin-top: -2px; }
 .mic.talking { background: var(--red); color: #fff; animation: pulse .8s infinite; }
 .mic::after { display: none !important; }
+
+/* =====================================================================
+   POLISH PASS: readability, consistency, in-game HUD
+   ===================================================================== */
+/* Locker cards: display font only for the name, clean text for details */
+.opt { font-family: var(--font); font-weight: 600; font-size: 13.5px; line-height: 1.35; text-align: left; color: #e9e9f2; padding: 14px; }
+.opt b { font-family: var(--display); font-weight: 400; font-size: 19px; color: #fff; display: block; margin-bottom: 4px; letter-spacing: .3px; }
+.opt small { color: #b9b9c8; }
+.opt .ab { display: inline-block; margin: 6px 0 2px; background: var(--gold); color: #000; font-weight: 800; padding: 1px 10px; border-radius: 999px; font-size: 12.5px; }
+#locker .opt.locked { opacity: .7; filter: saturate(.4); }
+#locker .opt .lock { font-family: var(--display); font-size: 15px; }
+#locker .grid, .shop-grid { gap: 14px; }
+.hint a, .help-body a { color: var(--teal); }
+
+/* Sticker treatment for the remaining plain boxes */
+.member, .stat, .badge, .voice-box, .friend, .lb-row { background: #1a1a23; border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
+.member { min-width: 170px; } .member b { font-family: var(--display); font-weight: 400; font-size: 20px; }
+.member:nth-child(odd) { transform: rotate(-1deg); } .member:nth-child(even) { transform: rotate(1deg); }
+.stat b { font-family: var(--display); font-weight: 400; color: var(--lime); font-size: 28px; }
+.badge { font-weight: 600; } .badge.locked { opacity: .45; }
+.badge:not(.locked) { background: #23232f; outline: 2px solid var(--gold); outline-offset: -5px; }
+.voice-box { padding: 14px 18px; } .voice-box > b { font-family: var(--display); font-weight: 400; font-size: 20px; }
+.voice-peer { display: inline-flex; align-items: center; gap: 6px; background: #26262f; border: 2px solid #000; border-radius: 999px; padding: 4px 10px; margin: 4px 6px 0 0; }
+.voice-peer.talking { outline: 3px solid var(--lime); }
+.code { background: #fff; color: #000; -webkit-text-stroke: 0; text-shadow: none; padding: 2px 14px; border: 3px solid #000; box-shadow: 4px 4px 0 #000; display: inline-block; transform: rotate(2deg); letter-spacing: 3px; }
+#party-status { font-weight: 800; color: var(--lime); }
+
+/* Results */
+.cashgain, .newbadge { -webkit-text-stroke: 0; text-shadow: none; font-family: var(--font); font-weight: 900; }
+.newbadge { background: var(--gold); color: #000; border: 2px solid #000; border-radius: 999px; padding: 3px 12px; display: inline-block; margin: 3px; }
+.cashgain { border: 2px solid #000; }
+.xp-box h2 { -webkit-text-stroke: 0; text-shadow: 2px 2px 0 #000; }
+.xp-box .line { font-weight: 600; padding: 2px 0; border-bottom: 1px dashed rgba(255,255,255,.12); }
+.res-team { font-weight: 600; }
+.verdict .hint { font-weight: 700; font-size: 15px; }
+
+/* Settings and help */
+.modal-box { max-width: min(94vw, 620px); }
+.modal-box label { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 12px; font-weight: 700; margin: 6px 0; }
+.modal-box label.stat { display: block; }
+.modal-box label:has(input[type=checkbox]) { display: flex; }
+input[type=range] { accent-color: var(--lime); padding: 0; border: 0; background: transparent; height: 26px; width: 100%; }
+input[type=checkbox] { accent-color: var(--lime); width: 20px; height: 20px; }
+.modal-box h3 { font-family: var(--display); font-weight: 400; font-size: 19px; margin: 16px 0 6px; color: var(--lime); }
+.help-tabs { flex-wrap: wrap; } .help-tabs button { flex: 0 1 auto; font-size: 15px; padding: 6px 14px; }
+.help-body { font-size: 15.5px; line-height: 1.5; max-height: 56vh; overflow: auto; padding-right: 6px; }
+.help-body li { margin: 6px 0; } .help-body ol, .help-body ul { padding-left: 22px; }
+kbd { font-family: var(--font); font-weight: 800; font-size: .85em; background: #fff; color: #000; border: 2px solid #000; border-bottom-width: 4px; border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+
+/* Toasts sit above the bottom edge without covering buttons for long */
+.toast button { font-size: 14px; padding: 4px 12px; box-shadow: 2px 2px 0 #000; }
+
+/* In-game HUD: match the sticker look */
+.hud-bottom { bottom: max(30px, calc(env(safe-area-inset-bottom) + 30px)); }
+.timer { font-size: 40px; color: #fff; -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 3px 3px 0 #000; }
+.timer.final { color: var(--gold); }
+.team-dot { border: 3px solid #000; box-shadow: 3px 3px 0 #000; width: 28px; height: 28px; }
+.ink { border: 3px solid #000 !important; box-shadow: 3px 3px 0 #000; background: rgba(0,0,0,.55); }
+.special .sp-name, .dash small, .dash .lbl { font-family: var(--display); font-size: 13px; -webkit-text-stroke: .8px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000; color: #fff; }
+.minimap { border: 3px solid #000 !important; box-shadow: 4px 4px 0 #000; }
+.nametag .nm { font-family: var(--display); font-weight: 400; -webkit-text-stroke: .8px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000; letter-spacing: .3px; }
+.feed div { background: #fff; color: #000; font-weight: 800; border: 2px solid #000; box-shadow: 3px 3px 0 #000; }
+.banner { font-family: var(--display); border: 4px solid #000; box-shadow: 6px 6px 0 #000; -webkit-text-stroke: 0; }
+.goal-tip { background: var(--gold); color: #000; font-weight: 800; border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
+#quit { background: #fff; color: #000; border: 3px solid #000; box-shadow: 3px 3px 0 #000; font-weight: 900; }
+.center-msg.judge { color: var(--lime); -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 4px 4px 0 #000; }
+.center-msg.respawn { background: #fff; color: #000; border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
+
+.opt { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }

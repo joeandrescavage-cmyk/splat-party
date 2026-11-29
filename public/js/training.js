@@ -7,7 +7,7 @@ const STEPS = [
   { key: 'move', title: 'Move around', text: 'Click the game to lock your mouse. <kbd>W</kbd><kbd>S</kbd> walk forward and back, <kbd>A</kbd><kbd>D</kbd> sidestep, and moving the mouse turns you.', touch: 'Drag your LEFT thumb to move. Swipe on the right side to turn.' },
   { key: 'paint', title: 'Shoot paint', text: 'Turn toward the floor ahead and hold <kbd>Left-click</kbd> to paint it.', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
   { key: 'dash', title: 'Dash!', text: 'Press <kbd>F</kbd> for a quick burst of speed. It recharges in a few seconds.', touch: 'Tap the 💨 DASH button.' },
-  { key: 'swim', title: 'Slime form', text: 'Hold <kbd>Shift</kbd> to turn into your swim form. Swim through <b>your</b> paint: you\'re super fast and hidden!', touch: 'Hold the 🫧 SWIM button over your paint.' },
+  { key: 'swim', title: 'Swim form', text: 'Hold <kbd>Shift</kbd> to turn into your swim form. Swim through <b>your</b> paint: you\'re super fast and hidden!', touch: 'Hold the 🫧 SWIM button over your paint.' },
   { key: 'refill', title: 'Refill your tank', text: 'Out of paint? Swim in your own color to refill the tank (bar at the bottom).', touch: 'Hold 🫧 SWIM in your paint to refill.' },
   { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
   { key: 'climb', title: 'Climb walls', text: 'Paint a tall wall, then swim straight into it to climb to the top!', touch: 'Paint a tall wall, then hold 🫧 SWIM and move into it.' },

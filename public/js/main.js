@@ -411,7 +411,7 @@ function showResults(endMsg, game, conn) {
   $('#results-body').innerHTML = `
     <div class="verdict">
       <p class="hint">🧹 The Janitor Judges have measured the mess...</p>
-      <h1 class="${won ? 'win' : 'lose'}">${draw ? "IT'S A TIE!" : won ? 'VICTORY!' : 'SO CLOSE!'}</h1>
+      <h1 class="${won ? 'win' : 'lose'}">${draw ? "IT'S A TIE!" : won ? 'VICTORY!' : (res.percent[1 - myTeam] - res.percent[myTeam] < 8 ? 'SO CLOSE!' : 'SPLATTED!')}</h1>
       <div class="bars"><div style="background:${colors[myTeam]}" id="bar-a">${res.percent[myTeam]}%</div><div style="background:${colors[1 - myTeam]}" id="bar-b">${res.percent[1 - myTeam]}%</div></div>
       ${res.gallons ? `<p class="gallons"><b style="color:${colors[myTeam]}">${res.gallons[myTeam]} gal</b> vs <b style="color:${colors[1 - myTeam]}">${res.gallons[1 - myTeam]} gal</b> of paint spilled</p>` : ''}
       <p class="hint">${esc(res.stageName)} · ${esc(res.mode)}</p>
@@ -606,7 +606,7 @@ $('#btn-settings').onclick = () => {
 function renderVoiceBox() {
   const box = $('#voice-box');
   if (!S.user) { box.innerHTML = '<b>🎙️ Party voice chat</b><p class="hint">Log in to voice chat with friends in your party.</p>'; return; }
-  S.voice ||= new Voice(net, { onChange: () => { renderVoiceBox(); updateMic(); }, onToast: toast, onBlock: name => confirmBlock(name) });
+  S.voice ||= new Voice(net, { onChange: () => { renderVoiceBox(); updateMic(); }, onToast: toast, onBlock: name => confirmBlock(name), onHelp: () => helpModal('voice') });
   box.innerHTML = S.voice.renderHtml();
   S.voice.bind(box);
 }
@@ -653,3 +653,62 @@ function updateMic() {
   mic.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });   // keep it away from the move stick
   mic.addEventListener('contextmenu', e => e.preventDefault());
 }
+
+// ===================================================================== help: how to play, controls, voice chat
+const HELP = {
+  play: ['How to play', `
+    <p><b>Paint war!</b> Two teams, three minutes. Cover more of the floor in your team's paint than the other team. When time's up, the Janitor Judges measure the mess.</p>
+    <ul>
+      <li><b>Shoot paint</b> at the floor to claim turf, and at enemies to splat them. They respawn in a few seconds.</li>
+      <li><b>Swim</b> in your own paint: you move fast, hide, and refill your paint tank.</li>
+      <li><b>Enemy paint</b> slows you down and hurts. Paint over it.</li>
+      <li><b>Paint walls and objects</b> in your color, then swim up them to reach the top.</li>
+      <li><b>Special</b> fills up as you paint. <b>Power-ups</b> appear in the middle of each level twice a match.</li>
+      <li>Earn <b>XP</b> and <b>Splat Cash</b> every match. Spend cash in the <b>Splat Shop</b> on weapons, abilities, perks, hats and outfits.</li>
+    </ul>`],
+  controls: ['Controls', `
+    <h3>Keyboard and mouse</h3>
+    <p>Click the game to aim with the mouse. <kbd>W A S D</kbd> move · <kbd>Left-click</kbd> shoot · <kbd>Space</kbd> jump · hold <kbd>Shift</kbd> swim · <kbd>F</kbd> dash · <kbd>Q</kbd> or right-click sub · <kbd>E</kbd> special · <kbd>M</kbd> big map · hold <kbd>V</kbd> talk.</p>
+    <h3>Phone or tablet</h3>
+    <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps, hold <b>SWIM</b> to swim, <b>DASH</b> for a burst of speed. <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Turn your phone sideways and tap for full screen.</p>
+    <h3>Gamepad</h3>
+    <p>Left stick move · right stick aim · RT shoot · A jump · LT swim · B dash · RB sub · Y special.</p>
+    <p class="hint">You can change keys in Settings ⚙️.</p>`],
+  voice: ['Voice chat', `
+    <p>Talk with <b>friends in your party</b> while you play. It's push-to-talk: nobody hears you unless you hold the button.</p>
+    <ol>
+      <li><b>Sign in.</b> Guests can't use voice chat.</li>
+      <li><b>Add friends:</b> open 👥 Friends and send a friend request by username.</li>
+      <li><b>Make a party:</b> tap 🎉 Make a Party and share the code, or invite friends from your friends list.</li>
+      <li>On the Party screen, find <b>🎙️ Party voice chat</b> and tap <b>Turn voice on</b>. Say yes when your browser asks to use the microphone.</li>
+      <li><b>Hold to talk:</b> in a match, hold the 🎙️ button (top left) or the <kbd>V</kbd> key. Let go to stop.</li>
+    </ol>
+    <h3>Good to know</h3>
+    <ul>
+      <li>Only <b>friends in your party</b> can hear you. Strangers never can.</li>
+      <li>Talking needs <b>Chrome or Edge</b> (computer, Chromebook or Android). On iPhone you can listen but may not be able to talk.</li>
+      <li>A safety filter listens for bad words while you talk. Bad words or sharing phone numbers and addresses gets you muted for a while.</li>
+      <li>Voice is never recorded.</li>
+      <li>Next to each voice in the Party screen you can <b>Mute</b>, <b>Block</b> or <b>Report</b> that player.</li>
+    </ul>`],
+  safety: ['Staying safe', `
+    <ul>
+      <li>Don't use your real name as your username, and never share your address, school, phone number or password.</li>
+      <li><b>Block</b> anyone from the Friends list, the Party screen or the results screen. Blocked players can't talk to you, invite you or join your party.</li>
+      <li><b>Report</b> players who are being mean. We review every report.</li>
+      <li>Parents: see our <a href="/privacy" target="_blank">Privacy Policy</a> or email <a href="mailto:support@splatparty.io">support@splatparty.io</a>.</li>
+    </ul>`],
+};
+function helpModal(tab = 'play') {
+  modal(`<h2>Help</h2><div class="tabs help-tabs">${Object.entries(HELP).map(([k, [name]]) => `<button data-h="${k}">${name}</button>`).join('')}</div><div id="help-body" class="help-body"></div>`, b => {
+    const set = k => {
+      b.querySelector('#help-body').innerHTML = HELP[k][1];
+      for (const t of b.querySelectorAll('[data-h]')) t.classList.toggle('on', t.dataset.h === k);
+    };
+    for (const t of b.querySelectorAll('[data-h]')) t.onclick = () => { audio.click(); set(t.dataset.h); };
+    set(tab);
+  });
+}
+$('#btn-help').onclick = () => { audio.click(); helpModal('play'); };
+// Create voice chat up front (signed-in players) so its status is ready before the Party screen opens.
+net.on('welcome', m => { if (m.user) renderVoiceBox(); });

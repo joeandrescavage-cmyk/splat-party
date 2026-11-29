@@ -143,5 +143,5 @@ export function sanitizeLoadout(l) {
 
 export function sanitizeName(n) {
   n = String(n || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 16);
-  return n || 'Imp' + Math.floor(Math.random() * 9000 + 1000);
+  return n || 'Guest' + Math.floor(Math.random() * 9000 + 1000);
 }
