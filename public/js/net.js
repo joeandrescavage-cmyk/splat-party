@@ -46,6 +46,22 @@ export class Net {
 }
 
 /**
+ * Stand-in connection for the offline preview build (no server): menus work,
+ * online features explain they need the server, Practice & Training run locally.
+ */
+export class OfflineNet {
+  constructor(welcome) {
+    this.handlers = new Map();
+    this.connected = false;
+    setTimeout(() => this.emit('welcome', welcome), 0);
+  }
+  reconnect() {}
+  send() {}
+  on(type, fn) { if (!this.handlers.has(type)) this.handlers.set(type, new Set()); this.handlers.get(type).add(fn); return () => this.handlers.get(type).delete(fn); }
+  emit(type, m) { for (const fn of this.handlers.get(type) || []) fn(m); }
+}
+
+/**
  * Runs a Match in the browser. Talks to the game exactly like the server does,
  * so the game screen doesn't know the difference.
  */

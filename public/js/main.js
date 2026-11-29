@@ -1,11 +1,11 @@
 // Menus, accounts, friends, parties, results: everything outside the match.
 /* global BABYLON */
 import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, DEFAULT_LOADOUT, sanitizeLoadout } from '/shared/config.js';
-import { STAGES, stageById } from '/shared/stages.js';
+import { STAGES, stageById, currentRotation } from '/shared/stages.js';
 import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel } from '/shared/progression.js';
 import { eventBadgeInfo } from '/shared/events.js';
 import { itemForStage } from '/shared/items.js';
-import { Net, LocalServer } from './net.js';
+import { Net, LocalServer, OfflineNet } from './net.js';
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
 import { Audio } from './audio.js';
 import { Training } from './training.js';
@@ -18,7 +18,10 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const audio = new Audio();
-const net = new Net();
+// The offline preview build (no game server) sets window.SPLAT_OFFLINE.
+const OFFLINE = !!window.SPLAT_OFFLINE;
+const net = OFFLINE ? new OfflineNet({ t: 'welcome', rotation: currentRotation(), now: Date.now(), user: null, ice: [] }) : new Net();
+const offlineNote = () => toast('Online play turns on once the game is running on its server. Try Practice or Training Island!', 'party');
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -67,6 +70,7 @@ const displayName = () => (S.user ? S.user.username : S.guestName);
 
 // ===================================================================== account
 async function refreshMe() {
+  if (OFFLINE) { renderTop(); return; }
   try {
     const r = await (await fetch('/api/me', { cache: 'no-store' })).json();
     S.user = r.user; S.googleEnabled = r.googleEnabled; S.history = r.history || [];
@@ -159,6 +163,7 @@ function refreshHome() {
     banner.className = `event ${ev.id}`;
     banner.innerHTML = `${ev.id === 'newyear' ? '🎆' : '🎄'} ${esc(ev.name)} is on! <small>Holiday stage, holiday outfits and a limited badge. ${days} day${days === 1 ? '' : 's'} left.</small>`;
   } else banner.hidden = true;
+  if (OFFLINE) { $('#leaderboard').innerHTML = '<li class="hint">The leaderboard goes live once the game is on its server.</li>'; return; }
   fetch('/api/leaderboard').then(r => r.json()).then(j => {
     $('#leaderboard').innerHTML = j.top.slice(0, 8).map(p => `<li><b>${esc(p.username)}</b> <small>Lv ${p.level} · ${esc(p.rank)}</small></li>`).join('') || '<li class="hint">Be the first!</li>';
   }).catch(() => {});
@@ -218,9 +223,9 @@ function renderLocker() {
 $('#btn-locker').onclick = () => { audio.click(); renderLocker(); show('locker'); };
 
 // ===================================================================== play
-for (const b of $$('.modes .mode')) b.onclick = () => { audio.click(); audio.ensure(); saveLoadout(); net.send({ t: 'queue', mode: b.dataset.mode }); showQueue(b.dataset.mode); };
-$('#btn-party').onclick = () => { audio.click(); saveLoadout(); net.send({ t: 'create', mode: '4v4' }); };
-$('#btn-joincode').onclick = () => modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Party code" maxlength="8" style="text-transform:uppercase" required><button>Join</button></form>`, b => {
+for (const b of $$('.modes .mode')) b.onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); audio.ensure(); saveLoadout(); net.send({ t: 'queue', mode: b.dataset.mode }); showQueue(b.dataset.mode); };
+$('#btn-party').onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); saveLoadout(); net.send({ t: 'create', mode: '4v4' }); };
+$('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Party code" maxlength="8" style="text-transform:uppercase" required><button>Join</button></form>`, b => {
   b.querySelector('#jf').onsubmit = e => { e.preventDefault(); saveLoadout(); net.send({ t: 'join', code: new FormData(e.target).get('c') }); closeModal(); };
 });
 $('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hint">Plays right in your browser. No waiting, no pressure.</p>
@@ -286,10 +291,16 @@ net.on('start', init => startGame(init, net));
 
 $('#quit').onclick = () => {
   if (!S.game) return;
-  if (!confirm('Leave this match? A bot will take your place.')) return;
-  if (S.game.net === net) net.send({ t: S.party ? 'leaveMatch' : 'leave' });
-  else S.game.net.stop?.();
-  endGameToHome();
+  modal(`<h2>Leave this match?</h2><p>A bot will take your place.</p><div class="row"><button class="danger" id="q-yes">Leave</button><button class="secondary" id="q-no">Keep playing</button></div>`, m => {
+    m.querySelector('#q-no').onclick = closeModal;
+    m.querySelector('#q-yes').onclick = () => {
+      closeModal();
+      if (!S.game) return;
+      if (S.game.net === net) net.send({ t: S.party ? 'leaveMatch' : 'leave' });
+      else S.game.net.stop?.();
+      endGameToHome();
+    };
+  });
 };
 
 function endGameToHome() {
@@ -450,7 +461,7 @@ net.on('toast', m => toast(m.msg, m.kind));
 net.on('error', m => { hideQueue(); toast(m.msg, 'error'); });
 
 // ===================================================================== profile
-$('#btn-profile').onclick = () => { audio.click(); if (!S.user) return authModal('register'); renderProfile(); show('profile'); };
+$('#btn-profile').onclick = () => { audio.click(); if (OFFLINE) return offlineNote(); if (!S.user) return authModal('register'); renderProfile(); show('profile'); };
 function renderProfile() {
   const u = S.user, s = u.stats;
   const cur = xpForLevel(u.level), nxt = xpForLevel(u.level + 1);
