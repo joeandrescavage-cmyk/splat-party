@@ -10,10 +10,7 @@ import { MODES } from '../shared/config.js';
 import { pickStage } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
 
-const BOT_NAMES = [
-  'Bubbles', 'Finnegan', 'Squidge', 'Barnacle Bo', 'Kelpie', 'Snorkel', 'Pebbles', 'Glimmer',
-  'Wobbles', 'Sandy Toes', 'Tidepool', 'Ziggy', 'Doodlebop', 'Mopsy', 'Gubbins', 'Noodle',
-];
+const BOT_NAMES = ['Riptide', 'Undertow', 'Barracuda', 'Krakenjr', 'Moray', 'Hammerhead', 'Abyss', 'Sharkbait', 'Rogue Wave', 'Depth Charge', 'Neon Eel', 'Glowfang', 'Lowtide', 'Brine', 'Stingray', 'Bad Tide', 'Squidkid', 'Tsunami', 'Coral Crush', 'Deadwater', 'Saltyy', 'Inkblot', 'Wavebreaker', 'Bluefin'];
 const MAINS = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'];
 const SUBS = ['balloon', 'beetle', 'sprinkler'];
 const SPS = ['storm', 'bubble', 'frog'];

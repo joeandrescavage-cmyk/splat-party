@@ -132,13 +132,19 @@ export class Match {
     }
     if (d.effect === 'firework') {
       const dist = Math.min(280, Math.max(60, p.input.d || 200));
-      const tx = p.x + Math.cos(p.a) * dist, ty = p.y + Math.sin(p.a) * dist;
+      const { x: tx, y: ty } = this.clampToArena(p.x + Math.cos(p.a) * dist, p.y + Math.sin(p.a) * dist);
       this.projectiles.push({ id: this.nextEnt++, k: 'firework', owner: p, team: p.team, x: p.x, y: p.y,
         sx: p.x, sy: p.y, tx, ty, t: 0, dur: 32 });
       return;
     }
     p.buff = { effect: d.effect, until: this.tick + BUFF_TICKS, code: ITEM_CODES.indexOf(d.id) + 1 };
     p.speedMul = d.speedMul || 1;
+  }
+
+  /** Keep a target point inside the playable arena. */
+  clampToArena(x, y) {
+    const m = CELL * 3, W = this.world.w * CELL, H = this.world.h * CELL;
+    return { x: Math.max(m, Math.min(W - m, x)), y: Math.max(m, Math.min(H - m, y)) };
   }
 
   /** Effective splash radius multiplier for a player's paint (Golden Ticket). */
@@ -196,10 +202,10 @@ export class Match {
     return fresh;
   }
 
-  credit(p, cells) {
+  credit(p, cells, charges = true) {
     if (!p || cells <= 0) return;
     p.painted += cells;
-    if (p.frog <= 0 && p.bubble <= 0) p.charge = Math.min(PLAYER.specialCells, p.charge + cells * (ABILITY.chargeMul[p.char] || 1));
+    if (charges && p.frog <= 0 && p.bubble <= 0 && !this.gadgets.some(g => g.k === 'storm' && g.owner === p)) p.charge = Math.min(PLAYER.specialCells, p.charge + cells * (ABILITY.chargeMul[p.char] || 1));
   }
 
   // ---------------------------------------------------------------- damage
@@ -221,6 +227,7 @@ export class Match {
     if (attacker && attacker.team === target.team) return;
     if (this.shielded(target, fromX, fromY)) return;
     if (attacker?.buff?.effect === 'power') amount *= this.itemDef.dmgMul;
+    if (attacker?.bot && !target.bot) amount *= 0.8;   // bots hit humans a bit softer
     if (target.frog > 0) amount *= 0.3;
     // Shelby's Can Armor: tougher while standing still.
     if (ABILITY.armorStill[target.char] && target.form === 0 && Math.hypot(target.vx, target.vy) < 0.3) amount *= ABILITY.armorStill[target.char];
@@ -387,7 +394,7 @@ export class Match {
     if (g.kind === 'lob') {
       const range = g.range * this.rangeMul(p);
       const dist = Math.max(40, Math.min(range, p.input.d || range));
-      const tx = p.x + Math.cos(p.a) * dist, ty = p.y + Math.sin(p.a) * dist;
+      const { x: tx, y: ty } = this.clampToArena(p.x + Math.cos(p.a) * dist, p.y + Math.sin(p.a) * dist);
       this.projectiles.push({
         id: this.nextEnt++, k: 'lob', owner: p, team: p.team, g,
         x: p.x, y: p.y, sx: p.x, sy: p.y, tx, ty, t: 0, dur: Math.max(10, Math.round(dist / g.speed)),
@@ -433,10 +440,8 @@ export class Match {
     const sp = SPECIALS[p.special];
     if (p.special === 'storm') {
       const dist = Math.min(sp.range, p.input.d || sp.range);
-      this.gadgets.push({
-        id: this.nextEnt++, k: 'storm', owner: p, team: p.team,
-        x: p.x + Math.cos(p.a) * dist, y: p.y + Math.sin(p.a) * dist, life: sp.duration,
-      });
+      const t = this.clampToArena(p.x + Math.cos(p.a) * dist, p.y + Math.sin(p.a) * dist);
+      this.gadgets.push({ id: this.nextEnt++, k: 'storm', owner: p, team: p.team, x: t.x, y: t.y, life: sp.duration });
     } else if (p.special === 'bubble') {
       p.bubble = sp.duration;
     } else if (p.special === 'frog') {
@@ -580,7 +585,7 @@ export class Match {
         const R = SPECIALS.storm.radius * CELL;
         for (let k = 0; k < 3; k++) {
           const ang = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R;
-          this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.4, g.team));
+          this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.4, g.team), false);
         }
         for (const q of this.players)
           if (q.alive && q.team !== g.team && Math.hypot(q.x - g.x, q.y - g.y) < R) this.damage(q, 1.6, g.owner, g.x, g.y);

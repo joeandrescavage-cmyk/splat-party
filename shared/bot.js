@@ -62,10 +62,10 @@ export class BotBrain {
     this.repath = 0; this.refilling = false;
     this.lastPos = { x: p.x, y: p.y }; this.stuckT = 0;
     // Moderate skill: noticeable aim wobble and a human-like reaction delay.
-    this.aimErr = 0.14 + Math.random() * 0.08;
-    this.reaction = 7 + Math.floor(Math.random() * 6); // ticks before reacting to a new enemy
+    this.aimErr = 0.24 + Math.random() * 0.12;
+    this.reaction = 12 + Math.floor(Math.random() * 8); // ticks before reacting to a new enemy
     this.seenId = 0; this.seenT = 0;
-    this.aggression = 0.3 + Math.random() * 0.5;
+    this.aggression = 0.2 + Math.random() * 0.4;
     this.wander = Math.random() * Math.PI * 2;
   }
 
@@ -184,9 +184,9 @@ export class BotBrain {
       const ex = enemy.x + enemy.vx * lead, ey = enemy.y + enemy.vy * lead;
       inp.a = Math.atan2(ey - p.y, ex - p.x) + (Math.random() - 0.5) * this.aimErr * 2;
       inp.d = Math.hypot(ex - p.x, ey - p.y);
-      inp.f = true;
+      inp.f = (m.tick + p.id * 7) % 45 < 33;
       if (g.kind === 'roller') { inp.mx = Math.cos(inp.a); inp.my = Math.sin(inp.a); }
-      if (p.ink > SUBS[p.sub].cost + 15 && Math.random() < 0.02) inp.sb = true;
+      if (p.ink > SUBS[p.sub].cost + 15 && Math.random() < 0.008) inp.sb = true;
     } else {
       // Paint the floor ahead while walking.
       const ang = moveAng ?? p.a;
@@ -195,7 +195,7 @@ export class BotBrain {
       inp.f = true;
       if (p.ink > SUBS[p.sub].cost + 25 && Math.random() < 0.004) inp.sb = true;
     }
-    if (p.charge >= PLAYER.specialCells && (enemy || Math.random() < 0.02)) inp.sp = true;
+    if (p.charge >= PLAYER.specialCells && ((enemy && Math.random() < 0.15) || Math.random() < 0.004)) inp.sp = true;
     if ((m.item && Math.random() < 0.03) || (enemy && p.hp < 50 && Math.random() < 0.05)) inp.ds = true;
   }
 }

@@ -1,89 +1,142 @@
-// Twin-stick touch controls: left thumb moves, right thumb aims & fires.
-// Buttons: SWIM (hold), SUB, SPECIAL. Appears automatically on first touch.
+// Mobile controls in the standard mobile-shooter layout:
+//   Left thumb:  floating movement joystick (appears where you touch).
+//   Right thumb: swipe anywhere to turn your aim.
+//   FIRE:        big button bottom-right (hold to shoot; drag while holding to
+//                keep aiming) plus a small FIRE on the left.
+//   Around FIRE: DASH (jump spot), SWIM (crouch spot), SUB (grenade spot),
+//                SPECIAL on top (glows when charged).
+// Appears automatically on the first touch.
+const AIM_SENS = 0.011;   // radians per pixel of swipe
+
 export class TouchControls {
   constructor(parent, { onPress } = {}) {
     this.onPress = onPress;
     this.el = document.createElement('div');
     this.el.className = 'touch hidden';
     this.el.innerHTML = `
-      <div class="stick left"><div class="knob"></div></div>
-      <div class="stick right"><div class="knob"></div></div>
-      <button class="tbtn swim" aria-label="Swim">🫧<small>SWIM</small></button>
-      <button class="tbtn sub" aria-label="Sub">💣<small>SUB</small></button>
-      <button class="tbtn spc" aria-label="Special">✨<small>SPECIAL</small></button>
-      <button class="tbtn dsh" aria-label="Dash">💨<small>DASH</small></button>`;
+      <div class="stick-ghost"></div>
+      <div class="stick"><div class="knob"></div></div>
+      <button class="tbtn fire" aria-label="Fire"><span>🔫</span><small>FIRE</small></button>
+      <button class="tbtn fire2" aria-label="Fire"><span>🔫</span></button>
+      <button class="tbtn dsh" aria-label="Dash"><span>💨</span><small>DASH</small></button>
+      <button class="tbtn swim" aria-label="Swim"><span>🫧</span><small>SWIM</small></button>
+      <button class="tbtn sub" aria-label="Sub"><span>💣</span><small>SUB</small></button>
+      <button class="tbtn spc" aria-label="Special"><span>✨</span><small>SPECIAL</small></button>`;
     parent.appendChild(this.el);
-    this.sticks = { left: null, right: null };
-    this.btn = { swim: false, sub: false, special: false, dash: false };
     this.active = false;
+    this.move = null;            // { id, ox, oy, x, y }
+    this.look = null;            // { id, lx, ly } swipe-to-aim finger
+    this.fireTouch = null;       // finger holding a FIRE button (can drag to aim)
+    this.aimDelta = 0;           // accumulated aim turn since last read
+    this.lastLook = 0;           // time of last aim swipe
+    this.btn = { swim: false, dash: false, sub: false, special: false };
+    const stickEl = this.el.querySelector('.stick');
 
-    const zoneOf = x => (x < window.innerWidth / 2 ? 'left' : 'right');
     const start = e => {
-      if (e.target.closest('.tbtn')) return;
       this.show();
       for (const t of e.changedTouches) {
-        const z = zoneOf(t.clientX);
-        if (this.sticks[z]) continue;
-        this.sticks[z] = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 };
-        const el = this.el.querySelector(`.stick.${z}`);
-        el.style.left = `${t.clientX}px`; el.style.top = `${t.clientY}px`; el.classList.add('on');
+        const target = document.elementFromPoint(t.clientX, t.clientY);
+        if (target?.closest('.tbtn')) continue;   // buttons handle themselves
+        if (t.clientX < window.innerWidth * 0.42) {
+          if (this.move) continue;
+          this.move = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 };
+          stickEl.style.left = `${t.clientX}px`; stickEl.style.top = `${t.clientY}px`; stickEl.classList.add('on');
+        } else if (!this.look) {
+          this.look = { id: t.identifier, lx: t.clientX, ly: t.clientY };
+        }
       }
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
     };
-    const move = e => {
-      for (const t of e.changedTouches) for (const z of ['left', 'right']) {
-        const s = this.sticks[z];
-        if (!s || s.id !== t.identifier) continue;
-        const R = 60;
-        let dx = t.clientX - s.ox, dy = t.clientY - s.oy;
-        const d = Math.hypot(dx, dy);
-        if (d > R) { dx *= R / d; dy *= R / d; }
-        s.x = dx / R; s.y = dy / R;
-        this.el.querySelector(`.stick.${z} .knob`).style.transform = `translate(${dx}px, ${dy}px)`;
+    const moveH = e => {
+      for (const t of e.changedTouches) {
+        if (this.move && this.move.id === t.identifier) {
+          const R = 62;
+          let dx = t.clientX - this.move.ox, dy = t.clientY - this.move.oy;
+          const d = Math.hypot(dx, dy);
+          // Let the stick follow the thumb when it slides past the edge.
+          if (d > R) { this.move.ox += dx - dx * R / d; this.move.oy += dy - dy * R / d; dx *= R / d; dy *= R / d;
+            stickEl.style.left = `${this.move.ox}px`; stickEl.style.top = `${this.move.oy}px`; }
+          this.move.x = dx / R; this.move.y = dy / R;
+          stickEl.querySelector('.knob').style.transform = `translate(${dx}px, ${dy}px)`;
+        }
+        for (const f of [this.look, this.fireTouch]) {
+          if (!f || f.id !== t.identifier) continue;
+          this.aimDelta += (t.clientX - f.lx) * AIM_SENS;
+          f.lx = t.clientX; f.ly = t.clientY;
+          this.lastLook = performance.now();
+        }
       }
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
     };
     const end = e => {
-      for (const t of e.changedTouches) for (const z of ['left', 'right']) {
-        const s = this.sticks[z];
-        if (!s || s.id !== t.identifier) continue;
-        this.sticks[z] = null;
-        const el = this.el.querySelector(`.stick.${z}`);
-        el.classList.remove('on'); el.querySelector('.knob').style.transform = '';
+      for (const t of e.changedTouches) {
+        if (this.move && this.move.id === t.identifier) {
+          this.move = null; stickEl.classList.remove('on'); stickEl.querySelector('.knob').style.transform = '';
+        }
+        if (this.look && this.look.id === t.identifier) this.look = null;
+        if (this.fireTouch && this.fireTouch.id === t.identifier) {
+          this.fireTouch = null;
+          for (const b of this.el.querySelectorAll('.fire, .fire2')) b.classList.remove('down');
+        }
       }
     };
     const surface = parent.parentElement || document.body;
     surface.addEventListener('touchstart', start, { passive: false });
-    surface.addEventListener('touchmove', move, { passive: false });
+    surface.addEventListener('touchmove', moveH, { passive: false });
     surface.addEventListener('touchend', end);
     surface.addEventListener('touchcancel', end);
+
+    // FIRE buttons: hold to shoot; the same finger can drag to keep aiming.
+    for (const cls of ['fire', 'fire2']) {
+      const b = this.el.querySelector(`.${cls}`);
+      b.addEventListener('touchstart', e => {
+        e.preventDefault(); e.stopPropagation(); this.show(); this.onPress?.();
+        const t = e.changedTouches[0];
+        this.fireTouch = { id: t.identifier, lx: t.clientX, ly: t.clientY };
+        b.classList.add('down');
+        try { navigator.vibrate?.(8); } catch {}
+      }, { passive: false });
+    }
+    // Action buttons.
     const bind = (cls, key, hold) => {
       const b = this.el.querySelector(`.tbtn.${cls}`);
-      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); this.show(); this.btn[key] = true; this.onPress?.(); b.classList.add('down'); }, { passive: false });
+      b.addEventListener('touchstart', e => {
+        e.preventDefault(); e.stopPropagation(); this.show();
+        this.btn[key] = true; this.onPress?.(); b.classList.add('down');
+        try { navigator.vibrate?.(6); } catch {}
+      }, { passive: false });
       b.addEventListener('touchend', e => { e.preventDefault(); if (hold) this.btn[key] = false; b.classList.remove('down'); });
     };
-    bind('swim', 'swim', true); bind('sub', 'sub', false); bind("spc", "special", false); bind('dsh', 'dash', true);
+    bind('swim', 'swim', true); bind('dsh', 'dash', true); bind('sub', 'sub', false); bind('spc', 'special', false);
+
     this.cleanup = () => {
-      surface.removeEventListener('touchstart', start); surface.removeEventListener('touchmove', move);
+      surface.removeEventListener('touchstart', start); surface.removeEventListener('touchmove', moveH);
       surface.removeEventListener('touchend', end); surface.removeEventListener('touchcancel', end);
     };
   }
-  show() { if (!this.active) { this.active = true; this.el.classList.remove('hidden'); } }
-  /** Read without consuming the one-shot button presses. */
-  peek() {
-    const r = this.sticks.right;
-    return { active: this.active, aim: r ? { x: r.x, y: r.y, mag: Math.hypot(r.x, r.y) } : null };
-  }
+
+  show() { if (!this.active) { this.active = true; this.el.classList.remove('hidden'); this.el.parentElement?.classList.add('touch-on'); } }
+
+  /** Glow the Special button when it's charged. */
+  setSpecialReady(ready) { this.el.querySelector('.spc').classList.toggle('ready', !!ready); }
+
+  /** Read without consuming one-shot presses. */
+  peek() { return { active: this.active, firing: !!this.fireTouch }; }
+
   state() {
-    const l = this.sticks.left, r = this.sticks.right;
     const out = {
       active: this.active,
-      move: l ? { x: l.x, y: l.y } : null,
-      aim: r ? { x: r.x, y: r.y, mag: Math.hypot(r.x, r.y) } : null,
+      move: this.move ? { x: this.move.x, y: this.move.y } : null,
+      aimDelta: this.aimDelta,
+      aiming: !!this.look || !!this.fireTouch,
+      sinceLook: performance.now() - this.lastLook,
+      firing: !!this.fireTouch,
       swim: this.btn.swim, dash: this.btn.dash, sub: this.btn.sub, special: this.btn.special,
     };
-    this.btn.sub = false; this.btn.special = false; // one-shot presses
+    this.aimDelta = 0;
+    this.btn.sub = false; this.btn.special = false;   // one-shot presses
     return out;
   }
+
   destroy() { this.cleanup(); this.el.remove(); }
 }

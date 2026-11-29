@@ -24,6 +24,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+// Normal play uses the real clock; trailer recording sets window.__splatNow.
+const clockNow = () => (window.__splatNow ?? performance.now());
 const fmtTime = ticks => { const s = Math.ceil(ticks / TICK_RATE); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function detectQuality() {
@@ -48,11 +50,18 @@ export class Game {
     this.disposers = [];
     this.setupWorld();
     this.setupScene();
+    this.setupHud();     // the HUD must exist before input adds touch controls into it
     this.setupInput();
-    this.setupHud();
     this.bindNet();
-    this.lastFrame = performance.now();
+    this.lastFrame = clockNow();
     this.acc = 0;
+    // Recording mode (used only to render trailer clips): the recorder drives
+    // one input tick, one game step and one rendered frame at a time.
+    if (window.SPLAT_MANUAL_CLOCK) {
+      window.__splatGame = this;
+      this.onResize = () => this.engine.resize();
+      return;
+    }
     this.engine.runRenderLoop(() => this.frame());
     // Controls are sampled on a steady 30 Hz clock, independent of frame rate,
     // so slow devices stay responsive and match the server's tick exactly.
@@ -150,6 +159,13 @@ export class Game {
     this.projViews = new Map();
     this.gadgetViews = new Map();
     this.buildItemView();
+    // Aim line for touch players: shows exactly where you're aiming.
+    const al = B.MeshBuilder.CreateGround('aimLine', { width: 0.45, height: 18 }, scene);
+    al.bakeTransformIntoVertices(B.Matrix.Translation(0, 0, 9.5));
+    const am = new B.StandardMaterial('aimMat', scene);
+    am.emissiveColor = B.Color3.White(); am.disableLighting = true; am.alpha = 0.4;
+    al.material = am; al.isPickable = false; al.setEnabled(false);
+    this.aimLine = al;
   }
 
   setPaintTexel(i, v) {
@@ -282,7 +298,7 @@ export class Game {
   }
 
   onSnapshot(m) {
-    const now = performance.now();
+    const now = clockNow();
     // Paint diffs.
     const pd = m.pd;
     for (let i = 0; i < pd.length; i++) {
@@ -432,7 +448,14 @@ export class Game {
     const t = this.touch.state();
     if (t.active) {
       if (t.move) { mx = t.move.x; my = t.move.y; }
-      if (t.aim) { aim = Math.atan2(t.aim.y, t.aim.x); dist = 60 + t.aim.mag * 200; fire = fire || t.aim.mag > 0.35; }
+      // Swipe-to-aim (shooter style). Start facing the enemy side.
+      if (this.touchAim === undefined) this.touchAim = this.me.team === 0 ? 0 : Math.PI;
+      this.touchAim += t.aimDelta;
+      // Just running (not aiming)? Face where you're going.
+      if (!t.aiming && t.sinceLook > 800 && (mx || my)) this.touchAim = lerpAng(this.touchAim, Math.atan2(my, mx), 0.18);
+      if (t.firing) this.touchAim = this.aimAssist(this.touchAim);
+      aim = this.touchAim; dist = 160;
+      fire = fire || t.firing;
       newt = newt || t.swim;
       dash = dash || t.dash;
       if (t.sub) this.edge.sb = true;
@@ -468,6 +491,25 @@ export class Game {
     return inp;
   }
 
+  /** Light mobile aim assist: nudge toward a visible enemy close to where you're aiming. */
+  aimAssist(a) {
+    const last = this.snaps[this.snaps.length - 1];
+    if (!last) return a;
+    let best = null, bestScore = Infinity;
+    for (const [id, p] of last.players) {
+      const info = this.infos.get(id);
+      if (!info || info.team === this.myTeam || p.life <= 0 || p.hidden) continue;
+      const dx = p.x - this.me.x, dy = p.y - this.me.y, d = Math.hypot(dx, dy);
+      if (d > 260) continue;
+      let off = Math.atan2(dy, dx) - a;
+      off = Math.atan2(Math.sin(off), Math.cos(off));
+      if (Math.abs(off) > 0.45) continue;           // ~26 degrees
+      const score = Math.abs(off) + d / 2000;
+      if (score < bestScore) { bestScore = score; best = off; }
+    }
+    return best === null ? a : a + best * 0.35;
+  }
+
   groundPoint(sx, sy) {
     const ray = this.scene.createPickingRay(sx, sy, B.Matrix.Identity(), this.cam);
     if (Math.abs(ray.direction.y) < 1e-4) return null;
@@ -488,7 +530,7 @@ export class Game {
 
   // ------------------------------------------------------------------ frame
   frame() {
-    const now = performance.now();
+    const now = clockNow();
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     this.time = (this.time || 0) + dt;
@@ -550,6 +592,11 @@ export class Game {
       view.lx = x; view.ly = y; view.mvAng = mvAng;
 
       const show = alive && !hidden;
+      if (id === this.myId && this.aimLine) {
+        const on = show && this.touch.active && form === 0 && this.state === 'play';
+        this.aimLine.setEnabled(on);
+        if (on) { this.aimLine.position.set(toX(x), 0.12, toZ(y)); this.aimLine.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang)); }
+      }
       view.p.root.setEnabled(show);
       view.shadow.setEnabled(show && form === 0);
       if (!show) { this.setTag(id, null); continue; }
@@ -599,6 +646,14 @@ export class Game {
     }
   }
 
+  /** Trailer recording: advance exactly one tick (input, game step, rendered frame). */
+  clipTick() {
+    window.__splatNow = (window.__splatNow || 0) + 1000 / TICK_RATE;
+    this.inputTick();
+    window.__splatLocal?.match.step();
+    this.frame();
+  }
+
   inputTick() {
     if (this.state !== 'play') return;
     try {
@@ -629,7 +684,7 @@ export class Game {
   isFiring() {
     if (!this.me.alive || this.me.form !== 0) return false;
     const t = this.touch.peek();
-    return this.mouse.down || this.keys.has(this.binds.fire2) || (t.active && t.aim && t.aim.mag > 0.35);
+    return this.mouse.down || this.keys.has(this.binds.fire2) || (t.active && t.firing);
   }
 
   makePuppetView(id, info) {
@@ -838,6 +893,7 @@ export class Game {
     const full = this.me.charge >= 100;
     e.spFg.style.strokeDashoffset = `${97.4 * (1 - this.me.charge / 100)}`;
     e.special.classList.toggle('full', full);
+    this.touch.setSpecialReady(full);
     const cd = this.me.dashCd / PLAYER.dashCooldown;
     e.dashFg.style.strokeDashoffset = `${97.4 * cd}`;
     e.dash.classList.toggle('ready', cd <= 0);

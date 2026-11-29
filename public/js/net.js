@@ -69,10 +69,11 @@ export class LocalServer {
   constructor({ mode = '1v1', stageId, loadout, name, seconds, passiveBots = false, bots = true }) {
     this.handlers = new Map();
     const per = { '1v1': 1, '2v2': 2, '4v4': 4 }[mode];
-    const conn = { send: m => setTimeout(() => this.emit(m.t, m), 0) };
+    const manual = !!window.SPLAT_MANUAL_CLOCK;   // trailer recording: the recorder steps the match
+    const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : setTimeout(() => this.emit(m.t, m), 0)) };
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const players = [{ conn, name, loadout }];
-    const names = ['Bubbles', 'Finnegan', 'Kelpie', 'Snorkel', 'Pebbles', 'Glimmer', 'Ziggy'];
+    const names = ['Riptide', 'Undertow', 'Barracuda', 'Krakenjr', 'Moray', 'Hammerhead', 'Abyss', 'Sharkbait', 'Rogue Wave', 'Depth Charge', 'Neon Eel', 'Glowfang', 'Lowtide', 'Brine', 'Stingray', 'Bad Tide', 'Squidkid', 'Tsunami', 'Coral Crush', 'Deadwater', 'Saltyy', 'Inkblot', 'Wavebreaker', 'Bluefin'].sort(() => Math.random() - 0.5);
     const chars = ['clownfish', 'hermit', 'octopus', 'blobfish', 'narwhal', 'puffer', 'cucumber', 'turtle', 'jelly', 'manatee'];
     for (let i = 1; i < per * 2; i++) {
       players.push({ bot: true, name: names[i - 1], loadout: {
@@ -83,8 +84,10 @@ export class LocalServer {
     this.match = new Match({ mode, stageId, players, seconds, onEnd: () => this.stop() });
     if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = { mx: 0, my: 0, a: p.a, f: false, n: false, sb: false, sp: false }; };
     this.timer = null;
+    if (manual) window.__splatLocal = this;
     setTimeout(() => {
       conn.send(this.match.initMessage(this.match.players[0]));
+      if (manual) return;
       let next = performance.now();
       const loop = () => {
         if (!this.timer) return;
