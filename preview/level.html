@@ -48,7 +48,7 @@ if (view === 'game') {
   cam.setTarget(new BABYLON.Vector3(w / 2, 0, -h / 2 + 2)); cam.fov = 0.8;
 }
 setupPostFX(scene, cam, q.get('q') || 'high');
-for (const l of arena.live) { l.draw(l.tex.getContext(), 0.2); l.tex.update(); }
+for (const l of arena.live) { if (l.tick) l.tick(); else { l.draw(l.tex.getContext(), 0.2); l.tex.update(); } }
 scene.render(); scene.render();
 setTimeout(() => { scene.render(); window.done = true; }, 400);
 </script></body></html>

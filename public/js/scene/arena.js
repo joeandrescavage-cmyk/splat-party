@@ -3,6 +3,7 @@
 /* global BABYLON */
 import { Kit, glossMaterial, gooMaterial } from './materials.js';
 import { PROPS } from './props.js';
+import { buildDecor, floorLighting } from './decor.js';
 const B = BABYLON;
 const PI = Math.PI;
 
@@ -181,6 +182,7 @@ function paintFloor(canvas, theme, info, ppc) {
   const T = THEMES[theme] || THEMES.school;
   (FLOORS[theme] || FLOORS.school)(c, W, H, ppc, T);
   for (const p of info.props) if (p.floor && DECALS[p.p]) DECALS[p.p](c, p.x * ppc, p.y * ppc, p.w * ppc, p.h * ppc);
+  floorLighting(c, theme, W, H, ppc);
   // Soft contact shadows under solid props (offset toward the light).
   for (const p of info.props) {
     if (p.floor) continue;
@@ -211,7 +213,10 @@ function wallTexture(scene, theme, lengthUnits) {
   const step = 220;
   for (let x = 40; x < W - 120; x += step) {
     switch (theme) {
-      case 'school':   // chalkboard + windows + posters
+      case 'school':   // 3D wall decor covers the back wall; side walls get a few posters
+        if ((x / step) % 2 < 1) { c.fillStyle = ['#ffd23f', '#7bd33f', '#ff9fb6'][(x / step) % 3 | 0]; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText(['READ!', 'RECYCLE', 'BE KIND'][(x / step) % 3 | 0], x + 48, 82); }
+        break;
+      case 'schoolOld':
         if ((x / step) % 3 < 1) { c.fillStyle = '#2f4f3f'; c.fillRect(x, 30, 160, 90); c.strokeStyle = '#8b5a2b'; c.lineWidth = 6; c.strokeRect(x, 30, 160, 90); c.fillStyle = '#eee'; c.font = '18px sans-serif'; c.fillText('2 + 2 = 🐟', x + 30, 80); }
         else if ((x / step) % 3 < 2) { c.fillStyle = '#cfefff'; c.fillRect(x + 20, 30, 120, 90); c.strokeStyle = '#fff'; c.lineWidth = 6; c.strokeRect(x + 20, 30, 120, 90); c.beginPath(); c.moveTo(x + 80, 30); c.lineTo(x + 80, 120); c.stroke(); }
         else { c.fillStyle = '#ffd23f'; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText('READ!', x + 55, 82); }
@@ -289,7 +294,7 @@ export function buildArena(scene, info, { colors, quality }) {
   const gooSkin = gooMaterial(scene, paintTex, w, h, colors, { name: 'gooSkin', inflate: 0.05, sampleIn: 0.5 });
 
   // ---- Room walls (just outside the playable border)
-  const wallH = 7;
+  const wallH = 11.5;
   const wallMat = new B.StandardMaterial('wallMat', scene);
   wallMat.diffuseTexture = wallTexture(scene, theme, Math.max(w, h));
   wallMat.specularColor = B.Color3.Black();
@@ -355,6 +360,10 @@ export function buildArena(scene, info, { colors, quality }) {
     const bb = mesh.getHierarchyBoundingVectors(true);
     propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1 });
   }
+
+  // ---- Set dressing (clutter + wall decorations)
+  const decor = buildDecor(scene, info, theme, propMat, { density: quality === 'low' ? 0.5 : 1 });
+  for (const f of decor.live) live.push({ tick: f });
 
   // ---- Lights & sky
   scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(T.sky), 1);

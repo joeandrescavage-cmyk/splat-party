@@ -25,11 +25,21 @@ export const PROPS = {
     k.box('#e84855', w * 0.7, 0.18, d * 0.28, [0, 1.5, d * 0.32]);
     k.box('#e84855', w * 0.7, 1.2, 0.15, [0, 2.2, d * 0.46]);
     for (const sx of [-1, 1]) k.cyl(METAL, 0.14, 0.14, 1.5, [sx * w * 0.3, 0.75, d * 0.32], null, 5);
-    // Stuff on the desk.
-    k.box(pick(BRIGHTS), w * 0.35, 0.12, d * 0.25, [-w * 0.15, h + 0.18, -d * 0.15], [0, 0.2, 0]);    // notebook
-    k.box(WHITE, w * 0.33, 0.04, d * 0.23, [-w * 0.15, h + 0.26, -d * 0.15], [0, 0.2, 0]);
-    k.cyl('#ffd23f', 0.1, 0.1, w * 0.4, [w * 0.2, h + 0.2, -d * 0.05], [0, 0.5, PI / 2], 6);         // pencil
-    k.cyl('#ff9fb6', 0.12, 0.12, 0.12, [w * 0.4, h + 0.2, d * 0.02], [0, 0.5, PI / 2], 6);
+    // Stuff on the desk: every desk is a little different.
+    const top = h + 0.12, dz = -d * 0.12;
+    k.box(pick(BRIGHTS), w * 0.35, 0.12, d * 0.25, [-w * 0.18, top + 0.06, dz], [0, 0.2, 0]);          // open notebook
+    k.box(WHITE, w * 0.16, 0.04, d * 0.22, [-w * 0.26, top + 0.14, dz], [0, 0.2, 0.06]);
+    k.box(WHITE, w * 0.16, 0.04, d * 0.22, [-w * 0.1, top + 0.14, dz + 0.05], [0, 0.2, -0.06]);
+    k.cyl('#ffd23f', 0.1, 0.1, w * 0.3, [w * 0.05, top + 0.08, dz + 0.3], [0, 0.5, PI / 2], 6);       // pencil
+    const extra = Math.floor(Math.random() * 6);
+    const ex = w * 0.28;
+    if (extra === 0) { k.box('#e01e37', 1.0, 0.7, 0.6, [ex, top + 0.35, dz]); k.torus('#555', 0.5, 0.07, [ex, top + 0.8, dz], [0, 0, PI / 2], 8); }  // lunchbox
+    else if (extra === 1) { k.box('#c0c0c0', 1.4, 0.08, 1.0, [ex, top + 0.05, dz]); k.box('#2b2b33', 1.4, 0.9, 0.06, [ex, top + 0.5, dz - 0.5], [-0.3, 0, 0]); k.box('#48e5ff', 1.25, 0.75, 0.02, [ex, top + 0.5, dz - 0.46], [-0.3, 0, 0]); } // laptop
+    else if (extra === 2) { for (let i = 0; i < 3; i++) k.box(pick(BRIGHTS), 1.2, 0.25, 0.9, [ex, top + 0.13 + i * 0.26, dz], [0, i * 0.15, 0]); }   // book stack
+    else if (extra === 3) { k.cyl('#18c2ff', 0.45, 0.45, 1.1, [ex, top + 0.55, dz], null, 10); k.cyl('#2b2b33', 0.47, 0.47, 0.2, [ex, top + 1.15, dz], null, 10); } // water bottle
+    else if (extra === 4) { k.box('#2b2b33', 0.7, 0.1, 1.0, [ex, top + 0.05, dz], [0, 0.3, 0]); k.box('#9ad0a0', 0.55, 0.02, 0.3, [ex, top + 0.11, dz - 0.25], [0, 0.3, 0]); } // calculator
+    else { k.box('#ffd23f', 1.0, 0.4, 0.6, [ex, top + 0.2, dz]); for (let i = 0; i < 5; i++) k.cyl(BRIGHTS[i], 0.12, 0.12, 0.4, [ex - 0.35 + i * 0.17, top + 0.55, dz], null, 5); } // crayon box
+    k.sphere('#e01e37', 0.6, [-w * 0.4, top + 0.3, dz + 0.35], null, 8);                               // apple for the teacher?
   },
   teacherDesk(k, w, d, x) {
     const h = 3.0;
@@ -44,6 +54,15 @@ export const PROPS = {
     k.sphere('#2e86de', 1.5, [w * 0.05, h + 1.35, 0], null, 12);
     k.sphere('#48c774', 0.7, [w * 0.05 + 0.45, h + 1.6, 0.3], [1, 0.6, 0.7], 6);
     for (let i = 0; i < 4; i++) k.box(pick(BRIGHTS), 0.35, 1.1, 0.8, [w * 0.25 + i * 0.4, h + 0.7, 0]);  // book row
+    k.box('#2b2b33', 2.4, 1.6, 0.15, [w * 0.15, h + 1.3, -d * 0.2]);                                  // computer monitor
+    k.box('#2b2b33', 0.3, 0.6, 0.3, [w * 0.15, h + 0.35, -d * 0.2]);
+    k.box('#2b2b33', 1.8, 0.08, 0.6, [w * 0.15, h + 0.2, d * 0.1]);                                    // keyboard
+    for (let i = 0; i < 4; i++) k.box(WHITE, 1.2, 0.06, 1.5, [-w * 0.05, h + 0.2 + i * 0.07, d * 0.15], [0, i * 0.08, 0]); // paper stack
+    k.box('#8b5a2b', 1.8, 0.45, 0.15, [0, h + 0.38, d * 0.42]);                                        // nameplate
+    x.screen(c => { c.fillStyle = '#d4af37'; c.fillRect(0, 0, 128, 32); c.fillStyle = '#2b2b33'; c.font = 'bold 18px serif'; c.fillText('MS. FINN', 18, 23); },
+      1.7, 0.38, [0, h + 0.38, d * 0.42 + 0.09], [0, PI, 0], false, 128, 32);
+    x.screen(c => { c.fillStyle = '#1e90ff'; c.fillRect(0, 0, 128, 80); c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.fillText('GRADES 📊', 10, 20); c.fillStyle = '#7bd33f'; for (let i = 0; i < 5; i++) c.fillRect(14 + i * 22, 70 - i * 9, 14, 8 + i * 9); },
+      2.2, 1.4, [w * 0.15, h + 1.3, -d * 0.2 + 0.09], [0, PI, 0], false, 128, 80);
     x.screen(c => {                                                                     // "A+" mug
       c.fillStyle = '#fff'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#e01e37'; c.font = 'bold 34px sans-serif'; c.fillText('A+', 8, 44);
     }, 0.7, 0.7, [-w * 0.1, h + 0.5, d * 0.3], [0, 0, 0]);
@@ -60,18 +79,26 @@ export const PROPS = {
     k.box('#24538f', w, 0.3, d * 1.05, [0, h + 0.15, 0]);
   },
   bookshelf(k, w, d) {
-    const h = 5;
-    k.box(WOOD_D, w, h, d, [0, h / 2, -0.05]);
-    for (let s = 0; s < 3; s++) {
-      const y = 0.6 + s * 1.5;
-      k.box(WOOD, w * 0.95, 0.15, d * 0.9, [0, y, 0.1]);
-      let bx = -w / 2 + 0.4;
-      while (bx < w / 2 - 0.5) {
-        const bw = rnd(0.3, 0.6), bh = rnd(0.8, 1.25);
-        k.box(pick(BRIGHTS), bw, bh, d * 0.7, [bx + bw / 2, y + bh / 2 + 0.08, 0.15], [0, 0, Math.random() < 0.1 ? 0.25 : 0]);
-        bx += bw + 0.05;
+    // Open-front bookcase: thin back + sides, shelves, and books you can see.
+    const h = 5, back = -d / 2 + 0.2;
+    k.box(WOOD_D, w, h, 0.3, [0, h / 2, back]);
+    for (const sx of [-1, 1]) k.box(WOOD_D, 0.3, h, d * 0.8, [sx * (w / 2 - 0.15), h / 2, back + d * 0.4]);
+    k.box(WOOD_D, w, 0.3, d * 0.8, [0, h, back + d * 0.4]);
+    for (let s2 = 0; s2 < 3; s2++) {
+      const y = 0.15 + s2 * 1.6;
+      k.box(WOOD, w - 0.4, 0.15, d * 0.78, [0, y, back + d * 0.4]);
+      let bx = -w / 2 + 0.5;
+      while (bx < w / 2 - 0.7) {
+        const bw = 0.3 + Math.random() * 0.3, bh = 0.8 + Math.random() * 0.5;
+        const lean = Math.random() < 0.08 ? 0.3 : 0;
+        k.box(pick(BRIGHTS), bw, bh, d * 0.55, [bx + bw / 2, y + bh / 2 + 0.08, back + d * 0.35], [0, 0, lean]);
+        k.box('#f4f4f0', bw * 0.6, 0.12, 0.02, [bx + bw / 2, y + bh * 0.7, back + d * 0.63], [0, 0, lean]);   // spine label
+        bx += bw + 0.04;
       }
+      if (s2 === 2) { k.sphere('#2e86de', 1.0, [w * 0.35, y + 0.9, back + d * 0.4], null, 10); }            // little globe on top shelf
     }
+    k.sphere('#ffd23f', 0.7, [-w * 0.35, h + 0.5, back + d * 0.35], null, 8);                              // trophy on top
+    k.cyl('#ffd23f', 0.3, 0.5, 0.6, [-w * 0.35, h + 0.15, back + d * 0.35], null, 8);
   },
   backpack(k, w) {
     // A dropped school backpack, standing upright: boxy navy body, rounded top,
