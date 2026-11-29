@@ -260,11 +260,11 @@ export function buildArena(scene, info, { colors, quality }) {
   const root = new B.TransformNode('arena', scene);
 
   // ---- Floor
-  const ppc = quality === 'low' ? 6 : quality === 'medium' ? 9 : 12;
+  const ppc = quality === 'low' ? 6 : quality === 'medium' ? 9 : quality === 'ultra' ? 16 : 12;
   const floorTex = new B.DynamicTexture('floorTex', { width: Math.min(4096, w * ppc), height: Math.min(4096, h * ppc) }, scene, true);
   paintFloor(floorTex.getContext().canvas, theme, info, floorTex.getSize().width / w);
   floorTex.update();
-  floorTex.anisotropicFilteringLevel = quality === 'low' ? 1 : 4;
+  floorTex.anisotropicFilteringLevel = quality === 'low' ? 1 : quality === 'ultra' ? 16 : 4;
   const ground = B.MeshBuilder.CreateGround('ground', { width: w, height: h }, scene);
   ground.position.set(w / 2, 0, -h / 2);
   const gm = new B.StandardMaterial('groundMat', scene);
@@ -352,9 +352,9 @@ export function buildArena(scene, info, { colors, quality }) {
     skin.parent = node;
     mesh.computeWorldMatrix(true);
     skin.computeWorldMatrix(true);
-    if (quality === 'high' || quality === 'medium') {
+    if (quality !== 'low') {
       mesh.renderOutline = true;
-      mesh.outlineWidth = quality === 'high' ? 0.07 : 0.05;
+      mesh.outlineWidth = quality === 'medium' ? 0.05 : 0.07;
       mesh.outlineColor = new B.Color3(0.1, 0.07, 0.14);
     }
     const bb = mesh.getHierarchyBoundingVectors(true);
@@ -374,5 +374,5 @@ export function buildArena(scene, info, { colors, quality }) {
   const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
   sun.intensity = 0.55;
 
-  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat };
+  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun };
 }

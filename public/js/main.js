@@ -497,7 +497,7 @@ $('#btn-settings').onclick = () => {
     <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label>
     <h3>Graphics</h3>
-    <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
+    <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
     <h3>Controls</h3>
     <p class="hint">Move WASD/arrows · Aim with mouse · Shoot left-click · Swim hold Space · Dash Shift · Sub Q or right-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
     <div class="stats">${Object.keys(DEFAULT_BINDS).map(k => `<label class="stat"><small class="hint">${k}</small><input data-bind="${k}" value="${esc(binds[k] === ' ' ? 'space' : binds[k])}" maxlength="10" style="width:100%"></label>`).join('')}</div>

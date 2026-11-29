@@ -227,22 +227,23 @@ export class Kit {
  */
 export function setupPostFX(scene, camera, quality) {
   if (quality === 'low') return null;
+  const hi = quality === 'high' || quality === 'ultra';
   const p = new B.DefaultRenderingPipeline('fx', true, scene, [camera]);
-  p.samples = quality === 'high' ? 4 : 1;
-  p.fxaaEnabled = quality !== 'high';
+  p.samples = hi ? 4 : 1;
+  p.fxaaEnabled = !hi;
   p.bloomEnabled = true;
   p.bloomThreshold = 0.72;
-  p.bloomWeight = quality === 'high' ? 0.35 : 0.25;
-  p.bloomKernel = quality === 'high' ? 48 : 24;
+  p.bloomWeight = hi ? 0.35 : 0.25;
+  p.bloomKernel = hi ? 48 : 24;
   p.bloomScale = 0.5;
   p.imageProcessingEnabled = true;
   p.imageProcessing.toneMappingEnabled = true;
   p.imageProcessing.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
   p.imageProcessing.exposure = 1.15;
   p.imageProcessing.contrast = 1.12;
-  p.imageProcessing.vignetteEnabled = quality === 'high';
+  p.imageProcessing.vignetteEnabled = hi;
   p.imageProcessing.vignetteWeight = 1.2;
-  p.sharpenEnabled = quality === 'high';
+  p.sharpenEnabled = hi;
   if (p.sharpenEnabled) p.sharpen.edgeAmount = 0.25;
   return p;
 }

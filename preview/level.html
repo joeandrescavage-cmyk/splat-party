@@ -4,7 +4,8 @@
 <script type="module">
 import { buildStage, stageById } from '../shared/stages.js';
 import { buildArena } from '../public/js/scene/arena.js';
-import { glossMaterial, setupPostFX } from '../public/js/scene/materials.js';
+import { glossMaterial, setupPostFX, Kit } from '../public/js/scene/materials.js';
+import { Ultra } from '../public/js/scene/ultra.js';
 import { buildPuppet } from '../public/js/scene/puppet3d.js';
 const q = new URLSearchParams(location.search);
 const id = q.get('stage') || 'homeroom';
@@ -15,7 +16,9 @@ const scene = new BABYLON.Scene(engine);
 const st = stageById(id);
 const info = { ...buildStage(id, 120, 80), theme: st.theme };
 const colors = id === 'workshop' ? ['#e3262f', '#1fa64a'] : id === 'countdown' ? ['#ffd23f', '#7b5cff'] : ['#ff3fa4', '#2ff0c4'];
-const arena = buildArena(scene, info, { colors, quality: 'high' });
+const QL = q.get('q') || 'high';
+Kit.detail = QL === 'ultra' ? 2.4 : 1.8;
+const arena = buildArena(scene, info, { colors, quality: QL });
 // Fake some paint: blobs near each nest, a few battle splats in the middle.
 const { w, h } = info;
 const blob = (cx, cy, r, team) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue; const i = (y * w + x) * 4; arena.paintData[i] = team === 0 ? 255 : 0; arena.paintData[i + 1] = team === 1 ? 255 : 0; } };
@@ -47,7 +50,13 @@ if (view === 'game') {
   cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(w / 2, 105, -h / 2 - 72), scene);
   cam.setTarget(new BABYLON.Vector3(w / 2, 0, -h / 2 + 2)); cam.fov = 0.8;
 }
-setupPostFX(scene, cam, q.get('q') || 'high');
+const fx = setupPostFX(scene, cam, QL);
+if (QL === 'ultra') {
+  const u = new Ultra(scene, cam, arena, { sun: arena.sun });
+  u.tiltShift(fx, cam, BABYLON.Vector3.Distance(cam.position, cam.getTarget()));
+  scene.meshes.filter(m => /^body|^jawm/.test(m.name)).forEach(m => u.addCaster(m));
+  u.follow(cam.getTarget());
+}
 for (const l of arena.live) { if (l.tick) l.tick(); else { l.draw(l.tex.getContext(), 0.2); l.tex.update(); } }
 scene.render(); scene.render();
 setTimeout(() => { scene.render(); window.done = true; }, 400);

@@ -9,6 +9,7 @@ import { ITEM_CODES, ITEMS } from '/shared/items.js';
 import { Kit, glossMaterial, blobTexture, setupPostFX } from './scene/materials.js';
 import { buildArena } from './scene/arena.js';
 import { buildPuppet, buildFrog } from './scene/puppet3d.js';
+import { Ultra, strongGPU } from './scene/ultra.js';
 import { drawOwl } from './puppets.js';
 import { TouchControls } from './touch.js';
 
@@ -29,6 +30,7 @@ export function detectQuality() {
   try { const q = localStorage.getItem('sp_quality'); if (q && q !== 'auto') return q; } catch {}
   const mobile = /Android|iPhone|iPad|Mobile|CrOS/i.test(navigator.userAgent);
   const cores = navigator.hardwareConcurrency || 4;
+  if (!mobile && strongGPU()) return 'ultra';
   if (mobile && cores <= 4) return 'low';
   if (mobile || cores <= 4) return 'medium';
   return 'high';
@@ -42,7 +44,7 @@ export class Game {
     this.canvas = canvas; this.hud = hud; this.net = net; this.init = init; this.audio = audio;
     this.onEnd = onEnd; this.tutorial = tutorial || null;
     this.quality = detectQuality();
-    Kit.detail = this.quality === 'high' ? 1.8 : this.quality === 'medium' ? 1.3 : 1;
+    Kit.detail = { ultra: 2.4, high: 1.8, medium: 1.3, low: 1 }[this.quality] || 1;
     this.disposers = [];
     this.setupWorld();
     this.setupScene();
@@ -96,9 +98,9 @@ export class Game {
   }
 
   setupScene() {
-    const engine = new B.Engine(this.canvas, this.quality === 'high', { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false);
+    const engine = new B.Engine(this.canvas, this.quality === 'high' || this.quality === 'ultra', { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false);
     this.engine = engine;
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1);
+    this.dpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.5, low: 1 }[this.quality] || 1);
     engine.setHardwareScalingLevel(1 / this.dpr);
     const scene = new B.Scene(engine);
     this.scene = scene;
@@ -127,6 +129,10 @@ export class Game {
     this.cam = cam;
     this.camTarget = new B.Vector3(this.w / 2, 0, -this.h / 2);
     this.fx = setupPostFX(scene, cam, this.quality);
+    if (this.quality === 'ultra') {
+      this.ultra = new Ultra(scene, cam, this.arena, { sun: this.arena.sun });
+      this.ultra.tiltShift(this.fx, cam, CAM_OFFSET.length());
+    }
 
     // Shared effect resources.
     this.blobTex = blobTexture(scene, 'blob', 'rgba(255,255,255,1)', 'rgba(255,255,255,0)');
@@ -215,7 +221,7 @@ export class Game {
   }
 
   makeParticles(color, team) {
-    const cap = this.quality === 'low' ? 250 : this.quality === 'medium' ? 600 : 1200;
+    const cap = { low: 250, medium: 600, high: 1200, ultra: 2500 }[this.quality] || 600;
     const ps = new B.ParticleSystem('paint' + team, cap, this.scene);
     ps.particleTexture = this.blobTex;
     const c = B.Color3.FromHexString(color);
@@ -631,6 +637,7 @@ export class Game {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
     });
     if (this.quality !== 'low') for (const m of [p.body, p.jawMesh, p.newtMesh]) { m.renderOutline = true; m.outlineWidth = 0.05; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
+    if (this.ultra) for (const m of [p.body, p.jawMesh, p.newtMesh]) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);
     const sm = new B.StandardMaterial('shMat' + id, this.scene);
     sm.diffuseTexture = this.shadowTex; sm.useAlphaFromDiffuseTexture = true; sm.opacityTexture = this.shadowTex; sm.disableLighting = true;
@@ -744,6 +751,7 @@ export class Game {
     this.camSnapped = true;
     this.cam.position.copyFrom(this.camTarget.add(CAM_OFFSET.scale(pull)));
     this.cam.setTarget(this.camTarget);
+    if (this.ultra?.on) { this.ultra.follow(this.camTarget); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, this.camTarget)); }
     // Light shake on getting splatted.
     if (this.shake > 0) {
       this.shake -= dt;
@@ -771,6 +779,8 @@ export class Game {
     if (this.fpsT < 3) return;
     const fps = this.fpsN / this.fpsT;
     this.fpsT = 0; this.fpsN = 0;
+    // Ultra steps down to High first if this device can't keep up.
+    if (this.ultra?.on && fps < 45) { this.ultra.dispose(); this.quality = 'high'; return; }
     if (fps < 40 && this.dpr > 0.6) { this.dpr *= 0.8; this.engine.setHardwareScalingLevel(1 / this.dpr); }
     else if (fps > 58 && this.dpr < Math.min(2, window.devicePixelRatio || 1)) { this.dpr = Math.min(window.devicePixelRatio || 1, this.dpr * 1.1); this.engine.setHardwareScalingLevel(1 / this.dpr); }
     if (fps < 30 && this.fx) { this.fx.dispose(); this.fx = null; }
