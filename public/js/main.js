@@ -353,6 +353,7 @@ function startGame(init, conn, tutorial) {
     onEnd: (endMsg, game) => showResults(endMsg, game, conn),
   });
   $('#view').focus?.();
+  updateMic();
 }
 net.on('start', init => startGame(init, net));
 
@@ -372,7 +373,7 @@ $('#quit').onclick = () => {
 
 function endGameToHome() {
   if (S.game) { S.game.destroy(); S.game = null; }
-  S.fsOverlay?.(); S.fsOverlay = null;
+  S.fsOverlay?.(); S.fsOverlay = null; updateMic();
   if (S.party) showParty(); else show('home');
 }
 
@@ -382,7 +383,7 @@ function showResults(endMsg, game, conn) {
   const won = res.winner === myTeam, draw = res.winner === -1;
   const prog = endMsg.progress;
   game.destroy(); S.game = null;
-  S.fsOverlay?.(); S.fsOverlay = null;
+  S.fsOverlay?.(); S.fsOverlay = null; updateMic();
   $('#app').classList.remove('hidden'); $('#game').classList.add('hidden');
   const teamBlock = t => `<div class="res-team" style="border-color:${colors[t]}">
     <b>${t === myTeam ? 'Your team' : 'Other team'}: ${res.percent[t]}%</b>
@@ -605,7 +606,7 @@ $('#btn-settings').onclick = () => {
 function renderVoiceBox() {
   const box = $('#voice-box');
   if (!S.user) { box.innerHTML = '<b>🎙️ Party voice chat</b><p class="hint">Log in to voice chat with friends in your party.</p>'; return; }
-  S.voice ||= new Voice(net, { onChange: renderVoiceBox, onToast: toast, onBlock: name => confirmBlock(name) });
+  S.voice ||= new Voice(net, { onChange: () => { renderVoiceBox(); updateMic(); }, onToast: toast, onBlock: name => confirmBlock(name) });
   box.innerHTML = S.voice.renderHtml();
   S.voice.bind(box);
 }
@@ -634,3 +635,21 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
 // ===================================================================== full screen on phones
 setAutoFullscreen(store.get('sp_fs', true));
 autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start');
+
+// ===================================================================== in-match push-to-talk button (phones and PCs)
+function updateMic() {
+  const v = S.voice, mic = $('#mic');
+  const ok = !!(v && v.on && v.status?.canTalk && v.canModerate && S.game);
+  mic.classList.toggle('hidden', !ok);
+  mic.classList.toggle('talking', !!v?.talking);
+  mic.querySelector('small').textContent = v?.talking ? 'LIVE' : 'HOLD';
+}
+{
+  const mic = $('#mic');
+  const start = e => { e.preventDefault(); e.stopPropagation(); S.voice?.startTalking(); updateMic(); };
+  const stop = e => { e?.stopPropagation?.(); S.voice?.stopTalking(); updateMic(); };
+  mic.addEventListener('pointerdown', start);
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) mic.addEventListener(ev, stop);
+  mic.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });   // keep it away from the move stick
+  mic.addEventListener('contextmenu', e => e.preventDefault());
+}
