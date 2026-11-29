@@ -17,25 +17,25 @@ const TONGUE = '#ff7a8f';
 //  shoes: hitop | chunky | boots | platform | runner | canvas
 const LOOKS = {
   kai:   { skin: '#f2c9a8', axo: '#ffa98a', hair: '#1fb3a6', hair2: '#0d7f80', style: 'shaggy', iris: '#ffb347',
-           outer: 'flannel', top: '#c4612a', top2: '#4a2a18', inner: '#c9c9cc', legs: 'ripped', pants: '#9fb6cf', shoes: 'hitop', shoe: '#1d1d22', acc: 'capGoggles' },
+           outer: 'flannel', top: '#c4612a', top2: '#4a2a18', inner: '#c9c9cc', legs: 'ripped', pants: '#9fb6cf', shoes: 'hitop', shoe: '#1d1d22', acc: 'capGoggles' , mood: 'grin' },
   rook:  { skin: '#7a4a2e', axo: '#ff9fb0', hair: '#2a1a12', hair2: '#4a2e1e', style: 'curly', iris: '#d9a35a',
-           outer: 'vest', top: '#4d5338', top2: '#2e3322', inner: '#ece4cf', sleeve2: '#202024', legs: 'cargo', pants: '#1f1f24', shoes: 'chunky', shoe: '#2b2b30', build: 1.06 },
+           outer: 'vest', top: '#4d5338', top2: '#2e3322', inner: '#ece4cf', sleeve2: '#202024', legs: 'cargo', pants: '#1f1f24', shoes: 'chunky', shoe: '#2b2b30', build: 1.06 , mood: 'frown' },
   nova:  { skin: '#ffe0cc', axo: '#ffa8a0', hair: '#ffe08a', hair2: '#ff8fc0', style: 'longwavy', iris: '#2fd0c8',
-           outer: 'varsity', top: '#1f2440', top2: '#f4f1ea', inner: '#ffffff', legs: 'skirt', pants: '#1f2440', socks: '#ffffff', shoes: 'platform', shoe: '#ff9fb8', female: true },
+           outer: 'varsity', top: '#1f2440', top2: '#f4f1ea', inner: '#ffffff', legs: 'skirt', pants: '#1f2440', socks: '#ffffff', shoes: 'platform', shoe: '#ff9fb8', female: true , mood: 'smirk' },
   juno:  { skin: '#f6d8c6', axo: '#ffaed0', hair: '#b79cf0', hair2: '#8f74d8', style: 'bob', iris: '#9b8cff',
-           outer: 'patchwork', top: '#3a7bd5', inner: '#1b1b22', legs: 'baggy', pants: '#6f8fb8', shoes: 'chunky', shoe: '#c9b8ff', sleepy: true },
+           outer: 'patchwork', top: '#3a7bd5', inner: '#1b1b22', legs: 'baggy', pants: '#6f8fb8', shoes: 'chunky', shoe: '#c9b8ff', sleepy: true , mood: 'smirk' },
   zuri:  { skin: '#5a3424', axo: '#ff8f9a', hair: '#1d1416', hair2: '#e05a8a', style: 'braids', iris: '#c0602a',
-           outer: 'offshoulder', top: '#f07a6a', legs: 'cargo', pants: '#6b6844', shoes: 'boots', shoe: '#6a2230', female: true },
+           outer: 'offshoulder', top: '#f07a6a', legs: 'cargo', pants: '#6b6844', shoes: 'boots', shoe: '#6a2230', female: true , mood: 'smirk' },
   dex:   { skin: '#f3d3bd', axo: '#ff9fa8', hair: '#16161c', hair2: '#2b2b38', style: 'messy', iris: '#8a5a3a',
-           outer: 'denim', top: '#4f7fb0', inner: '#151518', legs: 'jeans', pants: '#22252e', shoes: 'canvas', shoe: '#1b1b20', acc: 'glasses' },
+           outer: 'denim', top: '#4f7fb0', inner: '#151518', legs: 'jeans', pants: '#22252e', shoes: 'canvas', shoe: '#1b1b20', acc: 'glasses' , mood: 'grin' },
   sage:  { skin: '#f7ebe6', axo: '#ffb0a0', hair: '#f2f2f6', hair2: '#c9cad6', style: 'fluffy', iris: '#a7a2b8',
-           outer: 'hoodie', top: '#c9c3b8', legs: 'joggers', pants: '#26262c', shoes: 'runner', shoe: '#f2f2f2', acc: 'headphones' },
+           outer: 'hoodie', top: '#c9c3b8', legs: 'joggers', pants: '#26262c', shoes: 'runner', shoe: '#f2f2f2', acc: 'headphones' , mood: 'smirk' },
   atlas: { skin: '#f5d5c8', axo: '#ffaec8', hair: '#ff9ec7', hair2: '#e070a0', style: 'swoop', iris: '#4fb0e8',
-           outer: 'longsleeve', top: '#6b4a8a', legs: 'wide', pants: '#c2ab88', shoes: 'canvas', shoe: '#e8dcc6', build: 1.12 },
+           outer: 'longsleeve', top: '#6b4a8a', legs: 'wide', pants: '#c2ab88', shoes: 'canvas', shoe: '#e8dcc6', build: 1.12 , mood: 'grin' },
   luna:  { skin: '#9fd4b0', axo: '#ff8a66', hair: '#ff7a4a', hair2: '#e0502a', style: 'highpony', iris: '#ffd23f',
-           outer: 'track', top: '#ff7a6a', top2: '#1b1b22', legs: 'leggings', pants: '#1b1b22', shoes: 'runner', shoe: '#ff7a6a', female: true },
+           outer: 'track', top: '#ff7a6a', top2: '#1b1b22', legs: 'leggings', pants: '#1b1b22', shoes: 'runner', shoe: '#ff7a6a', female: true , mood: 'frown' },
   mika:  { skin: '#ffd9e0', axo: '#ff9cc0', hair: '#ff8fbf', hair2: '#e86aa2', style: 'bobbangs', iris: '#7a4a6a',
-           outer: 'sweater', top: '#ff9cc0', inner: '#ffffff', legs: 'skirt', pants: '#b9b2d8', socks: null, spots: true, shoes: 'boots', shoe: '#1b1b20', female: true },
+           outer: 'sweater', top: '#ff9cc0', inner: '#ffffff', legs: 'skirt', pants: '#b9b2d8', socks: null, spots: true, shoes: 'boots', shoe: '#1b1b20', female: true , mood: 'grin' },
 };
 
 // Main color per character (Locker swatches & swim-form accent).
@@ -53,7 +53,7 @@ const STYLES = {
   noodle: { headS: 0.66, body: [0.82, 0.86, 0.82], limb: 0.72, face: 'noodle', shape: [0.86, 1.08, 0.88] },
   sporty: { headS: 0.5,  body: [0.96, 0.92, 0.96], limb: 1.12, face: 'sporty', shape: [0.84, 1.05, 0.9] },
   // Classic adventure-game look: big round head, short chunky body, huge expressive eyes, mitten hands.
-  adventure: { headS: 0.84, body: [0.95, 0.66, 0.95], limb: 1.25, face: 'adventure', shape: [0.98, 0.96, 0.95], hand: 1.45 },
+  adventure: { headS: 0.76, body: [0.95, 0.74, 0.95], limb: 1.18, face: 'adventure', shape: [0.95, 0.98, 0.95], hand: 1.35, stance: 0.09 },
 };
 export const STYLE_NAMES = Object.keys(STYLES);
 export let DEFAULT_STYLE = 'adventure';  // chosen look: classic adventure-game cartoon kids
@@ -360,19 +360,35 @@ function face(kh, L, kind, axo) {
       kh.sphere('#141018', 0.36, [x + s * 0.03, y - 0.02, z + 0.14], [0.6, 1, 0.3], 12);   // pupil
       kh.sphere('#ffffff', 0.17, [x - 0.05, y + 0.15, z + 0.18], [0.8, 1.15, 0.4], 8);   // shine
       kh.sphere('#ffffff', 0.07, [x + 0.07, y - 0.18, z + 0.18], null, 5);
-      kh.box(brow, 0.32, 0.1, 0.07, [x + s * 0.02, 0.62, 0.92], [0, 0, s * -0.14]);       // brows
+      const lid = B.MeshBuilder.CreateSphere('lid', { diameter: 0.86, segments: 12, slice: 0.36 }, kh.scene);   // half-lidded: cool, confident
+      lid.position.set(x, y + 0.04, z + 0.02); lid.scaling.set(0.64, 1.06, 0.46); lid.rotation.set(-0.2, 0, s * 0.32);
+      kh._place(lid, shade(sk, -0.06));
+      kh.box('#1a1420', 0.5, 0.07, 0.05, [x + s * 0.02, y + 0.26, z + 0.1], [0, 0, s * 0.32]);   // lid line
+      kh.box(brow, 0.36, 0.12, 0.08, [x + s * 0.04, 0.52, 0.94], [0, 0, s * 0.3]);        // brows angled in: attitude
       if (L.female) kh.box('#1a1420', 0.14, 0.05, 0.04, [x + s * 0.25, y + 0.3, z + 0.02], [0, 0, s * 0.7]);   // lash
       kh.disc('#ff9a9a', 0.13, [s * 0.64, -0.36, 0.84], [0, PI + s * 0.64, 0], 12);       // blush
     }
     kh.sphere(shade(sk, -0.04), 0.3, [0, -0.25, 1.03], [1, 0.82, 0.85], 12);             // button nose
-    // Big open grin: dark mouth (lower half-oval), top teeth, tongue.
-    const grin = B.MeshBuilder.CreateSphere('grin', { diameter: 0.62, segments: 12, slice: 0.5 }, kh.scene);
-    grin.position.set(0, -0.48, 0.92); grin.scaling.set(1.05, 0.66, 0.4); grin.rotation.z = PI;
-    kh._place(grin, '#3a1020');
-    kh.box('#ffffff', 0.5, 0.08, 0.06, [0, -0.5, 1.0]);                                   // top teeth
-    kh.sphere('#ff6f86', 0.28, [0, -0.63, 0.98], [1.1, 0.45, 0.4], 8);                     // tongue
+    const mood = L.mood || 'smirk';
+    if (mood === 'grin') {           // toothy grin with one fang
+      const grin = B.MeshBuilder.CreateSphere('grin', { diameter: 0.6, segments: 12, slice: 0.5 }, kh.scene);
+      grin.position.set(0.02, -0.5, 0.92); grin.scaling.set(1.05, 0.6, 0.4); grin.rotation.set(0, 0, PI + 0.08);
+      kh._place(grin, '#3a1020');
+      kh.box('#ffffff', 0.5, 0.08, 0.06, [0.02, -0.5, 1.0], [0, 0, 0.08]);
+      kh.cyl('#ffffff', 0.08, 0, 0.12, [0.16, -0.57, 1.0], [0, 0, 0], 6);                  // fang
+      kh.sphere('#ff6f86', 0.26, [0.02, -0.62, 0.98], [1.1, 0.45, 0.4], 8);
+    } else if (mood === 'smirk') {   // lopsided smirk
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12, xx = -0.16 + t * 0.36, yy = -0.54 + Math.pow(t, 2.2) * 0.12 - Math.sin(t * PI) * 0.03;
+        kh.sphere('#3a1020', 0.085, [xx, yy, 1.0 - Math.abs(xx) * 0.25], null, 6);
+      }
+      kh.cyl('#ffffff', 0.07, 0, 0.1, [0.14, -0.53, 1.0], null, 6);                       // fang peeking out
+    } else {                         // determined frown
+      kh.box('#3a1020', 0.3, 0.06, 0.05, [0, -0.55, 1.0]);
+      for (const s of [-1, 1]) kh.box('#3a1020', 0.08, 0.05, 0.05, [s * 0.17, -0.57, 0.99], [0, 0, s * 0.5]);
+    }
     ears(0.96, -0.06, 0.95);
-    return { y: -0.6, z: 0.8, w: 0.06 };
+    return { y: -0.62, z: 0.7, w: 0.05 };
   }
   // sporty: stylized-realistic hero face
   kh.sphere(sk, 1.35, [0, -0.6, 0.3], [0.95, 0.8, 0.9], 12);                   // jaw
@@ -731,6 +747,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   };
   const armL = limbMesh(rig.armL, 'armL', rig.shoulderL), armR = limbMesh(rig.armR, 'armR', rig.shoulderR);
   const footL = limbMesh(rig.footL, 'footL', rig.hipL), footR = limbMesh(rig.footR, 'footR', rig.hipR);
+  if (CUR.stance) { if (footL) footL.rotation.z = -CUR.stance; if (footR) footR.rotation.z = CUR.stance; }   // feet planted apart
   const limbs = {
     armL, armR, footL, footR,
     foreL: limbMesh(rig.foreL, 'foreL', rig.elbowL, armL), foreR: limbMesh(rig.foreR, 'foreR', rig.elbowR, armR),

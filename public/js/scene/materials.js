@@ -191,10 +191,12 @@ void main() {
   float band = smoothstep(-0.35, 0.55, ndl);                 // soft, smooth shading
   vec3 base = vC.rgb;
   vec3 col = base * mix(0.66, 1.08, band);
-  float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  col += base * rim * 0.35 + vec3(0.06) * rim;
+  float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6);
+  col += base * rim * 0.3 + vec3(0.55, 0.7, 1.0) * rim * 0.22;       // cool rim light
   vec3 h = normalize(l + v);
-  col += vec3(0.1) * smoothstep(0.95, 0.985, dot(n, h)) * band;   // glossy glint
+  float sp = pow(max(dot(n, h), 0.0), 40.0);
+  col += vec3(0.16) * sp * band;                                    // soft glossy sheen
+  col *= mix(0.88, 1.0, smoothstep(-1.0, 0.2, n.y));                // a little shade underneath
   gl_FragColor = vec4(col, alpha);
 }`;
 export function toonMaterial(scene, name = 'toon') {

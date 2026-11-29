@@ -974,7 +974,7 @@ export class Game {
         <div class="timer">3:00</div>
         <div class="team-dot" style="background:${this.colors[1 - this.myTeam]}"></div>
       </div>
-      <div class="goal-tip">Paint the floor with your color. Most paint wins!</div>
+      <div class="goal-tip">Paint war! Cover the most turf to win.</div>
       <div class="tags"></div>
       <div class="feed"></div>
       <div class="banner"></div>
@@ -1010,7 +1010,7 @@ export class Game {
     const needLock = this.state === 'play' && this.usingMouse && !this.touch.active && document.pointerLockElement !== this.canvas;
     if (needLock !== this.lockHintShown) {
       this.lockHintShown = needLock;
-      e.tip.textContent = needLock ? '🖱️ Click to aim with the mouse · Esc frees it' : 'Paint the floor with your color. Most paint wins!';
+      e.tip.textContent = needLock ? '🖱️ Click to aim with the mouse · Esc frees it' : 'Paint war! Cover the most turf to win.';
       e.tip.classList.toggle('hide', !needLock);
     }
     e.timer.classList.toggle('final', this.left <= 60 * TICK_RATE);
