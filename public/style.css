@@ -373,3 +373,14 @@ button.secondary::after { left: auto !important; right: 26%; }
 
 .legal-links { text-align: center; font-size: 13px; opacity: .7; margin: 18px 0 6px; }
 .legal-links a { color: inherit; }
+
+/* 5, 4, 3, 2, 1, GO! */
+.center-msg.start-count { font-size: 150px; color: #fff; text-shadow: 0 8px 0 rgba(0,0,0,.45), 0 0 30px rgba(255,63,164,.6); }
+.center-msg.start-count.pop { animation: cdPop .9s ease-out; }
+.center-msg.start-count.go { color: #ffd23f; font-size: 170px; animation: cdGo .9s ease-out forwards; }
+@keyframes cdPop { 0% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 20% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(.85); opacity: .2; } }
+@keyframes cdGo { 0% { transform: translate(-50%, -50%) scale(.6) rotate(-8deg); } 30% { transform: translate(-50%, -50%) scale(1.15) rotate(4deg); } 100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; } }
+@media (max-height: 500px) { .center-msg.start-count { font-size: 100px; } .center-msg.start-count.go { font-size: 120px; } }
+
+.verdict .gallons { font-size: 18px; margin: 6px 0 0; }
+.verdict .gallons b { text-shadow: 0 2px 0 rgba(0,0,0,.35); }

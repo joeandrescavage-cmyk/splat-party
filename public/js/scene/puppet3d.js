@@ -1,8 +1,8 @@
-// 3D characters: anime axolotl teens in streetwear. Teen proportions, feathery
-// axolotl gill-frills, a long spotted axolotl tail, their own hair and outfit.
-// Team color shows on the tail spots, gill tips, shoe stripes and a clothing
-// accent. In ink they morph into a glowing axolotl. Body = one merged mesh; the
-// head, jaw, arms, legs and tail are separate meshes so they can animate.
+// 3D characters: cartoon "toy figure" kids in streetwear (about 5 feet tall,
+// big friendly heads, bead eyes, chunky sneakers). Team color shows on the shoe
+// stripes and a clothing accent. In ink they morph into a glowing paint critter.
+// Other art styles (and the older axolotl look: axo: true) are kept in STYLES.
+// Body = one merged mesh; head, jaw, arms, legs are separate meshes to animate.
 /* global BABYLON */
 import { Kit } from './materials.js';
 const B = BABYLON;
@@ -44,9 +44,20 @@ export const CHAR_COLORS = Object.fromEntries(Object.entries(LOOKS).map(([k, v])
 // Body layout (world units inside the character).
 // Bodies are built at full size, then squashed to an 11-13-year-old build (BODY_S);
 // the head is built at "chibi" size and scaled down by HEAD_S.
-const BODY_S = [0.9, 0.78, 0.9];
-const HEAD_S = 0.7;                                   // big heads, small sporty bodies
-const HEAD_POS = [0, 5.27 * BODY_S[1] + 0.74 * HEAD_S, 0.04];
+// Art styles (proportions + face). 'anime' is the current look; the others are
+// human cartoon options. headS = head scale, body = body squash, limb = limb thickness.
+const STYLES = {
+  anime:  { headS: 0.7,  body: [0.9, 0.78, 0.9],   limb: 1,    face: 'anime',  shape: [0.9, 1, 0.92] },
+  kid:    { headS: 0.6,  body: [0.92, 0.86, 0.92], limb: 1.05, face: 'kid',    shape: [0.88, 1, 0.9] },
+  toy:    { headS: 0.76, body: [0.92, 0.72, 0.92], limb: 1.15, face: 'toy',    shape: [0.96, 0.94, 0.94] },
+  noodle: { headS: 0.66, body: [0.82, 0.86, 0.82], limb: 0.72, face: 'noodle', shape: [0.86, 1.08, 0.88] },
+  sporty: { headS: 0.5,  body: [0.96, 0.92, 0.96], limb: 1.12, face: 'sporty', shape: [0.84, 1.05, 0.9] },
+};
+export const STYLE_NAMES = Object.keys(STYLES);
+export let DEFAULT_STYLE = 'toy';        // chosen look: cartoon toy-figure humans
+let CUR = STYLES.anime;
+let BODY_S = CUR.body, HEAD_S = CUR.headS;
+const headPos = () => [0, 5.27 * BODY_S[1] + 0.74 * HEAD_S, 0.04];
 const SH_Y = 4.72, SH_X = 0.72;                     // shoulders
 const HIP_Y = 3.1, HIP_X = 0.27;                    // hips
 const HAND = [0.78, 3.8, 0.9];                      // where the gear is held
@@ -268,6 +279,79 @@ function headAccessory(k, L) {
   }
 }
 
+
+// ---------------------------------------------------------------- faces per art style (head space)
+function face(kh, L, kind, axo) {
+  const sk = L.skin, dk = shade(sk, -0.1);
+  const brow = L.style === 'fluffy' ? '#b8b8c6' : shade(L.hair2 || L.hair, -0.35);
+  const ears = (x, y, sz = 1) => { if (axo) return; for (const s of [-1, 1]) { kh.sphere(sk, 0.5 * sz, [s * x, y, -0.02], [0.42, 0.8, 0.6], 8); kh.sphere(dk, 0.26 * sz, [s * (x + 0.04), y, 0.02], [0.3, 0.6, 0.4], 6); } };
+  const rec = (x, y, z) => (kh.eyes ||= []).push({ x, y, z, d: 0.5 });
+  if (kind === 'anime') {
+    kh.sphere(sk, 1.0, [0, -0.72, 0.42], [1.0, 0.75, 0.85], 12);
+    eye(kh, -0.42, -0.04, 0.84, L, -1); eye(kh, 0.42, -0.04, 0.84, L, 1);
+    for (const s of [-1, 1]) kh.disc('#ff9fb6', 0.17, [s * 0.68, -0.42, 0.86], [0, PI + s * 0.55, 0], 12);
+    for (const s of [-1, 1]) kh.box(brow, 0.36, 0.07, 0.06, [s * 0.42, 0.58, 0.93], [0, 0, s * -0.1]);
+    kh.sphere(shade(sk, -0.12), 0.11, [0, -0.25, 1.04], null, 6);
+    return { y: -0.56, z: 0.95, w: 0.18 };
+  }
+  if (kind === 'kid') {             // animated-movie kid: soft cheeks, real nose & ears, smaller eyes
+    kh.sphere(sk, 1.7, [0, -0.45, 0.22], [1.0, 0.78, 0.92], 12);              // cheeks / jaw
+    for (const s of [-1, 1]) {
+      const x = s * 0.36, y = 0.06, z = 0.88; rec(x, y, z);
+      kh.sphere('#ffffff', 0.5, [x, y, z], [0.82, 1, 0.4], 12);
+      kh.sphere(L.iris, 0.34, [x + s * 0.01, y - 0.02, z + 0.07], [0.85, 0.95, 0.35], 10);
+      kh.sphere('#141018', 0.17, [x + s * 0.01, y - 0.02, z + 0.11], [0.9, 1, 0.35], 8);
+      kh.sphere('#ffffff', 0.08, [x - 0.06, y + 0.07, z + 0.13], null, 5);
+      const lid = B.MeshBuilder.CreateSphere('lid', { diameter: 0.54, segments: 10, slice: 0.4 }, kh.scene);   // upper eyelid
+      lid.position.set(x, y + 0.02, z + 0.01); lid.scaling.set(0.84, 1.02, 0.44); lid.rotation.x = -0.35;
+      kh._place(lid, dk);
+      kh.box(brow, 0.36, 0.1, 0.07, [x, 0.46, 0.94], [0, 0, s * -0.08]);
+    }
+    kh.sphere(shade(sk, -0.05), 0.34, [0, -0.2, 1.02], [0.85, 0.8, 0.9], 10);   // nose
+    for (const s of [-1, 1]) kh.disc('#f39a9a', 0.13, [s * 0.6, -0.36, 0.88], [0, PI + s * 0.6, 0], 12);
+    ears(0.95, -0.05);
+    return { y: -0.58, z: 0.98, w: 0.22 };
+  }
+  if (kind === 'toy') {             // vinyl collectible: bead eyes, tiny features, big blush
+    for (const s of [-1, 1]) {
+      const x = s * 0.4, y = -0.05, z = 0.95; rec(x, y, z);
+      kh.sphere('#141018', 0.4, [x, y, z], [0.72, 1, 0.4], 10);
+      kh.sphere('#ffffff', 0.12, [x - 0.06, y + 0.09, z + 0.07], null, 5);
+      kh.box(brow, 0.24, 0.07, 0.06, [x, 0.36, 0.98], [0, 0, s * -0.1]);
+      kh.disc('#ff8fa8', 0.2, [s * 0.66, -0.36, 0.86], [0, PI + s * 0.6, 0], 14);
+    }
+    kh.sphere(shade(sk, -0.08), 0.14, [0, -0.2, 1.06], null, 6);
+    ears(1.0, -0.08, 0.8);
+    return { y: -0.48, z: 1.0, w: 0.11 };
+  }
+  if (kind === 'noodle') {          // rubber-hose TV cartoon: big round eyes, dot pupils, long nose
+    for (const s of [-1, 1]) {
+      const x = s * 0.31, y = 0.12, z = 0.86; rec(x, y, z);
+      kh.sphere('#ffffff', 0.72, [x, y, z], [1, 1.12, 0.42], 14);
+      kh.sphere('#141018', 0.17, [x + 0.07, y - 0.04, z + 0.15], null, 8);
+      kh.box('#141018', 0.4, 0.07, 0.06, [x, 0.6, 0.92], [0, 0, s * -0.18]);
+    }
+    kh.sphere(shade(sk, -0.06), 0.36, [0, -0.2, 1.05], [0.7, 0.7, 1.25], 10);
+    ears(0.92, 0.0, 0.9);
+    return { y: -0.6, z: 0.95, w: 0.3 };
+  }
+  // sporty: stylized-realistic hero face
+  kh.sphere(sk, 1.35, [0, -0.6, 0.3], [0.95, 0.8, 0.9], 12);                   // jaw
+  for (const s of [-1, 1]) {
+    const x = s * 0.35, y = 0.04, z = 0.9; rec(x, y, z);
+    kh.sphere('#ffffff', 0.38, [x, y, z], [1.2, 0.66, 0.36], 12);
+    kh.sphere(L.iris, 0.24, [x + s * 0.01, y, z + 0.05], [0.95, 0.95, 0.35], 10);
+    kh.sphere('#141018', 0.11, [x + s * 0.01, y, z + 0.08], null, 6);
+    kh.sphere('#ffffff', 0.05, [x - 0.04, y + 0.04, z + 0.09], null, 4);
+    kh.box('#1a1420', 0.44, 0.05, 0.05, [x, y + 0.13, z + 0.05], [0, 0, s * 0.1]);   // lash line
+    kh.box(brow, 0.42, 0.09, 0.07, [x, 0.34, 0.96], [0, 0, s * -0.18]);
+  }
+  kh.sphere(shade(sk, -0.05), 0.26, [0, -0.18, 1.0], [0.7, 1.25, 1], 10);       // nose
+  kh.box(shade(sk, -0.15), 0.18, 0.04, 0.04, [0, -0.34, 1.04]);
+  ears(0.88, -0.02, 0.85);
+  return { y: -0.58, z: 0.98, w: 0.2 };
+}
+
 // ---------------------------------------------------------------- body
 
 /** Position on the torso surface (elliptical cylinder) at angle th (0 = front). */
@@ -408,7 +492,7 @@ function legsAndShoes(L, team) {
     const hip = [x, HIP_Y, 0], knee = [x * 1.04, KNEE_Y, 0.04], ank = [x * 1.04, 0.45, 0];
     const p = L.pants;
     const w0 = { jeans: [0.42, 0.36], ripped: [0.42, 0.36], baggy: [0.56, 0.6], cargo: [0.5, 0.42], joggers: [0.46, 0.34], leggings: [0.36, 0.27], wide: [0.58, 0.64] }[L.legs];
-    const w = w0 && [w0[0] * 0.82, w0[1] * 0.78];
+    const w = w0 && [w0[0] * 0.82 * CUR.limb, w0[1] * 0.78 * CUR.limb];
     if (w) {
       const wk = (w[0] + w[1]) / 2;
       limb(kT, p, hip, knee, w[0], null, wk); kT.sphere(p, wk, knee, null, 8);
@@ -459,7 +543,7 @@ function legsAndShoes(L, team) {
 function armsAndHands(L, team) {
   const up = L.outer === 'varsity' ? L.top2 : L.outer === 'vest' ? L.inner : L.top;
   const fore = L.sleeve2 || up;
-  const wide = (L.outer === 'longsleeve' || L.outer === 'hoodie' ? 1.15 : 1) * 0.8;
+  const wide = (L.outer === 'longsleeve' || L.outer === 'hoodie' ? 1.15 : 1) * 0.8 * CUR.limb;
   const cuff = { varsity: '#ff8fb0', track: L.top2, sweater: shade(L.top, -0.25), hoodie: shade(L.top, -0.25) }[L.outer];
   const patchCols = ['#ffd23f', '#4fd17a'];
   const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -520,8 +604,10 @@ function partyGlasses(k, eyes) {
 }
 
 /** Build a character. Returns nodes to animate. */
-export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit }) {
+export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit, style, axo = false }) {
   const L = LOOKS[char] || LOOKS.kai;
+  CUR = STYLES[style] || STYLES[DEFAULT_STYLE]; BODY_S = CUR.body; HEAD_S = CUR.headS;
+  const HEAD_POS = headPos();
   const R = rnd(hashStr(char) + 11);
   const root = new B.TransformNode('pup' + id, scene);
   const tilt = new B.TransformNode('tilt' + id, scene); tilt.parent = root;
@@ -541,29 +627,22 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   const rig = RIG;
 
   torso(k, L, teamColor);
-  tail(rig.tail, L, teamColor);
+  if (axo) tail(rig.tail, L, teamColor);
   if (L.acc === 'headphones') {
     k.torus('#1b1b24', 0.78, 0.09, [0, 4.98, 0.06], [0.3, 0, 0], 18);
     for (const s of [-1, 1]) { k.cyl('#1b1b24', 0.34, 0.34, 0.14, [s * 0.36, 4.9, 0.22], [0, 0, PI / 2], 14); k.cyl(teamColor, 0.24, 0.24, 0.15, [s * 0.37, 4.9, 0.22], [0, 0, PI / 2], 14); }
   }
 
   // Head (chibi-size coordinates, scaled by headNode).
-  kh.sphere(L.skin, 2.25, [0, 0, 0], [0.9, 1, 0.92], 16);
-  kh.sphere(L.skin, 1.0, [0, -0.72, 0.42], [1.0, 0.75, 0.85], 12);                      // narrow anime chin
-  eye(kh, -0.42, -0.04, 0.84, L, -1);
-  eye(kh, 0.42, -0.04, 0.84, L, 1);
-  for (const s of [-1, 1]) kh.disc('#ff9fb6', 0.17, [s * 0.68, -0.42, 0.86], [0, PI + s * 0.55, 0], 12);   // blush
-  const brow = L.style === 'fluffy' ? '#b8b8c6' : shade(L.hair2 || L.hair, -0.35);
-  for (const s of [-1, 1]) kh.box(brow, 0.36, 0.07, 0.06, [s * 0.42, 0.58, 0.93], [0, 0, s * -0.1]);   // brows
-  kh.sphere(shade(L.skin, -0.12), 0.11, [0, -0.25, 1.04], null, 6);                     // tiny nose
+  kh.sphere(L.skin, 2.25, [0, 0, 0], CUR.shape, 16);
+  const mouth = face(kh, L, CUR.face, axo);
   hair(kh, L, R);
-  gills(kh, L.axo, teamColor, 1, [0, 0.05, -0.15]);
+  if (axo) gills(kh, L.axo, teamColor, 1, [0, 0.05, -0.15]);
   headAccessory(kh, L);
-  const mouth = { y: -0.56, z: 0.95, w: 0.18 };
   kh.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.05], [1, 0.4, 0.4], 10);
   jawPivot.position.set(0, mouth.y - 0.03, mouth.z - 0.3);
-  kj.sphere(L.skin, 0.5, [0, -0.04, 0.3], [1, 0.35, 0.5], 8);
-  kj.sphere(TONGUE, 0.22, [0, 0.03, 0.32], [1, 0.4, 0.6], 6);
+  kj.sphere(L.skin, mouth.w * 2.8, [0, -0.04, 0.3], [1, 0.35, 0.5], 8);
+  kj.sphere(TONGUE, mouth.w * 1.2, [0, 0.03, 0.32], [1, 0.4, 0.6], 6);
 
   legsAndShoes(L, teamColor);
   armsAndHands(L, teamColor);

@@ -194,7 +194,7 @@ void main() {
   float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += base * rim * 0.35 + vec3(0.06) * rim;
   vec3 h = normalize(l + v);
-  col += vec3(0.22) * smoothstep(0.93, 0.97, dot(n, h)) * band;   // glossy glint
+  col += vec3(0.1) * smoothstep(0.95, 0.985, dot(n, h)) * band;   // glossy glint
   gl_FragColor = vec4(col, alpha);
 }`;
 export function toonMaterial(scene, name = 'toon') {

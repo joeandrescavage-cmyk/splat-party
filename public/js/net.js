@@ -2,6 +2,7 @@
 // LocalServer that runs the same match simulation inside the browser for
 // Training and offline Practice.
 import { Match } from '/shared/match.js';
+import { COUNTDOWN_SECONDS } from '/shared/config.js';
 
 export class Net {
   constructor() {
@@ -81,7 +82,7 @@ export class LocalServer {
         special: pick(['storm', 'bubble', 'frog']), char: pick(chars),
       } });
     }
-    this.match = new Match({ mode, stageId, players, seconds, onEnd: () => this.stop() });
+    this.match = new Match({ mode, stageId, players, seconds, countdown: passiveBots ? 0 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });
     if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = { mx: 0, my: 0, a: p.a, f: false, n: false, sb: false, sp: false }; };
     this.timer = null;
     if (manual) window.__splatLocal = this;

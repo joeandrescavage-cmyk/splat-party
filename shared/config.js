@@ -5,8 +5,10 @@ export const SNAPSHOT_EVERY = 2;          // send a snapshot every N ticks (15 H
 export const CELL = 8;                    // world pixels per paint cell
 export const MATCH_SECONDS = 180;
 export const FINAL_MINUTE = 60;
+export const COUNTDOWN_SECONDS = 5;        // 5, 4, 3, 2, 1, GO! before every match
 export const RESPAWN_TICKS = 4 * TICK_RATE;
-export const JUDGE_SECONDS = 5;           // owl judging animation before results
+export const JUDGE_SECONDS = 5;           // janitor judging animation before results
+export const GALLONS_PER_CELL = 0.25;     // the janitors measure spilled paint in gallons
 
 export const MODES = {
   '1v1': { perTeam: 1, w: 80, h: 56 },
@@ -92,8 +94,8 @@ export const SPECIALS = {
   frog:   { name: 'Mecha-Frog', desc: 'Ride an armored frog that stomps huge splashes.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
 };
 
-// Playable characters: anime-style axolotl teens. In ink they morph into a
-// glowing axolotl to swim and refill. Each has one small passive ability.
+// Playable characters: cartoon toy-figure kids in streetwear. In ink they morph
+// into a glowing paint critter to swim and refill. Each has one small passive ability.
 export const CHARACTERS = {
   kai:   { name: 'Kai', species: 'Teal messy hair, flannel over a hoodie, ripped jeans', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
   rook:  { name: 'Rook', species: 'Curly hair, tactical vest, cargo pants', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },

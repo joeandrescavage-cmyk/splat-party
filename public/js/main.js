@@ -344,9 +344,10 @@ function showResults(endMsg, game, conn) {
   const isLocal = conn !== net;
   $('#results-body').innerHTML = `
     <div class="verdict">
-      <p class="hint">🦉 The Owl Judges have spoken...</p>
+      <p class="hint">🧹 The Janitor Judges have measured the mess...</p>
       <h1 class="${won ? 'win' : 'lose'}">${draw ? "IT'S A TIE!" : won ? 'VICTORY!' : 'SO CLOSE!'}</h1>
       <div class="bars"><div style="background:${colors[myTeam]}" id="bar-a">${res.percent[myTeam]}%</div><div style="background:${colors[1 - myTeam]}" id="bar-b">${res.percent[1 - myTeam]}%</div></div>
+      ${res.gallons ? `<p class="gallons"><b style="color:${colors[myTeam]}">${res.gallons[myTeam]} gal</b> vs <b style="color:${colors[1 - myTeam]}">${res.gallons[1 - myTeam]} gal</b> of paint spilled</p>` : ''}
       <p class="hint">${esc(res.stageName)} · ${esc(res.mode)}</p>
     </div>
     <div class="res-players">${teamBlock(myTeam)}${teamBlock(1 - myTeam)}</div>

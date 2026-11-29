@@ -10,7 +10,7 @@ import { Kit, glossMaterial, toonMaterial, blobTexture, setupPostFX } from './sc
 import { buildArena } from './scene/arena.js';
 import { buildPuppet, buildFrog } from './scene/puppet3d.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
-import { drawOwl } from './puppets.js';
+import { drawJudges } from './janitors.js';
 import { TouchControls } from './touch.js';
 
 const B = BABYLON;
@@ -113,7 +113,8 @@ export class Game {
     this.pending = [];
     this.seq = 0;
     this.left = m.duration - m.tick;
-    this.state = 'play';
+    this.state = m.cd > 0 ? 'countdown' : 'play';
+    this.cdLeft = m.cd || 0;
     this.havePos = false;
     this.renderOffset = { x: 0, y: 0 };
     this.item = null;
@@ -321,6 +322,10 @@ export class Game {
     if (pd.length) this.paintDirty = true;
     this.left = m.l;
     if (m.fm && !this.finalMinute) { this.finalMinute = true; this.audio?.overdrive(true); this.banner('FINAL MINUTE!', 'final'); }
+    if (this.state === 'countdown') {
+      this.cdLeft = m.cd || 0;
+      if (m.st !== 'countdown') this.startPlay();
+    }
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
@@ -394,7 +399,7 @@ export class Game {
         if (e.v === this.myId) { this.toast(this.init.item.desc); this.audio?.sparkle(); }
         break;
       }
-      case 'freeze': this.audio?.whistle(); break;
+      case 'freeze': this.audio?.whistle(); this.judgeGallons = e.gal || null; break;
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
       case 'hit':
         if (e.k === this.myId) this.audio?.hit();
@@ -704,7 +709,7 @@ export class Game {
   }
 
   inputTick() {
-    if (this.state !== 'play') return;
+    if (this.state !== 'play') return;   // frozen during the countdown
     try {
       const inp = this.readInput();
       this.net.send(inp);
@@ -900,7 +905,7 @@ export class Game {
   updateCamera(dt) {
     const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
     if (!this.havePos || this.overview) {
-      // Whole-arena view (before spawning and while the Owl Judges count).
+      // Whole-arena view (before spawning and while the Janitor Judges measure).
       const goalPos = new B.Vector3(this.w / 2, Math.max(this.w, this.h) * 0.75, -this.h / 2 - this.h * 0.62);
       const k = this.overview ? 1 - Math.pow(0.05, dt) : 1;
       this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
@@ -1009,6 +1014,14 @@ export class Game {
       e.tip.classList.toggle('hide', !needLock);
     }
     e.timer.classList.toggle('final', this.left <= 60 * TICK_RATE);
+    if (this.state === 'countdown') {
+      const s = Math.max(1, Math.ceil(this.cdLeft / TICK_RATE));
+      if (s !== this.lastCd) {
+        this.lastCd = s; e.center.textContent = s; e.center.className = 'center-msg start-count';
+        void e.center.offsetWidth; e.center.classList.add('pop');
+        this.audio?.blip();
+      }
+    }
     if (this.state === 'play' && this.left <= 10 * TICK_RATE && this.left > 0) {
       const s = Math.ceil(this.left / TICK_RATE);
       if (s !== this.lastCount) { this.lastCount = s; e.center.textContent = s; e.center.className = 'center-msg count'; this.audio?.blip(); }
@@ -1064,7 +1077,7 @@ export class Game {
       this.mapCtx.beginPath(); this.mapCtx.moveTo(mex, mey); this.mapCtx.lineTo(mex + Math.cos(ya) * 8, mey + Math.sin(ya) * 8); this.mapCtx.stroke();
       if (this.item) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.fillRect(this.item[0] / CELL - 2, this.item[1] / CELL - 2, 4, 4); }
     }
-    if (this.judging) this.drawOwls(dt);
+    if (this.judging) this.drawJanitors(dt);
   }
 
   banner(text, kind) {
@@ -1088,13 +1101,24 @@ export class Game {
   flash() { this.shake = 0.25; }
 
   // ------------------------------------------------------------------ end of match
+  /** Countdown finished: GO! */
+  startPlay() {
+    this.state = 'play';
+    const c = this.hudEls?.center;
+    if (c) {
+      c.textContent = 'GO!'; c.className = 'center-msg start-count go';
+      setTimeout(() => { if (this.hudEls && c.textContent === 'GO!') { c.textContent = ''; c.className = 'center-msg'; } }, 900);
+    }
+    this.audio?.fanfare?.(true);
+  }
+
   startJudging() {
     this.state = 'judging';
     this.judging = { t: 0 };
     this.hudEls.center.className = 'center-msg judge';
     this.hudEls.center.textContent = "TIME'S UP!";
     this.audio?.stopMusic();
-    setTimeout(() => { if (this.hudEls) this.hudEls.center.textContent = 'The Owl Judges are counting...'; }, 1400);
+    setTimeout(() => { if (this.hudEls) this.hudEls.center.textContent = 'The Janitors are measuring the mess...'; }, 1400);
     // Pull the camera up for a view of the whole arena.
     this.havePos = true;
     this.camSnapped = true;
@@ -1102,20 +1126,14 @@ export class Game {
     try { document.exitPointerLock?.(); } catch {}
   }
 
-  drawOwls(dt) {
+  drawJanitors(dt) {
     const c = this.hudEls.owls;
     const W = c.clientWidth, H = c.clientHeight;
     if (c.width !== W) { c.width = W; c.height = H; }
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, W, H);
     this.judging.t += dt;
-    const t = this.judging.t;
-    [{}, { monocle: true }].forEach((o, i) => {
-      const dir = i === 0 ? 1 : -1;
-      const x = i === 0 ? -100 + t * W * 0.28 : W + 100 - t * W * 0.28;
-      const y = H * (0.3 + 0.12 * i) + Math.sin(t * 3 + i) * 20;
-      drawOwl(ctx, x, y, { t, scale: Math.min(2.2, W / 600), look: Math.PI / 2, monocle: o.monocle, flip: dir < 0, seed: 11 + i });
-    });
+    drawJudges(ctx, W, H, this.judging.t, { colors: this.colors, gallons: this.judgeGallons });
   }
 
   finish(endMsg) {

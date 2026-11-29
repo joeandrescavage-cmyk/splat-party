@@ -21,7 +21,7 @@ export function levelFromXp(xp) {
 
 export const RANKS = [
   'Felt Rookie', 'Button Eye', 'Stitch Sprinter', 'Goo Guppy', 'Splat Scout',
-  'Turf Tumbler', 'Slime Skipper', 'Paint Prodigy', 'Gloop Legend', 'Owl-Approved',
+  'Turf Tumbler', 'Slime Skipper', 'Paint Prodigy', 'Gloop Legend', 'Mop-Approved',
 ];
 export function rankForLevel(level) {
   return RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 5))];

@@ -6,7 +6,7 @@
 //   even while it is mid-match and wait; everyone returns to the party when
 //   the match ends. The leader can queue the whole party into public
 //   matchmaking (party members always share a team) or start a private match.
-import { MODES } from '../shared/config.js';
+import { MODES, COUNTDOWN_SECONDS } from '../shared/config.js';
 import { pickStage } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
 
@@ -19,9 +19,10 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const displayName = c => (c.user ? c.user.username : c.name);
 
 export class Matchmaker {
-  constructor({ botFillSeconds = 30, matchSeconds, maxMatches = 500, log = console, onResult, onStatus }) {
+  constructor({ botFillSeconds = 30, matchSeconds, countdownSeconds, maxMatches = 500, log = console, onResult, onStatus }) {
     this.botFillMs = botFillSeconds * 1000;
     this.matchSeconds = matchSeconds;
+    this.countdownSeconds = countdownSeconds;
     this.maxMatches = maxMatches;
     this.log = log;
     this.onResult = onResult;
@@ -247,7 +248,7 @@ export class Matchmaker {
 
     const stageId = pickStage();
     const match = new Match({
-      mode, stageId, players: slots, seconds: this.matchSeconds, isPrivate,
+      mode, stageId, players: slots, seconds: this.matchSeconds, isPrivate, countdown: this.countdownSeconds ?? COUNTDOWN_SECONDS,
       onEnd: m => this.endMatch(m), onResult: this.onResult,
     });
     match.parties = parties;

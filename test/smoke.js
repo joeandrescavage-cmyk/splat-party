@@ -13,7 +13,7 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`); if (!cond) failures++; };
 
 const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, BOT_FILL_SECONDS: '1', MATCH_SECONDS: '3', DRAIN_SECONDS: '1' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, BOT_FILL_SECONDS: '1', MATCH_SECONDS: '3', COUNTDOWN_SECONDS: '2', DRAIN_SECONDS: '1' },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 await new Promise((res, rej) => {
@@ -83,8 +83,13 @@ try {
   console.log('Join & Wait while friend is in a match');
   B.send({ t: 'hello', name: 'x', loadout: { char: 'dex', main: 'tank' } });
   B.send({ t: 'queue', mode: '1v1' });
-  await B.wait(m => m.t === 'start', 5000, 'B match start');
+  const bStart = await B.wait(m => m.t === 'start', 5000, 'B match start');
   ok(true, 'B (solo) matched against a bot after the lobby timer');
+  ok(bStart.cd > 0, `match opens with a ${Math.round(bStart.cd / 30)}s countdown`);
+  const cdSnap = await B.wait(m => m.t === 's', 3000, 'countdown snapshot');
+  ok(cdSnap.st === 'countdown' && cdSnap.l === bStart.duration, 'everyone is frozen and the clock waits during the countdown');
+  await B.wait(m => m.t === 's' && m.st === 'play' && m.ev.some(e => e.e === 'go'), 4000, 'GO');
+  ok(true, 'GO! starts the match');
   const st = await A.wait(m => m.t === 'friend' && m.f.where === 'match', 4000, 'presence in match');
   ok(st.f.stage && st.f.mode === '1v1', `A sees "${st.f.mode} on ${st.f.stage}"`);
   A.send({ t: 'joinFriend', id: bId });

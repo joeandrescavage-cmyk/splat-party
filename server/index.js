@@ -89,7 +89,7 @@ function saveResults(match, res) {
 
 let social = null;
 const mm = new Matchmaker({
-  botFillSeconds: BOT_FILL_SECONDS, matchSeconds: MATCH_SECONDS, maxMatches: MAX_MATCHES, log,
+  botFillSeconds: BOT_FILL_SECONDS, matchSeconds: MATCH_SECONDS, countdownSeconds: env('COUNTDOWN_SECONDS', undefined) !== undefined ? Number(env('COUNTDOWN_SECONDS')) : undefined, maxMatches: MAX_MATCHES, log,
   onResult: saveResults, onStatus: c => social?.onStatus(c),
 });
 social = createSocial({ db, mm, log });

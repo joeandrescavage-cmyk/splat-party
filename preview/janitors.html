@@ -1,0 +1,9 @@
+<!doctype html><html><body style="margin:0;background:#3d3252"><canvas id="c" width="1280" height="620"></canvas>
+<script type="module">
+import { drawJudges } from '../public/js/janitors.js';
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const t = Number(new URLSearchParams(location.search).get('t') || 1);
+ctx.fillStyle = '#e8e2d6'; ctx.fillRect(0, 300, 1280, 320);
+drawJudges(ctx, 1280, 620, t, { colors: ['#ff3fa4', '#2ff0c4'], gallons: [912, 774] });
+window.done = true;
+</script></body></html>

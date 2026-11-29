@@ -3,7 +3,7 @@
 A 3D online paint-battle party game for the browser. Two teams cover the floor in their color in 3-minute matches; most paint wins. Plays on Chromebooks, PCs, Macs, phones and tablets with no download.
 
 - **Modes:** 1v1, 2v2, 4v4. Real players are matched first; moderate bots fill empty slots after the lobby timer.
-- **10 characters** (original anime axolotl teens who morph into glowing axolotls in ink), each with a small passive ability.
+- **10 characters**: cartoon toy-figure kids in streetwear who morph into glowing paint critters in ink, each with a small passive ability.
 - **6 paint tools** (Squirt Pistol, Pump Soaker, Tank Blaster, Paint Roller, Paint Brush, Slosh Bucket), 3 subs, 3 specials, plus a dash.
 - **6 stages** + seasonal event stages (Christmas, New Year's), each with its own power-up item and music.
 - **Accounts:** username/password or Google sign-in. Progress: XP, levels, ranks, Turf Points, badges, medals, leaderboard.

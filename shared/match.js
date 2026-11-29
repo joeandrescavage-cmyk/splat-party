@@ -1,6 +1,6 @@
 // Authoritative match simulation. One Match instance = one arena.
 import {
-  TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS,
+  TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS, GALLONS_PER_CELL,
   MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, maxHpFor, inkMaxFor,
 } from './config.js';
 import { buildStage, stageById } from './stages.js';
@@ -24,7 +24,7 @@ export class Match {
   /**
    * @param {object} opts { mode, stageId, players: [{conn|null, name, loadout, bot}] , onEnd }
    */
-  constructor({ mode, stageId, players, onEnd, onResult, seconds, isPrivate }) {
+  constructor({ mode, stageId, players, onEnd, onResult, seconds, isPrivate, countdown = 0 }) {
     this.id = nextMatchId++;
     this.mode = mode;
     const m = MODES[mode];
@@ -49,7 +49,9 @@ export class Match {
     if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
     this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
     this.tick = 0;
-    this.state = 'play'; // play -> judging -> done
+    // countdown (5,4,3,2,1,GO! with everyone frozen) -> play -> judging -> done
+    this.cdLeft = Math.max(0, Math.round(countdown * TICK_RATE));
+    this.state = this.cdLeft > 0 ? 'countdown' : 'play';
     this.onEnd = onEnd;
     this.onResult = onResult;
     this.isPrivate = !!isPrivate;
@@ -270,6 +272,14 @@ export class Match {
   // ---------------------------------------------------------------- tick
   step() {
     if (this.state === 'done') return;
+    if (this.state === 'countdown') {
+      // Everyone stays put; inputs are dropped (but acknowledged) until GO.
+      for (const p of this.players) if (p.inQ?.length) { p.lastSeq = p.inQ[p.inQ.length - 1].seq; p.inQ.length = 0; }
+      this.cdTick = (this.cdTick || 0) + 1;
+      if (--this.cdLeft <= 0) { this.state = 'play'; this.events.push({ e: 'go' }); this.broadcastSnapshot(); }
+      else if (this.cdTick % SNAPSHOT_EVERY === 0) this.broadcastSnapshot();
+      return;
+    }
     this.tick++;
     if (this.state === 'judging') {
       if (this.tick >= this.judgeEnd) this.finish();
@@ -289,7 +299,7 @@ export class Match {
       this.state = 'judging';
       this.judgeEnd = this.tick + JUDGE_SECONDS * TICK_RATE;
       this.result = this.score();
-      this.events.push({ e: 'freeze' });
+      this.events.push({ e: 'freeze', gal: this.result.gallons });
     }
     if (this.tick % SNAPSHOT_EVERY === 0) this.broadcastSnapshot();
   }
@@ -625,6 +635,7 @@ export class Match {
     };
     return {
       percent, winner, mode: this.mode, stage: this.stage.id, stageName: this.stage.name,
+      gallons: [Math.round(a * GALLONS_PER_CELL), Math.round(b * GALLONS_PER_CELL)],
       events: this.events.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
@@ -647,7 +658,7 @@ export class Match {
       paint: toB64(this.world.paint),
       nests: this.nests,
       colors: this.colors,
-      duration: this.duration, tick: this.tick,
+      duration: this.duration, tick: this.tick, cd: this.cdLeft,
       you: forPlayer.id,
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,
@@ -684,7 +695,7 @@ export class Match {
       }
       const me = viewer;
       viewer.conn.send({
-        t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state,
+        t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state, cd: this.cdLeft,
         ack: me.lastSeq,
         me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
