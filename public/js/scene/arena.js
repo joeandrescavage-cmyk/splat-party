@@ -1,0 +1,362 @@
+// Builds a stage's 3D arena: themed floor (detailed canvas texture with baked
+// soft prop shadows), surrounding room walls, props, and paint-coat skins.
+/* global BABYLON */
+import { Kit, glossMaterial, gooMaterial } from './materials.js';
+import { PROPS } from './props.js';
+const B = BABYLON;
+const PI = Math.PI;
+
+export const THEMES = {
+  school:   { floor: '#d9d4c7', alt: '#c9c3b4', wall: '#9fc7d9', trim: '#3a7bd5', sky: '#bfe3ff', light: [1, 0.98, 0.92] },
+  bowling:  { floor: '#c8955a', alt: '#b5824a', wall: '#1d1838', trim: '#48e5ff', sky: '#0d0a1f', light: [0.85, 0.85, 1.0] },
+  rink:     { floor: '#d4a46a', alt: '#c48f55', wall: '#2a2050', trim: '#ff3fa4', sky: '#140e2e', light: [1, 0.9, 1] },
+  mall:     { floor: '#eae6df', alt: '#d6d0c6', wall: '#f3efe6', trim: '#18c2ff', sky: '#dff4ff', light: [1, 1, 1] },
+  bedroom:  { floor: '#6a7fdb', alt: '#5f73cc', wall: '#ffd9a8', trim: '#f72585', sky: '#ffe7c4', light: [1, 0.95, 0.88] },
+  arcade:   { floor: '#191233', alt: '#22184a', wall: '#120c26', trim: '#9b5de5', sky: '#07040f', light: [0.8, 0.75, 1] },
+  christmas:{ floor: '#8a5a3a', alt: '#7a4e32', wall: '#7a1c1c', trim: '#ffd23f', sky: '#0f1a33', light: [1, 0.92, 0.8] },
+  newyear:  { floor: '#2a2340', alt: '#241e38', wall: '#0b0618', trim: '#ffd23f', sky: '#05030c', light: [0.85, 0.85, 1] },
+};
+
+// ---------------------------------------------------------------------------
+// Floor texture painters. ppc = pixels per cell.
+function noise(c, W, H, n, alpha) {
+  for (let i = 0; i < n; i++) {
+    c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * alpha})`;
+    c.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+}
+
+const FLOORS = {
+  school(c, W, H, ppc, T) {                     // linoleum tiles with flecks
+    const s = ppc * 6;
+    for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) {
+      c.fillStyle = ((x + y) / s) % 2 ? T.floor : T.alt; c.fillRect(x, y, s, s);
+    }
+    noise(c, W, H, W * H / 40, 0.12);
+    c.strokeStyle = 'rgba(0,0,0,.08)'; c.lineWidth = 1;
+    for (let y = 0; y < H; y += s) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    for (let x = 0; x < W; x += s) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  },
+  bowling(c, W, H, ppc, T) {                    // polished wood lanes
+    const plank = ppc * 1.2;
+    for (let y = 0; y < H; y += plank) {
+      c.fillStyle = Math.random() < 0.5 ? T.floor : T.alt; c.fillRect(0, y, W, plank);
+      c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(0, y, W, 1);
+      for (let x = Math.random() * 300; x < W; x += 200 + Math.random() * 300) c.fillRect(x, y, 1, plank);
+    }
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.12)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  },
+  rink(c, W, H, ppc, T) {
+    FLOORS.bowling(c, W, H, ppc, T);
+    c.fillStyle = 'rgba(80,0,120,.10)'; c.fillRect(0, 0, W, H);
+  },
+  mall(c, W, H, ppc, T) {                       // marble tiles
+    const s = ppc * 8;
+    for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) {
+      c.fillStyle = ((x + y) / s) % 2 ? T.floor : T.alt; c.fillRect(x, y, s, s);
+      c.strokeStyle = 'rgba(120,110,100,.25)'; c.lineWidth = 1.5;
+      for (let v = 0; v < 3; v++) {               // marble veins
+        c.beginPath(); c.moveTo(x + Math.random() * s, y);
+        c.bezierCurveTo(x + Math.random() * s, y + s * 0.3, x + Math.random() * s, y + s * 0.7, x + Math.random() * s, y + s); c.stroke();
+      }
+    }
+    c.strokeStyle = 'rgba(0,0,0,.15)';
+    for (let y = 0; y < H; y += s) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    for (let x = 0; x < W; x += s) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  },
+  bedroom(c, W, H, ppc, T) {                    // fuzzy carpet (you're tiny, so the fibers are big!)
+    c.fillStyle = T.floor; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < W * H / 25; i++) {
+      c.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '20,20,80'},${0.08 + Math.random() * 0.12})`;
+      const x = Math.random() * W, y = Math.random() * H;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.random() * 4 - 2, y + Math.random() * 4 - 2); c.stroke();
+    }
+    // Crumbs & a lost game cartridge.
+    for (let i = 0; i < 40; i++) { c.fillStyle = '#e8c27a'; c.fillRect(Math.random() * W, Math.random() * H, ppc * 0.3, ppc * 0.25); }
+  },
+  arcade(c, W, H, ppc, T) {                     // neon space carpet
+    c.fillStyle = T.floor; c.fillRect(0, 0, W, H);
+    const cols = ['#ff3fa4', '#48e5ff', '#ffd23f', '#9b5de5', '#7bd33f'];
+    for (let i = 0; i < W * H / 2500; i++) {
+      c.strokeStyle = cols[i % cols.length]; c.lineWidth = 2 + Math.random() * 2;
+      const x = Math.random() * W, y = Math.random() * H, s = ppc * (0.6 + Math.random() * 1.2);
+      const k = i % 4;
+      c.beginPath();
+      if (k === 0) { c.arc(x, y, s / 2, 0, 7); }
+      else if (k === 1) { c.moveTo(x, y - s / 2); c.lineTo(x + s / 2, y + s / 2); c.lineTo(x - s / 2, y + s / 2); c.closePath(); }
+      else if (k === 2) { c.moveTo(x - s, y); c.quadraticCurveTo(x, y - s, x + s, y); }
+      else { c.moveTo(x - s / 2, y); c.lineTo(x + s / 2, y); c.moveTo(x, y - s / 2); c.lineTo(x, y + s / 2); }
+      c.stroke();
+    }
+  },
+  christmas(c, W, H, ppc, T) {                  // warm workshop planks dusted with snow
+    FLOORS.bowling(c, W, H, ppc, T);
+    for (let i = 0; i < W * H / 200; i++) { c.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`; c.beginPath(); c.arc(Math.random() * W, Math.random() * H, Math.random() * 2.2, 0, 7); c.fill(); }
+  },
+  newyear(c, W, H, ppc, T) {                    // rooftop deck tiles with scattered confetti
+    const s = ppc * 5;
+    for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) { c.fillStyle = ((x + y) / s) % 2 ? T.floor : T.alt; c.fillRect(x, y, s, s); }
+    const cols = ['#ffd23f', '#7b5cff', '#ff3fa4', '#48e5ff', '#ffffff'];
+    for (let i = 0; i < W * H / 600; i++) {
+      c.save(); c.translate(Math.random() * W, Math.random() * H); c.rotate(Math.random() * 3);
+      c.fillStyle = cols[i % cols.length]; c.fillRect(-ppc * 0.25, -ppc * 0.1, ppc * 0.5, ppc * 0.2); c.restore();
+    }
+  },
+};
+
+// Floor decals (walkable props flagged floor: true).
+const DECALS = {
+  rug(c, x, y, w, h) {
+    c.fillStyle = '#c0392b'; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#f5d76e'; c.lineWidth = w * 0.03; c.strokeRect(x + w * 0.06, y + h * 0.06, w * 0.88, h * 0.88);
+    c.fillStyle = '#2e4053'; c.fillRect(x + w * 0.3, y + h * 0.3, w * 0.4, h * 0.4);
+    for (let i = 0; i < 10; i++) { c.fillStyle = '#f5d76e'; c.fillRect(x - 6, y + (i + 0.5) * h / 10, 6, 3); c.fillRect(x + w, y + (i + 0.5) * h / 10, 6, 3); }
+  },
+  paperBall(c, x, y, w, h) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x + w / 2, y + h / 2, w / 2, 0, 7); c.fill(); c.strokeStyle = '#bbb'; c.stroke(); },
+  laneArrows(c, x, y, w, h) {
+    c.fillStyle = 'rgba(30,20,60,.55)';
+    for (let i = 0; i < 7; i++) {
+      const ax = x + w * 0.7, ay = y + (i + 0.5) * h / 7, s = h / 18;
+      c.beginPath(); c.moveTo(ax + s * 2, ay); c.lineTo(ax, ay - s); c.lineTo(ax, ay + s); c.fill();
+    }
+    for (let i = 0; i < 10; i++) { c.beginPath(); c.arc(x + w * 0.2, y + (i + 0.5) * h / 10, 3, 0, 7); c.fill(); }
+  },
+  rinkLines(c, x, y, w, h) {
+    c.strokeStyle = 'rgba(255,63,164,.5)'; c.lineWidth = 6;
+    c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w * 0.42, h * 0.4, 0, 0, 7); c.stroke();
+    c.strokeStyle = 'rgba(72,229,255,.5)';
+    c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w * 0.3, h * 0.27, 0, 0, 7); c.stroke();
+    c.strokeStyle = 'rgba(255,210,63,.4)'; c.setLineDash([20, 20]);
+    c.beginPath(); c.moveTo(x + w / 2, y + h * 0.1); c.lineTo(x + w / 2, y + h * 0.9); c.stroke(); c.setLineDash([]);
+  },
+  mallTiles(c, x, y, w, h) {
+    const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) / 2;
+    for (let i = 0; i < 16; i++) {                // compass rose inlay
+      c.fillStyle = i % 2 ? '#c9a66b' : '#6b8fb3';
+      c.beginPath(); c.moveTo(cx, cy);
+      c.arc(cx, cy, r * (i % 2 ? 0.7 : 1), (i / 16) * PI * 2, ((i + 1) / 16) * PI * 2); c.fill();
+    }
+  },
+  rugRound(c, x, y, w, h) {
+    const cx = x + w / 2, cy = y + h / 2;
+    const cols = ['#ffd23f', '#ff7a00', '#f72585', '#7b5cff', '#18c2ff'];
+    for (let i = 0; i < 5; i++) { c.fillStyle = cols[i]; c.beginPath(); c.ellipse(cx, cy, w / 2 * (1 - i * 0.18), h / 2 * (1 - i * 0.18), 0, 0, 7); c.fill(); }
+  },
+  sock(c, x, y, w, h) {
+    c.fillStyle = '#fff'; c.fillRect(x, y, w * 0.7, h); c.beginPath(); c.ellipse(x + w * 0.75, y + h / 2, w * 0.25, h * 0.6, 0, 0, 7); c.fill();
+    c.fillStyle = '#e01e37'; c.fillRect(x, y, w * 0.12, h); c.fillRect(x + w * 0.2, y, w * 0.08, h);
+  },
+  dancePad(c, x, y, w, h) {
+    c.fillStyle = '#222'; c.fillRect(x, y, w, h);
+    const cols = ['#ff3fa4', '#48e5ff', '#ffd23f', '#7bd33f'];
+    const s = w / 3;
+    [[1, 0], [0, 1], [2, 1], [1, 2]].forEach(([gx, gy], i) => {
+      c.fillStyle = cols[i]; c.fillRect(x + gx * s + 4, y + gy * (h / 3) + 4, s - 8, h / 3 - 8);
+    });
+  },
+  snowRug(c, x, y, w, h) {
+    c.fillStyle = 'rgba(255,255,255,.9)';
+    c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7); c.fill();
+    c.fillStyle = 'rgba(200,230,255,.8)';
+    for (let i = 0; i < 6; i++) {                 // snowflake
+      c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(i * PI / 3);
+      c.fillRect(-3, 0, 6, Math.min(w, h) * 0.35); c.fillRect(-14, Math.min(w, h) * 0.2, 28, 5); c.restore();
+    }
+  },
+  danceFloor(c, x, y, w, h) {
+    const n = 8, sw = w / n, sh = h / n, cols = ['#ffd23f', '#7b5cff', '#ff3fa4', '#48e5ff'];
+    for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++) {
+      c.fillStyle = cols[(gx * 3 + gy * 5) % cols.length]; c.globalAlpha = 0.55;
+      c.fillRect(x + gx * sw + 2, y + gy * sh + 2, sw - 4, sh - 4);
+    }
+    c.globalAlpha = 1;
+  },
+};
+
+/** Paint the floor canvas: base, decals, baked soft shadows under props. */
+function paintFloor(canvas, theme, info, ppc) {
+  const c = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const T = THEMES[theme] || THEMES.school;
+  (FLOORS[theme] || FLOORS.school)(c, W, H, ppc, T);
+  for (const p of info.props) if (p.floor && DECALS[p.p]) DECALS[p.p](c, p.x * ppc, p.y * ppc, p.w * ppc, p.h * ppc);
+  // Soft contact shadows under solid props (offset toward the light).
+  for (const p of info.props) {
+    if (p.floor) continue;
+    const cx = (p.x + p.w / 2 + 0.6) * ppc, cy = (p.y + p.h / 2 + 0.8) * ppc;
+    const rx = (p.w / 2 + 1.2) * ppc, ry = (p.h / 2 + 1.2) * ppc;
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry));
+    g.addColorStop(0, 'rgba(0,0,0,.38)'); g.addColorStop(0.7, 'rgba(0,0,0,.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 7); c.fill();
+  }
+  // Team nests: glowing launch pads.
+  info.nests.forEach((n, t) => {
+    const cx = (n.x + 0.5) * ppc, cy = (n.y + 0.5) * ppc, r = 5.5 * ppc;
+    c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = ppc * 0.4; c.setLineDash([ppc, ppc * 0.6]);
+    c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke(); c.setLineDash([]);
+  });
+}
+
+/** Room walls around the arena, with themed details painted on. */
+function wallTexture(scene, theme, lengthUnits) {
+  const T = THEMES[theme] || THEMES.school;
+  const W = Math.min(2048, Math.round(lengthUnits * 12)), H = 160;
+  const t = new B.DynamicTexture('wallTex', { width: W, height: H }, scene, true);
+  const c = t.getContext();
+  c.fillStyle = T.wall; c.fillRect(0, 0, W, H);
+  c.fillStyle = T.trim; c.fillRect(0, H - 18, W, 18); c.fillRect(0, 0, W, 8);
+  const step = 220;
+  for (let x = 40; x < W - 120; x += step) {
+    switch (theme) {
+      case 'school':   // chalkboard + windows + posters
+        if ((x / step) % 3 < 1) { c.fillStyle = '#2f4f3f'; c.fillRect(x, 30, 160, 90); c.strokeStyle = '#8b5a2b'; c.lineWidth = 6; c.strokeRect(x, 30, 160, 90); c.fillStyle = '#eee'; c.font = '18px sans-serif'; c.fillText('2 + 2 = 🐟', x + 30, 80); }
+        else if ((x / step) % 3 < 2) { c.fillStyle = '#cfefff'; c.fillRect(x + 20, 30, 120, 90); c.strokeStyle = '#fff'; c.lineWidth = 6; c.strokeRect(x + 20, 30, 120, 90); c.beginPath(); c.moveTo(x + 80, 30); c.lineTo(x + 80, 120); c.stroke(); }
+        else { c.fillStyle = '#ffd23f'; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText('READ!', x + 55, 82); }
+        break;
+      case 'bowling': case 'rink': case 'arcade': case 'newyear': {  // neon signs
+        const cols = ['#ff3fa4', '#48e5ff', '#ffd23f', '#9b5de5'];
+        c.shadowColor = cols[(x / step) % 4 | 0]; c.shadowBlur = 16; c.strokeStyle = c.shadowColor; c.lineWidth = 5;
+        const words = { bowling: ['STRIKE!', 'GLOW', '300', 'LANES'], rink: ['SKATE', 'DISCO', 'ROLL', 'GROOVE'], arcade: ['HI SCORE', 'PLAY', 'INSERT COIN', '1UP'], newyear: ['PARTY', 'CHEERS', '★', 'MIDNIGHT'] }[theme];
+        c.font = 'bold 34px sans-serif'; c.strokeText(words[(x / step) % 4 | 0], x, 90); c.shadowBlur = 0;
+        break;
+      }
+      case 'mall':     // storefronts
+        c.fillStyle = ['#ffb3c6', '#bde0fe', '#caffbf', '#ffd6a5'][(x / step) % 4 | 0]; c.fillRect(x, 24, 180, 112);
+        c.fillStyle = '#eaf6ff'; c.fillRect(x + 12, 56, 156, 72);
+        c.fillStyle = '#333'; c.font = 'bold 18px sans-serif'; c.fillText(['SNEAKS', 'GAME ZONE', 'BOBA', 'BOOKS'][(x / step) % 4 | 0], x + 30, 48);
+        break;
+      case 'bedroom':  // posters, window, shelf
+        if ((x / step) % 2 < 1) { c.fillStyle = ['#7b5cff', '#ff3fa4', '#18c2ff'][(x / step) % 3 | 0]; c.fillRect(x + 20, 30, 110, 90); c.fillStyle = '#fff'; c.font = 'bold 16px sans-serif'; c.fillText(['BAND TOUR', 'LEVEL UP', 'GOAL!'][(x / step) % 3 | 0], x + 30, 80); }
+        else { c.fillStyle = '#9fd8ff'; c.fillRect(x, 26, 150, 100); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(x, 26, 150, 100); }
+        break;
+      case 'christmas': // wreaths, windows with snow
+        c.strokeStyle = '#1f8a3a'; c.lineWidth = 14; c.beginPath(); c.arc(x + 60, 75, 34, 0, 7); c.stroke();
+        c.fillStyle = '#e3262f'; c.fillRect(x + 52, 105, 16, 14);
+        c.fillStyle = '#1b2a4a'; c.fillRect(x + 120, 30, 80, 90); c.fillStyle = '#fff';
+        for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(x + 120 + Math.random() * 80, 30 + Math.random() * 90, 2, 0, 7); c.fill(); }
+        break;
+    }
+  }
+  t.update();
+  return t;
+}
+
+/**
+ * Build the arena. info = { w, h, walls, nests, props, theme }
+ * Returns { root, propMeshes: [{mesh, skin, box}], live: [{tex, draw}], ground, paintTex, paintData, gooMats }
+ */
+export function buildArena(scene, info, { colors, quality }) {
+  const { w, h } = info;
+  const theme = info.theme;
+  const T = THEMES[theme] || THEMES.school;
+  const root = new B.TransformNode('arena', scene);
+
+  // ---- Floor
+  const ppc = quality === 'low' ? 6 : quality === 'medium' ? 9 : 12;
+  const floorTex = new B.DynamicTexture('floorTex', { width: Math.min(4096, w * ppc), height: Math.min(4096, h * ppc) }, scene, true);
+  paintFloor(floorTex.getContext().canvas, theme, info, floorTex.getSize().width / w);
+  floorTex.update();
+  floorTex.anisotropicFilteringLevel = quality === 'low' ? 1 : 4;
+  const ground = B.MeshBuilder.CreateGround('ground', { width: w, height: h }, scene);
+  ground.position.set(w / 2, 0, -h / 2);
+  const gm = new B.StandardMaterial('groundMat', scene);
+  gm.diffuseTexture = floorTex;
+  gm.specularColor = new B.Color3(0.08, 0.08, 0.08);
+  ground.material = gm;
+  ground.parent = root;
+  ground.freezeWorldMatrix(); gm.freeze();
+
+  // Outer floor beyond the walls (so the camera never sees void).
+  const outer = B.MeshBuilder.CreateGround('outer', { width: w + 120, height: h + 120 }, scene);
+  outer.position.set(w / 2, -0.05, -h / 2);
+  const om = new B.StandardMaterial('outerMat', scene);
+  om.diffuseColor = B.Color3.FromHexString(T.alt).scale(0.6); om.specularColor = B.Color3.Black();
+  outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
+
+  // ---- Paint layer (1 texel per cell; R = team A, G = team B)
+  const paintData = new Uint8Array(w * h * 4);
+  const paintTex = B.RawTexture.CreateRGBATexture(paintData, w, h, scene, false, false, B.Texture.BILINEAR_SAMPLINGMODE);
+  paintTex.wrapU = paintTex.wrapV = B.Texture.CLAMP_ADDRESSMODE;
+  const gooFloor = gooMaterial(scene, paintTex, w, h, colors, { name: 'gooFloor' });
+  const paintPlane = B.MeshBuilder.CreateGround('paintPlane', { width: w, height: h, subdivisions: 1 }, scene);
+  paintPlane.position.set(w / 2, 0.03, -h / 2);
+  paintPlane.material = gooFloor;
+  paintPlane.parent = root;
+  paintPlane.freezeWorldMatrix();
+  const gooSkin = gooMaterial(scene, paintTex, w, h, colors, { name: 'gooSkin', inflate: 0.05, sampleIn: 0.5 });
+
+  // ---- Room walls (just outside the playable border)
+  const wallH = 7;
+  const wallMat = new B.StandardMaterial('wallMat', scene);
+  wallMat.diffuseTexture = wallTexture(scene, theme, Math.max(w, h));
+  wallMat.specularColor = B.Color3.Black();
+  wallMat.emissiveColor = new B.Color3(0.15, 0.15, 0.18);
+  const walls = [
+    [w / 2, -0.5, w + 2, 0],          // top (far)
+    [w / 2, -h + 0.5, w + 2, PI],     // bottom (near camera): kept low so it never blocks the view
+    [0.5, -h / 2, h + 2, -PI / 2],
+    [w - 0.5, -h / 2, h + 2, PI / 2],
+  ];
+  walls.forEach(([x, z, len, rot], i) => {
+    const hh = i === 1 ? 1.5 : wallH;
+    const m = B.MeshBuilder.CreateBox('roomWall' + i, { width: len, height: hh, depth: 1 }, scene);
+    m.position.set(x, hh / 2, z); m.rotation.y = rot; m.material = wallMat; m.parent = root;
+    m.freezeWorldMatrix();
+  });
+  wallMat.freeze();
+
+  // ---- Props
+  const propMat = glossMaterial(scene, 'propMat');
+  propMat.specularColor = new B.Color3(0.25, 0.25, 0.25);
+  propMat.specularPower = 32;
+  const live = [];
+  const propMeshes = [];
+  for (const p of info.props) {
+    if (p.floor) continue;
+    const builder = PROPS[p.p];
+    if (!builder) continue;
+    const node = new B.TransformNode('prop_' + p.p, scene);
+    node.parent = root;
+    node.position.set(p.x + p.w / 2, 0, -(p.y + p.h / 2));
+    node.rotation.y = p.flip ? PI : 0;
+    const k = new Kit(scene, node);
+    const extras = [];
+    const helpers = {
+      screen(draw, sw, sh, pos, rot, isLive = false, texW = 256, texH = 128) {
+        const tex = new B.DynamicTexture('scr', { width: texW, height: texH }, scene, true);
+        draw(tex.getContext(), 0); tex.update();
+        const m = new B.StandardMaterial('scrMat', scene);
+        m.diffuseColor = B.Color3.Black(); m.emissiveTexture = tex; m.disableLighting = true;
+        const pl = B.MeshBuilder.CreatePlane('scrPlane', { width: sw, height: sh }, scene);
+        pl.position.set(...pos); pl.rotation.set(...rot); pl.material = m; pl.parent = node;
+        extras.push(pl);
+        if (isLive) live.push({ tex, draw });
+      },
+    };
+    builder(k, p.w, p.h, helpers);
+    const mesh = k.merge('propMesh_' + p.p, propMat);
+    if (!mesh) continue;
+    // Paint coat skin sharing the same geometry (shows paint on climbable walls).
+    const skin = mesh.clone('skin_' + p.p);
+    skin.material = gooSkin;
+    skin.parent = node;
+    mesh.computeWorldMatrix(true);
+    skin.computeWorldMatrix(true);
+    const bb = mesh.getHierarchyBoundingVectors(true);
+    propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1 });
+  }
+
+  // ---- Lights & sky
+  scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(T.sky), 1);
+  const hemi = new B.HemisphericLight('hemi', new B.Vector3(-0.3, 1, -0.4), scene);
+  hemi.intensity = 0.8;
+  hemi.diffuse = new B.Color3(...T.light);
+  hemi.groundColor = new B.Color3(0.35, 0.33, 0.42);
+  const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
+  sun.intensity = 0.55;
+
+  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat };
+}

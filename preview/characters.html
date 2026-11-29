@@ -8,7 +8,7 @@ const canvas = document.getElementById('c');
 const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new BABYLON.Scene(engine);
 scene.clearColor = new BABYLON.Color4(0.16, 0.12, 0.22, 1);
-const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.15, 34, new BABYLON.Vector3(0, 2.2, 0), scene); cam.radius = 31;
+const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, Number(new URLSearchParams(location.search).get('beta') || 1.15), 34, new BABYLON.Vector3(0, 2.2, 0), scene); cam.radius = 31;
 cam.fov = 0.55;
 const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, -0.3), scene);
 hemi.intensity = 0.85; hemi.groundColor = new BABYLON.Color3(0.35, 0.3, 0.45);

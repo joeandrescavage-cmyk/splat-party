@@ -103,16 +103,27 @@ uniform vec3 cameraPos;
 uniform float time;
 uniform float sampleIn;
 uniform float opacity;
+uniform float sidesOnly;
 
-float height(vec2 uv) { vec4 p = texture2D(paintTex, uv); return max(p.r, p.g); }
+// Soft sample: a small blur over neighbouring cells turns the blocky grid
+// into round, blobby puddles.
+vec4 soft(vec2 uv) {
+  vec2 t = 0.7 / gridSize;
+  return texture2D(paintTex, uv) * 0.36
+       + (texture2D(paintTex, uv + vec2(t.x, t.y)) + texture2D(paintTex, uv + vec2(-t.x, t.y))
+        + texture2D(paintTex, uv + vec2(t.x, -t.y)) + texture2D(paintTex, uv + vec2(-t.x, -t.y))) * 0.16;
+}
+float height(vec2 uv) { vec4 p = soft(uv); return max(p.r, p.g); }
 
 void main() {
   vec3 sp = vWorld - vNormal * sampleIn;
   vec2 uv = vec2(sp.x, -sp.z) / gridSize;
-  vec4 p = texture2D(paintTex, uv);
-  float a = smoothstep(0.40, 0.56, p.r);
-  float b = smoothstep(0.40, 0.56, p.g);
+  vec4 p = soft(uv);
+  float a = smoothstep(0.36, 0.5, p.r);
+  float b = smoothstep(0.36, 0.5, p.g);
   float cover = max(a, b);
+  // On props, paint only coats the sides (the climbable walls), not the tops.
+  cover *= mix(1.0, smoothstep(0.35, 0.65, 1.0 - abs(vNormal.y)), sidesOnly);
   if (cover < 0.02) discard;
   vec3 base = p.r >= p.g ? colA : colB;
 
@@ -136,7 +147,7 @@ void main() {
 export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0, sampleIn = 0, name = 'goo' } = {}) {
   const m = new B.ShaderMaterial(name, scene, { vertex: 'goo', fragment: 'goo' }, {
     attributes: ['position', 'normal'],
-    uniforms: ['world', 'viewProjection', 'inflate', 'gridSize', 'colA', 'colB', 'cameraPos', 'time', 'sampleIn', 'opacity'],
+    uniforms: ['world', 'viewProjection', 'inflate', 'gridSize', 'colA', 'colB', 'cameraPos', 'time', 'sampleIn', 'opacity', 'sidesOnly'],
     samplers: ['paintTex'],
     needAlphaBlending: true,
   });
@@ -147,6 +158,7 @@ export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0
   m.setFloat('inflate', inflate);
   m.setFloat('sampleIn', sampleIn);
   m.setFloat('opacity', 0.97);
+  m.setFloat('sidesOnly', inflate > 0 ? 1 : 0);
   m.setFloat('time', 0);
   m.backFaceCulling = true;
   m.onBindObservable.add(() => {
@@ -169,7 +181,10 @@ export function paintVerts(mesh, hex, alpha = 1) {
 }
 
 export class Kit {
+  // Curve detail multiplier: 1 on weak devices, higher on capable ones (set by quality preset).
+  static detail = 1.8;
   constructor(scene, parent) { this.scene = scene; this.parent = parent; this.parts = []; this.n = 0; }
+  _seg(n) { return Math.max(4, Math.round(n * Kit.detail)); }
   _place(m, color, pos, rot, scale) {
     paintVerts(m, color);
     if (pos) m.position.set(pos[0], pos[1], pos[2]);
@@ -182,16 +197,16 @@ export class Kit {
     return this._place(B.MeshBuilder.CreateBox('p' + this.n++, { width: w, height: h, depth: d }, this.scene), color, pos, rot);
   }
   cyl(color, dTop, dBot, h, pos, rot, tess = 14) {
-    return this._place(B.MeshBuilder.CreateCylinder('p' + this.n++, { diameterTop: dTop, diameterBottom: dBot, height: h, tessellation: tess }, this.scene), color, pos, rot);
+    return this._place(B.MeshBuilder.CreateCylinder('p' + this.n++, { diameterTop: dTop, diameterBottom: dBot, height: h, tessellation: this._seg(tess) }, this.scene), color, pos, rot);
   }
   sphere(color, d, pos, scale, seg = 10, rot) {
-    return this._place(B.MeshBuilder.CreateSphere('p' + this.n++, { diameter: d, segments: seg }, this.scene), color, pos, rot, scale);
+    return this._place(B.MeshBuilder.CreateSphere('p' + this.n++, { diameter: d, segments: this._seg(seg) }, this.scene), color, pos, rot, scale);
   }
   torus(color, d, thick, pos, rot, tess = 16) {
-    return this._place(B.MeshBuilder.CreateTorus('p' + this.n++, { diameter: d, thickness: thick, tessellation: tess }, this.scene), color, pos, rot);
+    return this._place(B.MeshBuilder.CreateTorus('p' + this.n++, { diameter: d, thickness: thick, tessellation: this._seg(tess) }, this.scene), color, pos, rot);
   }
   disc(color, r, pos, rot, tess = 20) {
-    return this._place(B.MeshBuilder.CreateDisc('p' + this.n++, { radius: r, tessellation: tess, sideOrientation: B.Mesh.DOUBLESIDE }, this.scene), color, pos, rot);
+    return this._place(B.MeshBuilder.CreateDisc('p' + this.n++, { radius: r, tessellation: this._seg(tess), sideOrientation: B.Mesh.DOUBLESIDE }, this.scene), color, pos, rot);
   }
   /** Merge everything added so far into a single mesh. */
   merge(name, material) {
@@ -204,4 +219,30 @@ export class Kit {
     this.parts = [];
     return m;
   }
+}
+
+/**
+ * Visual polish: anti-aliasing, soft bloom on bright paint & neon, filmic tone
+ * mapping. 'high' = full, 'medium' = lighter, 'low' = off (weak Chromebooks).
+ */
+export function setupPostFX(scene, camera, quality) {
+  if (quality === 'low') return null;
+  const p = new B.DefaultRenderingPipeline('fx', true, scene, [camera]);
+  p.samples = quality === 'high' ? 4 : 1;
+  p.fxaaEnabled = quality !== 'high';
+  p.bloomEnabled = true;
+  p.bloomThreshold = 0.72;
+  p.bloomWeight = quality === 'high' ? 0.35 : 0.25;
+  p.bloomKernel = quality === 'high' ? 48 : 24;
+  p.bloomScale = 0.5;
+  p.imageProcessingEnabled = true;
+  p.imageProcessing.toneMappingEnabled = true;
+  p.imageProcessing.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
+  p.imageProcessing.exposure = 1.15;
+  p.imageProcessing.contrast = 1.12;
+  p.imageProcessing.vignetteEnabled = quality === 'high';
+  p.imageProcessing.vignetteWeight = 1.2;
+  p.sharpenEnabled = quality === 'high';
+  if (p.sharpenEnabled) p.sharpen.edgeAmount = 0.25;
+  return p;
 }
