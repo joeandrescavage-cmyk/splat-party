@@ -8,6 +8,8 @@
 //  - Level: XP curve below. Every 5 levels unlocks a new rank title.
 //  - Per-match medals (Top Painter, Splat Master, ...) give +50 XP each.
 
+import { cashForMatch } from './shop.js';
+
 export const XP_RULES = { participation: 100, perTP: 0.25, perSplat: 50, win: 300, draw: 150, medal: 50, firstWinBonus: 0.25 };
 
 export function xpForLevel(level) {           // total XP needed to reach `level`
@@ -64,6 +66,7 @@ export function emptyStats() {
     matches: 0, wins: 0, losses: 0, draws: 0, xp: 0, level: 1, turf: 0, splats: 0, deaths: 0,
     streak: 0, bestStreak: 0, stages: [], mainsWon: [], modesWon: [], modeWins: {},
     awards: [], lastWinDay: '',
+    cash: 0, owned: [],          // Splat Shop: currency and bought items
   };
 }
 
@@ -73,6 +76,7 @@ export function emptyStats() {
  * Returns { stats, xpGained, levelBefore, levelAfter, newAwards, breakdown }
  */
 export function applyMatch(prev, line, today = new Date().toISOString().slice(0, 10)) {
+  const cashGained = cashForMatch(line);
   const s = { ...emptyStats(), ...structuredClone(prev) };
   const breakdown = [];
   let xp = XP_RULES.participation; breakdown.push(['Played', XP_RULES.participation]);
@@ -114,5 +118,6 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
     if (s.awards.includes(a.id)) continue;
     if (a.check(s, line)) { s.awards.push(a.id); newAwards.push(a.id); }
   }
-  return { stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
+  s.cash = (s.cash || 0) + cashGained;
+  return { cashGained, stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
 }

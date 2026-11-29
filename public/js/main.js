@@ -12,6 +12,7 @@ import { Training } from './training.js';
 import { Voice } from './voice.js';
 import { buildPuppet, CHAR_COLORS } from './scene/puppet3d.js';
 import { glossMaterial, toonMaterial } from './scene/materials.js';
+import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES } from '/shared/shop.js';
 import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
 
 const $ = s => document.querySelector(s);
@@ -76,6 +77,7 @@ async function refreshMe() {
     const r = await (await fetch('/api/me', { cache: 'no-store' })).json();
     S.user = r.user; S.googleEnabled = r.googleEnabled; S.history = r.history || [];
     if (S.user?.loadout) S.loadout = sanitizeLoadout(S.user.loadout);
+    S.loadout = enforceOwnership(S.loadout, S.user?.owned || null);
   } catch {}
   renderTop();
 }
@@ -83,6 +85,8 @@ async function refreshMe() {
 function renderTop() {
   $('#me-name').textContent = displayName();
   $('#me-level').textContent = S.user ? `Lv ${S.user.level}` : '';
+  $('#btn-cash').hidden = !S.user;
+  if (S.user) $('#me-cash').textContent = (S.user.cash || 0).toLocaleString();
   $('#btn-friends').hidden = !S.user;
   const on = S.friends.filter(f => f.status === 'friends' && f.online).length;
   $('#friends-online').textContent = on || '';
@@ -134,10 +138,12 @@ function authModal(tab = 'login') {
 async function logout() {
   await fetch('/api/logout', { method: 'POST' });
   S.user = null; S.friends = [];
+  S.loadout = enforceOwnership(S.loadout, null);
   renderTop(); net.reconnect(); show('home');
 }
 
 function saveLoadout() {
+  S.loadout = enforceOwnership(S.loadout, S.user?.owned || null);
   store.set('sp_loadout', S.loadout);
   net.send({ t: 'hello', name: displayName(), loadout: S.loadout });
 }
@@ -191,7 +197,8 @@ function startPreview() {
     new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene).intensity = 1.0;
     const mat = toonMaterial(scene, 'pv');
     const outfit = (S.rotation?.events || [])[0]?.outfit || null;
-    const p = buildPuppet(scene, { char: S.loadout.char, teamColor: '#ff3fa4', gear: S.loadout.main, id: 1, material: mat, outfit });
+    const p = buildPuppet(scene, { char: S.loadout.char, teamColor: '#ff3fa4', gear: S.loadout.main, id: 1, material: mat, outfit,
+      hat: S.loadout.hat, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors });
     for (const m of [p.body, p.jawMesh, ...Object.values(p.limbs)].filter(Boolean)) { m.renderOutline = true; m.outlineWidth = 0.03; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
     let t = 0;
     engine.runRenderLoop(() => {
@@ -207,20 +214,78 @@ function startPreview() {
 function stopPreview() { if (preview) { preview.engine.dispose(); preview = null; } }
 
 // ===================================================================== locker
+const owns = id => ownsItem(S.user?.owned || null, id);
 function renderLocker() {
   const l = S.loadout;
-  const opt = (kind, id, inner, extra = '') => `<button class="opt ${l[kind] === id ? 'on' : ''}" data-kind="${kind}" data-id="${id}">${extra}${inner}</button>`;
+  const opt = (kind, id, inner, extra = '') => {
+    const key = `${kind}:${id}`, it = ITEMS[key];
+    const locked = (kind === 'main' || kind === 'sub' || kind === 'special') && !owns(key);
+    return `<button class="opt ${l[kind] === id ? 'on' : ''} ${locked ? 'locked' : ''}" data-kind="${kind}" data-id="${id}">${extra}${inner}${locked ? `<span class="lock">🔒 ${it ? it.price.toLocaleString() + ' 💰' : ''}</span>` : ''}</button>`;
+  };
   $('#char-grid').innerHTML = Object.entries(CHARACTERS).map(([id, c]) =>
     opt('char', id, `<b>${esc(c.name)}</b><br><small>${esc(c.species)}</small><br><span class="ab">⭐ ${esc(c.ability)}</span><br><small>${esc(c.abilityDesc)}</small>`, `<span class="sw" style="background:${CHAR_COLORS[id]}"></span>`)).join('');
   $('#main-grid').innerHTML = Object.entries(MAINS).map(([id, g]) => opt('main', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
   $('#sub-grid').innerHTML = Object.entries(SUBS).map(([id, g]) => opt('sub', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
   $('#special-grid').innerHTML = Object.entries(SPECIALS).map(([id, g]) => opt('special', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
+  // Shop items you own (plus "None").
+  const ownedOf = cat => CATALOG.filter(i => i.cat === cat && owns(i.id));
+  const pick = (kind, cat) => {
+    const none = `<button class="opt ${!l[kind] ? 'on' : ''}" data-kind="${kind}" data-id=""><b>None</b></button>`;
+    const items = ownedOf(cat).map(i => { const id = i.id.split(':')[1]; return `<button class="opt ${l[kind] === id ? 'on' : ''}" data-kind="${kind}" data-id="${id}"><b>${i.icon} ${esc(i.name)}</b>${esc(i.desc)}</button>`; }).join('');
+    return none + (items || `<p class="hint">Nothing yet. Find some in the Splat Shop!</p>`);
+  };
+  $('#perk-grid').innerHTML = pick('perk', 'perks');
+  $('#hat-grid').innerHTML = pick('hat', 'hats');
+  $('#outfit-grid').innerHTML = pick('outfit', 'outfits');
   for (const b of $$('#locker .opt')) b.onclick = () => {
     audio.click();
-    S.loadout = sanitizeLoadout({ ...S.loadout, [b.dataset.kind]: b.dataset.id });
+    if (b.classList.contains('locked')) { renderShop(ITEMS[`${b.dataset.kind}:${b.dataset.id}`]?.cat || 'weapons'); show('shop'); return; }
+    S.loadout = sanitizeLoadout({ ...S.loadout, [b.dataset.kind]: b.dataset.id || null });
     saveLoadout(); renderLocker();
   };
 }
+
+// ===================================================================== Splat Shop
+let shopTab = 'weapons';
+function renderShop(tab = shopTab) {
+  shopTab = tab;
+  $('#shop-cash').textContent = (S.user?.cash || 0).toLocaleString();
+  $('#shop-note').innerHTML = S.user
+    ? `Earn Splat Cash every match: <b>${CASH_RULES.played}</b> for playing, more for painting, splats and medals, and <b>+${CASH_RULES.win}</b> for a win.`
+    : `<b>Make a free account</b> to earn Splat Cash and shop. Guests play with the starter gear.`;
+  $('#shop-tabs').innerHTML = SHOP_TABS.map(t => `<button data-t="${t.id}" class="${t.id === tab ? 'on' : ''}">${t.name}</button>`).join('');
+  for (const b of $$('#shop-tabs button')) b.onclick = () => { audio.click(); renderShop(b.dataset.t); };
+  const cash = S.user?.cash || 0;
+  $('#shop-grid').innerHTML = CATALOG.filter(i => i.cat === tab).map(i => {
+    const have = owns(i.id), afford = cash >= i.price;
+    const btn = have ? `<button class="secondary" disabled>✔ Owned</button>`
+      : !S.user ? `<button data-signup>Sign up to buy</button>`
+      : `<button data-buy="${i.id}" ${afford ? '' : 'disabled'}>${afford ? 'Buy' : 'Need'} ${i.price.toLocaleString()} 💰</button>`;
+    const sw = i.colors ? `<span class="swatches">${Object.values(i.colors).map(c => `<i style="background:${c}"></i>`).join('')}</span>` : '';
+    return `<div class="shop-item ${have ? 'have' : ''}"><div class="si-icon">${i.icon}</div><b>${esc(i.name)}</b>${sw}<small>${esc(i.desc)}</small>${btn}</div>`;
+  }).join('');
+  for (const b of $$('#shop-grid [data-signup]')) b.onclick = () => authModal('register');
+  for (const b of $$('#shop-grid [data-buy]')) b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const r = await fetch('/api/shop/buy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.buy }) });
+      const j = await r.json();
+      if (!r.ok) { toast(j.error || 'Could not buy that.', 'error'); b.disabled = false; return; }
+      S.user = j.user; renderTop();
+      const it = ITEMS[b.dataset.buy];
+      audio.fanfare?.(true);
+      // Equip it right away.
+      const [kind, id] = it.id.split(':');
+      const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit' }[kind];
+      S.loadout = sanitizeLoadout({ ...S.loadout, [slot]: id }); saveLoadout();
+      toast(`${it.icon} ${it.name} is yours! Equipped.`, 'party');
+      renderShop();
+    } catch { toast('Could not reach the server.', 'error'); b.disabled = false; }
+  };
+}
+$('#btn-shop').onclick = () => { audio.click(); renderShop(); show('shop'); };
+$('#btn-cash').onclick = () => { audio.click(); renderShop(); show('shop'); };
+$('#locker-shop').onclick = () => { audio.click(); renderShop(); show('shop'); };
 $('#btn-locker').onclick = () => { audio.click(); renderLocker(); show('locker'); };
 
 // ===================================================================== play
@@ -334,7 +399,7 @@ function showResults(endMsg, game, conn) {
       const a = AWARDS.find(x => x.id === id) || eventBadgeInfo(id);
       return a ? `<span class="newbadge">${a.icon} ${esc(a.name)}</span>` : '';
     }).join('');
-    xp = `<div class="xp-box"><h2>+${prog.xpGained} XP ${prog.levelAfter > prog.levelBefore ? `<span class="newbadge">⬆️ Level ${prog.levelAfter}!</span>` : ''}</h2>
+    xp = `<div class="xp-box"><h2>+${prog.xpGained} XP ${prog.cashGained ? `<span class="cashgain">+${prog.cashGained} 💰 Splat Cash</span>` : ''} ${prog.levelAfter > prog.levelBefore ? `<span class="newbadge">⬆️ Level ${prog.levelAfter}!</span>` : ''}</h2>
       ${prog.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
       ${newB ? `<h2 class="mt">New badges!</h2>${newB}` : ''}</div>`;
     S.user = prog.profile; renderTop();

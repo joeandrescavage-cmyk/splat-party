@@ -11,6 +11,7 @@ import { buildArena } from './scene/arena.js';
 import { buildPuppet, buildFrog } from './scene/puppet3d.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
 import { drawJudges } from './janitors.js';
+import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
 import { TouchControls } from './touch.js';
 
 const B = BABYLON;
@@ -105,7 +106,7 @@ export class Game {
     const me = this.infos.get(this.myId);
     this.myTeam = me.team;
     this.me = {
-      id: me.id, team: me.team, char: me.char, main: me.main, x: 0, y: 0, vx: 0, vy: 0, form: 0, a: 0,
+      id: me.id, team: me.team, char: me.char, main: me.main, perkFx: PERKS[me.perk] || {}, x: 0, y: 0, vx: 0, vy: 0, form: 0, a: 0,
       alive: true, hp: maxHpFor(me.char), maxHp: maxHpFor(me.char), speedMul: 1, slowed: false, frog: 0,
       ink: 100, charge: 0, buffSecs: 0, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
     };
@@ -792,6 +793,7 @@ export class Game {
   makePuppetView(id, info) {
     const p = buildPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
+      hat: info.hat, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors,
     });
     const parts = [p.body, p.jawMesh, p.newtMesh, p.subMesh, ...Object.values(p.limbs)].filter(Boolean);
     // Characters are always drawn (no off-screen culling guesses = no flicker).

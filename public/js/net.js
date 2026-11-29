@@ -80,6 +80,8 @@ export class LocalServer {
       players.push({ bot: true, name: names[i - 1], loadout: {
         main: pick(['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket']), sub: pick(['balloon', 'beetle', 'sprinkler']),
         special: pick(['storm', 'bubble', 'frog']), char: pick(chars),
+        hat: Math.random() < 0.5 ? pick(['cap', 'beanie', 'bucket', 'headphones', 'goggles', 'visor', 'horns']) : null,
+        outfit: Math.random() < 0.3 ? pick(['midnight', 'snow', 'camo', 'neon', 'sunset']) : null,
       } });
     }
     this.match = new Match({ mode, stageId, players, seconds, countdown: passiveBots ? 0 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });

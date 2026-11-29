@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TICK_RATE, sanitizeLoadout, sanitizeName } from '../shared/config.js';
+import { enforceOwnership } from '../shared/shop.js';
 import { currentRotation, STAGES } from '../shared/stages.js';
 import { Matchmaker } from './matchmaker.js';
 import { openDb } from './db.js';
@@ -80,7 +81,7 @@ function saveResults(match, res) {
     });
     if (p.conn) p.conn.user = db.userById(user.id);
     out[p.id] = {
-      xpGained: prog.xpGained, breakdown: prog.breakdown, levelBefore: prog.levelBefore,
+      xpGained: prog.xpGained, cashGained: prog.cashGained, breakdown: prog.breakdown, levelBefore: prog.levelBefore,
       levelAfter: prog.levelAfter, newAwards: prog.newAwards, profile: publicProfile(db.userById(user.id)),
     };
   }
@@ -180,7 +181,7 @@ wss.on('connection', (ws, req) => {
   const user = auth.userFromRequest(req);
   const client = {
     ws, user, name: user ? user.username : sanitizeName(''),
-    loadout: sanitizeLoadout(user?.loadout), state: null,
+    loadout: enforceOwnership(sanitizeLoadout(user?.loadout), user?.stats?.owned || null), state: null,
     msgCount: 0, msgWindow: Date.now(),
     send(obj) {
       if (ws.readyState !== 1) return;
@@ -211,7 +212,7 @@ wss.on('connection', (ws, req) => {
       case 'in': mm.input(client, msg); break;
       case 'hello':
         client.name = client.user ? client.user.username : sanitizeName(msg.name);
-        client.loadout = sanitizeLoadout(msg.loadout);
+        client.loadout = enforceOwnership(sanitizeLoadout(msg.loadout), client.user ? (db.userById(client.user.id)?.stats.owned || []) : null);
         if (client.user) db.saveLoadout(client.user.id, client.loadout);
         break;
       case 'queue': mm.enqueue(client, String(msg.mode)); break;

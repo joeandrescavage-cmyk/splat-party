@@ -133,6 +133,10 @@ export function sanitizeLoadout(l) {
     sub: SUBS[l.sub] ? l.sub : DEFAULT_LOADOUT.sub,
     special: SPECIALS[l.special] ? l.special : DEFAULT_LOADOUT.special,
     char: CHARACTERS[l.char] ? l.char : DEFAULT_LOADOUT.char,
+    // Shop cosmetics and perk (ids without prefix; ownership is checked by the server).
+    hat: typeof l.hat === 'string' && /^[a-z]{2,16}$/.test(l.hat) ? l.hat : null,
+    outfit: typeof l.outfit === 'string' && /^[a-z]{2,16}$/.test(l.outfit) ? l.outfit : null,
+    perk: typeof l.perk === 'string' && /^[a-z]{2,16}$/.test(l.perk) ? l.perk : null,
   };
 }
 

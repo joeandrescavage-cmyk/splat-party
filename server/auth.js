@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { emptyStats, levelFromXp, rankForLevel } from '../shared/progression.js';
 import { sanitizeLoadout } from '../shared/config.js';
+import { ITEMS, enforceOwnership } from '../shared/shop.js';
 import { badUsername } from '../shared/wordfilter.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -52,6 +53,7 @@ export function publicProfile(user) {
       splats: s.splats, deaths: s.deaths, streak: s.streak, bestStreak: s.bestStreak,
     },
     awards: s.awards, loadout: user.loadout,
+    cash: s.cash || 0, owned: s.owned || [],
   };
 }
 
@@ -178,8 +180,29 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
       if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
       const u = userFromRequest(req);
       if (!u) return json(res, 401, { error: 'Not logged in' }), true;
-      db.saveLoadout(u.id, sanitizeLoadout(await readBody(req)));
+      db.saveLoadout(u.id, enforceOwnership(sanitizeLoadout(await readBody(req)), u.stats.owned));
       json(res, 200, { ok: true });
+      return true;
+    }
+    // ---- Splat Shop: buy an item with Splat Cash ----------------------------
+    if (p === '/api/shop/buy' && req.method === 'POST') {
+      if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
+      if (limited(ipOf(req), 30)) return json(res, 429, { error: 'Slow down a little.' }), true;
+      const u = userFromRequest(req);
+      if (!u) return json(res, 401, { error: 'Make a free account to shop.' }), true;
+      const body = await readBody(req);
+      const item = ITEMS[String(body?.id || '')];
+      if (!item) return json(res, 404, { error: 'That item does not exist.' }), true;
+      const fresh = db.userById(u.id);               // re-read so two quick buys can't double-spend
+      const st = { ...emptyStats(), ...fresh.stats };
+      st.owned = Array.isArray(st.owned) ? st.owned : [];
+      if (st.owned.includes(item.id)) return json(res, 409, { error: 'You already own that.' }), true;
+      if ((st.cash || 0) < item.price) return json(res, 402, { error: 'Not enough Splat Cash yet. Keep playing!' }), true;
+      st.cash -= item.price;
+      st.owned.push(item.id);
+      db.saveStats(u.id, st);
+      log.info?.(`shop: ${fresh.username} bought ${item.id} for ${item.price}`);
+      json(res, 200, { ok: true, user: publicProfile(db.userById(u.id)) });
       return true;
     }
 

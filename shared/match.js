@@ -9,6 +9,7 @@ import {
   buildNestGrid, cellIndex, paintUnder, stepMovement, stepDash, ejectFromWalls, isSubmerged, collides,
 } from './sim.js';
 import { BotBrain } from './bot.js';
+import { PERKS } from './shop.js';
 import { itemForStage, ITEM_SPAWN_SECONDS_LEFT, ITEM_PICKUP_RADIUS, BUFF_TICKS, ITEM_CODES } from './items.js';
 
 let nextMatchId = 1;
@@ -69,6 +70,7 @@ export class Match {
       const p = {
         id: idx + 1, name: pl.name, team, bot: !!pl.bot, conn: pl.conn || null,
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
+        hat: pl.loadout.hat || null, outfit: pl.loadout.outfit || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
@@ -77,7 +79,8 @@ export class Match {
         painted: 0, splats: 0, deaths: 0, specials: 0, lastSeq: 0, disconnected: false, inQ: [],
         userId: pl.conn?.user?.id || null,
       };
-      p.maxHp = maxHpFor(p.char); p.inkMax = inkMaxFor(p.char);
+      p.maxHp = maxHpFor(p.char); p.inkMax = Math.round(inkMaxFor(p.char) * (PERKS[p.perk]?.inkMul || 1));
+      p.perkFx = PERKS[p.perk] || {};
       if (p.bot) p.brain = new BotBrain(p, this);
       return p;
     });
@@ -212,7 +215,7 @@ export class Match {
   credit(p, cells, charges = true) {
     if (!p || cells <= 0) return;
     p.painted += cells;
-    if (charges && p.frog <= 0 && p.bubble <= 0 && !this.gadgets.some(g => g.k === 'storm' && g.owner === p)) p.charge = Math.min(PLAYER.specialCells, p.charge + cells * (ABILITY.chargeMul[p.char] || 1));
+    if (charges && p.frog <= 0 && p.bubble <= 0 && !this.gadgets.some(g => g.k === 'storm' && g.owner === p)) p.charge = Math.min(PLAYER.specialCells, p.charge + cells * (ABILITY.chargeMul[p.char] || 1) * (p.perkFx?.chargeMul || 1));
   }
 
   // ---------------------------------------------------------------- damage
@@ -248,7 +251,7 @@ export class Match {
     target.alive = false;
     target.hp = 0;
     target.deaths++;
-    target.respawn = RESPAWN_TICKS + (ABILITY.respawnTicks[target.char] || 0);
+    target.respawn = RESPAWN_TICKS + (ABILITY.respawnTicks[target.char] || 0) + (target.perkFx?.respawnTicks || 0);
     target.frog = 0; target.bubble = 0; target.buff = null; target.speedMul = 1;
     const team = attacker ? attacker.team : 1 - target.team;
     this.credit(attacker, this.paint(target.x, target.y, 4, team));
@@ -350,7 +353,7 @@ export class Match {
 
     // Turf damage from enemy paint.
     if (enemy && p.hp > PLAYER.enemyPaintFloor && p.frog <= 0) {
-      p.hp = Math.max(PLAYER.enemyPaintFloor, p.hp - PLAYER.enemyPaintDps * (ABILITY.turfDamageMul[p.char] || 1));
+      p.hp = Math.max(PLAYER.enemyPaintFloor, p.hp - PLAYER.enemyPaintDps * (ABILITY.turfDamageMul[p.char] || 1) * (p.perkFx?.turfDamageMul || 1));
       p.lastHurt = this.tick;
     } else if (this.tick - p.lastHurt > PLAYER.regenDelay && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + PLAYER.regenRate * (own && p.form === 1 ? 2 : 1));
@@ -662,6 +665,7 @@ export class Match {
       you: forPlayer.id,
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,
+        hat: p.hat, outfit: p.outfit, perk: p.perk,
       })),
     };
   }

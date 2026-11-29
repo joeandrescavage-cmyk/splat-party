@@ -131,9 +131,9 @@ export function drawJanitor(ctx, x, y, who, o) {
     ctx.fillStyle = sign.color;
     roundRect(ctx, -40, -4, 80, 28, 8); ctx.fill();                                // paint level
     ctx.fillStyle = ink; ctx.textAlign = 'center';
-    ctx.font = '800 26px "Baloo 2", system-ui, sans-serif';
+    ctx.font = '800 26px "Bungee", "Rubik", system-ui, sans-serif';
     ctx.fillText(String(sign.value), 0, -10);
-    ctx.font = '800 13px "Baloo 2", system-ui, sans-serif';
+    ctx.font = '800 13px "Bungee", "Rubik", system-ui, sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.fillText('GALLONS', 0, 15);
     ctx.restore();

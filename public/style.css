@@ -384,3 +384,141 @@ button.secondary::after { left: auto !important; right: 26%; }
 
 .verdict .gallons { font-size: 18px; margin: 6px 0 0; }
 .verdict .gallons b { text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+
+/* ---------- Splat Shop ---------- */
+.pill.cash { background: #ffd23f; color: #1b1033; font-weight: 800; }
+.shop-cash { margin-left: auto; font-size: 20px; background: #ffd23f; color: #1b1033; padding: 6px 16px; border-radius: 999px; font-weight: 700; }
+.shop-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.shop-tabs button { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 8px 18px; background: rgba(255,255,255,.12); color: inherit; cursor: pointer; }
+.shop-tabs button.on { background: #ff3fa4; color: #fff; }
+.shop-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.shop-item { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; background: rgba(255,255,255,.08); border-radius: 18px 12px 20px 10px / 12px 20px 10px 18px; padding: 14px; }
+.shop-item.have { outline: 2px solid #2fe08a; }
+.shop-item .si-icon { font-size: 42px; line-height: 1; }
+.shop-item small { opacity: .8; min-height: 34px; }
+.shop-item button { margin-top: auto; width: 100%; }
+.shop-item .swatches { display: flex; gap: 4px; }
+.shop-item .swatches i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(0,0,0,.3); }
+#locker .opt.locked { opacity: .55; position: relative; }
+#locker .opt .lock { display: block; margin-top: 4px; font-weight: 800; color: #ffd23f; }
+.cashgain { font-size: 16px; margin-left: 10px; background: #ffd23f; color: #1b1033; padding: 3px 10px; border-radius: 999px; vertical-align: middle; }
+.center { text-align: center; }
+
+/* =====================================================================
+   SPLAT STREET THEME: loud turf-war menus. Black + lime + hot pink,
+   chunky outlined lettering, tilted sticker labels, halftone dots,
+   diagonal stripes, hard shadows, and paint splats everywhere.
+   ===================================================================== */
+:root {
+  --bg: #0b0b10; --bg2: #16161f; --card: #15151d; --ink: #fff; --muted: #c9c9d6;
+  --pink: #ff2fa0; --teal: #19e3c2; --gold: #ffe600; --lime: #c6ff00; --purple: #7a2cff; --red: #ff3b5c;
+  --font: 'Rubik', system-ui, sans-serif; --display: 'Lilita One', 'Rubik', system-ui, sans-serif;
+  --outline: #000;
+}
+body {
+  background:
+    radial-gradient(circle, rgba(255,255,255,.07) 1.4px, transparent 1.6px) 0 0 / 14px 14px,                  /* halftone dots */
+    repeating-linear-gradient(-45deg, rgba(198,255,0,.05) 0 26px, transparent 26px 52px),                     /* diagonal stripes */
+    radial-gradient(ellipse 60% 45% at 0% 0%, rgba(122,44,255,.55), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 100% 100%, rgba(255,47,160,.35), transparent 70%),
+    #0b0b10;
+}
+body::before { opacity: .9; background: var(--lime); filter: drop-shadow(6px 6px 0 #000); }
+body::after { opacity: .85; background: var(--pink); filter: drop-shadow(6px 6px 0 #000); }
+
+/* Chunky outlined display lettering */
+h1, h2, .logo, button.big, .modes .mode, .verdict h1, .center-msg, .banner, .shop-cash, .timer, #queue-title {
+  font-family: var(--display); font-weight: 400; letter-spacing: .5px;
+}
+h1 { font-size: 40px; color: #fff; -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 4px 4px 0 #000; transform: rotate(-2deg); }
+h2 { font-size: 24px; -webkit-text-stroke: 1.5px #000; paint-order: stroke fill; text-shadow: 3px 3px 0 #000; }
+h2 small { font-family: var(--font); -webkit-text-stroke: 0; text-shadow: none; }
+
+/* Logo: big chunky sticker letters */
+.logo { gap: 4px; transform: rotate(-4deg); }
+.logo span { -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
+.logo span:first-child { color: var(--pink); text-shadow: 4px 4px 0 #000; }
+.logo span:last-child { color: var(--lime); text-shadow: 4px 4px 0 #000; transform: rotate(3deg) translateY(4px); display: inline-block; }
+
+/* Panels: black cards with a thick colored edge, slightly tilted like stickers */
+.card {
+  background: radial-gradient(circle, rgba(255,255,255,.05) 1.2px, transparent 1.4px) 0 0 / 10px 10px, #121219;
+  border: 4px solid var(--edge, var(--lime)); box-shadow: 8px 8px 0 #000;
+}
+.card.play { --edge: var(--lime); --corner: var(--pink); transform: rotate(-.6deg); }
+.card.locker-mini { --edge: var(--pink); --corner: var(--lime); transform: rotate(.5deg); }
+.card.rotation { --edge: var(--teal); --corner: var(--gold); transform: rotate(-.4deg); }
+.card::before { filter: drop-shadow(4px 4px 0 #000); }
+.card::after { background: var(--edge, var(--lime)); width: 16px; height: 30px; bottom: -28px; }
+/* Section titles become tilted tags */
+.card h2, #locker h2, .screen > h2 { background: var(--edge, var(--lime)); color: #000; -webkit-text-stroke: 0; text-shadow: none;
+  padding: 4px 16px 2px; transform: rotate(-2deg); border-radius: 6px 14px 6px 12px; box-shadow: 4px 4px 0 #000; margin-bottom: 12px; }
+.card h2::before, #locker h2::before { display: none; }
+#locker h2:nth-of-type(3n+1) { --edge: var(--lime); } #locker h2:nth-of-type(3n+2) { --edge: var(--pink); color: #fff; } #locker h2:nth-of-type(3n) { --edge: var(--teal); }
+.card.locker-mini h2 { color: #fff; }
+
+/* Buttons: chunky paint blobs with black outline + hard shadow */
+button {
+  font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: .4px; text-transform: none;
+  background: var(--lime); color: #000; border: 3px solid #000; box-shadow: 4px 4px 0 #000;
+}
+button:hover { filter: brightness(1.08); }
+button:active { box-shadow: 1px 1px 0 #000; }
+button.secondary { background: #fff; color: #000; box-shadow: 4px 4px 0 #000; }
+button.danger { background: var(--red); color: #fff; }
+button.ghost, .pill, .screen-head .back { font-family: var(--font); font-weight: 800; background: #1d1d27; color: #fff; border: 2px solid #000; box-shadow: 3px 3px 0 #000; }
+.pill b { background: var(--lime); color: #000; }
+.pill.cash { background: var(--gold); color: #000; font-family: var(--display); font-weight: 400; }
+button:not(.ghost):not(.pill):not(.small):not(.close):not(.tbtn):not(.opt):not(.mode)::after { border: 3px solid #000; border-top: 0; bottom: -12px; }
+
+/* Big Play splats: loud colors, black outline shadow */
+.modes .mode { font-size: 34px; color: #fff !important; border: 0; -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 3px 3px 0 #000; }
+.modes .mode::before { filter: drop-shadow(0 0 0 #000) drop-shadow(5px 6px 0 #000); }
+.modes .mode:nth-child(1) { --c: var(--pink); }
+.modes .mode:nth-child(2) { --c: var(--purple); }
+.modes .mode:nth-child(3) { --c: var(--lime); }
+.modes .mode:nth-child(3) { color: #fff !important; }
+.modes .mode small { font-family: var(--font); font-weight: 900; font-style: italic; letter-spacing: 1px; text-transform: uppercase; -webkit-text-stroke: 1px #000; }
+
+/* Chips & text blocks */
+.goal { background: var(--gold); color: #000; font-weight: 800; border: 3px solid #000; box-shadow: 4px 4px 0 #000; transform: rotate(-1deg); }
+.goal b { color: var(--pink); -webkit-text-stroke: .5px #000; }
+input, select { background: #fff; color: #000; border: 3px solid #000; font-weight: 700; }
+input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px var(--lime); }
+#rotation-list .stage { background: #1d1d27; border: 2px solid #000; box-shadow: 3px 3px 0 #000; }
+#rotation-list .stage:nth-child(odd) { transform: rotate(-.7deg); } #rotation-list .stage:nth-child(even) { transform: rotate(.6deg); }
+#char-preview { background: radial-gradient(circle, rgba(0,0,0,.25) 1.5px, transparent 1.7px) 0 0 / 12px 12px, linear-gradient(160deg, var(--pink), var(--purple)); border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+#loadout-summary b { color: var(--lime); }
+.opt { background: #1d1d27; border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
+.opt.on { background: #26262f; outline: 3px solid var(--lime); outline-offset: -6px; }
+.opt.on::after { background: var(--pink); color: #fff; }
+#locker .opt .lock { color: var(--gold); -webkit-text-stroke: .5px #000; }
+.tabs button, .shop-tabs button { font-family: var(--display); font-weight: 400; background: #1d1d27; color: #fff; border: 3px solid #000; box-shadow: 3px 3px 0 #000; }
+.tabs button.on, .shop-tabs button.on { background: var(--pink); color: #fff; transform: rotate(-2deg); }
+
+/* Waiting / queue screen, modal, toasts */
+.overlay { background:
+  radial-gradient(circle, rgba(255,255,255,.06) 1.4px, transparent 1.6px) 0 0 / 14px 14px,
+  repeating-linear-gradient(-45deg, rgba(255,47,160,.12) 0 30px, rgba(122,44,255,.12) 30px 60px), rgba(8,8,12,.94);
+  animation: stripes 3s linear infinite; }
+@keyframes stripes { to { background-position: 0 0, 85px 0, 0 0; } }
+.queue-box, .modal-box { background: #121219; border: 4px solid var(--lime); box-shadow: 10px 10px 0 #000; }
+#queue-title { font-size: 34px; color: var(--lime); -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 4px 4px 0 #000; transform: rotate(-2deg); }
+.toast { background: #fff; color: #000; font-weight: 800; border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+
+/* Results */
+.verdict h1.win { color: var(--lime); -webkit-text-stroke: 3px #000; text-shadow: 6px 6px 0 #000; }
+.verdict h1.lose { color: var(--pink); -webkit-text-stroke: 3px #000; text-shadow: 6px 6px 0 #000; }
+.xp-box, .res-team { background: #121219; border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+.bars { border: 3px solid #000; box-shadow: 5px 5px 0 #000; }
+
+/* Shop */
+.shop-item { background: #1a1a23; border: 3px solid #000; box-shadow: 6px 6px 0 #000; }
+.shop-item:nth-child(odd) { transform: rotate(-.8deg); } .shop-item:nth-child(even) { transform: rotate(.7deg); }
+.shop-item:hover { transform: rotate(0) scale(1.03); outline: 3px solid var(--pink); }
+.shop-item.have { outline: 3px solid var(--lime); }
+.shop-cash { background: var(--gold); color: #000; border: 3px solid #000; box-shadow: 4px 4px 0 #000; transform: rotate(2deg); }
+
+/* Topbar: black strip with a lime edge */
+#topbar { background: #0b0b10; border-bottom: 4px solid var(--lime); box-shadow: 0 5px 0 #000; }
+.legal-links { opacity: .8; }

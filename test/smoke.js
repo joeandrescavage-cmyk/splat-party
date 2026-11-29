@@ -98,6 +98,7 @@ try {
   const end = await B.wait(m => m.t === 'end', 12000, 'B match end');
   ok(end.result && end.progress?.xpGained > 0, `match ended, B earned ${end.progress?.xpGained} XP`);
   ok(end.progress.newAwards.includes('first_match'), 'B earned the "Opening Night" badge');
+  ok(end.progress.cashGained >= 60, `B earned ${end.progress.cashGained} Splat Cash`);
   await B.wait(m => m.t === 'toast' && /waiting for you/.test(m.msg), 4000, 'auto-join toast');
   const lob2 = await A.wait(m => m.t === 'lobby' && m.players.length === 2, 4000, 'B joins party');
   ok(lob2.players.some(p => p.name === 'ShelbyCan'), 'B was pulled into A\'s waiting party');
@@ -140,6 +141,30 @@ try {
   ok(!fl.list.some(f => f.username === 'ShelbyCan'), 'blocking removed the friendship');
   B.send({ t: 'friendAdd', username: 'Coral_Fan' });
   ok(/can't add/.test((await B.wait(m => m.t === 'error', 3000)).msg), 'blocked player cannot send a friend request');
+
+  console.log('Splat Shop');
+  const buy = id => fetch(`${BASE}/api/shop/buy`, { method: 'POST', headers: { cookie: a.cookie, 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+  ok((await buy('hat:crown')).status === 402, 'cannot buy without enough Splat Cash');
+  {   // give A some cash directly in the database
+    const { DatabaseSync } = await import('node:sqlite');
+    const d = new DatabaseSync(path.join(dataDir, 'splatparty.db'));
+    const row = d.prepare("SELECT id, stats FROM users WHERE username = 'Coral_Fan'").get();
+    const st = JSON.parse(row.stats); st.cash = 2000;
+    d.prepare('UPDATE users SET stats = ? WHERE id = ?').run(JSON.stringify(st), row.id); d.close();
+  }
+  const r1 = await buy('main:soaker');
+  const j1 = await r1.json();
+  ok(r1.status === 200 && j1.user.cash === 800 && j1.user.owned.includes('main:soaker'), 'bought the Pump Soaker (2000 -> 800 cash)');
+  ok((await buy('main:soaker')).status === 409, 'cannot buy the same item twice');
+  ok((await buy('nope:thing')).status === 404, 'unknown items are rejected');
+  const g = new Client(null);
+  await g.wait(m => m.t === 'welcome', 3000);
+  g.send({ t: 'hello', name: 'Hax', loadout: { main: 'bucket', sub: 'beetle', special: 'frog', char: 'kai', hat: 'crown' } });
+  g.send({ t: 'queue', mode: '1v1' });
+  const gs = await g.wait(m => m.t === 'start', 6000, 'guest match');
+  const gp = gs.players.find(p => p.id === gs.you);
+  ok(gp.main === 'pistol' && gp.sub === 'balloon' && gp.special === 'storm' && !gp.hat, 'locked gear is swapped for starter gear on the server');
+  g.close();
 
   console.log('Leaderboard');
   const lb = await (await fetch(`${BASE}/api/leaderboard`)).json();

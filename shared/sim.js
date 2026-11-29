@@ -86,7 +86,7 @@ function baseSpeed(world, p, firing) {
   const own = under === p.team + 1, enemy = under !== 0 && !own;
   if (p.frog > 0) return 3.6;
   if (p.form === 1) {
-    if (own) return PLAYER.newtSwim * (ABILITY.swimMul[p.char] || 1);
+    if (own) return PLAYER.newtSwim * (ABILITY.swimMul[p.char] || 1) * (p.perkFx?.swimMul || 1);
     return enemy ? (ABILITY.enemyPaintSpeed[p.char] ?? PLAYER.enemyPaintNewt) : PLAYER.newtDry;
   }
   let s = enemy ? (ABILITY.enemyPaintSpeed[p.char] ?? PLAYER.enemyPaintImp) : PLAYER.impSpeed;

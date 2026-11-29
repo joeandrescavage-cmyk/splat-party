@@ -1,0 +1,85 @@
+// The Splat Shop: everything players can buy with Splat Cash (earned by playing,
+// never with real money). Used by the server (prices, ownership checks) and the
+// browser (shop screen, locker locks).
+//
+// Everyone starts with the Squirt Pistol, the Roller, the Paint Balloon and the
+// Paint Storm. Characters are free. Everything else is bought.
+
+export const STARTER = ['main:pistol', 'main:roller', 'sub:balloon', 'special:storm'];
+
+// cat: weapons | abilities | perks | hats | outfits
+export const CATALOG = [
+  // Weapons (main gear)
+  { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Paint Brush', icon: '🖌️', desc: 'Fast flicks and quick trails.' },
+  { id: 'main:soaker', cat: 'weapons', price: 1200, name: 'Pump Soaker', icon: '💦', desc: 'Big, wet blobs of paint.' },
+  { id: 'main:tank',   cat: 'weapons', price: 1500, name: 'Tank Blaster', icon: '🛢️', desc: 'Long steady stream from a backpack tank.' },
+  { id: 'main:bucket', cat: 'weapons', price: 1800, name: 'Paint Bucket', icon: '🪣', desc: 'Lob huge splashes over walls.' },
+  // Abilities (sub weapons and specials)
+  { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'Paint Beetle', icon: '🪲', desc: 'A wind-up beetle that paints a path and pops.' },
+  { id: 'sub:sprinkler',   cat: 'abilities', price: 1000, name: 'Sprinkler', icon: '⛲', desc: 'Drop it and it paints the area for you.' },
+  { id: 'special:bubble',  cat: 'abilities', price: 1400, name: 'Bubble Shield', icon: '🫧', desc: 'A bubble that blocks shots for a few seconds.' },
+  { id: 'special:frog',    cat: 'abilities', price: 2500, name: 'Mecha-Frog', icon: '🐸', desc: 'Ride a giant frog that stomps paint everywhere.' },
+  // Perks (pick one; small boosts)
+  { id: 'perk:swift',   cat: 'perks', price: 1500, name: 'Slick Swimmer', icon: '🏊', desc: 'Swim 6% faster in your team\'s paint.' },
+  { id: 'perk:bigtank', cat: 'perks', price: 1500, name: 'Extra Tank', icon: '🧴', desc: '10% bigger paint tank.' },
+  { id: 'perk:quick',   cat: 'perks', price: 1800, name: 'Quick Bounce', icon: '⏱️', desc: 'Respawn half a second faster.' },
+  { id: 'perk:steady',  cat: 'perks', price: 1800, name: 'Grippy Soles', icon: '👟', desc: 'Enemy paint hurts 30% less.' },
+  { id: 'perk:charger', cat: 'perks', price: 2000, name: 'Hype Meter', icon: '⚡', desc: 'Special fills 8% faster.' },
+  // Hats
+  { id: 'hat:cap',        cat: 'hats', price: 300,  name: 'Snapback', icon: '🧢', desc: 'Classic cap in your team color.' },
+  { id: 'hat:beanie',     cat: 'hats', price: 350,  name: 'Beanie', icon: '🧶', desc: 'Cozy knit with a pom-pom.' },
+  { id: 'hat:bucket',     cat: 'hats', price: 450,  name: 'Bucket Hat', icon: '👒', desc: 'Very chill. Very cool.' },
+  { id: 'hat:headphones', cat: 'hats', price: 600,  name: 'Big Headphones', icon: '🎧', desc: 'Your own soundtrack.' },
+  { id: 'hat:goggles',    cat: 'hats', price: 700,  name: 'Splat Goggles', icon: '🥽', desc: 'Keep the paint out of your eyes.' },
+  { id: 'hat:visor',      cat: 'hats', price: 500,  name: 'Sport Visor', icon: '🎾', desc: 'Sunny-day style.' },
+  { id: 'hat:horns',      cat: 'hats', price: 900,  name: 'Devil Horns', icon: '😈', desc: 'A little bit of trouble.' },
+  { id: 'hat:crown',      cat: 'hats', price: 5000, name: 'Turf Crown', icon: '👑', desc: 'For true paint royalty.' },
+  // Outfits (recolor your character's clothes)
+  { id: 'outfit:midnight', cat: 'outfits', price: 600,  name: 'Midnight', icon: '🌑', desc: 'All-black streetwear.', colors: { top: '#1d1d24', pants: '#2a2a33', inner: '#3a3a46' } },
+  { id: 'outfit:snow',     cat: 'outfits', price: 600,  name: 'Snow', icon: '🤍', desc: 'Crisp white fit.', colors: { top: '#f2f2f5', pants: '#d6d8e0', inner: '#c4c8d4' } },
+  { id: 'outfit:camo',     cat: 'outfits', price: 800,  name: 'Camo', icon: '🪖', desc: 'Olive and khaki.', colors: { top: '#5b6b3a', pants: '#8a7d55', inner: '#3f4a29' } },
+  { id: 'outfit:neon',     cat: 'outfits', price: 900,  name: 'Neon Rush', icon: '💚', desc: 'Loud and bright.', colors: { top: '#39ff88', pants: '#1b1b22', inner: '#ff3fa4' } },
+  { id: 'outfit:sunset',   cat: 'outfits', price: 900,  name: 'Sunset', icon: '🌅', desc: 'Orange and purple.', colors: { top: '#ff8a3c', pants: '#5a2d82', inner: '#ffd23f' } },
+  { id: 'outfit:gold',     cat: 'outfits', price: 4000, name: 'Gold Drip', icon: '🏆', desc: 'Shiny gold. Flex.', colors: { top: '#e8b923', pants: '#2a2116', inner: '#fff1b8' } },
+];
+
+export const ITEMS = Object.fromEntries(CATALOG.map(i => [i.id, i]));
+export const SHOP_TABS = [
+  { id: 'weapons', name: 'Weapons' }, { id: 'abilities', name: 'Abilities' }, { id: 'perks', name: 'Perks' },
+  { id: 'hats', name: 'Hats' }, { id: 'outfits', name: 'Outfits' },
+];
+
+/** Perk effects (applied by the server's match simulation). */
+export const PERKS = {
+  swift: { swimMul: 1.06 }, bigtank: { inkMul: 1.1 }, quick: { respawnTicks: -15 },
+  steady: { turfDamageMul: 0.7 }, charger: { chargeMul: 1.08 },
+};
+
+/** Does this player own the item? `owned` is the saved list (or null for guests). */
+export function ownsItem(owned, id) {
+  return STARTER.includes(id) || (Array.isArray(owned) && owned.includes(id));
+}
+
+/**
+ * Swap anything in a loadout the player doesn't own for a starter item.
+ * Characters are always free. Cosmetics/perks default to none.
+ */
+export function enforceOwnership(loadout, owned) {
+  const l = { ...loadout };
+  if (!ownsItem(owned, 'main:' + l.main)) l.main = 'pistol';
+  if (!ownsItem(owned, 'sub:' + l.sub)) l.sub = 'balloon';
+  if (!ownsItem(owned, 'special:' + l.special)) l.special = 'storm';
+  if (l.hat && !ownsItem(owned, 'hat:' + l.hat)) l.hat = null;
+  if (l.outfit && !ownsItem(owned, 'outfit:' + l.outfit)) l.outfit = null;
+  if (l.perk && !ownsItem(owned, 'perk:' + l.perk)) l.perk = null;
+  return l;
+}
+
+/** Splat Cash earned for one match. */
+export const CASH_RULES = { played: 60, perTP: 0.12, perSplat: 15, medal: 25, win: 120, draw: 60, max: 600 };
+export function cashForMatch(line) {
+  let c = CASH_RULES.played + line.painted * CASH_RULES.perTP + line.splats * CASH_RULES.perSplat
+    + (line.medals?.length || 0) * CASH_RULES.medal + (line.won ? CASH_RULES.win : line.draw ? CASH_RULES.draw : 0);
+  if (line.private) c *= 0.5;   // private parties earn half (stops farming with friends)
+  return Math.min(CASH_RULES.max, Math.round(c));
+}

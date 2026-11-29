@@ -270,6 +270,51 @@ function hair(k, L, R) {
   }
 }
 
+/** Hats from the Splat Shop (head space; the head is about 1.1 units in radius). */
+function shopHat(k, hat, team) {
+  const dome = (color, y, sx, sy, sz, tilt = -0.12, slice = 0.5) => {
+    const m = B.MeshBuilder.CreateSphere('hat', { diameter: 2.5, segments: 16, slice }, k.scene);
+    m.position.set(0, y, -0.05); m.scaling.set(sx, sy, sz); m.rotation.x = tilt;
+    k._place(m, color);
+  };
+  switch (hat) {
+    case 'cap':
+      dome(team, 0.45, 0.98, 0.78, 1.0);
+      k.box(shade(team, -0.2), 1.5, 0.1, 1.0, [0, 0.5, 1.12], [-0.12, 0, 0]);
+      k.sphere(shade(team, -0.2), 0.2, [0, 1.42, -0.15], null, 6);
+      break;
+    case 'beanie':
+      dome('#2b2b38', 0.42, 0.98, 0.95, 1.0, -0.08);
+      k.torus(team, 2.42, 0.32, [0, 0.5, -0.05], [-0.08, 0, 0], 22);
+      k.sphere(team, 0.6, [0, 1.75, -0.15], null, 8);
+      break;
+    case 'bucket':
+      k.cyl('#e8dcc6', 1.7, 2.2, 0.9, [0, 1.15, -0.05], [-0.08, 0, 0], 20);
+      k.cyl('#e8dcc6', 3.0, 3.0, 0.08, [0, 0.72, -0.05], [-0.08, 0, 0], 24);
+      k.cyl(team, 2.22, 2.22, 0.2, [0, 0.85, -0.05], [-0.08, 0, 0], 20);
+      break;
+    case 'headphones':
+      k.torus('#1b1b24', 2.5, 0.16, [0, 0.1, 0], [0, 0, PI / 2], 24);
+      for (const s of [-1, 1]) { k.cyl('#1b1b24', 0.85, 0.85, 0.4, [s * 1.2, -0.05, 0], [0, 0, PI / 2], 16); k.cyl(team, 0.6, 0.6, 0.42, [s * 1.21, -0.05, 0], [0, 0, PI / 2], 16); }
+      break;
+    case 'goggles':
+      k.torus('#1b1b20', 2.38, 0.12, [0, 0.62, -0.05], [-0.12, 0, 0], 22);
+      for (const s of [-1, 1]) { k.cyl('#c0c8d0', 0.66, 0.66, 0.3, [s * 0.4, 0.9, 0.92], [PI / 2 - 0.35, 0, 0], 14); k.cyl(team, 0.5, 0.5, 0.32, [s * 0.4, 0.9, 0.93], [PI / 2 - 0.35, 0, 0], 14); }
+      break;
+    case 'visor':
+      k.torus('#ffffff', 2.3, 0.16, [0, 0.62, -0.05], [-0.12, 0, 0], 22);
+      k.box(team, 1.4, 0.08, 0.9, [0, 0.62, 1.05], [-0.1, 0, 0]);
+      break;
+    case 'horns':
+      for (const s of [-1, 1]) k.cyl('#d7192b', 0, 0.42, 0.75, [s * 0.55, 1.35, 0.15], [0.15, 0, s * -0.45], 10);
+      break;
+    case 'crown':
+      k.cyl('#f2c230', 1.9, 1.9, 0.5, [0, 1.25, -0.05], null, 20);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; k.cyl('#f2c230', 0, 0.36, 0.5, [Math.sin(a) * 0.82, 1.7, Math.cos(a) * 0.82 - 0.05], null, 8); k.sphere(['#e0313f', '#2e6bff', '#2fe08a'][i % 3], 0.2, [Math.sin(a) * 0.95, 1.25, Math.cos(a) * 0.95 - 0.05], null, 6); }
+      break;
+  }
+}
+
 function headAccessory(k, L) {
   if (L.acc === 'capGoggles') {
     const cap = B.MeshBuilder.CreateSphere('cap', { diameter: 2.5, segments: 16, slice: 0.5 }, k.scene);
@@ -686,8 +731,10 @@ function partyGlasses(k, eyes) {
 }
 
 /** Build a character. Returns nodes to animate. */
-export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit, style, axo = false }) {
-  const L = LOOKS[char] || LOOKS.kai;
+export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit, style, axo = false, hat, recolor }) {
+  let L = LOOKS[char] || LOOKS.kai;
+  if (recolor) L = { ...L, ...recolor, top2: shade(recolor.top, -0.3), sleeve2: null };   // shop outfit
+  if (hat && L.acc === 'capGoggles') L = { ...L, acc: null };
   CUR = STYLES[style] || STYLES[DEFAULT_STYLE]; BODY_S = CUR.body; HEAD_S = CUR.headS;
   const HEAD_POS = headPos();
   const R = rnd(hashStr(char) + 11);
@@ -723,6 +770,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   hair(kh, L, R);
   if (axo) gills(kh, L.axo, teamColor, 1, [0, 0.05, -0.15]);
   headAccessory(kh, L);
+  if (hat && !outfit) shopHat(kh, hat, teamColor);
   kh.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.05], [1, 0.4, 0.4], 10);
   jawPivot.position.set(0, mouth.y - 0.03, mouth.z - 0.3);
   kj.sphere(L.skin, mouth.w * 2.8, [0, -0.04, 0.3], [1, 0.35, 0.5], 8);
