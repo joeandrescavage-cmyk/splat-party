@@ -6,7 +6,7 @@ import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, maxHpFor } 
 import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged, groundAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage } from '/shared/stages.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
-import { Kit, glossMaterial, blobTexture, setupPostFX } from './scene/materials.js';
+import { Kit, glossMaterial, toonMaterial, blobTexture, setupPostFX } from './scene/materials.js';
 import { buildArena } from './scene/arena.js';
 import { buildPuppet, buildFrog } from './scene/puppet3d.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
@@ -141,9 +141,7 @@ export class Game {
     for (let i = 0; i < this.world.paint.length; i++) this.setPaintTexel(i, this.world.paint[i]);
     this.paintDirty = true;
 
-    this.charMat = glossMaterial(scene, 'charMat');
-    this.charMat.specularColor = new B.Color3(0.35, 0.35, 0.35);
-    this.charMat.specularPower = 24;
+    this.charMat = toonMaterial(scene, 'charMat');
 
     // Camera.
     const cam = new B.UniversalCamera('cam', new B.Vector3(this.w / 2, 27, -this.h / 2 - 27), scene);
@@ -794,7 +792,7 @@ export class Game {
     // Characters are always drawn (no off-screen culling guesses = no flicker).
     for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
     p.parts = parts;
-    if (this.quality !== 'low') for (const m of parts) { m.renderOutline = true; m.outlineWidth = 0.05; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
+    if (this.quality !== 'low') for (const m of parts) { m.renderOutline = true; m.outlineWidth = 0.06; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
     if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);
     const sm = new B.StandardMaterial('shMat' + id, this.scene);

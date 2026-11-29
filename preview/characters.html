@@ -2,7 +2,7 @@
 <body><canvas id="c"></canvas>
 <script src="../node_modules/babylonjs/babylon.js"></script>
 <script type="module">
-import { feltTexture, glossMaterial } from '../public/js/scene/materials.js';
+import { feltTexture, glossMaterial, toonMaterial } from '../public/js/scene/materials.js';
 import { buildPuppet } from '../public/js/scene/puppet3d.js';
 const canvas = document.getElementById('c');
 const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true });
@@ -13,7 +13,7 @@ cam.fov = 0.55;
 const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, -0.3), scene);
 hemi.intensity = 0.85; hemi.groundColor = new BABYLON.Color3(0.35, 0.3, 0.45);
 const dir = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.4, -1, 0.6), scene); dir.intensity = 0.6;
-const felt = feltTexture(scene); const mat = glossMaterial(scene); mat.specularColor = new BABYLON.Color3(0.35,0.35,0.35); mat.specularPower = 24;
+const felt = feltTexture(scene); const mat = toonMaterial(scene);
 const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 70, height: 20 }, scene);
 const gm = new BABYLON.StandardMaterial('gm', scene); gm.diffuseColor = BABYLON.Color3.FromHexString('#3d3252'); gm.diffuseTexture = felt; gm.diffuseTexture.uScale = 12; gm.diffuseTexture.vScale = 4; gm.specularColor = new BABYLON.Color3(0,0,0);
 ground.material = gm;
@@ -25,7 +25,7 @@ chars.forEach((ch, i) => {
   const team = i % 2;
   const p = buildPuppet(scene, { char: ch, team, teamColor: teams[team], gear: gears[i], id: i + 1, material: mat, outfit: new URLSearchParams(location.search).get('outfit') });
   p.root.position.set((i - 4.5) * 5.6, 0, 0);
-  for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.045; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
+  for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.06; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   p.root.rotation.y = Math.PI + (mode === 'side' ? -0.9 : -0.25 + (i % 3) * 0.2);
   p.jawPivot.rotation.x = i % 2 ? 0.55 : 0.15;
   if (new URLSearchParams(location.search).get('walk')) {
@@ -39,7 +39,7 @@ chars.forEach((ch, i) => {
     if (L.foreL) L.foreL.rotation.x = -1.1;
     p.tilt.rotation.x = 0.14; p.tilt.rotation.z = 0.09 * s; p.tilt.position.y = 0.3;
   }
-  for (const m of Object.values(p.limbs)) if (m) { m.renderOutline = true; m.outlineWidth = 0.045; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
+  for (const m of Object.values(p.limbs)) if (m) { m.renderOutline = true; m.outlineWidth = 0.06; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   // blob shadow
   const sh = BABYLON.MeshBuilder.CreateDisc('s', { radius: 1.6 }, scene); sh.rotation.x = Math.PI / 2; sh.position.set(p.root.position.x, 0.02, 0);
   const sm = new BABYLON.StandardMaterial('sm', scene); sm.diffuseColor = new BABYLON.Color3(0,0,0); sm.alpha = 0.3; sh.material = sm;

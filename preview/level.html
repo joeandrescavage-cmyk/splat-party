@@ -4,7 +4,7 @@
 <script type="module">
 import { buildStage, stageById } from '../shared/stages.js';
 import { buildArena } from '../public/js/scene/arena.js';
-import { glossMaterial, setupPostFX, Kit } from '../public/js/scene/materials.js';
+import { glossMaterial, toonMaterial, setupPostFX, Kit } from '../public/js/scene/materials.js';
 import { Ultra } from '../public/js/scene/ultra.js';
 import { buildPuppet } from '../public/js/scene/puppet3d.js';
 const q = new URLSearchParams(location.search);
@@ -26,7 +26,7 @@ let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
 for (let i = 0; i < 70; i++) { const t = i % 2; const cx = t === 0 ? rnd() * w * 0.55 : w - rnd() * w * 0.55; blob(cx, 4 + rnd() * (h - 8), 1.5 + rnd() * 4, t); }
 if (q.get('nopaint') === '1') arena.paintData.fill(0);
 arena.paintTex.update(arena.paintData);
-const mat = glossMaterial(scene, 'pm'); mat.specularColor = new BABYLON.Color3(0.35, 0.35, 0.35);
+const mat = toonMaterial(scene, 'pm');
 const outfit = id === 'workshop' ? 'santa' : id === 'countdown' ? 'party' : null;
 const chars = ['kai', 'rook', 'nova', 'dex', 'zuri', 'luna'];
 const spots = [[0.3, 0.42], [0.36, 0.6], [0.24, 0.52], [0.7, 0.55], [0.64, 0.4], [0.76, 0.46]];

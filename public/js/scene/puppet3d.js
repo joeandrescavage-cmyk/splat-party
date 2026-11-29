@@ -44,8 +44,9 @@ export const CHAR_COLORS = Object.fromEntries(Object.entries(LOOKS).map(([k, v])
 // Body layout (world units inside the character).
 // Bodies are built at full size, then squashed to an 11-13-year-old build (BODY_S);
 // the head is built at "chibi" size and scaled down by HEAD_S.
-const BODY_S = [0.94, 0.86, 0.94];
-const HEAD_POS = [0, 5.27 * 0.86 + 0.43, 0.02], HEAD_S = 0.58;
+const BODY_S = [0.9, 0.78, 0.9];
+const HEAD_S = 0.7;                                   // big heads, small sporty bodies
+const HEAD_POS = [0, 5.27 * BODY_S[1] + 0.74 * HEAD_S, 0.04];
 const SH_Y = 4.72, SH_X = 0.72;                     // shoulders
 const HIP_Y = 3.1, HIP_X = 0.27;                    // hips
 const HAND = [0.78, 3.8, 0.9];                      // where the gear is held
@@ -406,7 +407,8 @@ function legsAndShoes(L, team) {
     RIG[s < 0 ? 'kneeL' : 'kneeR'] = [x * 1.04, KNEE_Y, 0.04];
     const hip = [x, HIP_Y, 0], knee = [x * 1.04, KNEE_Y, 0.04], ank = [x * 1.04, 0.45, 0];
     const p = L.pants;
-    const w = { jeans: [0.42, 0.36], ripped: [0.42, 0.36], baggy: [0.56, 0.6], cargo: [0.5, 0.42], joggers: [0.46, 0.34], leggings: [0.36, 0.27], wide: [0.58, 0.64] }[L.legs];
+    const w0 = { jeans: [0.42, 0.36], ripped: [0.42, 0.36], baggy: [0.56, 0.6], cargo: [0.5, 0.42], joggers: [0.46, 0.34], leggings: [0.36, 0.27], wide: [0.58, 0.64] }[L.legs];
+    const w = w0 && [w0[0] * 0.82, w0[1] * 0.78];
     if (w) {
       const wk = (w[0] + w[1]) / 2;
       limb(kT, p, hip, knee, w[0], null, wk); kT.sphere(p, wk, knee, null, 8);
@@ -441,14 +443,15 @@ function legsAndShoes(L, team) {
     const k = kS;
     const sh = L.shoe, sole = { boots: '#2a1a14', canvas: '#f4f2ea', runner: '#f8f8f8' }[L.shoes] || '#f4f4f4';
     const soleH = { chunky: 0.18, platform: 0.24, boots: 0.14 }[L.shoes] || 0.1;
-    const fx = ank[0];
-    k.box(sole, 0.44, soleH, 0.82, [fx, soleH / 2, 0.14]);
-    k.sphere(sh, 0.5, [fx, soleH + 0.12, 0.2], [0.85, 0.62, 1.55], 10);                  // toe box
-    k.cyl(sh, 0.4, 0.44, 0.3, [fx, soleH + 0.18, -0.02], null, 10);                      // heel
-    if (L.shoes === 'hitop' || L.shoes === 'boots') k.cyl(sh, 0.42, 0.42, L.shoes === 'boots' ? 0.7 : 0.35, [fx, soleH + (L.shoes === 'boots' ? 0.55 : 0.4), 0], null, 10);
-    if (L.shoes === 'canvas' || L.shoes === 'hitop') k.sphere(sole, 0.3, [fx, soleH + 0.06, 0.48], [1.2, 0.6, 0.9], 6);
-    for (let i = 0; i < 3; i++) k.box(L.shoes === 'boots' ? '#c9a46a' : '#f4f4f4', 0.2, 0.03, 0.04, [fx, soleH + 0.24 + i * 0.1, 0.28 - i * 0.08], [0.6, 0, 0]);   // laces
-    k.box(team, 0.03, 0.1, 0.42, [fx + s * 0.22, soleH + 0.12, 0.12]);                   // team stripe
+    const fx = ank[0], Z = 1.3;                                                          // chunky sneakers
+    k.box(sole, 0.48 * Z, soleH * 1.4, 0.86 * Z, [fx, soleH * 0.7, 0.18]);
+    k.sphere(sh, 0.56 * Z, [fx, soleH * 1.4 + 0.15, 0.24], [0.86, 0.66, 1.5], 12);        // toe box
+    k.cyl(sh, 0.46 * Z, 0.5 * Z, 0.36, [fx, soleH * 1.4 + 0.2, -0.04], null, 12);         // heel
+    if (L.shoes === 'hitop' || L.shoes === 'boots') k.cyl(sh, 0.5 * Z, 0.52 * Z, L.shoes === 'boots' ? 0.7 : 0.4, [fx, soleH * 1.4 + (L.shoes === 'boots' ? 0.55 : 0.45), -0.02], null, 12);
+    if (L.shoes === 'canvas' || L.shoes === 'hitop') k.sphere(sole, 0.34 * Z, [fx, soleH * 1.4 + 0.07, 0.56], [1.2, 0.6, 0.9], 8);
+    for (let i = 0; i < 3; i++) k.box(L.shoes === 'boots' ? '#c9a46a' : '#f4f4f4', 0.26, 0.04, 0.05, [fx, soleH * 1.4 + 0.3 + i * 0.1, 0.36 - i * 0.09], [0.6, 0, 0]);   // laces
+    k.box(team, 0.04, 0.14, 0.6, [fx + s * 0.3, soleH * 1.4 + 0.14, 0.14]);              // team stripe
+    k.box(team, 0.5 * Z, 0.05, 0.8 * Z, [fx, soleH * 1.4 - 0.01, 0.18]);                // team midsole line
   }
 }
 
@@ -456,7 +459,7 @@ function legsAndShoes(L, team) {
 function armsAndHands(L, team) {
   const up = L.outer === 'varsity' ? L.top2 : L.outer === 'vest' ? L.inner : L.top;
   const fore = L.sleeve2 || up;
-  const wide = L.outer === 'longsleeve' || L.outer === 'hoodie' ? 1.15 : 1;
+  const wide = (L.outer === 'longsleeve' || L.outer === 'hoodie' ? 1.15 : 1) * 0.8;
   const cuff = { varsity: '#ff8fb0', track: L.top2, sweater: shade(L.top, -0.25), hoodie: shade(L.top, -0.25) }[L.outer];
   const patchCols = ['#ffd23f', '#4fd17a'];
   const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

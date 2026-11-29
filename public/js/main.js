@@ -11,7 +11,7 @@ import { Audio } from './audio.js';
 import { Training } from './training.js';
 import { Voice } from './voice.js';
 import { buildPuppet, CHAR_COLORS } from './scene/puppet3d.js';
-import { glossMaterial } from './scene/materials.js';
+import { glossMaterial, toonMaterial } from './scene/materials.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -188,10 +188,10 @@ function startPreview() {
     const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.3, 15, new BABYLON.Vector3(0, 3.5, 0), scene);
     cam.fov = 0.6;
     new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene).intensity = 1.0;
-    const mat = glossMaterial(scene, 'pv'); mat.specularColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+    const mat = toonMaterial(scene, 'pv');
     const outfit = (S.rotation?.events || [])[0]?.outfit || null;
     const p = buildPuppet(scene, { char: S.loadout.char, teamColor: '#ff3fa4', gear: S.loadout.main, id: 1, material: mat, outfit });
-    for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.04; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
+    for (const m of [p.body, p.jawMesh, ...Object.values(p.limbs)].filter(Boolean)) { m.renderOutline = true; m.outlineWidth = 0.055; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
     let t = 0;
     engine.runRenderLoop(() => {
       t += engine.getDeltaTime() / 1000;

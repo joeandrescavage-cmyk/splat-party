@@ -169,6 +169,50 @@ export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0
 }
 
 // ---------------------------------------------------------------------------
+// Toon shading for characters: flat bright color with one soft shadow band,
+// a light rim and a small glossy glint (pairs with thick outlines).
+B.Effect.ShadersStore.toonVertexShader = `
+precision highp float;
+attribute vec3 position; attribute vec3 normal; attribute vec4 color;
+uniform mat4 world; uniform mat4 viewProjection;
+varying vec3 vN; varying vec3 vW; varying vec4 vC;
+void main() {
+  vec4 w = world * vec4(position, 1.0);
+  vW = w.xyz; vN = normalize(mat3(world) * normal); vC = color;
+  gl_Position = viewProjection * w;
+}`;
+B.Effect.ShadersStore.toonFragmentShader = `
+precision highp float;
+varying vec3 vN; varying vec3 vW; varying vec4 vC;
+uniform vec3 lightDir; uniform vec3 cameraPos; uniform float alpha;
+void main() {
+  vec3 n = normalize(vN), v = normalize(cameraPos - vW), l = normalize(lightDir);
+  float ndl = dot(n, l);
+  float band = smoothstep(-0.05, 0.12, ndl);                 // one crisp shadow edge
+  vec3 base = vC.rgb;
+  vec3 col = base * mix(0.6, 1.06, band);
+  float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  col += base * rim * 0.35 + vec3(0.06) * rim;
+  vec3 h = normalize(l + v);
+  col += vec3(0.22) * smoothstep(0.93, 0.97, dot(n, h)) * band;   // glossy glint
+  gl_FragColor = vec4(col, alpha);
+}`;
+export function toonMaterial(scene, name = 'toon') {
+  const m = new B.ShaderMaterial(name, scene, { vertex: 'toon', fragment: 'toon' }, {
+    attributes: ['position', 'normal', 'color'],
+    uniforms: ['world', 'viewProjection', 'lightDir', 'cameraPos', 'alpha'],
+  });
+  m.setVector3('lightDir', new B.Vector3(0.35, 1, -0.55));
+  m.setFloat('alpha', 1);
+  m.onBindObservable.add(mesh => {
+    const e = m.getEffect(), cam = scene.activeCamera;
+    if (cam) e.setVector3('cameraPos', cam.globalPosition);
+    e.setFloat('alpha', mesh ? mesh.visibility : 1);           // fading hidden swimmers
+  });
+  return m;
+}
+
+// ---------------------------------------------------------------------------
 // Colored primitive helpers. Every primitive gets per-vertex colors so many
 // parts can be merged into one mesh (= one draw call) sharing one material.
 export function paintVerts(mesh, hex, alpha = 1) {
