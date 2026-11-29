@@ -1,0 +1,144 @@
+// End-to-end smoke test: boots the real server and drives it with WebSocket
+// clients the way browsers would. Run with `npm test`.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import WebSocket from 'ws';
+
+const PORT = 18000 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const dataDir = mkdtempSync(path.join(tmpdir(), 'splat-test-'));
+let failures = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`); if (!cond) failures++; };
+
+const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], {
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, BOT_FILL_SECONDS: '1', MATCH_SECONDS: '3', DRAIN_SECONDS: '1' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+await new Promise((res, rej) => {
+  srv.stdout.on('data', d => { if (String(d).includes('listening')) res(); });
+  srv.on('exit', c => rej(new Error('server exited ' + c)));
+});
+
+async function register(username) {
+  const r = await fetch(`${BASE}/api/register`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password: 'correct-horse-9' }),
+  });
+  const cookie = r.headers.get('set-cookie')?.split(';')[0];
+  return { status: r.status, cookie, body: await r.json() };
+}
+
+class Client {
+  constructor(cookie) {
+    this.msgs = [];
+    this.waiters = [];
+    this.ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: cookie ? { cookie } : {} });
+    this.ws.on('message', d => {
+      const m = JSON.parse(d);
+      this.msgs.push(m);
+      this.waiters = this.waiters.filter(w => (w.pred(m) ? (w.res(m), false) : true));
+    });
+    this.open = new Promise(r => this.ws.on('open', r));
+  }
+  send(o) { this.ws.send(JSON.stringify(o)); }
+  wait(pred, ms = 8000, label = '') {
+    const hit = this.msgs.find(pred);
+    if (hit) { this.msgs.splice(this.msgs.indexOf(hit), 1); return Promise.resolve(hit); }
+    return new Promise((res, rej) => {
+      const w = { pred, res: m => { this.msgs.splice(this.msgs.indexOf(m), 1); clearTimeout(t); res(m); } };
+      const t = setTimeout(() => { this.waiters = this.waiters.filter(x => x !== w); rej(new Error('timeout waiting for ' + label)); }, ms);
+      this.waiters.push(w);
+    });
+  }
+  close() { this.ws.close(); }
+}
+
+try {
+  console.log('Accounts');
+  const a = await register('Coral_Fan');
+  const b = await register('ShelbyCan');
+  ok(a.status === 200 && a.cookie, 'register user A');
+  ok(b.status === 200 && b.cookie, 'register user B');
+  ok((await register('Coral_Fan')).status === 409, 'duplicate username rejected');
+  ok((await register('xXsh1tXx')).status === 400, 'bad-word username rejected');
+  const me = await (await fetch(`${BASE}/api/me`, { headers: { cookie: a.cookie } })).json();
+  ok(me.user?.username === 'Coral_Fan', '/api/me returns the logged-in user');
+
+  console.log('Friends & presence');
+  const A = new Client(a.cookie), B = new Client(b.cookie);
+  await Promise.all([A.open, B.open]);
+  ok((await A.wait(m => m.t === 'welcome')).user?.username === 'Coral_Fan', 'welcome carries profile');
+  A.send({ t: 'friendAdd', username: 'shelbycan' });
+  await B.wait(m => m.t === 'toast' && m.kind === 'request', 4000, 'friend request toast');
+  ok(true, 'B notified of friend request');
+  const bList = await B.wait(m => m.t === 'friends' && m.list.some(f => f.status === 'incoming'), 4000, 'incoming');
+  const aId = bList.list[0].id;
+  B.send({ t: 'friendAccept', id: aId });
+  const aFriends = await A.wait(m => m.t === 'friends' && m.list.some(f => f.status === 'friends' && f.online), 4000, 'friends online');
+  ok(aFriends.list[0].username === 'ShelbyCan' && aFriends.list[0].where === 'menu', 'A sees B online in menus');
+  const bId = aFriends.list[0].id;
+
+  console.log('Join & Wait while friend is in a match');
+  B.send({ t: 'hello', name: 'x', loadout: { char: 'puffer', main: 'tank' } });
+  B.send({ t: 'queue', mode: '1v1' });
+  await B.wait(m => m.t === 'start', 5000, 'B match start');
+  ok(true, 'B (solo) matched against a bot after the lobby timer');
+  const st = await A.wait(m => m.t === 'friend' && m.f.where === 'match', 4000, 'presence in match');
+  ok(st.f.stage && st.f.mode === '1v1', `A sees "${st.f.mode} on ${st.f.stage}"`);
+  A.send({ t: 'joinFriend', id: bId });
+  const lob = await A.wait(m => m.t === 'lobby', 4000, 'A party');
+  ok(lob.players.length === 1, 'A opened a party to wait in');
+  const end = await B.wait(m => m.t === 'end', 12000, 'B match end');
+  ok(end.result && end.progress?.xpGained > 0, `match ended, B earned ${end.progress?.xpGained} XP`);
+  ok(end.progress.newAwards.includes('first_match'), 'B earned the "Opening Night" badge');
+  await B.wait(m => m.t === 'toast' && /waiting for you/.test(m.msg), 4000, 'auto-join toast');
+  const lob2 = await A.wait(m => m.t === 'lobby' && m.players.length === 2, 4000, 'B joins party');
+  ok(lob2.players.some(p => p.name === 'ShelbyCan'), 'B was pulled into A\'s waiting party');
+
+  console.log('Party queue (friends share a team)');
+  A.send({ t: 'queueParty', mode: '2v2' });
+  const sA = await A.wait(m => m.t === 'start', 5000, 'A start');
+  const sB = await B.wait(m => m.t === 'start', 5000, 'B start');
+  const team = (s, id) => s.players.find(p => p.id === id).team;
+  ok(team(sA, sA.you) === team(sB, sB.you), 'party members are on the same team');
+  ok(sA.players.filter(p => p.bot).length === 2, 'two bots filled the empty 2v2 slots');
+  ok(sA.outfit !== undefined, `seasonal outfit sent to clients (${sA.outfit})`);
+  const snap = await A.wait(m => m.t === 's', 3000, 'snapshot');
+  ok(Array.isArray(snap.p) && snap.p.length === 4, 'snapshots stream with 4 players');
+  A.send({ t: 'in', s: 1, mx: 1, my: 0, a: 0, f: true });
+  await A.wait(m => m.t === 'end', 12000, 'A end');
+  A.msgs = A.msgs.filter(m => m.t !== 'lobby');
+  const back = await A.wait(m => m.t === 'lobby' && !m.inMatch, 4000, 'back to party');
+  console.log('    lobby after match:', JSON.stringify(back.players));
+  ok(back.players.length === 2, 'both players returned to the party after the match');
+
+  console.log('Voice gating & moderation');
+  A.send({ t: 'voiceOn' });
+  const vs = await A.wait(m => m.t === 'voiceStatus' && m.reason === 'setup', 3000, 'voice setup needed');
+  ok(!vs.allowed, 'voice requires age setup first');
+  B.send({ t: 'voiceSetup', age: 'under13' });
+  ok((await B.wait(m => m.t === 'voiceStatus' && m.reason === 'parent', 3000)).allowed === false, 'under-13 needs parent approval');
+  B.send({ t: 'voiceSetup', age: '13plus' });
+  ok((await B.wait(m => m.t === 'voiceStatus' && m.reason !== 'setup', 3000)).reason === 'parent', 'under-13 cannot switch themselves to 13+');
+  A.send({ t: 'voiceSetup', age: '13plus' });
+  await A.wait(m => m.t === 'voiceStatus' && m.allowed, 3000);
+  A.send({ t: 'voiceStrike', cat: 'profanity', word: 'test' });
+  const struck = await A.wait(m => m.t === 'voiceStatus' && m.struck, 3000, 'strike');
+  ok(!struck.canTalk && struck.mutedUntil > Date.now(), 'a strike mutes voice (10 minutes on the first)');
+
+  console.log('Leaderboard');
+  const lb = await (await fetch(`${BASE}/api/leaderboard`)).json();
+  ok(lb.top.length === 2 && lb.top[0].xp > 0, 'leaderboard lists players by XP');
+
+  A.close(); B.close();
+} catch (e) {
+  console.error(e); failures++;
+} finally {
+  srv.kill('SIGTERM');
+  await new Promise(r => srv.on('exit', r));
+  rmSync(dataDir, { recursive: true, force: true });
+}
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
+process.exit(failures ? 1 : 0);

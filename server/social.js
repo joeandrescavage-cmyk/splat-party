@@ -1,0 +1,293 @@
+// Friends, online presence, party invites and party voice chat (signaling +
+// moderation). Voice audio itself flows peer-to-peer over WebRTC; the server
+// only decides WHO may talk to whom and relays the connection setup.
+import { STRIKE_LADDER_MS } from '../shared/wordfilter.js';
+
+const MAX_FRIENDS = 200;
+const MAX_PENDING = 30;
+
+export function createSocial({ db, mm, log }) {
+  const online = new Map();     // userId -> Set<client>
+  const byCid = new Map();      // connection id -> client
+  let nextCid = 1;
+  const pendingStatus = new Map(); // userId -> timer (debounce)
+
+  // ------------------------------------------------------------ presence
+  function statusOf(userId) {
+    const set = online.get(userId);
+    if (!set || !set.size) return { online: false };
+    // Most "interesting" connection wins: match > queue > lobby > menu.
+    const rank = { match: 3, queue: 2, lobby: 1, menu: 0 };
+    let best = { where: 'menu' };
+    for (const c of set) {
+      const d = mm.describe(c);
+      if (rank[d.where] > rank[best.where]) best = d;
+    }
+    return { online: true, ...best };
+  }
+
+  function friendEntries(userId) {
+    return db.friendList(userId).map(f => ({ ...f, ...(f.status === 'friends' ? statusOf(f.id) : { online: false }) }));
+  }
+
+  function sendToUser(userId, msg) {
+    for (const c of online.get(userId) || []) c.send(msg);
+  }
+
+  function pushFriends(userId) {
+    if (!online.has(userId)) return;
+    sendToUser(userId, { t: 'friends', list: friendEntries(userId), blocked: db.blockList(userId) });
+  }
+
+  /** Tell this user's friends about a change (debounced so quick changes coalesce). */
+  function announce(userId, toast) {
+    if (toast) {
+      for (const f of db.friendList(userId)) if (f.status === 'friends') sendToUser(f.id, { t: 'toast', msg: toast, kind: 'friend' });
+    }
+    clearTimeout(pendingStatus.get(userId));
+    pendingStatus.set(userId, setTimeout(() => {
+      pendingStatus.delete(userId);
+      const me = db.userById(userId);
+      if (!me) return;
+      const st = statusOf(userId);
+      for (const f of db.friendList(userId)) {
+        if (f.status !== 'friends' || !online.has(f.id)) continue;
+        sendToUser(f.id, { t: 'friend', f: { id: userId, username: me.username, level: me.stats.level, status: 'friends', ...st } });
+      }
+    }, 250));
+  }
+
+  function onConnect(client) {
+    client.cid = nextCid++;
+    byCid.set(client.cid, client);
+    if (!client.user) return;
+    const id = client.user.id;
+    const first = !online.has(id) || !online.get(id).size;
+    if (!online.has(id)) online.set(id, new Set());
+    online.get(id).add(client);
+    pushFriends(id);
+    client.send({ t: 'voiceStatus', ...voiceStatus(id) });
+    if (first) announce(id, `${client.user.username} is online!`);
+  }
+
+  function onDisconnect(client) {
+    byCid.delete(client.cid);
+    if (client.voiceOn) { client.voiceOn = false; }
+    if (!client.user) return;
+    const set = online.get(client.user.id);
+    set?.delete(client);
+    if (set && !set.size) online.delete(client.user.id);
+    announce(client.user.id);
+  }
+
+  /** Called by the matchmaker whenever a client's activity changes. */
+  function onStatus(client) {
+    const prevCode = client._voiceCode;
+    const code = client.state?.code || null;
+    client._voiceCode = code;
+    if (prevCode && prevCode !== code) {
+      if (client.voicePeers?.size) { client.voicePeers = new Set(); client.send({ t: 'voicePeers', peers: [], me: client.cid }); }
+      refreshVoice(prevCode);
+    }
+    if (code) refreshVoice(code);
+    if (!client.user) return;
+    const prev = client._lastWhere;
+    client._lastWhere = client.state?.where || 'menu';
+    if (prev === 'match' && client._lastWhere !== 'match') announce(client.user.id, `${client.user.username} finished their match.`);
+    else announce(client.user.id);
+  }
+
+  // ------------------------------------------------------------ friend actions
+  const err = (c, msg) => c.send({ t: 'error', msg });
+
+  function addFriend(client, username) {
+    const me = client.user;
+    const other = typeof username === 'string' ? db.userByName(username.trim()) : null;
+    if (!other || other.id === me.id) return err(client, 'No player with that exact username.');
+    if (db.isBlocked(me.id, other.id)) return err(client, 'You can\'t add that player.');
+    const f = db.friendship(me.id, other.id);
+    if (f?.status === 'friends') return err(client, `You're already friends with ${other.username}.`);
+    if (f && f.requester === me.id) return err(client, 'Friend request already sent.');
+    if (f && f.requester === other.id) return acceptFriend(client, other.id); // they asked first
+    if (db.pendingSent(me.id) >= MAX_PENDING) return err(client, 'Too many pending friend requests. Wait for some answers first.');
+    if (db.friendCount(me.id) >= MAX_FRIENDS) return err(client, 'Your friends list is full.');
+    db.requestFriend(me.id, other.id);
+    client.send({ t: 'toast', msg: `Friend request sent to ${other.username}.`, kind: 'friend' });
+    sendToUser(other.id, { t: 'toast', msg: `${me.username} wants to be friends!`, kind: 'request' });
+    pushFriends(me.id); pushFriends(other.id);
+  }
+
+  function acceptFriend(client, otherId) {
+    const me = client.user;
+    const f = db.friendship(me.id, otherId);
+    if (!f || f.status !== 'pending' || f.requester === me.id) return;
+    if (db.friendCount(me.id) >= MAX_FRIENDS) return err(client, 'Your friends list is full.');
+    db.acceptFriend(me.id, otherId);
+    const other = db.userById(otherId);
+    sendToUser(otherId, { t: 'toast', msg: `${me.username} accepted your friend request!`, kind: 'friend' });
+    client.send({ t: 'toast', msg: `You and ${other?.username} are now friends!`, kind: 'friend' });
+    pushFriends(me.id); pushFriends(otherId);
+    if (client.state?.code) refreshVoice(client.state.code);
+  }
+
+  function removeFriend(client, otherId) {
+    db.removeFriend(client.user.id, otherId);
+    pushFriends(client.user.id); pushFriends(otherId);
+    if (client.state?.code) refreshVoice(client.state.code);
+  }
+
+  function block(client, otherId) {
+    if (otherId === client.user.id) return;
+    db.block(client.user.id, otherId);
+    pushFriends(client.user.id); pushFriends(otherId);
+    if (client.state?.code) refreshVoice(client.state.code);
+  }
+
+  const areFriends = (a, b) => db.friendship(a, b)?.status === 'friends';
+  function friendClients(userId) { return [...(online.get(userId) || [])]; }
+
+  /** "Join" on a friend: join their party, or wait for them to finish. */
+  function joinFriend(client, friendId) {
+    const me = client.user;
+    if (!areFriends(me.id, friendId)) return err(client, 'You can only join friends.');
+    const conns = friendClients(friendId);
+    if (!conns.length) return err(client, 'Your friend is offline.');
+    const friend = db.userById(friendId);
+    const busy = conns.find(c => c.state?.code) || conns.find(c => c.state?.where === 'match') || conns.find(c => c.state?.where === 'queue') || conns[0];
+    const st = busy.state;
+
+    if (st?.code && mm.lobbies.has(st.code)) {
+      const lobby = mm.lobbies.get(st.code);
+      if (lobby.queued) return err(client, `${friend.username}'s party is searching for a match. Try again in a moment!`);
+      mm.joinLobby(client, st.code);
+      if (lobby.match) client.send({ t: 'toast', msg: `You joined ${friend.username}'s party. They're mid-match, so hang tight!`, kind: 'party' });
+      return;
+    }
+    // Friend is solo (menu / queue / match): open a party and wait for them.
+    let lobby = mm.lobbyOf(client);
+    if (!lobby || lobby.host !== client) lobby = mm.createLobby(client, '4v4');
+    if (st?.where === 'match' || st?.where === 'queue') {
+      lobby.waitFor.add(friendId);
+      sendToUser(friendId, { t: 'toast', msg: `${me.username} is waiting for you in a party. You'll join after this match.`, kind: 'party' });
+      client.send({ t: 'toast', msg: `Waiting for ${friend.username}. They'll join your party when their match ends.`, kind: 'party' });
+    } else {
+      sendToUser(friendId, { t: 'invite', from: me.username, fromId: me.id, code: lobby.code });
+      client.send({ t: 'toast', msg: `Invite sent to ${friend.username}!`, kind: 'party' });
+    }
+    mm.broadcastLobby(lobby);
+  }
+
+  function inviteFriend(client, friendId) {
+    const me = client.user;
+    if (!areFriends(me.id, friendId)) return;
+    let lobby = mm.lobbyOf(client);
+    if (!lobby) lobby = mm.createLobby(client, '4v4');
+    sendToUser(friendId, { t: 'invite', from: me.username, fromId: me.id, code: lobby.code });
+    client.send({ t: 'toast', msg: 'Invite sent!', kind: 'party' });
+  }
+
+  // ------------------------------------------------------------ voice
+  function voiceStatus(userId) {
+    const v = db.voice(userId);
+    const now = Date.now();
+    const banned = v.muted_until === -1;
+    const muted = banned || v.muted_until > now;
+    let allowed = true, reason = null;
+    if (!v.age_group) { allowed = false; reason = 'setup'; }
+    else if (v.age_group === 'under13' && !v.parent_ok) { allowed = false; reason = 'parent'; }
+    return { allowed, reason, canTalk: allowed && !muted, mutedUntil: v.muted_until, banned, strikes: v.strikes };
+  }
+
+  /** Recompute who can hear whom inside a party and tell everyone. */
+  function refreshVoice(code) {
+    const lobby = mm.lobbies.get(code);
+    const members = lobby ? lobby.members.filter(c => c.voiceOn && c.user && c.state?.code === code) : [];
+    for (const c of members) {
+      const peers = members.filter(o => o !== c && areFriends(c.user.id, o.user.id) && !db.isBlocked(c.user.id, o.user.id))
+        .map(o => ({ cid: o.cid, name: o.user.username, canTalk: voiceStatus(o.user.id).canTalk }));
+      c.voicePeers = new Set(peers.map(p => p.cid));
+      c.send({ t: 'voicePeers', peers, me: c.cid });
+    }
+  }
+
+  function voiceStrike(client, cat, word) {
+    const id = client.user.id;
+    const v = db.voice(id);
+    const now = Date.now();
+    if (v.muted_until === -1 || v.muted_until > now) return; // already muted; ignore duplicates
+    const strikes = v.strikes + 1;
+    const dur = STRIKE_LADDER_MS[Math.min(strikes, STRIKE_LADDER_MS.length) - 1];
+    const until = dur === Infinity ? -1 : now + dur;
+    db.setVoice(id, { ...v, strikes, muted_until: until });
+    db.addStrike(id, String(cat).slice(0, 20), String(word).slice(0, 40));
+    log.info(`voice strike user=${id} n=${strikes} cat=${cat}`);
+    sendToUser(id, { t: 'voiceStatus', ...voiceStatus(id), struck: { cat, strikes } });
+    if (client.state?.code) refreshVoice(client.state.code);
+  }
+
+  // ------------------------------------------------------------ message router
+  function handle(client, msg) {
+    switch (msg.t) {
+      case 'friendAdd': case 'friendAccept': case 'friendDecline': case 'friendRemove':
+      case 'block': case 'unblock': case 'joinFriend': case 'inviteFriend': case 'report':
+      case 'voiceSetup': case 'voiceOn': case 'voiceOff': case 'voiceStrike': case 'rtc':
+        if (!client.user) { err(client, 'Log in to use friends and voice chat.'); return true; }
+        break;
+      case 'joinParty': // accept an invite
+        mm.joinLobby(client, msg.code); return true;
+      case 'queueParty': mm.queueParty(client, String(msg.mode)); return true;
+      case 'leaveMatch': mm.leaveMatch(client); return true;
+      default: return false;
+    }
+    const num = v => (Number.isInteger(v) ? v : -1);
+    switch (msg.t) {
+      case 'friendAdd': addFriend(client, msg.username); break;
+      case 'friendAccept': acceptFriend(client, num(msg.id)); break;
+      case 'friendDecline': case 'friendRemove': removeFriend(client, num(msg.id)); break;
+      case 'block': block(client, num(msg.id)); break;
+      case 'unblock': db.unblock(client.user.id, num(msg.id)); pushFriends(client.user.id); break;
+      case 'joinFriend': joinFriend(client, num(msg.id)); break;
+      case 'inviteFriend': inviteFriend(client, num(msg.id)); break;
+      case 'report': {
+        const other = typeof msg.username === 'string' ? db.userByName(msg.username) : null;
+        if (other && other.id !== client.user.id) {
+          db.report(client.user.id, other.id, msg.reason);
+          client.send({ t: 'toast', msg: 'Thanks. Our team will review this report.', kind: 'info' });
+        }
+        break;
+      }
+      case 'voiceSetup': {
+        const v = db.voice(client.user.id);
+        // Age group can be set once; an under-13 can't switch themselves to 13+.
+        if (!v.age_group && (msg.age === '13plus' || msg.age === 'under13')) db.setVoice(client.user.id, { ...v, age_group: msg.age });
+        client.send({ t: 'voiceStatus', ...voiceStatus(client.user.id) });
+        break;
+      }
+      case 'voiceOn': {
+        const st = voiceStatus(client.user.id);
+        if (!st.allowed) { client.send({ t: 'voiceStatus', ...st }); break; }
+        client.voiceOn = true;
+        if (client.state?.code) refreshVoice(client.state.code);
+        break;
+      }
+      case 'voiceOff':
+        client.voiceOn = false;
+        if (client.state?.code) refreshVoice(client.state.code);
+        break;
+      case 'voiceStrike': voiceStrike(client, msg.cat, msg.word); break;
+      case 'rtc': {
+        // Relay WebRTC setup only between current voice peers.
+        const to = byCid.get(num(msg.to));
+        if (!to || !client.voicePeers?.has(to.cid) || !to.voicePeers?.has(client.cid)) break;
+        const data = msg.data;
+        if (!data || typeof data !== 'object' || JSON.stringify(data).length > 12000) break;
+        to.send({ t: 'rtc', from: client.cid, data });
+        break;
+      }
+    }
+    return true;
+  }
+
+  // Admin helpers (used by scripts/admin.js through the same DB).
+  return { onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, online };
+}

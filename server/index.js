@@ -10,6 +10,7 @@ import { currentRotation, STAGES } from '../shared/stages.js';
 import { Matchmaker } from './matchmaker.js';
 import { openDb } from './db.js';
 import { createAuth, publicProfile } from './auth.js';
+import { createSocial } from './social.js';
 import { applyMatch } from '../shared/progression.js';
 import { setEventTimezone } from '../shared/events.js';
 setEventTimezone(process.env.EVENT_TIMEZONE);
@@ -23,6 +24,10 @@ const BOT_FILL_SECONDS = Number(env('BOT_FILL_SECONDS', 30));
 const MATCH_SECONDS = env('MATCH_SECONDS') ? Number(env('MATCH_SECONDS')) : undefined;
 const ALLOWED_ORIGINS = env('ALLOWED_ORIGINS', '').split(',').map(s => s.trim()).filter(Boolean);
 const MAX_MSGS_PER_SEC = 90;
+// WebRTC servers for party voice chat. STUN is free; add a TURN server (e.g. coturn)
+// so players behind strict school/home firewalls can still connect.
+const ICE_SERVERS = [{ urls: env('STUN_URL', 'stun:stun.l.google.com:19302') }];
+if (env('TURN_URL')) ICE_SERVERS.push({ urls: env('TURN_URL'), username: env('TURN_USER', ''), credential: env('TURN_PASS', '') });
 const DATA_DIR = env('DATA_DIR', path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data'));
 const TRUST_PROXY = env('TRUST_PROXY', '0') === '1';
 const COOKIE_SECURE = env('COOKIE_SECURE') === undefined ? undefined : env('COOKIE_SECURE') === '1';
@@ -80,7 +85,12 @@ function saveResults(match, res) {
   return out;
 }
 
-const mm = new Matchmaker({ botFillSeconds: BOT_FILL_SECONDS, matchSeconds: MATCH_SECONDS, maxMatches: MAX_MATCHES, log, onResult: saveResults });
+let social = null;
+const mm = new Matchmaker({
+  botFillSeconds: BOT_FILL_SECONDS, matchSeconds: MATCH_SECONDS, maxMatches: MAX_MATCHES, log,
+  onResult: saveResults, onStatus: c => social?.onStatus(c),
+});
+social = createSocial({ db, mm, log });
 const startedAt = Date.now();
 let draining = false;
 
@@ -153,7 +163,7 @@ const server = http.createServer(async (req, res) => {
 
 // ------------------------------------------------------------------ WebSocket
 const wss = new WebSocketServer({
-  server, path: '/ws', maxPayload: 2048, perMessageDeflate: false,
+  server, path: '/ws', maxPayload: 16384, perMessageDeflate: false,
   verifyClient: (info, cb) => {
     if (draining) return cb(false, 503, 'Server restarting');
     if (wss.clients.size >= MAX_CONNECTIONS) return cb(false, 503, 'Server full');
@@ -179,7 +189,11 @@ wss.on('connection', (ws, req) => {
     },
   };
 
-  client.send({ t: 'welcome', rotation: currentRotation(), now: Date.now(), tickRate: TICK_RATE, user: publicProfile(user) });
+  client.send({
+    t: 'welcome', rotation: currentRotation(), now: Date.now(), tickRate: TICK_RATE, user: publicProfile(user),
+    ice: ICE_SERVERS,
+  });
+  social.onConnect(client);
 
   ws.on('message', (data, isBinary) => {
     if (isBinary) return;
@@ -203,9 +217,10 @@ wss.on('connection', (ws, req) => {
       case 'mode': mm.setLobbyMode(client, String(msg.mode)); break;
       case 'start': mm.startLobby(client); break;
       case 'ping': client.send({ t: 'pong', c: msg.c }); break;
+      default: social.handle(client, msg);
     }
   });
-  ws.on('close', () => mm.removeEverywhere(client));
+  ws.on('close', () => { mm.removeEverywhere(client); social.onDisconnect(client); });
   ws.on('error', () => {});
 });
 
@@ -249,7 +264,10 @@ function shutdown(signal) {
   draining = true;
   mm.draining = true;
   log.info(`${signal} received: draining (${mm.matches.size} matches running)`);
-  for (const q of Object.values(mm.queues)) for (const c of q.players.splice(0)) c.send({ t: 'error', msg: 'Server is restarting, please re-queue.' });
+  for (const q of Object.values(mm.queues)) for (const g of q.groups.splice(0)) for (const c of g.clients) {
+    mm.setState(c, null);
+    c.send({ t: 'error', msg: 'Server is restarting, please re-queue.' });
+  }
   const deadline = Date.now() + Number(env('DRAIN_SECONDS', 200)) * 1000;
   const check = setInterval(() => {
     if (mm.matches.size === 0 || Date.now() > deadline) {
