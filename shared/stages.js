@@ -6,7 +6,8 @@
 // Entries:  { p: propType, r: [x, y, w, h] }      rectangle prop (blocks movement)
 //           { p: propType, c: [cx, cy, radius] }  round prop (blocks movement)
 //           add  floor: true  for decoration that you can walk/paint over.
-// Prop art lives in public/js/stageArt.js.
+// Prop art lives in public/js/scene/props.js.
+import { activeEvents } from './events.js';
 
 export const STAGES = [
   {
@@ -94,17 +95,53 @@ export const STAGES = [
       { p: 'ticketPile', c: [0.36, 0.30, 0.02] },
     ],
   },
+
+  // ---- Seasonal event stages (only in rotation while their event is active) ----
+  {
+    id: 'workshop', name: 'Candy Cane Workshop', theme: 'christmas', event: 'winter',
+    blurb: 'Christmas Eve in the toy workshop. Deck the halls... with paint.',
+    shapes: [
+      { p: 'xmasTree', c: [0.50, 0.50, 0.075] },
+      { p: 'fireplace', r: [0.08, 0.0, 0.14, 0.07] },
+      { p: 'sleigh', r: [0.40, 0.05, 0.11, 0.10] },
+      { p: 'conveyor', r: [0.12, 0.30, 0.20, 0.045] },
+      { p: 'presents', r: [0.30, 0.16, 0.06, 0.08] },
+      { p: 'presents', r: [0.22, 0.66, 0.07, 0.08] },
+      { p: 'gingerbread', r: [0.36, 0.78, 0.10, 0.11] },
+      { p: 'snowman', c: [0.20, 0.49, 0.03] },
+      { p: 'candyCane', c: [0.34, 0.47, 0.014] },
+      { p: 'snowRug', r: [0.38, 0.28, 0.24, 0.44], floor: true },
+    ],
+  },
 ];
 
 export const ROTATION_MS = 2 * 60 * 60 * 1000;
 
-/** The two stages currently in rotation (changes every two hours, UTC-aligned). */
+/**
+ * Stages currently in rotation: two regular stages (change every two hours,
+ * UTC-aligned) plus any active seasonal event stages.
+ */
 export function currentRotation(now = Date.now()) {
+  const regular = STAGES.filter(s => !s.event);
   const k = Math.floor(now / ROTATION_MS);
-  const n = STAGES.length;
+  const n = regular.length;
   const a = k % n;
   const b = (a + 1 + (Math.floor(k / n) % (n - 1))) % n;
-  return { stages: [STAGES[a].id, STAGES[b].id], endsAt: (k + 1) * ROTATION_MS };
+  const events = activeEvents(now);
+  const eventStages = events.map(e => e.stage).filter(id => STAGES.some(s => s.id === id));
+  return {
+    stages: [regular[a].id, regular[b].id],
+    eventStages,
+    events: events.map(e => ({ id: e.id, name: e.name, end: e.end, outfit: e.outfit })),
+    endsAt: (k + 1) * ROTATION_MS,
+  };
+}
+
+/** Pick the stage for a new match: event stages are as likely as each regular stage. */
+export function pickStage(now = Date.now()) {
+  const r = currentRotation(now);
+  const pool = [...r.stages, ...r.eventStages];
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 export function stageById(id) {

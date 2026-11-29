@@ -53,6 +53,43 @@ function arm(k, color, from, to, thick = 0.38, hand = null) {
 
 const HAND = [1.25, 1.75, 1.6]; // where the gear is held (same for everyone)
 
+// Where holiday outfits sit on each character: hat [x, y, z, scale, tilt], scarf [y, diameter, z].
+const OUTFIT_ANCHORS = {
+  clownfish: { hat: [0, 3.65, 0.25, 1.0, -0.15], scarf: [1.75, 2.2, 0.05] },
+  hermit:    { hat: [0.15, 4.2, -0.3, 1.0, 0.35], scarf: [2.55, 1.9, 0.75] },
+  octopus:   { hat: [0, 4.5, -0.2, 1.15, -0.1], scarf: [1.85, 2.3, 0] },
+  blobfish:  { hat: [0, 3.25, 0, 1.15, -0.1], scarf: [1.0, 2.6, 0.25] },
+  narwhal:   { hat: [-0.55, 3.7, 0.0, 0.95, 0.4], scarf: [1.6, 2.4, 0.05] },
+  puffer:    { hat: [0, 3.75, 0, 1.05, -0.12], scarf: [1.25, 2.3, 0.1] },
+  cucumber:  { hat: [0, 4.35, 0, 0.95, -0.1], scarf: [2.85, 2.35, 0] },
+  turtle:    { hat: [0, 4.2, 0.55, 0.9, -0.15], scarf: [2.9, 1.6, 0.45] },
+  jelly:     { hat: [0, 4.0, 0, 1.1, -0.1], scarf: [2.2, 3.2, 0] },
+  manatee:   { hat: [0, 4.4, 0.3, 1.0, -0.15], scarf: [2.85, 2.4, 0.3] },
+};
+
+/** Holiday outfits (see shared/events.js). */
+function addOutfit(k, char, outfit) {
+  const a = OUTFIT_ANCHORS[char] || OUTFIT_ANCHORS.clownfish;
+  if (outfit === 'santa') {
+    const [x, y, z, sc, tilt] = a.hat;
+    const R = '#d7192b', W = '#ffffff';
+    // Floppy Santa hat: two cones + fur brim + pom-pom.
+    k.cyl(R, 0.9 * sc, 1.75 * sc, 1.1 * sc, [x, y + 0.5 * sc, z], [tilt, 0, 0], 14);
+    k.cyl(R, 0.12 * sc, 0.9 * sc, 0.9 * sc, [x, y + 1.25 * sc, z - 0.35 * sc], [tilt - 0.9, 0, 0], 12);
+    k.torus(W, 1.75 * sc, 0.38 * sc, [x, y, z], [tilt, 0, 0], 18);
+    k.sphere(W, 0.55 * sc, [x, y + 1.45 * sc, z - 0.85 * sc], null, 8);
+    // Red & white striped scarf.
+    const [ny, nd, nz] = a.scarf;
+    k.torus(R, nd, 0.34, [0, ny, nz], null, 20);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      k.sphere(W, 0.36, [Math.cos(ang) * nd / 2, ny, nz + Math.sin(ang) * nd / 2], [1, 0.9, 1], 6);
+    }
+    k.box(R, 0.45, 1.0, 0.16, [nd * 0.25, ny - 0.5, nz + nd * 0.45], [0.2, 0, 0.15]);
+    k.box(W, 0.46, 0.14, 0.17, [nd * 0.25, ny - 0.75, nz + nd * 0.47], [0.2, 0, 0.15]);
+  }
+}
+
 // Each builder adds body parts to k and jaw parts to kj (jaw pivot sits at the
 // back of the mouth). Returns the mouth { y, z, w }.
 const CHARS = {
@@ -239,7 +276,7 @@ const CHARS = {
 function hashStr(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
 /** Build a character. Returns nodes to animate. */
-export function buildPuppet(scene, { char, teamColor, gear, id, material }) {
+export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit }) {
   const builder = CHARS[char] || CHARS.clownfish;
   const root = new B.TransformNode('pup' + id, scene);
   const tilt = new B.TransformNode('tilt' + id, scene); tilt.parent = root;
@@ -252,6 +289,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material }) {
   jawPivot.position.set(0, mouth.y - 0.05, mouth.z - 0.5);
   kj.sphere(TONGUE, mouth.w * 1.2, [0, 0.08, 0.5], [1, 0.3, 0.8], 8);
   buildGear(k, gear, teamColor, HAND);
+  if (outfit) addOutfit(k, char, outfit);
 
   const body = k.merge('body' + id, material);
   const jawMesh = kj.merge('jawm' + id, material);
@@ -264,6 +302,11 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material }) {
   kn.sphere(teamColor, 1.2, [0, 0.4, -1.5], [0.6, 0.25, 1.2], 8);
   eye(kn, -0.35, 1.05, 1.0, 0.55); eye(kn, 0.35, 1.05, 1.0, 0.55);
   signature(kn, char);
+  if (outfit === 'santa') {
+    kn.cyl('#d7192b', 0, 0.8, 0.9, [0, 1.55, 0.3], [-0.3, 0, 0], 10);
+    kn.torus('#ffffff', 0.8, 0.18, [0, 1.15, 0.42], [-0.3, 0, 0], 12);
+    kn.sphere('#ffffff', 0.3, [0, 2.0, 0.1], null, 6);
+  }
   const newtMesh = kn.merge('newtm' + id, material);
   newtNode.setEnabled(false);
 

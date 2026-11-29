@@ -5,18 +5,15 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { emptyStats, levelFromXp, rankForLevel } from '../shared/progression.js';
 import { sanitizeLoadout } from '../shared/config.js';
+import { badUsername } from '../shared/wordfilter.js';
 
 const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 30;
 const COOKIE = 'sp_session';
 
-// A short blocklist for usernames; extend for production moderation needs.
-const BLOCKED = ['fuck', 'shit', 'bitch', 'cunt', 'nigg', 'fag', 'dick', 'pussy', 'cock', 'slut', 'whore', 'rape', 'nazi', 'hitler', 'porn', 'sex', 'admin', 'moderator'];
-
 export function validUsername(u) {
   if (typeof u !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(u)) return 'Usernames are 3-16 letters, numbers or _.';
-  const low = u.toLowerCase().replace(/[_0-9]/g, m => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', _: '' }[m] ?? m));
-  if (BLOCKED.some(b => low.includes(b))) return 'Please choose a different username.';
+  if (badUsername(u)) return 'Please choose a different username.';
   return null;
 }
 

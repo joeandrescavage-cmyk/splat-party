@@ -44,7 +44,43 @@ export function openDb(dataDir) {
       mode TEXT, stage TEXT, result TEXT, painted INTEGER, splats INTEGER, deaths INTEGER, xp INTEGER
     );
     CREATE INDEX IF NOT EXISTS history_user ON match_history(user_id, played_at DESC);
+    -- One row per pair (a < b). status: 'pending' or 'friends'. requester = who sent it.
+    CREATE TABLE IF NOT EXISTS friendships (
+      a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL,
+      requester INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (a, b)
+    );
+    CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b);
+    -- Voice chat: age group (self-declared), parental approval for under-13s,
+    -- strikes from the word filter and the current mute.
+    CREATE TABLE IF NOT EXISTS voice (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      age_group TEXT,               -- '13plus' | 'under13'
+      parent_ok INTEGER NOT NULL DEFAULT 0,
+      strikes INTEGER NOT NULL DEFAULT 0,
+      muted_until INTEGER NOT NULL DEFAULT 0,  -- ms epoch; -1 = permanent ban
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS voice_strikes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      at INTEGER NOT NULL, category TEXT, word TEXT
+    );
+    CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reporter_id INTEGER NOT NULL, reported_id INTEGER NOT NULL,
+      at INTEGER NOT NULL, reason TEXT, resolved INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS blocks (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (user_id, blocked_id)
+    );
   `);
+  db.exec('PRAGMA foreign_keys = ON;');
 
   const q = {
     createUser: db.prepare('INSERT INTO users (username, pass_hash, created_at, stats) VALUES (?, ?, ?, ?)'),
@@ -64,6 +100,38 @@ export function openDb(dataDir) {
     history: db.prepare('SELECT played_at, mode, stage, result, painted, splats, deaths, xp FROM match_history WHERE user_id = ? ORDER BY played_at DESC LIMIT 20'),
     trimHistory: db.prepare('DELETE FROM match_history WHERE user_id = ? AND id NOT IN (SELECT id FROM match_history WHERE user_id = ? ORDER BY played_at DESC LIMIT 50)'),
   };
+
+  const fq = {
+    get: db.prepare('SELECT * FROM friendships WHERE a = ? AND b = ?'),
+    insert: db.prepare("INSERT INTO friendships (a, b, status, requester, created_at) VALUES (?, ?, 'pending', ?, ?)"),
+    accept: db.prepare("UPDATE friendships SET status = 'friends' WHERE a = ? AND b = ?"),
+    del: db.prepare('DELETE FROM friendships WHERE a = ? AND b = ?'),
+    list: db.prepare(`
+      SELECT f.status, f.requester, u.id, u.username, u.level FROM friendships f
+      JOIN users u ON u.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END
+      WHERE f.a = ? OR f.b = ?`),
+    countPending: db.prepare("SELECT COUNT(*) n FROM friendships WHERE requester = ? AND status = 'pending'"),
+    countFriends: db.prepare("SELECT COUNT(*) n FROM friendships WHERE (a = ? OR b = ?) AND status = 'friends'"),
+    block: db.prepare('INSERT OR IGNORE INTO blocks (user_id, blocked_id) VALUES (?, ?)'),
+    unblock: db.prepare('DELETE FROM blocks WHERE user_id = ? AND blocked_id = ?'),
+    blocked: db.prepare('SELECT 1 FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?)'),
+    blockList: db.prepare('SELECT u.id, u.username FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ?'),
+  };
+  const vq = {
+    get: db.prepare('SELECT * FROM voice WHERE user_id = ?'),
+    upsert: db.prepare(`INSERT INTO voice (user_id, age_group, parent_ok, strikes, muted_until, updated_at) VALUES (?,?,?,?,?,?)
+      ON CONFLICT(user_id) DO UPDATE SET age_group=excluded.age_group, parent_ok=excluded.parent_ok,
+      strikes=excluded.strikes, muted_until=excluded.muted_until, updated_at=excluded.updated_at`),
+    strike: db.prepare('INSERT INTO voice_strikes (user_id, at, category, word) VALUES (?,?,?,?)'),
+    strikes: db.prepare('SELECT at, category, word FROM voice_strikes WHERE user_id = ? ORDER BY at DESC LIMIT 50'),
+    report: db.prepare('INSERT INTO reports (reporter_id, reported_id, at, reason) VALUES (?,?,?,?)'),
+    openReports: db.prepare(`SELECT r.id, r.at, r.reason, a.username reporter, b.username reported,
+      (SELECT strikes FROM voice WHERE user_id = r.reported_id) strikes
+      FROM reports r JOIN users a ON a.id = r.reporter_id JOIN users b ON b.id = r.reported_id
+      WHERE r.resolved = 0 ORDER BY r.at`),
+    resolve: db.prepare('UPDATE reports SET resolved = 1 WHERE id = ?'),
+  };
+  const pair = (x, y) => (x < y ? [x, y] : [y, x]);
 
   const parseUser = row => row && {
     id: row.id, username: row.username, passHash: row.pass_hash,
@@ -93,6 +161,37 @@ export function openDb(dataDir) {
       q.trimHistory.run(userId, userId);
     },
     history: userId => q.history.all(userId),
+
+    // ---- friends -----------------------------------------------------
+    friendship(x, y) { return fq.get.get(...pair(x, y)); },
+    requestFriend(from, to) { const [a, b] = pair(from, to); fq.insert.run(a, b, from, Date.now()); },
+    acceptFriend(x, y) { fq.accept.run(...pair(x, y)); },
+    removeFriend(x, y) { fq.del.run(...pair(x, y)); },
+    friendList(id) {
+      return fq.list.all(id, id, id).map(r => ({
+        id: r.id, username: r.username, level: r.level,
+        status: r.status === 'friends' ? 'friends' : r.requester === id ? 'outgoing' : 'incoming',
+      }));
+    },
+    pendingSent: id => fq.countPending.get(id).n,
+    friendCount: id => fq.countFriends.get(id, id).n,
+    block(id, other) { fq.block.run(id, other); fq.del.run(...pair(id, other)); },
+    unblock(id, other) { fq.unblock.run(id, other); },
+    isBlocked: (x, y) => !!fq.blocked.get(x, y, y, x),
+    blockList: id => fq.blockList.all(id),
+
+    // ---- voice ---------------------------------------------------------
+    voice(id) {
+      return vq.get.get(id) || { user_id: id, age_group: null, parent_ok: 0, strikes: 0, muted_until: 0 };
+    },
+    setVoice(id, v) {
+      vq.upsert.run(id, v.age_group ?? null, v.parent_ok ? 1 : 0, v.strikes || 0, v.muted_until || 0, Date.now());
+    },
+    addStrike(id, category, word) { vq.strike.run(id, Date.now(), category, word); },
+    strikesFor: id => vq.strikes.all(id),
+    report(reporter, reported, reason) { vq.report.run(reporter, reported, Date.now(), String(reason || '').slice(0, 200)); },
+    openReports: () => vq.openReports.all(),
+    resolveReport: id => vq.resolve.run(id),
     close: () => db.close(),
   };
 }

@@ -61,7 +61,7 @@ function saveResults(match, res) {
     const won = res.winner === p.team, draw = res.winner === -1;
     const prog = applyMatch(user.stats, {
       painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials,
-      won, draw, mode: res.mode, stage: res.stage, main: line.main, private: match.isPrivate,
+      won, draw, mode: res.mode, stage: res.stage, main: line.main, private: match.isPrivate, events: res.events,
       medals: line.medals,
     });
     db.saveStats(user.id, prog.stats);

@@ -105,6 +105,11 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
   if (!s.stages.includes(line.stage)) s.stages.push(line.stage);
 
   const newAwards = [];
+  // Limited-time seasonal badges.
+  for (const ev of line.events || []) {
+    const id = `event:${ev.id}:${ev.year}`;
+    if (!s.awards.includes(id)) { s.awards.push(id); newAwards.push(id); }
+  }
   for (const a of AWARDS) {
     if (s.awards.includes(a.id)) continue;
     if (a.check(s, line)) { s.awards.push(a.id); newAwards.push(a.id); }

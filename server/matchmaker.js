@@ -1,179 +1,301 @@
-// Matchmaking: public queues per mode (real players first, bots fill empty
-// slots only after the lobby timer expires) and private friend lobbies.
-import { MODES, DEFAULT_LOADOUT } from '../shared/config.js';
-import { currentRotation } from '../shared/stages.js';
+// Matchmaking & parties.
+//
+// - Public queues per mode. Real players are matched first; bots fill empty
+//   slots only after the lobby timer (BOT_FILL_SECONDS) expires.
+// - Parties ("lobbies") persist between matches. Friends can join a party
+//   even while it is mid-match and wait; everyone returns to the party when
+//   the match ends. The leader can queue the whole party into public
+//   matchmaking (party members always share a team) or start a private match.
+import { MODES } from '../shared/config.js';
+import { pickStage } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
 
 const BOT_NAMES = [
-  'Wobbles', 'Fizzwick', 'Gumbolina', 'Bunsby', 'Lumpkin', 'Snorf', 'Mopsy', 'Grizzlebee',
-  'Twiddle', 'Bramble', 'Puddlesworth', 'Zuzu', 'Doodlebop', 'Fluffington', 'Gubbins', 'Noodle',
+  'Bubbles', 'Finnegan', 'Squidge', 'Barnacle Bo', 'Kelpie', 'Snorkel', 'Pebbles', 'Glimmer',
+  'Wobbles', 'Sandy Toes', 'Tidepool', 'Ziggy', 'Doodlebop', 'Mopsy', 'Gubbins', 'Noodle',
 ];
+const MAINS = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'];
+const SUBS = ['balloon', 'beetle', 'sprinkler'];
+const SPS = ['storm', 'bubble', 'frog'];
+const CHARS = ['clownfish', 'hermit', 'octopus', 'blobfish', 'narwhal', 'puffer', 'cucumber', 'turtle', 'jelly', 'manatee'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const displayName = c => (c.user ? c.user.username : c.name);
 
 export class Matchmaker {
-  constructor({ botFillSeconds = 30, matchSeconds, maxMatches = 500, log = console, onResult }) {
-    this.onResult = onResult;
+  constructor({ botFillSeconds = 30, matchSeconds, maxMatches = 500, log = console, onResult, onStatus }) {
     this.botFillMs = botFillSeconds * 1000;
     this.matchSeconds = matchSeconds;
     this.maxMatches = maxMatches;
     this.log = log;
-    this.queues = Object.fromEntries(Object.keys(MODES).map(m => [m, { players: [], since: 0 }]));
+    this.onResult = onResult;
+    this.onStatus = onStatus || (() => {});
+    // queue entries are groups: { clients: [...], party: lobby|null, at }
+    this.queues = Object.fromEntries(Object.keys(MODES).map(m => [m, { groups: [], since: 0 }]));
     this.lobbies = new Map(); // code -> lobby
     this.matches = new Set();
     this.draining = false;
   }
 
+  setState(client, state) {
+    client.state = state;
+    this.onStatus(client);
+  }
+
   // ------------------------------------------------------------ public queue
   enqueue(client, mode) {
-    if (!MODES[mode] || this.draining) return client.send({ t: 'error', msg: this.draining ? 'Server is restarting, try again in a moment.' : 'Unknown mode' });
+    if (!MODES[mode]) return client.send({ t: 'error', msg: 'Unknown mode' });
+    if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     this.removeEverywhere(client);
-    const q = this.queues[mode];
-    if (!q.players.length) q.since = Date.now();
-    q.players.push(client);
-    client.state = { where: 'queue', mode };
-    this.broadcastQueue(mode);
-    this.tryStartQueue(mode, false);
+    this.addGroup(mode, [client], null);
   }
+
+  /** Party leader queues the whole party. */
+  queueParty(client, mode) {
+    const lobby = this.lobbyOf(client);
+    if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
+    if (!MODES[mode]) return;
+    if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
+    if (lobby.members.length > MODES[mode].perTeam)
+      return client.send({ t: 'error', msg: `Your party is too big for ${mode}. Try a bigger mode or a private match.` });
+    lobby.queued = mode;
+    this.addGroup(mode, lobby.members.slice(), lobby);
+    this.broadcastLobby(lobby);
+  }
+
+  addGroup(mode, clients, party) {
+    const q = this.queues[mode];
+    if (!q.groups.length) q.since = Date.now();
+    q.groups.push({ clients, party, at: Date.now() });
+    for (const c of clients) this.setState(c, { where: 'queue', mode, code: party?.code });
+    this.tryStartQueue(mode, false);
+    this.broadcastQueue(mode);
+  }
+
+  queuedCount(mode) { return this.queues[mode].groups.reduce((n, g) => n + g.clients.length, 0); }
 
   broadcastQueue(mode) {
     const q = this.queues[mode];
     const need = MODES[mode].perTeam * 2;
-    const fillAt = q.since + this.botFillMs;
-    for (const c of q.players.slice(0, need))
-      c.send({ t: 'queued', mode, count: Math.min(need, q.players.length), need, fillAt, now: Date.now() });
+    const count = Math.min(need, this.queuedCount(mode));
+    for (const g of q.groups) for (const c of g.clients)
+      c.send({ t: 'queued', mode, count, need, fillAt: q.since + this.botFillMs, now: Date.now(), party: !!g.party });
+  }
+
+  /** Pack groups into two teams without splitting any party. */
+  packTeams(mode, groups) {
+    const per = MODES[mode].perTeam;
+    const teams = [[], []], used = [];
+    for (const g of groups) {
+      const n = g.clients.length;
+      const order = teams[0].length <= teams[1].length ? [0, 1] : [1, 0];
+      const slot = order.find(i => teams[i].length + n <= per);
+      if (slot === undefined) continue;
+      teams[slot].push(...g.clients);
+      used.push(g);
+      if (teams[0].length + teams[1].length === per * 2) break;
+    }
+    return { teams, used };
   }
 
   tryStartQueue(mode, timerExpired) {
     const q = this.queues[mode];
-    const need = MODES[mode].perTeam * 2;
-    while (q.players.length >= need) {
-      const group = q.players.splice(0, need);
-      this.startMatch(mode, group);
+    const per = MODES[mode].perTeam;
+    for (;;) {
+      if (!q.groups.length) return;
+      const { teams, used } = this.packTeams(mode, q.groups);
+      const full = teams[0].length + teams[1].length === per * 2;
+      if (!full && !timerExpired) return;
+      q.groups = q.groups.filter(g => !used.includes(g));
+      this.startMatch(mode, teams, used.map(g => g.party).filter(Boolean), false);
       q.since = Date.now();
+      if (!full) return;
     }
-    if (timerExpired && q.players.length) {
-      const group = q.players.splice(0);
-      this.startMatch(mode, group);
-    }
-    if (q.players.length) this.broadcastQueue(mode);
   }
 
-  /** Called every second by the server loop. */
   tickQueues() {
     const now = Date.now();
     for (const mode of Object.keys(this.queues)) {
       const q = this.queues[mode];
-      if (q.players.length && now - q.since >= this.botFillMs) this.tryStartQueue(mode, true);
+      if (q.groups.length && now - q.since >= this.botFillMs) {
+        this.tryStartQueue(mode, true);
+        this.broadcastQueue(mode);
+      }
     }
   }
 
-  // ------------------------------------------------------------ private lobbies
+  removeFromQueue(client) {
+    for (const [mode, q] of Object.entries(this.queues)) {
+      const g = q.groups.find(g => g.clients.includes(client));
+      if (!g) continue;
+      q.groups = q.groups.filter(x => x !== g);
+      if (g.party) {
+        // Leaving a queued party takes the whole party out of the queue.
+        g.party.queued = null;
+        for (const c of g.clients) if (c !== client) this.setState(c, { where: 'lobby', code: g.party.code });
+        this.broadcastLobby(g.party);
+      }
+      this.broadcastQueue(mode);
+      return;
+    }
+  }
+
+  // ------------------------------------------------------------ parties
   createLobby(client, mode) {
     if (!MODES[mode]) mode = '4v4';
     this.removeEverywhere(client);
     let code;
     do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (this.lobbies.has(code));
-    const lobby = { code, mode, host: client, members: [client], created: Date.now() };
+    const lobby = { code, mode, host: client, members: [client], match: null, queued: null, waitFor: new Set(), created: Date.now() };
     this.lobbies.set(code, lobby);
-    client.state = { where: 'lobby', code };
+    this.setState(client, { where: 'lobby', code });
     this.broadcastLobby(lobby);
+    return lobby;
   }
 
   joinLobby(client, code) {
     code = String(code || '').toUpperCase().slice(0, 8);
     const lobby = this.lobbies.get(code);
-    if (!lobby) return client.send({ t: 'error', msg: 'No lobby with that code.' });
-    if (lobby.members.includes(client)) return;
-    if (lobby.members.length >= MODES[lobby.mode].perTeam * 2) return client.send({ t: 'error', msg: 'That lobby is full.' });
+    if (!lobby) return client.send({ t: 'error', msg: 'That party no longer exists.' });
+    if (lobby.members.includes(client)) return lobby;
+    if (lobby.members.length >= 8) return client.send({ t: 'error', msg: 'That party is full.' });
+    if (lobby.queued) return client.send({ t: 'error', msg: 'That party is searching for a match. Try again in a moment.' });
     this.removeEverywhere(client);
     lobby.members.push(client);
-    client.state = { where: 'lobby', code };
+    if (client.user) lobby.waitFor.delete(client.user.id);
+    // Joining mid-match: you wait in the party until the match ends.
+    this.setState(client, { where: 'lobby', code });
     this.broadcastLobby(lobby);
+    return lobby;
   }
 
   setLobbyMode(client, mode) {
     const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client || !MODES[mode]) return;
-    if (lobby.members.length > MODES[mode].perTeam * 2) return client.send({ t: 'error', msg: 'Too many players for that mode.' });
+    if (!lobby || lobby.host !== client || !MODES[mode] || lobby.match || lobby.queued) return;
     lobby.mode = mode;
     this.broadcastLobby(lobby);
   }
 
+  /** Private match with just the party (+ bots). */
   startLobby(client) {
     const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client) return;
+    if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
-    this.lobbies.delete(lobby.code);
-    this.startMatch(lobby.mode, lobby.members, true);
+    const per = MODES[lobby.mode].perTeam;
+    if (lobby.members.length > per * 2) return client.send({ t: 'error', msg: 'Too many players for that mode.' });
+    let teams;
+    if (lobby.members.length <= per) teams = [lobby.members.slice(), []];   // friends team up
+    else {
+      const a = [], b = [];
+      lobby.members.forEach((m, i) => (i % 2 ? b : a).push(m));          // or split evenly
+      teams = [a, b];
+    }
+    this.startMatch(lobby.mode, teams, [lobby], true);
+  }
+
+  lobbyView(lobby) {
+    const m = lobby.match;
+    return {
+      t: 'lobby', code: lobby.code, mode: lobby.mode, queued: lobby.queued,
+      inMatch: m ? { stage: m.stage.name, mode: m.mode, secondsLeft: Math.ceil(Math.max(0, m.duration - m.tick) / 30) } : null,
+      players: lobby.members.map(c => ({
+        name: displayName(c), host: c === lobby.host, char: c.loadout?.char,
+        playing: c.state?.where === 'match',
+      })),
+    };
   }
 
   broadcastLobby(lobby) {
-    const msg = {
-      t: 'lobby', code: lobby.code, mode: lobby.mode,
-      players: lobby.members.map(c => ({ name: c.user ? c.user.username : c.name, host: c === lobby.host })),
-    };
-    for (const c of lobby.members) c.send({ ...msg, isHost: c === lobby.host });
+    const v = this.lobbyView(lobby);
+    for (const c of lobby.members) if (c.state?.where !== 'match') c.send({ ...v, isHost: c === lobby.host });
   }
 
   lobbyOf(client) {
-    return client.state?.where === 'lobby' ? this.lobbies.get(client.state.code) : null;
+    const code = client.state?.code;
+    return code ? this.lobbies.get(code) : null;
+  }
+
+  leaveLobby(client, lobby) {
+    lobby.members = lobby.members.filter(c => c !== client);
+    if (!lobby.members.length) { this.lobbies.delete(lobby.code); return; }
+    if (lobby.host === client) lobby.host = lobby.members.find(c => c.state?.where !== 'match') || lobby.members[0];
+    this.broadcastLobby(lobby);
   }
 
   // ------------------------------------------------------------ matches
-  startMatch(mode, humans, keepTeams = false) {
+  startMatch(mode, teams, parties, isPrivate) {
+    const humans = [...teams[0], ...teams[1]];
     if (this.matches.size >= this.maxMatches) {
-      for (const c of humans) { c.state = null; c.send({ t: 'error', msg: 'Server is full right now, please try again shortly.' }); }
+      for (const c of humans) {
+        const code = c.state?.code;
+        this.setState(c, code && this.lobbies.has(code) ? { where: 'lobby', code } : null);
+        c.send({ t: 'error', msg: 'Servers are full right now, please try again shortly.' });
+      }
+      for (const p of parties) { p.queued = null; this.broadcastLobby(p); }
       return;
     }
-    const need = MODES[mode].perTeam * 2;
     const per = MODES[mode].perTeam;
-    // Spread humans across teams (friends in a private lobby alternate teams
-    // only if they overflow one side; otherwise they team up).
-    let ordered;
-    if (keepTeams && humans.length <= per) ordered = humans.slice();
-    else {
-      const a = [], b = [];
-      humans.forEach((h, i) => (i % 2 === 0 ? a : b).push(h));
-      ordered = [...a, ...Array(per - a.length).fill(null), ...b];
-    }
-    while (ordered.length < need) ordered.push(null);
-    ordered = ordered.slice(0, need);
-
-    const usedNames = new Set(humans.map(h => h.name));
-    const slots = ordered.map(c => {
-      if (c) return { conn: c, name: c.user ? c.user.username : c.name, loadout: c.loadout };
+    const usedNames = new Set(humans.map(displayName));
+    const botSlot = () => {
       let name;
-      do name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]; while (usedNames.has(name) && usedNames.size < BOT_NAMES.length);
+      do name = pick(BOT_NAMES); while (usedNames.has(name) && usedNames.size < BOT_NAMES.length);
       usedNames.add(name);
-      const mains = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'], subs = ['balloon', 'beetle', 'sprinkler'], sps = ['storm', 'bubble', 'frog'];
-      const pick = a => a[Math.floor(Math.random() * a.length)];
-      const chars = ['clownfish', 'hermit', 'octopus', 'blobfish', 'narwhal', 'puffer', 'cucumber', 'turtle', 'jelly', 'manatee'];
-      return { conn: null, bot: true, name, loadout: { main: pick(mains), sub: pick(subs), special: pick(sps), char: pick(chars) } };
-    });
+      return { conn: null, bot: true, name, loadout: { main: pick(MAINS), sub: pick(SUBS), special: pick(SPS), char: pick(CHARS) } };
+    };
+    const slots = [];
+    for (const t of [0, 1]) for (let i = 0; i < per; i++) {
+      const c = teams[t][i];
+      slots.push(c ? { conn: c, name: displayName(c), loadout: c.loadout } : botSlot());
+    }
 
-    const rot = currentRotation();
-    const stageId = rot.stages[Math.floor(Math.random() * 2)];
+    const stageId = pickStage();
     const match = new Match({
-      mode, stageId, players: slots, seconds: this.matchSeconds, isPrivate: keepTeams,
+      mode, stageId, players: slots, seconds: this.matchSeconds, isPrivate,
       onEnd: m => this.endMatch(m), onResult: this.onResult,
     });
+    match.parties = parties;
     this.matches.add(match);
+    for (const p of parties) { p.match = match; p.queued = null; }
     match.players.forEach(p => {
       if (!p.conn) return;
-      p.conn.state = { where: 'match', match, playerId: p.id };
+      this.setState(p.conn, { where: 'match', match, playerId: p.id, code: p.conn.state?.code });
       p.conn.send(match.initMessage(p));
     });
+    for (const p of parties) this.broadcastLobby(p); // members waiting in the party see "in match"
     this.log.info?.(`match ${match.id} start mode=${mode} stage=${stageId} humans=${humans.length}`);
   }
 
   endMatch(match) {
     if (!this.matches.delete(match)) return;
-    for (const p of match.players) if (p.conn && p.conn.state?.match === match) p.conn.state = null;
+    for (const p of match.players) {
+      const c = p.conn;
+      if (!c || c.state?.match !== match) continue;
+      const code = c.state.code;
+      // Party members go back to their party; everyone else to the menu.
+      this.setState(c, code && this.lobbies.has(code) ? { where: 'lobby', code } : null);
+      // Friends who pressed "Join & Wait": pull this player into their party.
+      if (!code && c.user) this.deliverToWaitingParty(c);
+    }
+    for (const lobby of match.parties || []) {
+      lobby.match = null;
+      if (this.lobbies.has(lobby.code)) this.broadcastLobby(lobby);
+    }
     this.log.info?.(`match ${match.id} end`);
   }
 
-  step() {
-    for (const m of this.matches) m.step();
+  deliverToWaitingParty(client) {
+    for (const lobby of this.lobbies.values()) {
+      if (!lobby.waitFor.has(client.user.id) || lobby.match || lobby.queued) continue;
+      lobby.waitFor.delete(client.user.id);
+      const host = displayName(lobby.host);
+      if (this.joinLobby(client, lobby.code)) {
+        client.send({ t: 'toast', msg: `${host} was waiting for you, so you joined their party!`, kind: 'party' });
+        return true;
+      }
+    }
+    return false;
   }
+
+  step() { for (const m of this.matches) m.step(); }
 
   // ------------------------------------------------------------ client messages
   input(client, msg) {
@@ -181,27 +303,44 @@ export class Matchmaker {
     if (s?.where === 'match') s.match.setInput(s.playerId, msg);
   }
 
+  /** Leave whatever the client is doing (queue, party, match). */
   removeEverywhere(client) {
     const s = client.state;
     if (!s) return;
-    if (s.where === 'queue') {
-      const q = this.queues[s.mode];
-      q.players = q.players.filter(c => c !== client);
-      this.broadcastQueue(s.mode);
-    } else if (s.where === 'lobby') {
-      const lobby = this.lobbies.get(s.code);
-      if (lobby) {
-        lobby.members = lobby.members.filter(c => c !== client);
-        if (!lobby.members.length) this.lobbies.delete(lobby.code);
-        else {
-          if (lobby.host === client) lobby.host = lobby.members[0];
-          this.broadcastLobby(lobby);
-        }
-      }
-    } else if (s.where === 'match') {
-      s.match.playerLeft(s.playerId);
+    if (s.where === 'queue') this.removeFromQueue(client);
+    if (s.where === 'match') s.match.playerLeft(s.playerId);
+    const lobby = s.code ? this.lobbies.get(s.code) : null;
+    if (lobby) this.leaveLobby(client, lobby);
+    this.setState(client, null);
+  }
+
+  /** Quit a match early but stay in the party. */
+  leaveMatch(client) {
+    const s = client.state;
+    if (s?.where !== 'match') return;
+    s.match.playerLeft(s.playerId);
+    this.setState(client, s.code && this.lobbies.has(s.code) ? { where: 'lobby', code: s.code } : null);
+    const lobby = this.lobbyOf(client);
+    if (lobby) this.broadcastLobby(lobby);
+  }
+
+  /** What friends see about this client. */
+  describe(client) {
+    const s = client.state;
+    if (!s) return { where: 'menu' };
+    if (s.where === 'queue') return { where: 'queue', mode: s.mode, party: s.code || null };
+    if (s.where === 'match') {
+      const m = s.match;
+      return {
+        where: 'match', mode: m.mode, stage: m.stage.name, party: s.code || null,
+        endsAt: Date.now() + Math.max(0, m.duration - m.tick) / 30 * 1000, private: m.isPrivate,
+      };
     }
-    client.state = null;
+    if (s.where === 'lobby') {
+      const l = this.lobbies.get(s.code);
+      return { where: 'lobby', party: s.code, size: l?.members.length || 1, inMatch: !!l?.match };
+    }
+    return { where: 'menu' };
   }
 
   stats() {
@@ -210,10 +349,8 @@ export class Matchmaker {
     return {
       matches: this.matches.size,
       playersInMatches: humans,
-      queued: Object.fromEntries(Object.entries(this.queues).map(([k, q]) => [k, q.players.length])),
-      lobbies: this.lobbies.size,
+      queued: Object.fromEntries(Object.keys(this.queues).map(k => [k, this.queuedCount(k)])),
+      parties: this.lobbies.size,
     };
   }
 }
-
-export { DEFAULT_LOADOUT };

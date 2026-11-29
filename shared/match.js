@@ -4,6 +4,7 @@ import {
   MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, maxHpFor, inkMaxFor,
 } from './config.js';
 import { buildStage, stageById } from './stages.js';
+import { activeEvents, eventById } from './events.js';
 import {
   buildNestGrid, cellIndex, paintUnder, stepMovement, ejectFromWalls, isSubmerged, collides,
 } from './sim.js';
@@ -35,6 +36,11 @@ export class Match {
     };
     this.nests = stage.nests;
     this.colors = COLOR_PAIRS[Math.floor(Math.random() * COLOR_PAIRS.length)];
+    // Seasonal events: holiday outfits on every stage; holiday paint on the event stage.
+    this.events = activeEvents();
+    this.outfit = this.events[0]?.outfit || null;
+    const stageEvent = this.stage.event ? eventById(this.stage.event) : null;
+    if (stageEvent) this.colors = stageEvent.colors.slice();
     if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
     this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
     this.tick = 0;
@@ -499,6 +505,7 @@ export class Match {
     };
     return {
       percent, winner, mode: this.mode, stage: this.stage.id, stageName: this.stage.name,
+      events: this.events.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
         painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, main: p.main,
@@ -512,7 +519,8 @@ export class Match {
     return {
       t: 'start',
       matchId: this.id, mode: this.mode,
-      stage: { id: this.stage.id, name: this.stage.name },
+      stage: { id: this.stage.id, name: this.stage.name, theme: this.stage.theme },
+      outfit: this.outfit,
       w: this.world.w, h: this.world.h, cell: CELL,
       walls: toB64(this.world.walls),
       paint: toB64(this.world.paint),

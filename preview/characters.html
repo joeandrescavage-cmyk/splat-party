@@ -23,7 +23,7 @@ const teams = ['#ff3fa4','#2ff0c4'];
 const mode = new URLSearchParams(location.search).get('mode') || 'front';
 chars.forEach((ch, i) => {
   const team = i % 2;
-  const p = buildPuppet(scene, { char: ch, team, teamColor: teams[team], gear: gears[i], id: i + 1, material: mat });
+  const p = buildPuppet(scene, { char: ch, team, teamColor: teams[team], gear: gears[i], id: i + 1, material: mat, outfit: new URLSearchParams(location.search).get('outfit') });
   p.root.position.set((i - 4.5) * 5.6, 0, 0);
   for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.045; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   p.root.rotation.y = Math.PI + (mode === 'side' ? -0.9 : -0.25 + (i % 3) * 0.2);
