@@ -370,3 +370,6 @@ button.secondary::after { left: auto !important; right: 26%; }
 .rotate-cover span { font-size: 15px; opacity: .8; }
 .rot-phone { font-size: 64px; animation: rotPhone 1.8s ease-in-out infinite; }
 @keyframes rotPhone { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+.legal-links { text-align: center; font-size: 13px; opacity: .7; margin: 18px 0 6px; }
+.legal-links a { color: inherit; }

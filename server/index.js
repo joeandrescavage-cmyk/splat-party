@@ -125,6 +125,7 @@ const server = http.createServer(async (req, res) => {
   let rel;
   try { rel = decodeURIComponent(url.pathname.slice(route.prefix.length)); } catch { res.writeHead(400); return res.end(); }
   if (rel === '' || rel.endsWith('/')) rel += 'index.html';
+  else if (route.prefix === '/' && !path.extname(rel) && !rel.includes('/')) rel += '.html';   // /privacy -> privacy.html
   if (route.allow && !route.allow.includes(rel)) { res.writeHead(404); return res.end(); }
   const file = path.normalize(path.join(route.dir, rel));
   if (!file.startsWith(route.dir + path.sep)) { res.writeHead(403); return res.end(); }
