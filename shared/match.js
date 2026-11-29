@@ -9,6 +9,7 @@ import {
   buildNestGrid, cellIndex, paintUnder, stepMovement, ejectFromWalls, isSubmerged, collides,
 } from './sim.js';
 import { BotBrain } from './bot.js';
+import { itemForStage, ITEM_SPAWN_SECONDS_LEFT, ITEM_PICKUP_RADIUS, BUFF_TICKS, ITEM_CODES } from './items.js';
 
 let nextMatchId = 1;
 // Works in Node (server) and in the browser (offline Training / Practice).
@@ -35,6 +36,10 @@ export class Match {
       nest: buildNestGrid(stage.w, stage.h, stage.nests),
     };
     this.nests = stage.nests;
+    // Level item: spawns in the middle of the arena at set times.
+    this.itemDef = itemForStage(stageId);
+    this.item = null;
+    this.itemSpot = this.centerFloor();
     this.colors = COLOR_PAIRS[Math.floor(Math.random() * COLOR_PAIRS.length)];
     // Seasonal events: holiday outfits on every stage; holiday paint on the event stage.
     this.events = activeEvents();
@@ -64,7 +69,7 @@ export class Match {
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'clownfish',
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
-        cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0,
+        cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false,
         input: { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false, seq: 0 },
         prevSb: false, prevSp: false, prevF: false,
         painted: 0, splats: 0, deaths: 0, specials: 0, lastSeq: 0, disconnected: false, inQ: [],
@@ -76,6 +81,69 @@ export class Match {
     });
     for (const p of this.players) this.spawn(p);
   }
+
+  centerFloor() {
+    const w = this.world, cx = w.w / 2, cy = w.h / 2;
+    let best = null, bd = Infinity;
+    for (let y = 1; y < w.h - 1; y++) for (let x = 1; x < w.w - 1; x++) {
+      const i = y * w.w + x;
+      if (w.walls[i] || w.nest[i]) continue;
+      // Needs a little room around it.
+      if (w.walls[i - 1] || w.walls[i + 1] || w.walls[i - w.w] || w.walls[i + w.w]) continue;
+      const d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2;
+      if (d < bd) { bd = d; best = { x: (x + 0.5) * CELL, y: (y + 0.5) * CELL }; }
+    }
+    return best;
+  }
+
+  stepItem() {
+    const left = this.duration - this.tick;
+    if (!this.item && this.itemSpot && ITEM_SPAWN_SECONDS_LEFT.some(sec => left === sec * TICK_RATE)) {
+      this.item = { x: this.itemSpot.x, y: this.itemSpot.y };
+      this.events.push({ e: 'itemSpawn', k: this.itemDef.id, x: r2(this.item.x), y: r2(this.item.y) });
+    }
+    if (this.item) {
+      for (const p of this.players) {
+        if (!p.alive || Math.hypot(p.x - this.item.x, p.y - this.item.y) > ITEM_PICKUP_RADIUS + PLAYER.radius) continue;
+        this.item = null;
+        this.grantItem(p);
+        break;
+      }
+    }
+    // Buff upkeep + Snow Globe slow aura.
+    for (const p of this.players) p.slowed = false;
+    for (const p of this.players) {
+      if (!p.buff) continue;
+      if (this.tick >= p.buff.until || !p.alive) { p.buff = null; p.speedMul = 1; continue; }
+      const d = this.itemDef;
+      if (p.buff.effect === 'freeze') {
+        for (const q of this.players) if (q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < d.radius) q.slowed = true;
+      }
+    }
+  }
+
+  grantItem(p) {
+    const d = this.itemDef;
+    this.events.push({ e: 'itemTake', k: d.id, v: p.id, t: p.team });
+    if (d.effect === 'bowling') {
+      this.projectiles.push({ id: this.nextEnt++, k: 'bowl', owner: p, team: p.team, x: p.x, y: p.y,
+        vx: Math.cos(p.a) * 6, vy: Math.sin(p.a) * 6, life: 110, bounces: 2, hit: new Set() });
+      return;
+    }
+    if (d.effect === 'firework') {
+      const dist = Math.min(280, Math.max(60, p.input.d || 200));
+      const tx = p.x + Math.cos(p.a) * dist, ty = p.y + Math.sin(p.a) * dist;
+      this.projectiles.push({ id: this.nextEnt++, k: 'firework', owner: p, team: p.team, x: p.x, y: p.y,
+        sx: p.x, sy: p.y, tx, ty, t: 0, dur: 32 });
+      return;
+    }
+    p.buff = { effect: d.effect, until: this.tick + BUFF_TICKS, code: ITEM_CODES.indexOf(d.id) + 1 };
+    p.speedMul = d.speedMul || 1;
+  }
+
+  /** Effective splash radius multiplier for a player's paint (Golden Ticket). */
+  splashMul(p) { return p?.buff?.effect === 'splash' ? this.itemDef.splashMul : 1; }
+  rangeMul(p) { return (ABILITY.rangeMul[p.char] || 1) * (p.buff?.effect === 'power' ? this.itemDef.rangeMul : 1); }
 
   spawn(p) {
     const n = this.nests[p.team];
@@ -152,6 +220,7 @@ export class Match {
     if (!target.alive || this.state !== 'play') return;
     if (attacker && attacker.team === target.team) return;
     if (this.shielded(target, fromX, fromY)) return;
+    if (attacker?.buff?.effect === 'power') amount *= this.itemDef.dmgMul;
     if (target.frog > 0) amount *= 0.3;
     // Shelby's Can Armor: tougher while standing still.
     if (ABILITY.armorStill[target.char] && target.form === 0 && Math.hypot(target.vx, target.vy) < 0.3) amount *= ABILITY.armorStill[target.char];
@@ -165,7 +234,7 @@ export class Match {
     target.hp = 0;
     target.deaths++;
     target.respawn = RESPAWN_TICKS + (ABILITY.respawnTicks[target.char] || 0);
-    target.frog = 0; target.bubble = 0;
+    target.frog = 0; target.bubble = 0; target.buff = null; target.speedMul = 1;
     const team = attacker ? attacker.team : 1 - target.team;
     this.credit(attacker, this.paint(target.x, target.y, 4, team));
     // Puff's Pop Burst: a big splash of his own team's paint.
@@ -195,6 +264,7 @@ export class Match {
       return;
     }
 
+    this.stepItem();
     for (const p of this.players) {
       if (p.bot) p.brain.think();
       this.stepPlayer(p);
@@ -257,6 +327,8 @@ export class Match {
     // Ink.
     if (p.form === 1 && own) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenSwim);
     else if (!inp.f) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenImp);
+    if (p.buff?.effect === 'ink') p.ink = p.inkMax;
+    if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
 
     if (p.cooldown > 0) p.cooldown--;
     if (p.frog > 0) { this.stepFrog(p); }
@@ -278,7 +350,7 @@ export class Match {
         p.ink -= g.cost;
         const ang = Math.atan2(p.vy, p.vx);
         const fx = p.x + Math.cos(ang) * 12, fy = p.y + Math.sin(ang) * 12;
-        this.credit(p, this.paint(fx, fy, g.width, p.team));
+        this.credit(p, this.paint(fx, fy, g.width * this.splashMul(p), p.team));
         for (const q of this.players) {
           if (q.alive && q.team !== p.team && Math.hypot(q.x - fx, q.y - fy) < g.width * CELL + PLAYER.radius)
             this.damage(q, g.rollDamage, p, fx, fy);
@@ -289,7 +361,7 @@ export class Match {
         p.ink -= g.flickCost;
         p.cooldown = g.cooldown;
         const half = (g.fan - 1) / 2;
-        for (let k = -half; k <= half; k++) this.spawnShot(p, g, p.a + k * g.fanStep, g.range * (ABILITY.rangeMul[p.char] || 1) * (1 - Math.abs(k) * 0.12));
+        for (let k = -half; k <= half; k++) this.spawnShot(p, g, p.a + k * g.fanStep, g.range * this.rangeMul(p) * (1 - Math.abs(k) * 0.12));
       }
       return;
     }
@@ -297,7 +369,7 @@ export class Match {
     p.ink -= g.cost;
     p.cooldown = g.cooldown;
     if (g.kind === 'lob') {
-      const range = g.range * (ABILITY.rangeMul[p.char] || 1);
+      const range = g.range * this.rangeMul(p);
       const dist = Math.max(40, Math.min(range, p.input.d || range));
       const tx = p.x + Math.cos(p.a) * dist, ty = p.y + Math.sin(p.a) * dist;
       this.projectiles.push({
@@ -306,7 +378,7 @@ export class Match {
       });
       return;
     }
-    this.spawnShot(p, g, p.a + (Math.random() - 0.5) * 2 * g.spread, g.range * (ABILITY.rangeMul[p.char] || 1));
+    this.spawnShot(p, g, p.a + (Math.random() - 0.5) * 2 * g.spread, g.range * this.rangeMul(p));
   }
 
   spawnShot(p, g, ang, range) {
@@ -385,22 +457,22 @@ export class Match {
           // Blocked by enemy bubble shields.
           if (this.hitsEnemyBubble(pr)) { alive = false; break; }
           if (ci < 0 || w.walls[ci]) {
-            this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash, pr.team));
-            if (g.blast) this.explode(pr.x, pr.y, g.splash, pr.team, pr.owner, g.blastDamage, g.blast);
+            this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
+            if (g.blast) this.explode(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team, pr.owner, g.blastDamage, g.blast);
             alive = false; break;
           }
           for (const q of this.players) {
             if (!q.alive || q.team === pr.team) continue;
             if (Math.hypot(q.x - pr.x, q.y - pr.y) < PLAYER.radius + 3) {
               this.damage(q, g.damage, pr.owner, pr.sx ?? pr.owner.x, pr.sy ?? pr.owner.y);
-              this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash, pr.team));
-              if (g.blast) this.explode(pr.x, pr.y, g.splash, pr.team, pr.owner, 0, g.blast);
+              this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
+              if (g.blast) this.explode(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team, pr.owner, 0, g.blast);
               alive = false; break;
             }
           }
           if (alive && pr.left <= 0) {
-            this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash, pr.team));
-            if (g.blast) this.explode(pr.x, pr.y, g.splash, pr.team, pr.owner, g.blastDamage, g.blast);
+            this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
+            if (g.blast) this.explode(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team, pr.owner, g.blastDamage, g.blast);
             alive = false;
           }
         }
@@ -412,7 +484,7 @@ export class Match {
         pr.y = pr.sy + (pr.ty - pr.sy) * t;
         pr.z = Math.sin(Math.PI * t) * 40;
         if (pr.t >= pr.dur) {
-          this.explode(pr.x, pr.y, pr.g.splash, pr.team, pr.owner, pr.g.blastDamage, pr.g.blast);
+          this.explode(pr.x, pr.y, pr.g.splash * this.splashMul(pr.owner), pr.team, pr.owner, pr.g.blastDamage, pr.g.blast);
           alive = false;
         }
       } else if (pr.k === 'balloon') {
@@ -423,7 +495,7 @@ export class Match {
         if (cx < 0 || w.walls[cx]) pr.vx = -pr.vx * 0.8; else pr.x = nx;
         if (cy < 0 || w.walls[cy]) pr.vy = -pr.vy * 0.8; else pr.y = ny;
         if (pr.life <= 0) {
-          this.explode(pr.x, pr.y, pr.s.radius, pr.team, pr.owner, pr.s.damage);
+          this.explode(pr.x, pr.y, pr.s.radius * this.splashMul(pr.owner), pr.team, pr.owner, pr.s.damage);
           alive = false;
         }
       } else if (pr.k === 'beetle') {
@@ -438,9 +510,31 @@ export class Match {
         this.credit(pr.owner, this.paint(pr.x, pr.y, 1.6, pr.team));
         const near = this.players.some(q => q.alive && q.team !== pr.team && Math.hypot(q.x - pr.x, q.y - pr.y) < 26);
         if (near || pr.life <= 0) {
-          this.explode(pr.x, pr.y, pr.s.radius, pr.team, pr.owner, pr.s.damage);
+          this.explode(pr.x, pr.y, pr.s.radius * this.splashMul(pr.owner), pr.team, pr.owner, pr.s.damage);
           alive = false;
         }
+      }
+      if (pr.k === 'bowl') {
+        // Lucky Bowling Ball: rolls straight, paints a wide lane, splats on contact, bounces off walls.
+        pr.life--;
+        const nx = pr.x + pr.vx, ny = pr.y + pr.vy;
+        const cxI = cellIndex(w, nx, pr.y), cyI = cellIndex(w, pr.x, ny);
+        let bounced = false;
+        if (cxI < 0 || w.walls[cxI]) { pr.vx = -pr.vx; bounced = true; } else pr.x = nx;
+        if (cyI < 0 || w.walls[cyI]) { pr.vy = -pr.vy; bounced = true; } else pr.y = ny;
+        if (bounced && --pr.bounces < 0) pr.life = 0;
+        this.credit(pr.owner, this.paint(pr.x, pr.y, 3.2, pr.team));
+        for (const q of this.players) {
+          if (!q.alive || q.team === pr.team || pr.hit.has(q.id)) continue;
+          if (Math.hypot(q.x - pr.x, q.y - pr.y) < 18 + PLAYER.radius) { pr.hit.add(q.id); this.damage(q, 150, pr.owner, pr.x, pr.y); }
+        }
+        if (pr.life <= 0) { this.explode(pr.x, pr.y, 5, pr.team, pr.owner, 60); alive = false; }
+      } else if (pr.k === 'firework') {
+        pr.t++;
+        const t = pr.t / pr.dur;
+        pr.x = pr.sx + (pr.tx - pr.sx) * t; pr.y = pr.sy + (pr.ty - pr.sy) * t;
+        pr.z = Math.sin(Math.PI * t * 0.5) * 70;
+        if (pr.t >= pr.dur) { this.explode(pr.x, pr.y, 10, pr.team, pr.owner, 110, 80); alive = false; }
       }
       if (alive) keep.push(pr);
     }
@@ -519,6 +613,7 @@ export class Match {
     return {
       t: 'start',
       matchId: this.id, mode: this.mode,
+      item: this.itemDef, itemSpot: this.itemSpot,
       stage: { id: this.stage.id, name: this.stage.name, theme: this.stage.theme },
       outfit: this.outfit,
       w: this.world.w, h: this.world.h, cell: CELL,
@@ -556,13 +651,15 @@ export class Match {
           : [p.id, r2(p.x), r2(p.y), Math.round(p.a * 100) / 100, p.form, Math.round(p.hp),
              p.alive ? 1 : Math.ceil(p.respawn / TICK_RATE) * -1,
              p.frog > 0 ? 1 : 0, p.bubble > 0 ? 1 : 0, sub ? 1 : 0, 0,
-             p.input.f && p.form === 0 && p.alive ? 1 : 0]);
+             p.input.f && p.form === 0 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0]);
       }
       const me = viewer;
       viewer.conn.send({
         t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state,
         ack: me.lastSeq,
-        me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0],
+        me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
+             me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0],
+        it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev,
       });
     }

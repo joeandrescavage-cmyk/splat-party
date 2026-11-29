@@ -58,6 +58,10 @@ export function isSubmerged(world, p) {
 }
 
 export function moveSpeed(world, p, firing) {
+  return baseSpeed(world, p, firing) * (p.speedMul || 1) * (p.slowed ? 0.45 : 1);
+}
+
+function baseSpeed(world, p, firing) {
   const under = paintUnder(world, p);
   const own = under === p.team + 1, enemy = under !== 0 && !own;
   if (p.frog > 0) return 3.6;

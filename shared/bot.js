@@ -130,6 +130,11 @@ export class BotBrain {
 
     if (!this.target || --this.repath <= 0) this.pickTarget(this.refilling);
 
+    // Go for the level item when it's up and reasonably close (not perfectly).
+    if (m.item && !this.refilling && m.tick % 20 === p.id % 20) {
+      const d = Math.hypot(m.item.x - p.x, m.item.y - p.y);
+      if (d < 420 && Math.random() < 0.7) { this.target = { x: m.item.x, y: m.item.y }; this.planPath(); }
+    }
     // Chase enemies sometimes.
     if (enemy && !this.refilling && this.aggression > 0.5 && m.tick % 30 === 0) {
       this.target = { x: enemy.x, y: enemy.y }; this.planPath();
