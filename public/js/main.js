@@ -506,11 +506,12 @@ $('#btn-settings').onclick = () => {
   const q = store.get('sp_quality', 'auto');
   modal(`<h2>Settings</h2>
     <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
-    <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label>
+    <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
+    <label>Mouse sensitivity <input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${store.get('sp_sens', 1)}"></label>
     <h3>Graphics</h3>
     <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
     <h3>Controls</h3>
-    <p class="hint">Move WASD/arrows · Aim with mouse · Shoot left-click · Swim hold Space · Dash Shift · Sub Q or right-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
+    <p class="hint">Click the game to lock the mouse · Move WASD (forward/back, sidestep) · Turn with the mouse or ←/→ · Shoot left-click · Swim hold Space · Dash Shift · Sub Q or right-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
     <div class="stats">${Object.keys(DEFAULT_BINDS).map(k => `<label class="stat"><small class="hint">${k}</small><input data-bind="${k}" value="${esc(binds[k] === ' ' ? 'space' : binds[k])}" maxlength="10" style="width:100%"></label>`).join('')}</div>
     <button id="st-save">Save</button>`, b => {
     b.querySelector('#st-q').value = q;
@@ -521,6 +522,7 @@ $('#btn-settings').onclick = () => {
       for (const i of b.querySelectorAll('[data-bind]')) { const v = i.value.trim().toLowerCase(); nb[i.dataset.bind] = v === 'space' ? ' ' : (v || DEFAULT_BINDS[i.dataset.bind]); }
       saveBinds(nb);
       store.set('sp_quality', b.querySelector('#st-q').value);
+      store.set('sp_sens', Number(b.querySelector('#st-sens').value));
       closeModal(); toast('Settings saved');
     };
   });

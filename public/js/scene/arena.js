@@ -306,7 +306,7 @@ export function buildArena(scene, info, { colors, quality }) {
     [w - 0.5, -h / 2, h + 2, PI / 2],
   ];
   walls.forEach(([x, z, len, rot], i) => {
-    const hh = i === 1 ? 1.5 : wallH;
+    const hh = wallH;
     const m = B.MeshBuilder.CreateBox('roomWall' + i, { width: len, height: hh, depth: 1 }, scene);
     m.position.set(x, hh / 2, z); m.rotation.y = rot; m.material = wallMat; m.parent = root;
     m.freezeWorldMatrix();

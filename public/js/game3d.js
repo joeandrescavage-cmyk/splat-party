@@ -18,14 +18,27 @@ const PI = Math.PI;
 const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
-const CAM_OFFSET = new B.Vector3(0, 27, -27);
-const CAM_LOOK = new B.Vector3(0, 0, 4);
+// Chase camera (Splatoon-style): behind and above you, facing where you aim.
+const CAM = { dist: 15, height: 9.5, lookAhead: 11 };
+const loadSens = () => { try { return Number(localStorage.getItem('sp_sens')) || 1; } catch { return 1; } };
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 // Normal play uses the real clock; trailer recording sets window.__splatNow.
 const clockNow = () => (window.__splatNow ?? performance.now());
+/** Does the 2D segment (ax,az)->(bx,bz) pass through a box's footprint? (slab test) */
+function segmentHitsBox(ax, az, bx, bz, min, max) {
+  let t0 = 0, t1 = 1;
+  for (const [a, d, lo, hi] of [[ax, bx - ax, min.x - 0.4, max.x + 0.4], [az, bz - az, min.z - 0.4, max.z + 0.4]]) {
+    if (Math.abs(d) < 1e-6) { if (a < lo || a > hi) return false; continue; }
+    let u = (lo - a) / d, v = (hi - a) / d;
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v);
+    if (t0 > t1) return false;
+  }
+  return t1 > 0 && t0 < 0.97;
+}
 const fmtTime = ticks => { const s = Math.ceil(ticks / TICK_RATE); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function detectQuality() {
@@ -133,14 +146,14 @@ export class Game {
 
     // Camera.
     const cam = new B.UniversalCamera('cam', new B.Vector3(this.w / 2, 27, -this.h / 2 - 27), scene);
-    cam.fov = 0.85; cam.minZ = 1; cam.maxZ = 600;
+    cam.fov = 0.95; cam.minZ = 0.5; cam.maxZ = 600;
     cam.inputs.clear();
     this.cam = cam;
     this.camTarget = new B.Vector3(this.w / 2, 0, -this.h / 2);
     this.fx = setupPostFX(scene, cam, this.quality);
     if (this.quality === 'ultra') {
       this.ultra = new Ultra(scene, cam, this.arena, { sun: this.arena.sun });
-      this.ultra.tiltShift(this.fx, cam, CAM_OFFSET.length());
+      this.ultra.tiltShift(this.fx, cam, CAM.dist);
     }
 
     // Shared effect resources.
@@ -411,8 +424,29 @@ export class Game {
       if (k === 'tab' || k === binds.map) this.hudEls.map.classList.remove('big');
     };
     // Pointer events (the 3D engine cancels the older mouse events).
-    const mm = e => { if (e.pointerType === 'touch') return; const r = this.canvas.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.usingMouse = true; };
-    const md = e => { if (e.pointerType === 'touch') return; mm(e); if (e.button === 0) this.mouse.down = true; if (e.button === 2) { this.mouse.right = true; this.edge.sb = true; } this.audio?.ensure(); };
+    const sens = 0.0026 * loadSens();
+    const mm = e => {
+      if (e.pointerType === 'touch') return;
+      this.usingMouse = true;
+      if (document.pointerLockElement === this.canvas) {
+        // Shooter-style mouse look: left/right turns, up/down sets throw distance.
+        this.yaw = (this.yaw ?? 0) + e.movementX * sens;
+        this.aimDist = Math.max(50, Math.min(300, (this.aimDist ?? 150) - e.movementY * 0.7));
+        return;
+      }
+      const r = this.canvas.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top;
+    };
+    const md = e => {
+      if (e.pointerType === 'touch') return;
+      mm(e);
+      // Click locks the mouse to the game (Esc frees it), like PC shooters.
+      if (document.pointerLockElement !== this.canvas && this.state === 'play') {
+        try { const r = this.canvas.requestPointerLock?.(); if (r?.catch) r.catch(() => {}); } catch {}
+      }
+      if (e.button === 0) this.mouse.down = true;
+      if (e.button === 2) { this.mouse.right = true; this.edge.sb = true; }
+      this.audio?.ensure();
+    };
     const mu = e => { if (e.pointerType === 'touch') return; if (e.button === 0) this.mouse.down = false; if (e.button === 2) this.mouse.right = false; };
     const cm = e => e.preventDefault();
     const blur = () => { this.keys.clear(); this.mouse.down = false; };
@@ -434,27 +468,35 @@ export class Game {
 
   /** Read current controls into one input frame. */
   readInput() {
-    const k = this.keys, b = this.binds;
-    let mx = 0, my = 0;
-    if (k.has(b.left) || k.has('arrowleft')) mx -= 1;
-    if (k.has(b.right) || k.has('arrowright')) mx += 1;
-    if (k.has(b.up) || k.has('arrowup')) my -= 1;
-    if (k.has(b.down) || k.has('arrowdown')) my += 1;
+    const k = this.keys, b = this.binds, step = 1 / TICK_RATE;
+    if (this.yaw === undefined) this.yaw = this.me.team === 0 ? 0 : Math.PI;   // face the enemy side
+    if (this.aimDist === undefined) this.aimDist = 150;
+    // Camera-relative movement: forward = the way you're facing.
+    let fwd = 0, side = 0;
+    if (k.has(b.up) || k.has('arrowup')) fwd += 1;
+    if (k.has(b.down) || k.has('arrowdown')) fwd -= 1;
+    if (k.has(b.left)) side -= 1;
+    if (k.has(b.right)) side += 1;
+    if (k.has('arrowleft')) this.yaw -= 2.6 * step;       // arrow keys turn (keyboard-only play)
+    if (k.has('arrowright')) this.yaw += 2.6 * step;
     let fire = this.mouse.down || k.has(b.fire2);
     let newt = k.has(b.swim);
     let dash = k.has(b.dash) || k.has('shift');
-    let aim = null, dist = 140;
+    let dist = this.aimDist;
 
+    // Mouse not locked: steer by holding the pointer toward a screen edge.
     const t = this.touch.state();
+    if (this.usingMouse && !t.active && document.pointerLockElement !== this.canvas) {
+      const w = this.canvas.clientWidth || 1, off = (this.mouse.x - w / 2) / (w / 2);
+      if (Math.abs(off) > 0.3) this.yaw += Math.sign(off) * (Math.abs(off) - 0.3) * 4 * step;
+    }
     if (t.active) {
-      if (t.move) { mx = t.move.x; my = t.move.y; }
-      // Swipe-to-aim (shooter style). Start facing the enemy side.
-      if (this.touchAim === undefined) this.touchAim = this.me.team === 0 ? 0 : Math.PI;
-      this.touchAim += t.aimDelta;
-      // Just running (not aiming)? Face where you're going.
-      if (!t.aiming && t.sinceLook > 800 && (mx || my)) this.touchAim = lerpAng(this.touchAim, Math.atan2(my, mx), 0.18);
-      if (t.firing) this.touchAim = this.aimAssist(this.touchAim);
-      aim = this.touchAim; dist = 160;
+      if (t.move) { side = t.move.x; fwd = -t.move.y; }
+      this.yaw += t.aimDelta;                               // swipe turns the camera
+      // Just running (not aiming)? Gently turn to face where you're going.
+      if (!t.aiming && t.sinceLook > 800 && (fwd || side) && fwd > -0.3) this.yaw += Math.atan2(side, Math.max(0.01, fwd)) * 0.04;
+      if (t.firing) this.yaw = this.aimAssist(this.yaw);
+      dist = 160;
       fire = fire || t.firing;
       newt = newt || t.swim;
       dash = dash || t.dash;
@@ -464,27 +506,21 @@ export class Game {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (gp) {
       const dz = v => (Math.abs(v) < 0.18 ? 0 : v);
-      if (dz(gp.axes[0]) || dz(gp.axes[1])) { mx = dz(gp.axes[0]); my = dz(gp.axes[1]); }
-      const ax = dz(gp.axes[2]), ay = dz(gp.axes[3]);
-      if (ax || ay) { aim = Math.atan2(ay, ax); dist = 60 + Math.hypot(ax, ay) * 200; }
+      if (dz(gp.axes[0]) || dz(gp.axes[1])) { side = dz(gp.axes[0]); fwd = -dz(gp.axes[1]); }
+      this.yaw += dz(gp.axes[2]) * 3 * step;
+      if (dz(gp.axes[3])) this.aimDist = Math.max(50, Math.min(300, this.aimDist - dz(gp.axes[3]) * 200 * step));
       fire = fire || gp.buttons[7]?.pressed;
       newt = newt || gp.buttons[6]?.pressed;
       dash = dash || gp.buttons[1]?.pressed || gp.buttons[4]?.pressed;
       if (gp.buttons[5]?.pressed && !this.gpSb) this.edge.sb = true; this.gpSb = gp.buttons[5]?.pressed;
       if (gp.buttons[3]?.pressed && !this.gpSp) this.edge.sp = true; this.gpSp = gp.buttons[3]?.pressed;
     }
-
-    if (aim === null) {
-      if (this.usingMouse) {
-        const p = this.groundPoint(this.mouse.x, this.mouse.y);
-        if (p) {
-          const wx = p.x / U, wy = -p.z / U;
-          aim = Math.atan2(wy - this.me.y, wx - this.me.x);
-          dist = Math.hypot(wx - this.me.x, wy - this.me.y);
-        }
-      }
-      if (aim === null) aim = (mx || my) ? Math.atan2(my, mx) : this.me.a;
-    }
+    this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+    // Convert to world directions (server coords: x right, y down).
+    const fx = Math.cos(this.yaw), fy = Math.sin(this.yaw);
+    let mx = fx * fwd - fy * side, my = fy * fwd + fx * side;
+    const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
+    const aim = this.yaw;
     this.me.a = aim;
     const inp = { t: 'in', s: ++this.seq, mx, my, a: aim, d: dist, f: !!fire, n: !!newt, ds: !!dash, sb: this.edge.sb, sp: this.edge.sp };
     this.edge.sb = false; this.edge.sp = false;
@@ -593,7 +629,7 @@ export class Game {
 
       const show = alive && !hidden;
       if (id === this.myId && this.aimLine) {
-        const on = show && this.touch.active && form === 0 && this.state === 'play';
+        const on = show && form === 0 && this.state === 'play';
         this.aimLine.setEnabled(on);
         if (on) { this.aimLine.position.set(toX(x), 0.12, toZ(y)); this.aimLine.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang)); }
       }
@@ -623,12 +659,8 @@ export class Game {
       const t = this.time + id;
       view.jaw = lerp(view.jaw || 0, (mine ? this.isFiring() : pb.firing) ? 0.5 + 0.25 * Math.sin(t * 28) : 0, Math.min(1, dt * 14));
       view.p.jawPivot.rotation.x = view.jaw;
-      const bob = moving && imp ? Math.abs(Math.sin(t * 12)) * 0.35 : 0;
-      view.p.tilt.position.y += bob;
-      view.p.tilt.rotation.z = moving && imp ? Math.sin(t * 12) * 0.08 : 0;
-      const puff = info.char === 'puffer' && (mine ? this.isFiring() : pb.firing) ? 1.18 : 1;
-      view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
-      view.p.tilt.scaling.setAll(view.puff);
+      this.animateBody(view, info, imp, moving, mine ? this.isFiring() : !!pb.firing, dt, t, Math.hypot(x - (view.px ?? x), y - (view.py ?? y)) / Math.max(dt, 1e-3));
+      view.px = x; view.py = y;
       if (form === 1 && !submerged) view.p.newtNode.rotation.z = Math.sin(t * 16) * (moving ? 0.15 : 0.03);
       // Enemy submerged-but-close shimmer: show only the eyes subtly.
       view.p.subMesh.visibility = ally ? 0.9 : 0.6;
@@ -681,6 +713,36 @@ export class Game {
     if (me.form === 0 && moving && under && this.stepT % 9 === 0) a.step(!own);
   }
 
+  /** Walk cycle, arm swing, recoil, breathing and waddle: puppets feel alive instead of sliding. */
+  animateBody(view, info, imp, moving, firing, dt, t, speed) {
+    const p = view.p, L = p.limbs, k = Math.min(1, dt * 12);
+    const footless = !L.footL;                       // octopus, jelly, hermit crab, manatee
+    // Walk phase advances with actual ground speed (px/s), so steps match movement.
+    const pace = moving ? Math.min(1.6, speed / 90) : 0;
+    view.walk = (view.walk || 0) + dt * 13 * pace;
+    view.pace = lerp(view.pace || 0, pace > 0.05 ? 1 : 0, k);
+    const s = Math.sin(view.walk), a = view.pace;
+    // Body: bob on each step, lean into the run, waddle side to side, breathe when idle.
+    const breath = Math.sin(t * 2.4) * 0.03 * (1 - a);
+    p.tilt.position.y += Math.abs(s) * 0.32 * a + (footless ? Math.sin(t * 3) * 0.15 : 0);
+    p.tilt.rotation.z = s * 0.09 * a + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
+    p.tilt.rotation.x = lerp(p.tilt.rotation.x, a * 0.14, k);
+    const puff = info.char === 'puffer' && firing ? 1.18 : 1;
+    view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
+    p.tilt.scaling.set(view.puff, view.puff * (1 + breath - Math.abs(s) * 0.04 * a), view.puff);
+    // Feet step; arms swing opposite; the gear arm kicks back while firing.
+    if (L.footL) { L.footL.rotation.x = s * 0.7 * a; L.footL.position.y = Math.max(0, -s) * 0.25 * a; }
+    if (L.footR) { L.footR.rotation.x = -s * 0.7 * a; L.footR.position.y = Math.max(0, s) * 0.25 * a; }
+    if (L.armL) L.armL.rotation.x = -s * 0.55 * a + Math.sin(t * 1.7 + view.p.seed) * 0.05;
+    if (L.armR) {
+      const recoil = firing ? -0.18 * Math.abs(Math.sin(t * 22)) : 0;
+      L.armR.rotation.x = lerp(L.armR.rotation.x, recoil + s * 0.15 * a, Math.min(1, dt * 20));
+    }
+    // Idle fidget every few seconds: a little hop of the shoulders.
+    const fidget = !moving && !firing ? Math.max(0, Math.sin(t * 0.7 + view.p.seed) - 0.97) * 6 : 0;
+    p.tilt.position.y += fidget * 0.4;
+  }
+
   isFiring() {
     if (!this.me.alive || this.me.form !== 0) return false;
     const t = this.touch.peek();
@@ -691,8 +753,9 @@ export class Game {
     const p = buildPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
     });
-    if (this.quality !== 'low') for (const m of [p.body, p.jawMesh, p.newtMesh]) { m.renderOutline = true; m.outlineWidth = 0.05; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
-    if (this.ultra) for (const m of [p.body, p.jawMesh, p.newtMesh]) this.ultra.addCaster(m);
+    const parts = [p.body, p.jawMesh, p.newtMesh, ...Object.values(p.limbs)].filter(Boolean);
+    if (this.quality !== 'low') for (const m of parts) { m.renderOutline = true; m.outlineWidth = 0.05; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
+    if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);
     const sm = new B.StandardMaterial('shMat' + id, this.scene);
     sm.diffuseTexture = this.shadowTex; sm.useAlphaFromDiffuseTexture = true; sm.opacityTexture = this.shadowTex; sm.disableLighting = true;
@@ -796,17 +859,33 @@ export class Game {
 
   updateCamera(dt) {
     const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
-    if (!this.havePos) { this.cam.position.set(this.w / 2, 70, -this.h / 2 - 60); this.cam.setTarget(new B.Vector3(this.w / 2, 0, -this.h / 2)); return; }
-    // Portrait phones: pull back so you can see enough of the arena.
+    if (!this.havePos || this.overview) {
+      // Whole-arena view (before spawning and while the Owl Judges count).
+      const goalPos = new B.Vector3(this.w / 2, Math.max(this.w, this.h) * 0.75, -this.h / 2 - this.h * 0.62);
+      const k = this.overview ? 1 - Math.pow(0.05, dt) : 1;
+      this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
+      this.camTarget = B.Vector3.Lerp(this.camTarget, new B.Vector3(this.w / 2, 0, -this.h / 2), k);
+      this.cam.setTarget(this.camTarget);
+      return;
+    }
+    // Chase camera: behind & above you, looking the way you aim.
     const aspect = this.engine.getRenderWidth() / this.engine.getRenderHeight();
-    const pull = aspect < 1 ? 1.45 : aspect < 1.4 ? 1.15 : 1;
-    const goal = new B.Vector3(tx, 0, tz).add(CAM_LOOK);
-    const k = 1 - Math.pow(0.0015, dt);
-    this.camTarget = B.Vector3.Lerp(this.camTarget, goal, this.camSnapped ? k : 1);
+    const pull = aspect < 1 ? 1.35 : aspect < 1.4 ? 1.12 : 1;     // portrait phones see a bit more
+    if (this.camYaw === undefined) this.camYaw = this.yaw ?? 0;
+    this.camYaw = lerpAng(this.camYaw, this.yaw ?? 0, 1 - Math.pow(0.000001, dt));
+    const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
+    const P = new B.Vector3(tx, 1.6, tz);
+    let cx = tx - fx * CAM.dist * pull, cz = tz - fz * CAM.dist * pull;
+    // Keep the camera inside the room so walls never block the view.
+    const m = 1.6;
+    cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
+    const goalPos = new B.Vector3(cx, CAM.height * pull, cz);
+    const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
     this.camSnapped = true;
-    this.cam.position.copyFrom(this.camTarget.add(CAM_OFFSET.scale(pull)));
+    this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
+    this.camTarget = new B.Vector3(tx + fx * CAM.lookAhead, 0.5, tz + fz * CAM.lookAhead);
     this.cam.setTarget(this.camTarget);
-    if (this.ultra?.on) { this.ultra.follow(this.camTarget); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, this.camTarget)); }
+    if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, P)); }
     // Light shake on getting splatted.
     if (this.shake > 0) {
       this.shake -= dt;
@@ -818,8 +897,7 @@ export class Game {
   fadeOccluders(dt) {
     const px = toX(this.me.x), pz = toZ(this.me.y);
     for (const pm of this.arena.propMeshes) {
-      // The camera is south of you (-z), so a prop just south of you can hide you.
-      const behind = this.state === 'play' && px > pm.min.x - 1 && px < pm.max.x + 1 && pz > pm.max.z && pz < pm.max.z + pm.max.y * 0.95 && pm.max.y > 3;
+      const behind = this.state === 'play' && pm.max.y > 2.5 && segmentHitsBox(this.cam.position.x, this.cam.position.z, px, pz, pm.min, pm.max);
       pm.fade = lerp(pm.fade, behind ? 0.3 : 1, Math.min(1, dt * 8));
       pm.mesh.visibility = pm.fade;
       pm.skin.visibility = pm.fade;
@@ -883,6 +961,12 @@ export class Game {
   updateHud(dt) {
     const e = this.hudEls;
     e.timer.textContent = fmtTime(this.left);
+    const needLock = this.state === 'play' && this.usingMouse && !this.touch.active && document.pointerLockElement !== this.canvas;
+    if (needLock !== this.lockHintShown) {
+      this.lockHintShown = needLock;
+      e.tip.textContent = needLock ? '🖱️ Click to aim with the mouse · Esc frees it' : 'Paint the floor with your color. Most paint wins!';
+      e.tip.classList.toggle('hide', !needLock);
+    }
     e.timer.classList.toggle('final', this.left <= 60 * TICK_RATE);
     if (this.state === 'play' && this.left <= 10 * TICK_RATE && this.left > 0) {
       const s = Math.ceil(this.left / TICK_RATE);
@@ -929,10 +1013,14 @@ export class Game {
       const last = this.snaps[this.snaps.length - 1];
       if (last) for (const [id, p] of last.players) {
         const info = this.infos.get(id);
-        if (info.team !== this.myTeam || p.life <= 0) continue;
-        this.mapCtx.fillStyle = id === this.myId ? '#fff' : '#222';
+        if (p.life <= 0 || p.hidden) continue;
+        this.mapCtx.fillStyle = id === this.myId ? '#fff' : info.team === this.myTeam ? '#222' : '#ff2d55';
         this.mapCtx.beginPath(); this.mapCtx.arc(p.x / CELL, p.y / CELL, id === this.myId ? 2.6 : 1.8, 0, 7); this.mapCtx.fill();
       }
+      // Which way you're facing.
+      const mex = this.me.x / CELL, mey = this.me.y / CELL, ya = this.yaw ?? 0;
+      this.mapCtx.strokeStyle = '#fff'; this.mapCtx.lineWidth = 1.5;
+      this.mapCtx.beginPath(); this.mapCtx.moveTo(mex, mey); this.mapCtx.lineTo(mex + Math.cos(ya) * 8, mey + Math.sin(ya) * 8); this.mapCtx.stroke();
       if (this.item) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.fillRect(this.item[0] / CELL - 2, this.item[1] / CELL - 2, 4, 4); }
     }
     if (this.judging) this.drawOwls(dt);
@@ -969,8 +1057,8 @@ export class Game {
     // Pull the camera up for a view of the whole arena.
     this.havePos = true;
     this.camSnapped = true;
-    this.me.x = this.w * CELL / 2; this.me.y = this.h * CELL / 2 + 40; this.renderOffset = { x: 0, y: 0 };
-    CAM_OFFSET.set(0, 70, -55);
+    this.overview = true;
+    try { document.exitPointerLock?.(); } catch {}
   }
 
   drawOwls(dt) {

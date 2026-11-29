@@ -29,17 +29,24 @@ function eye(k, x, y, z, d, opts = {}) {
   }
 }
 
+// While a character is being built, arms and feet go into their own meshes
+// (RIG) so they can swing and step independently of the body.
+let RIG = null;
+
 function sneakers(k, team, sole = '#ffffff', spread = 0.55, legColor = null) {
   for (const s of [-1, 1]) {
-    if (legColor) k.cyl(legColor, 0.32, 0.32, 0.7, [s * spread, 0.55, 0], null, 8);
-    k.sphere(team, 0.95, [s * spread, 0.28, 0.2], [0.9, 0.55, 1.45], 10);
-    k.box(sole, 0.75, 0.12, 1.25, [s * spread, 0.06, 0.2]);
-    k.box('#ffffff', 0.5, 0.06, 0.06, [s * spread, 0.5, 0.6]); // laces
+    const kk = RIG ? (s < 0 ? RIG.footL : RIG.footR) : k;
+    if (RIG) RIG[s < 0 ? 'hipL' : 'hipR'] = [s * spread, legColor ? 0.95 : 0.6, 0.1];
+    if (legColor) kk.cyl(legColor, 0.32, 0.32, 0.7, [s * spread, 0.55, 0], null, 8);
+    kk.sphere(team, 0.95, [s * spread, 0.28, 0.2], [0.9, 0.55, 1.45], 10);
+    kk.box(sole, 0.75, 0.12, 1.25, [s * spread, 0.06, 0.2]);
+    kk.box('#ffffff', 0.5, 0.06, 0.06, [s * spread, 0.5, 0.6]); // laces
   }
 }
 
 /** A stubby arm from shoulder to hand, ending in a mitt/fin. */
 function arm(k, color, from, to, thick = 0.38, hand = null) {
+  if (RIG) { const left = from[0] < 0; k = left ? RIG.armL : RIG.armR; RIG[left ? 'shoulderL' : 'shoulderR'] = from; }
   const a = new B.Vector3(...from), b = new B.Vector3(...to);
   const mid = a.add(b).scale(0.5);
   const len = B.Vector3.Distance(a, b);
@@ -308,17 +315,30 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   const k = new Kit(scene, tilt);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
   const kj = new Kit(scene, jawPivot);
+  RIG = { armL: new Kit(scene, tilt), armR: new Kit(scene, tilt), footL: new Kit(scene, tilt), footR: new Kit(scene, tilt) };
+  const rig = RIG;
 
   const mouth = builder(k, kj, teamColor);
   k.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.12], [1, 0.35, 0.5], 10);  // mouth opening
   jawPivot.position.set(0, mouth.y - 0.05, mouth.z - 0.5);
   kj.sphere(TONGUE, mouth.w * 1.2, [0, 0.08, 0.5], [1, 0.3, 0.8], 8);
-  buildGear(k, gear, teamColor, HAND);
+  buildGear(rig.armR, gear, teamColor, HAND, k);
+  RIG = null;
   if (outfit) addOutfit(k, char, outfit);
   if (outfit === 'party' && k.eyes?.length) partyGlasses(k, k.eyes.slice(0, 2));
 
   const body = k.merge('body' + id, material);
   const jawMesh = kj.merge('jawm' + id, material);
+  // Limbs pivot at the shoulder / hip so they swing naturally.
+  const limb = (kit, name, pivot) => {
+    const m = kit.merge(name + id, material);
+    if (m && pivot) m.setPivotPoint(new B.Vector3(...pivot));
+    return m;
+  };
+  const limbs = {
+    armL: limb(rig.armL, 'armL', rig.shoulderL), armR: limb(rig.armR, 'armR', rig.shoulderR || [1.0, 2.0, 0.4]),
+    footL: limb(rig.footL, 'footL', rig.hipL), footR: limb(rig.footR, 'footR', rig.hipR),
+  };
 
   // Slime form: a glossy goo blob in team color with the character's eyes & signature item.
   const newtNode = new B.TransformNode('newt' + id, scene); newtNode.parent = root;
@@ -346,7 +366,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   const subMesh = ks.merge('subm' + id, material);
   subNode.setEnabled(false);
 
-  return { root, tilt, body, jawPivot, jawMesh, newtNode, newtMesh, subNode, subMesh, seed: hashStr(id + char) };
+  return { root, tilt, body, jawPivot, jawMesh, newtNode, newtMesh, subNode, subMesh, limbs, char, seed: hashStr(id + char) };
 }
 
 /** Tiny version of each character's signature item, worn in slime form. */
@@ -366,7 +386,7 @@ function signature(k, char) {
 }
 
 /** The paint tools: squirt pistol, pump soaker, tank blaster, roller, brush, bucket. */
-export function buildGear(k, gear, teamColor, at) {
+export function buildGear(k, gear, teamColor, at, kBody = k) {
   const [x, y, z] = at;
   if (gear === 'pistol') {
     k.box('#ffd23f', 0.35, 0.4, 0.9, [x, y, z + 0.2]);
@@ -379,8 +399,8 @@ export function buildGear(k, gear, teamColor, at) {
     k.cyl(teamColor, 0.6, 0.6, 0.8, [x, y + 0.45, z + 0.1], [PI / 2, 0, 0], 12);
     k.cyl('#ffffff', 0.15, 0.15, 0.4, [x, y + 0.05, z + 1.5], [PI / 2, 0, 0], 6);
   } else if (gear === 'tank') {
-    k.cyl(teamColor, 0.9, 0.9, 1.6, [0, 2.2, -1.5], null, 12);
-    k.cyl('#9aa0aa', 0.95, 0.95, 0.15, [0, 2.95, -1.5], null, 12);
+    kBody.cyl(teamColor, 0.9, 0.9, 1.6, [0, 2.2, -1.5], null, 12);          // backpack tank stays on the body
+    kBody.cyl('#9aa0aa', 0.95, 0.95, 0.15, [0, 2.95, -1.5], null, 12);
     k.torus('#333333', 1.4, 0.08, [x * 0.5, y + 0.4, -0.3], [PI / 2, 0, 0.6], 10);
     k.box('#9b5de5', 0.35, 0.35, 1.4, [x, y, z + 0.3]);
     k.cyl('#ffffff', 0.18, 0.18, 0.4, [x, y, z + 1.1], [PI / 2, 0, 0], 6);

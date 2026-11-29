@@ -28,6 +28,15 @@ chars.forEach((ch, i) => {
   for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.045; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   p.root.rotation.y = Math.PI + (mode === 'side' ? -0.9 : -0.25 + (i % 3) * 0.2);
   p.jawPivot.rotation.x = i % 2 ? 0.55 : 0.15;
+  if (new URLSearchParams(location.search).get('walk')) {
+    const L = p.limbs, s = i % 2 ? 1 : -1;
+    if (L.footL) { L.footL.rotation.x = 0.7 * s; L.footL.position.y = s < 0 ? 0.25 : 0; }
+    if (L.footR) { L.footR.rotation.x = -0.7 * s; L.footR.position.y = s > 0 ? 0.25 : 0; }
+    if (L.armL) L.armL.rotation.x = -0.55 * s;
+    if (L.armR) L.armR.rotation.x = -0.18;
+    p.tilt.rotation.x = 0.14; p.tilt.rotation.z = 0.09 * s; p.tilt.position.y = 0.3;
+  }
+  for (const m of Object.values(p.limbs)) if (m) { m.renderOutline = true; m.outlineWidth = 0.045; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   // blob shadow
   const sh = BABYLON.MeshBuilder.CreateDisc('s', { radius: 1.6 }, scene); sh.rotation.x = Math.PI / 2; sh.position.set(p.root.position.x, 0.02, 0);
   const sm = new BABYLON.StandardMaterial('sm', scene); sm.diffuseColor = new BABYLON.Color3(0,0,0); sm.alpha = 0.3; sh.material = sm;
