@@ -13,6 +13,7 @@ import { Voice } from './voice.js';
 import { buildPuppet, CHAR_COLORS } from './scene/puppet3d.js';
 import { glossMaterial, toonMaterial } from './scene/materials.js';
 import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES } from '/shared/shop.js';
+import { showTitle } from './title.js';
 import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
 
 const $ = s => document.querySelector(s);
@@ -323,7 +324,7 @@ function startTraining() {
 // Queue overlay.
 function showQueue(mode) {
   S.queue = { mode };
-  $('#queue-title').textContent = `Finding players for ${mode}...`;
+  $('#queue-title').textContent = `Finding a ${mode} fight...`;
   $('#queue-count').textContent = '';
   $('#queue-bots').textContent = '';
   $('#queue-overlay').classList.remove('hidden');
@@ -337,7 +338,7 @@ net.on('queued', m => {
   clearInterval(S.queueTimer);
   const tick = () => {
     const s = Math.max(0, Math.ceil((m.fillAt + skew - Date.now()) / 1000));
-    $('#queue-bots').textContent = s > 0 ? `If we can't find enough players, friendly bots fill in after ${s}s.` : 'Adding bots...';
+    $('#queue-bots').textContent = s > 0 ? `Not enough players? Bots jump in after ${s}s.` : 'Bots jumping in...';
   };
   tick(); S.queueTimer = setInterval(tick, 500);
 });
@@ -632,12 +633,21 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
   if (err) { toast(err, 'error'); history.replaceState(null, '', '/'); }
   show('home');
   setTimeout(() => $('#loading').classList.add('hidden'), 4000);   // works offline too (Practice/Training)
-  if (!store.get('sp_trained', false)) setTimeout(() => toast('New here? Try Training Island. It takes 3 minutes!', 'party', [['Start training', startTraining]]), 1500);
+  // Animated title screen first; the menu (and its 3D preview) starts when PLAY is pressed.
+  stopPreview();
+  showTitle({
+    hat: S.loadout.hat,
+    onPlay: () => {
+      audio.ensure(); audio.click();
+      if (!$('#home').classList.contains('hidden') && !S.game) startPreview();
+      if (!store.get('sp_trained', false)) setTimeout(() => toast('New here? Try Training Island. It takes 3 minutes!', 'party', [['Start training', startTraining]]), 1200);
+    },
+  });
 })();
 
 // ===================================================================== full screen on phones
 setAutoFullscreen(store.get('sp_fs', true));
-autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start');
+autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play');
 
 // ===================================================================== in-match push-to-talk button (phones and PCs)
 function updateMic() {
