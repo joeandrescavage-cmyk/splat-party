@@ -192,6 +192,7 @@ export function openDb(dataDir) {
     report(reporter, reported, reason) { vq.report.run(reporter, reported, Date.now(), String(reason || '').slice(0, 200)); },
     openReports: () => vq.openReports.all(),
     resolveReport: id => vq.resolve.run(id),
+    deleteUser: id => db.prepare('DELETE FROM users WHERE id = ?').run(id),
     close: () => db.close(),
   };
 }

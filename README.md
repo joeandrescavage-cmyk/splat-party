@@ -1,0 +1,119 @@
+# Splat Party 🎨
+
+A 3D online paint-battle party game for the browser. Two teams cover the floor in their color in 3-minute matches; most paint wins. Plays on Chromebooks, PCs, Macs, phones and tablets with no download.
+
+- **Modes:** 1v1, 2v2, 4v4. Real players are matched first; moderate bots fill empty slots after the lobby timer.
+- **10 characters** (an original undersea cast), each with a small passive ability.
+- **6 paint tools** (Squirt Pistol, Pump Soaker, Tank Blaster, Paint Roller, Paint Brush, Slosh Bucket), 3 subs, 3 specials, plus a dash.
+- **6 stages** + seasonal event stages (Christmas, New Year's), each with its own power-up item and music.
+- **Accounts:** username/password or Google sign-in. Progress: XP, levels, ranks, Turf Points, badges, medals, leaderboard.
+- **Social:** friends, online status, parties, "Join & Wait", party voice chat with moderation, block and report.
+- **Training Island** tutorial and offline Practice vs bots.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev          # http://localhost:8080
+npm test             # end-to-end multiplayer test
+npm run bench        # server load benchmark
+```
+
+Requires Node.js 22+.
+
+## Deploy to a real server
+
+The recommended setup is one Linux VPS (e.g. Hetzner Cloud CX22, 2 vCPU / 4 GB, about $5–8/month) running Docker. One core handles roughly 150–300 simultaneous 4v4 matches.
+
+1. Create the server (Ubuntu 24.04) and install Docker: `curl -fsSL https://get.docker.com | sh`
+2. Point your domain's DNS **A record** at the server's IP address.
+3. On the server:
+   ```bash
+   git clone https://github.com/YOUR-NAME/splat-party.git && cd splat-party
+   echo "DOMAIN=yourgame.com" > .env
+   docker compose up -d
+   ```
+   Caddy fetches a free HTTPS certificate automatically. The game is live at `https://yourgame.com`.
+4. **Update** to a new version: `git pull && docker compose up -d --build` (running matches are allowed to finish first).
+5. **Back up** player data: the `gamedata` Docker volume holds `splatparty.db`. For example, `docker compose cp game:/data/splatparty.db ./backup.db`.
+
+### Settings (environment variables)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PORT` | 8080 | HTTP port |
+| `DATA_DIR` | `./data` | Where the database lives |
+| `BOT_FILL_SECONDS` | 30 | How long the lobby waits for real players before adding bots |
+| `MAX_CONNECTIONS` | 2000 | Connection cap per server |
+| `MAX_MATCHES` | 250 | Match cap per server |
+| `PUBLIC_URL` | | Your site's address, e.g. `https://yourgame.com` (needed for Google sign-in) |
+| `TRUST_PROXY` / `COOKIE_SECURE` | 0 | Set both to `1` behind HTTPS/Caddy (docker-compose does this) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | | Enables "Continue with Google" |
+| `TURN_URL` / `TURN_USER` / `TURN_PASS` | | TURN relay for voice chat behind strict firewalls |
+| `EVENT_TIMEZONE` | America/New_York | Time zone that holiday events start and end in |
+| `ALLOWED_ORIGINS` | | Optional comma-separated list of allowed site origins |
+
+### Google sign-in
+
+1. In Google Cloud Console, go to **APIs & Services → Credentials → Create OAuth client ID → Web application**.
+2. Authorized redirect URI: `https://yourgame.com/api/auth/google/callback`
+3. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID=...` and `GOOGLE_CLIENT_SECRET=...`, then run `docker compose up -d`.
+
+Only Google's anonymous account ID is stored, never the email address.
+
+### Voice chat relay (optional)
+
+Voice is peer-to-peer. Most players connect fine with the built-in free STUN server. Players behind strict school or office firewalls need a TURN relay. You can run [coturn](https://github.com/coturn/coturn) on the same VPS or use a hosted TURN service, then set `TURN_URL`, `TURN_USER` and `TURN_PASS`.
+
+## Moderation & support
+
+```bash
+docker compose exec game node scripts/admin.js reports                 # open player reports
+docker compose exec game node scripts/admin.js approve-voice <user>    # after a parent consents (under-13 voice)
+docker compose exec game node scripts/admin.js mute <user> 24          # voice-mute for 24 hours
+docker compose exec game node scripts/admin.js ban-voice <user>
+docker compose exec game node scripts/admin.js delete-account <user>   # privacy deletion request
+```
+
+Built-in protections:
+- **Accounts:** usernames are checked against a word filter, and no email or real names are collected.
+- **Voice:**
+  - friends in the same party only, off by default, push-to-talk
+  - the speech-to-text word filter auto-mutes, with escalating strikes
+  - under-13s need parent approval
+- **Players:** anyone can mute, block or report anyone. Block works on teammates too.
+
+### Before launch: children's privacy checklist (not legal advice)
+
+The audience includes under-13s, so in the US **COPPA** applies. Have someone qualified review this before launch.
+- Publish a privacy policy that lists what's collected: username, password hash, gameplay stats, and the Google account ID if used.
+- Decide how parents give **verifiable consent** for under-13 voice chat, and how you record it (`approve-voice`).
+- Honor deletion requests (`delete-account`).
+- Voice audio is never stored. Only strike records (category and matched word) are kept.
+
+## Scaling up
+
+- **One bigger server** is the simplest path. The game loop is efficient: run `npm run bench` on your hardware to see capacity.
+- **Several servers** behind a load balancer: each server runs its own matchmaking and matches. Every player's whole session stays on one WebSocket connection, so no sticky sessions are needed. Two current limitations:
+  - The database is SQLite, local to each server. For shared accounts across servers, move `server/db.js` to PostgreSQL. All database access lives in that one file.
+  - Friends must be on the same server to see each other's status and join parties. A Redis pub/sub layer in `server/social.js` would remove that limit.
+
+## Project layout
+
+```
+server/     HTTP + WebSocket server, matchmaking, accounts, friends, voice signaling
+shared/     Game rules used by both server and browser: simulation, stages, items, events, progression
+public/     Browser client: 3D scene (Babylon.js), menus, audio, touch controls, training
+scripts/    Benchmark, admin tool, splat-shape generator
+test/       End-to-end multiplayer test
+```
+
+### Adding content
+
+- **Stage:** add it to `shared/stages.js`, give it an item in `shared/items.js` and a music style in `public/js/audio.js`, and add props in `public/js/scene/props.js` if it needs new ones.
+- **Holiday event:** add an entry to `shared/events.js` with a stage marked `event: '<id>'`, plus outfit art in `public/js/scene/puppet3d.js`.
+- **Character:** add it to `shared/config.js` (`CHARACTERS` and `ABILITY`) and give it a builder in `public/js/scene/puppet3d.js`.
+
+## Licenses
+
+Babylon.js (Apache-2.0) and ws (MIT). All characters, stages, music and art in this project are original.

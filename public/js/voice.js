@@ -8,8 +8,8 @@ import { findBanned } from '/shared/wordfilter.js';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 export class Voice {
-  constructor(net, { onChange, onToast }) {
-    this.net = net; this.onChange = onChange; this.onToast = onToast;
+  constructor(net, { onChange, onToast, onBlock }) {
+    this.net = net; this.onChange = onChange; this.onToast = onToast; this.onBlock = onBlock;
     this.status = null;          // from server: { allowed, reason, canTalk, mutedUntil, banned, strikes }
     this.on = false;             // user turned voice on
     this.stream = null; this.track = null;
@@ -58,6 +58,7 @@ export class Voice {
         ${this.on && !this.canModerate ? '<p class="hint">You can hear friends, but talking needs Chrome or Edge (they support the safety filter).</p>' : ''}
         ${this.on ? `<div>${peers.length ? peers.map(p => `<span class="voice-peer ${p.speaking ? 'talking' : ''}">${p.canTalk ? '🔊' : '🔇'} ${p.name}
             <button class="small ghost" data-v="mute" data-cid="${p.cid}">${p.localMute ? 'Unmute' : 'Mute'}</button>
+            <button class="small ghost" data-v="block" data-name="${p.name}">Block</button>
             <button class="small ghost" data-v="report" data-name="${p.name}">Report</button></span>`).join('') : '<span class="hint">No friends with voice on in this party yet.</span>'}</div>` : ''}
         <p class="hint">Push-to-talk only · friends in your party only · bad words and sharing contact info get you muted.</p>`;
     }
@@ -76,6 +77,7 @@ export class Voice {
         b.onpointerup = b.onpointerleave = () => this.stopTalking();
       }
       if (v === 'mute') b.onclick = () => { const p = this.peers.get(Number(b.dataset.cid)); if (p) { p.localMute = !p.localMute; this.applyMute(p); this.onChange?.(); } };
+      if (v === 'block') b.onclick = () => this.onBlock?.(b.dataset.name);
       if (v === 'report') b.onclick = () => { this.net.send({ t: 'report', username: b.dataset.name, reason: 'voice chat' }); };
     }
   }

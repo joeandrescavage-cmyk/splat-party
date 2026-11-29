@@ -139,6 +139,13 @@ export function createSocial({ db, mm, log }) {
   function block(client, otherId) {
     if (otherId === client.user.id) return;
     db.block(client.user.id, otherId);
+    // If you're in the same party, the blocker stays and the blocked player is moved out.
+    const lobby = mm.lobbyOf(client);
+    if (lobby) for (const c of [...lobby.members]) if (c.user?.id === otherId && c.state?.where !== 'match') {
+      mm.removeEverywhere(c);
+      c.send({ t: 'menu' });
+      c.send({ t: 'toast', msg: 'You left the party.', kind: 'info' });
+    }
     pushFriends(client.user.id); pushFriends(otherId);
     if (client.state?.code) refreshVoice(client.state.code);
   }
@@ -229,7 +236,7 @@ export function createSocial({ db, mm, log }) {
   function handle(client, msg) {
     switch (msg.t) {
       case 'friendAdd': case 'friendAccept': case 'friendDecline': case 'friendRemove':
-      case 'block': case 'unblock': case 'joinFriend': case 'inviteFriend': case 'report':
+      case 'block': case 'blockName': case 'unblock': case 'joinFriend': case 'inviteFriend': case 'report':
       case 'voiceSetup': case 'voiceOn': case 'voiceOff': case 'voiceStrike': case 'rtc':
         if (!client.user) { err(client, 'Log in to use friends and voice chat.'); return true; }
         break;
@@ -245,6 +252,13 @@ export function createSocial({ db, mm, log }) {
       case 'friendAccept': acceptFriend(client, num(msg.id)); break;
       case 'friendDecline': case 'friendRemove': removeFriend(client, num(msg.id)); break;
       case 'block': block(client, num(msg.id)); break;
+      case 'blockName': {
+        const other = typeof msg.username === 'string' ? db.userByName(msg.username) : null;
+        if (!other) { err(client, 'Guests can\'t be blocked, but you can mute them.'); break; }
+        block(client, other.id);
+        client.send({ t: 'toast', msg: `Blocked ${other.username}. You won't hear each other or be in the same party.`, kind: 'info' });
+        break;
+      }
       case 'unblock': db.unblock(client.user.id, num(msg.id)); pushFriends(client.user.id); break;
       case 'joinFriend': joinFriend(client, num(msg.id)); break;
       case 'inviteFriend': inviteFriend(client, num(msg.id)); break;
@@ -288,6 +302,11 @@ export function createSocial({ db, mm, log }) {
     return true;
   }
 
-  // Admin helpers (used by scripts/admin.js through the same DB).
-  return { onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, online };
+  /** Matchmaker hook: blocked players can't share a party. */
+  function canShareParty(client, lobby) {
+    if (!client.user) return true;
+    return !lobby.members.some(m => m.user && db.isBlocked(client.user.id, m.user.id));
+  }
+
+  return { canShareParty, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, online };
 }

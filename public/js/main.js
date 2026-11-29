@@ -311,7 +311,7 @@ function showResults(endMsg, game, conn) {
         <span class="nm">${esc(p.name)}${p.bot ? ' 🤖' : ''}</span>
         ${p.medals.map(m => `<span class="medal" title="${esc(MEDALS[m]?.name)}">${MEDALS[m]?.icon || ''}</span>`).join('')}
         <small>🎨 ${p.painted} · 💥 ${p.splats} · 💫 ${p.deaths}</small>
-        ${S.user && !p.bot && p.id !== you ? `<button class="small secondary addf" data-name="${esc(p.name)}">+ Friend</button>` : ''}
+        ${S.user && !p.bot && p.id !== you ? `<button class="small secondary addf" data-name="${esc(p.name)}">+ Friend</button><button class="small ghost blockp" data-name="${esc(p.name)}" title="Block">🚫</button>` : ''}
       </div>`).join('')}</div>`;
   let xp = '';
   if (prog) {
@@ -346,6 +346,7 @@ function showResults(endMsg, game, conn) {
     $('#bar-b').style.flexGrow = Math.max(0.1, res.percent[1 - myTeam]);
   }, 200));
   for (const b of $$('.addf')) b.onclick = () => { net.send({ t: 'friendAdd', username: b.dataset.name }); b.disabled = true; b.textContent = 'Sent'; };
+  for (const b of $$('.blockp')) b.onclick = () => confirmBlock(b.dataset.name, () => { b.disabled = true; b.textContent = 'Blocked'; });
   $('#res-signup')?.addEventListener('click', () => authModal('register'));
   $('#res-home').onclick = () => { if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
   $('#res-party')?.addEventListener('click', showParty);
@@ -370,7 +371,9 @@ function showParty() {
   $('#party-code').textContent = p.code;
   $('#party-members').innerHTML = p.players.map(pl => `<div class="member ${pl.playing ? 'playing' : ''}">
     <b>${esc(pl.name)}</b><br><span class="tag">${pl.host ? '👑 Leader' : ''}${pl.playing ? ' 🎮 In a match' : ''}</span>
-    <br><small class="hint">${esc(CHARACTERS[pl.char]?.name || '')}</small></div>`).join('');
+    <br><small class="hint">${esc(CHARACTERS[pl.char]?.name || '')}</small>
+    ${S.user && pl.account && pl.name !== S.user.username ? `<br><button class="small ghost blockp" data-name="${esc(pl.name)}">🚫 Block</button>` : ''}</div>`).join('');
+  for (const b of $$('#party-members .blockp')) b.onclick = () => confirmBlock(b.dataset.name);
   $('#party-status').textContent = p.inMatch ? `Your party is in a ${p.inMatch.mode} match on ${p.inMatch.stage} (${p.inMatch.secondsLeft}s left). You'll play together next round!`
     : p.queued ? `Searching for a ${p.queued} match...` : p.isHost ? 'Pick a mode and start!' : 'Waiting for the party leader to start...';
   $('#party-host-controls').classList.toggle('hidden', !p.isHost || !!p.inMatch);
@@ -381,6 +384,17 @@ function showParty() {
 }
 $('#party-leave').onclick = () => { net.send({ t: 'leave' }); S.party = null; S.voice?.setParty(null); show('home'); };
 net.on('menu', () => { if (!S.game && S.party) { S.party = null; show('home'); } });
+
+function confirmBlock(name, done) {
+  modal(`<h2>Block ${esc(name)}?</h2>
+    <p>You won't hear each other in voice chat, they can't send you friend requests or invites, and you won't be put in the same party.</p>
+    <p class="hint">You can unblock them later from your Friends list.</p>
+    <div class="row"><button class="danger" id="cb-yes">Block</button><button class="secondary" id="cb-report">Block & Report</button><button class="ghost" id="cb-no">Cancel</button></div>`, m => {
+    m.querySelector('#cb-yes').onclick = () => { net.send({ t: 'blockName', username: name }); closeModal(); done?.(); };
+    m.querySelector('#cb-report').onclick = () => { net.send({ t: 'blockName', username: name }); net.send({ t: 'report', username: name, reason: 'blocked & reported' }); closeModal(); done?.(); };
+    m.querySelector('#cb-no').onclick = closeModal;
+  });
+}
 
 // ===================================================================== friends
 $('#btn-friends').onclick = () => { $('#friends-panel').classList.toggle('hidden'); renderFriends(); };
@@ -410,15 +424,17 @@ function renderFriends() {
       ${f.online ? `<button data-a="join" data-id="${f.id}" title="${busy ? 'Join their party, or wait for their match to end' : 'Start a party together'}">${f.where === 'match' ? 'Join & Wait' : f.where === 'lobby' ? 'Join' : 'Invite'}</button>` : ''}
       <button class="ghost" data-a="more" data-id="${f.id}" data-name="${esc(f.username)}">⋯</button></div>`;
   }).join('') : '<p class="hint">No friends yet. Add someone by their exact username, or add players after a match!</p>';
+  $('#friend-list').innerHTML += S.blocked.length ? `<h3 class="mt">Blocked</h3>` + S.blocked.map(u => `<div class="friend"><div class="who"><b>${esc(u.username)}</b><small>blocked</small></div><button class="ghost" data-a="unblock" data-id="${u.id}">Unblock</button></div>`).join('') : '';
   for (const b of $$('#friends-panel [data-a]')) b.onclick = () => {
     const id = Number(b.dataset.id);
     if (b.dataset.a === 'accept') net.send({ t: 'friendAccept', id });
     if (b.dataset.a === 'decline') net.send({ t: 'friendDecline', id });
     if (b.dataset.a === 'join') { saveLoadout(); net.send({ t: 'joinFriend', id }); }
+    if (b.dataset.a === 'unblock') net.send({ t: 'unblock', id });
     if (b.dataset.a === 'more') modal(`<h2>${esc(b.dataset.name)}</h2><div class="row">
         <button class="secondary" id="fm-remove">Remove friend</button><button class="danger" id="fm-block">Block</button><button class="danger" id="fm-report">Report</button></div>`, m => {
       m.querySelector('#fm-remove').onclick = () => { net.send({ t: 'friendRemove', id }); closeModal(); };
-      m.querySelector('#fm-block').onclick = () => { net.send({ t: 'block', id }); closeModal(); };
+      m.querySelector('#fm-block').onclick = () => { closeModal(); confirmBlock(b.dataset.name); };
       m.querySelector('#fm-report').onclick = () => { net.send({ t: 'report', username: b.dataset.name, reason: 'reported from friends list' }); closeModal(); };
     });
   };
@@ -503,7 +519,7 @@ $('#btn-settings').onclick = () => {
 function renderVoiceBox() {
   const box = $('#voice-box');
   if (!S.user) { box.innerHTML = '<b>🎙️ Party voice chat</b><p class="hint">Log in to voice chat with friends in your party.</p>'; return; }
-  S.voice ||= new Voice(net, { onChange: renderVoiceBox, onToast: toast });
+  S.voice ||= new Voice(net, { onChange: renderVoiceBox, onToast: toast, onBlock: name => confirmBlock(name) });
   box.innerHTML = S.voice.renderHtml();
   S.voice.bind(box);
 }

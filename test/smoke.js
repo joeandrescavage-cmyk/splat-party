@@ -128,6 +128,22 @@ try {
   const struck = await A.wait(m => m.t === 'voiceStatus' && m.struck, 3000, 'strike');
   ok(!struck.canTalk && struck.mutedUntil > Date.now(), 'a strike mutes voice (10 minutes on the first)');
 
+  console.log('Blocking');
+  A.send({ t: 'leave' }); B.send({ t: 'leave' });
+  await new Promise(r => setTimeout(r, 300));
+  A.send({ t: 'create', mode: '2v2' });
+  const pa = await A.wait(m => m.t === 'lobby' && m.players.length === 1, 4000, 'A new party');
+  A.send({ t: 'blockName', username: 'ShelbyCan' });
+  await A.wait(m => m.t === 'toast' && /Blocked ShelbyCan/.test(m.msg), 3000, 'block toast');
+  ok(true, 'A blocked B by username');
+  B.send({ t: 'join', code: pa.code });
+  const berr = await B.wait(m => m.t === 'error', 3000, 'blocked join error');
+  ok(/can't join/.test(berr.msg), 'blocked player cannot join the party');
+  const fl = await A.wait(m => m.t === 'friends' && m.blocked.some(b => b.username === 'ShelbyCan'), 3000, 'blocked list');
+  ok(!fl.list.some(f => f.username === 'ShelbyCan'), 'blocking removed the friendship');
+  B.send({ t: 'friendAdd', username: 'Coral_Fan' });
+  ok(/can't add/.test((await B.wait(m => m.t === 'error', 3000)).msg), 'blocked player cannot send a friend request');
+
   console.log('Leaderboard');
   const lb = await (await fetch(`${BASE}/api/leaderboard`)).json();
   ok(lb.top.length === 2 && lb.top[0].xp > 0, 'leaderboard lists players by XP');

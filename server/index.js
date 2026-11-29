@@ -91,6 +91,7 @@ const mm = new Matchmaker({
   onResult: saveResults, onStatus: c => social?.onStatus(c),
 });
 social = createSocial({ db, mm, log });
+mm.canShareParty = social.canShareParty;
 const startedAt = Date.now();
 let draining = false;
 

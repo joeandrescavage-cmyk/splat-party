@@ -159,6 +159,7 @@ export class Matchmaker {
     if (lobby.members.includes(client)) return lobby;
     if (lobby.members.length >= 8) return client.send({ t: 'error', msg: 'That party is full.' });
     if (lobby.queued) return client.send({ t: 'error', msg: 'That party is searching for a match. Try again in a moment.' });
+    if (this.canShareParty && !this.canShareParty(client, lobby)) return client.send({ t: 'error', msg: 'You can\'t join that party.' });
     this.removeEverywhere(client);
     lobby.members.push(client);
     if (client.user) lobby.waitFor.delete(client.user.id);
@@ -198,7 +199,7 @@ export class Matchmaker {
       t: 'lobby', code: lobby.code, mode: lobby.mode, queued: lobby.queued,
       inMatch: m ? { stage: m.stage.name, mode: m.mode, secondsLeft: Math.ceil(Math.max(0, m.duration - m.tick) / 30) } : null,
       players: lobby.members.map(c => ({
-        name: displayName(c), host: c === lobby.host, char: c.loadout?.char,
+        name: displayName(c), host: c === lobby.host, char: c.loadout?.char, account: !!c.user,
         playing: c.state?.where === 'match',
       })),
     };

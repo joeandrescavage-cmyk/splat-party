@@ -1,0 +1,32 @@
+# One-command deploy on any Linux server (Hetzner, DigitalOcean, ...):
+#   1. Point your domain's DNS at the server.
+#   2. Put DOMAIN=yourgame.com in a .env file next to this one.
+#   3. docker compose up -d
+# Caddy gets a free HTTPS certificate automatically and forwards to the game.
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    environment:
+      - TRUST_PROXY=1
+      - COOKIE_SECURE=1
+      - PUBLIC_URL=https://${DOMAIN}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - TURN_URL=${TURN_URL:-}
+      - TURN_USER=${TURN_USER:-}
+      - TURN_PASS=${TURN_PASS:-}
+      - EVENT_TIMEZONE=${EVENT_TIMEZONE:-America/New_York}
+    volumes:
+      - gamedata:/data
+    stop_grace_period: 210s   # lets running matches finish during updates
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN} --to game:8080
+    volumes:
+      - caddydata:/data
+volumes:
+  gamedata:
+  caddydata:
