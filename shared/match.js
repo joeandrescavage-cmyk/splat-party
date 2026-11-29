@@ -283,14 +283,24 @@ export class Match {
   }
 
   stepPlayer(p) {
-    if (!p.bot && p.inQ.length) {
-      // Catch up if a network burst queued several inputs, keeping latency low,
-      // but never lose a sub/special button press from a skipped input.
-      let sb = false, sp = false;
-      while (p.inQ.length > 3) { const skip = p.inQ.shift(); sb ||= skip.sb; sp ||= skip.sp; }
-      const next = p.inQ.shift();
-      next.sb ||= sb; next.sp ||= sp;
-      p.input = next;
+    // Movement is applied once per input actually received (exactly like the
+    // client's prediction), never extrapolated from a stale input. That keeps
+    // the player's own screen in agreement with the server even when inputs
+    // arrive in bursts (phones, throttled tabs, flaky Wi-Fi), so no shaking.
+    // A token bucket caps the average at one input per tick, so flooding
+    // inputs can't be used as a speed hack.
+    let moves = [];
+    if (p.bot) moves = [p.input];
+    else {
+      p.inTokens = Math.min(6, (p.inTokens ?? 3) + 1);
+      if (p.inQ.length > 12) p.inQ.splice(0, p.inQ.length - 12);
+      while (p.inQ.length && p.inTokens >= 1 && moves.length < 4) { moves.push(p.inQ.shift()); p.inTokens--; }
+      if (moves.length) {
+        // Never lose a sub/special press from any input in the batch.
+        const last = moves[moves.length - 1];
+        last.sb = moves.some(m => m.sb); last.sp = moves.some(m => m.sp);
+        p.input = last;
+      }
     }
     const inp = p.input;
     p.lastSeq = inp.seq;
@@ -301,14 +311,16 @@ export class Match {
     if (p.spawnShield > 0) p.spawnShield--;
     p.a = inp.a;
 
-    // Form: hold to be a Slime-Newt (not while riding the frog).
-    const wantNewt = inp.n && p.frog <= 0;
-    p.form = wantNewt ? 1 : 0;
-    const dashBefore = p.dashT;
-    stepDash(p, inp);
-    if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id });
-    stepMovement(this.world, p, inp);
-    if (p.form === 0) ejectFromWalls(this.world, p);
+    if (!moves.length) { p.vx = 0; p.vy = 0; }
+    for (const mv of moves) {
+      // Form: hold to be a Slime-Newt (not while riding the frog).
+      p.form = mv.n && p.frog <= 0 ? 1 : 0;
+      const dashBefore = p.dashT;
+      stepDash(p, mv);
+      if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id });
+      stepMovement(this.world, p, mv);
+      if (p.form === 0) ejectFromWalls(this.world, p);
+    }
 
     const under = paintUnder(this.world, p);
     const own = under === p.team + 1;
