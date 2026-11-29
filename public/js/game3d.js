@@ -71,8 +71,8 @@ export class Game {
     this.acc = 0;
     // Recording mode (used only to render trailer clips): the recorder drives
     // one input tick, one game step and one rendered frame at a time.
+    window.__splatGame = this;   // handy for debugging from the console
     if (window.SPLAT_MANUAL_CLOCK) {
-      window.__splatGame = this;
       this.onResize = () => this.engine.resize();
       return;
     }
@@ -677,7 +677,19 @@ export class Game {
       } else view.p.tilt.position.y = 0;
 
       const ry = Math.atan2(Math.cos(imp ? ang : mvAng), -Math.sin(imp ? ang : mvAng));
-      view.p.root.rotation.y = ry;
+      // Turn smoothly (fast enough that aiming still feels instant) and remember how fast we turned.
+      const prevRy = view.ry ?? ry;
+      view.ry = lerpAng(prevRy, ry, Math.min(1, dt * 18));
+      view.turnRate = lerp(view.turnRate || 0, Math.atan2(Math.sin(view.ry - prevRy), Math.cos(view.ry - prevRy)) / Math.max(dt, 1e-3), Math.min(1, dt * 8));
+      view.p.root.rotation.y = view.ry;
+      // Velocity relative to where we're facing: forward/back and sideways (px/s, smoothed).
+      const vxNow = (x - (view.px ?? x)) / Math.max(dt, 1e-3), vyNow = (y - (view.py ?? y)) / Math.max(dt, 1e-3);
+      view.vxs = lerp(view.vxs || 0, Math.abs(vxNow) > 400 ? 0 : vxNow, Math.min(1, dt * 10));
+      view.vys = lerp(view.vys || 0, Math.abs(vyNow) > 400 ? 0 : vyNow, Math.min(1, dt * 10));
+      const fwdNow = view.vxs * Math.cos(ang) + view.vys * Math.sin(ang);
+      view.accel = lerp(view.accel || 0, (fwdNow - (view.fwd ?? fwdNow)) / Math.max(dt, 1e-3), Math.min(1, dt * 6));
+      view.fwd = fwdNow;
+      view.side = -view.vxs * Math.sin(ang) + view.vys * Math.cos(ang);
       // Bouncy walk, puffer inflates when firing, jaw flaps while firing.
       const t = this.time + id;
       view.jaw = lerp(view.jaw || 0, (mine ? this.isFiring() : pb.firing) ? 0.5 + 0.25 * Math.sin(t * 28) : 0, Math.min(1, dt * 14));
@@ -748,12 +760,34 @@ export class Game {
     const s = Math.sin(view.walk), a = view.pace;
     // Body: bob on each step, lean into the run, waddle side to side, breathe when idle.
     const breath = Math.sin(t * 2.4) * 0.03 * (1 - a);
-    p.tilt.position.y += Math.abs(s) * 0.32 * a + (footless ? Math.sin(t * 3) * 0.15 : 0);
-    p.tilt.rotation.z = s * 0.09 * a + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
-    p.tilt.rotation.x = lerp(p.tilt.rotation.x, a * 0.2, k);
+    p.tilt.position.y += Math.abs(s) * 0.26 * a + (footless ? Math.sin(t * 3) * 0.15 : 0);
+    const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+    // Lean into the run, back when braking or backpedaling; bank into turns and sidesteps.
+    const fwdLean = clamp((view.fwd || 0) / 140, 1) * 0.2 + clamp((view.accel || 0) / 900, 1) * 0.1;
+    const sideLean = clamp((view.side || 0) / 140, 1) * -0.14 - clamp((view.turnRate || 0) / 9, 1) * 0.12;
+    p.tilt.rotation.x = lerp(p.tilt.rotation.x, fwdLean, k);
+    view.bank = lerp(view.bank || 0, sideLean, k);
+    // Weight shift when idle; waddle + hip sway when walking.
+    const idleSway = (1 - a) * Math.sin(t * 0.9 + view.p.seed) * 0.035;
+    p.tilt.rotation.z = s * 0.07 * a + view.bank + idleSway + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
+    p.tilt.rotation.y = Math.cos(view.walk) * 0.1 * a;
+    // Head stays steadier than the body and glances around when idle.
+    if (L.head) {
+      L.head.rotation.x = -p.tilt.rotation.x * 0.6 + Math.sin(view.walk * 2) * 0.03 * a;
+      L.head.rotation.z = -p.tilt.rotation.z * 0.5;
+      const look = (1 - a) * Math.max(-1, Math.min(1, Math.sin(t * 0.37 + view.p.seed) * 2.2)) * 0.28;
+      L.head.rotation.y = lerp(L.head.rotation.y, -p.tilt.rotation.y * 0.8 + look + clamp((view.side || 0) / 160, 1) * 0.25, k);
+    }
+    // Stretch on take-off, squash on landing.
+    if (view.air && !view.wasAir) view.stretch = 1;
+    if (!view.air && view.wasAir) view.land = 1;
+    view.wasAir = view.air;
+    view.stretch = Math.max(0, (view.stretch || 0) - dt * 4);
+    view.land = Math.max(0, (view.land || 0) - dt * 5);
     const puff = 1;
     view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
-    p.tilt.scaling.set(view.puff, view.puff * (1 + breath - Math.abs(s) * 0.04 * a), view.puff);
+    const sq = 1 - view.land * 0.2 + view.stretch * 0.12;
+    p.tilt.scaling.set(view.puff * (1 + (1 - sq) * 0.6), view.puff * (1 + breath - Math.abs(s) * 0.04 * a) * sq, view.puff * (1 + (1 - sq) * 0.6));
     // Feet step; arms swing opposite; the gear arm kicks back while firing.
     if (L.tail) L.tail.rotation.y = Math.sin(t * 2.6 + view.p.seed) * 0.16 + s * 0.22 * a;   // tail swish
     if (L.footL) { L.footL.rotation.x = s * 0.7 * a; L.footL.position.y = Math.max(0, -s) * 0.25 * a; }

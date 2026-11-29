@@ -31,7 +31,7 @@ export const PLAYER = {
   inkMax: 100,
   inkRegenImp: 0.22,       // slow refill while not shooting (swimming is much faster)
   inkRegenSwim: 1.4,
-  specialCells: 220,       // newly painted floor cells to fill the special gauge
+  specialCells: 320,       // newly painted floor cells to fill the special gauge (higher = rarer specials)
   dashTicks: 30,           // 1 second burst
   dashCooldown: 120,       // 4 seconds between dashes
   dashMul: 1.8,
