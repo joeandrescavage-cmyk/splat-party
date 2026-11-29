@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { emptyStats, levelFromXp, rankForLevel } from '../shared/progression.js';
 import { sanitizeLoadout } from '../shared/config.js';
 import { ITEMS, enforceOwnership } from '../shared/shop.js';
+import { claimBonus, dailyView } from '../shared/daily.js';
 import { badUsername } from '../shared/wordfilter.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -53,7 +54,7 @@ export function publicProfile(user) {
       splats: s.splats, deaths: s.deaths, streak: s.streak, bestStreak: s.bestStreak,
     },
     awards: s.awards, loadout: user.loadout,
-    cash: s.cash || 0, owned: s.owned || [],
+    cash: s.cash || 0, owned: s.owned || [], daily: dailyView(s),
   };
 }
 
@@ -182,6 +183,18 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
       if (!u) return json(res, 401, { error: 'Not logged in' }), true;
       db.saveLoadout(u.id, enforceOwnership(sanitizeLoadout(await readBody(req)), u.stats.owned));
       json(res, 200, { ok: true });
+      return true;
+    }
+    // ---- Daily login bonus --------------------------------------------------
+    if (p === '/api/daily/claim' && req.method === 'POST') {
+      if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
+      const u = userFromRequest(req);
+      if (!u) return json(res, 401, { error: 'Make a free account to get daily bonuses.' }), true;
+      const st = { ...emptyStats(), ...db.userById(u.id).stats };
+      const cash = claimBonus(st);
+      if (!cash) return json(res, 409, { error: 'Already claimed today. Come back tomorrow!' }), true;
+      db.saveStats(u.id, st);
+      json(res, 200, { ok: true, cash, user: publicProfile(db.userById(u.id)) });
       return true;
     }
     // ---- Splat Shop: buy an item with Splat Cash ----------------------------

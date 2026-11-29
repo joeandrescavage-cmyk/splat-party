@@ -166,6 +166,23 @@ try {
   ok(gp.main === 'pistol' && gp.sub === 'balloon' && gp.special === 'storm' && !gp.hat, 'locked gear is swapped for starter gear on the server');
   g.close();
 
+  console.log('Daily bonus and challenges');
+  const claim = () => fetch(`${BASE}/api/daily/claim`, { method: 'POST', headers: { cookie: a.cookie, 'content-type': 'application/json' }, body: '{}' });
+  const c1 = await claim(); const cj = await c1.json();
+  ok(c1.status === 200 && cj.cash === 100 && cj.user.daily.claimed && cj.user.daily.streak === 1, 'daily bonus pays 100 Splat Cash on day 1');
+  ok((await claim()).status === 409, 'daily bonus can only be claimed once a day');
+  ok(cj.user.daily.challenges.length === 3, 'three daily challenges are offered');
+  {
+    const { applyDaily, claimBonus, challengesFor } = await import('../shared/daily.js');
+    const st = { cash: 0 };
+    claimBonus(st, '2026-03-01'); claimBonus(st, '2026-03-02');
+    ok(st.daily.streak === 2 && st.cash === 225, 'coming back the next day grows the streak and the bonus');
+    const ch = challengesFor('2026-03-02')[0];
+    const line = { painted: 99999, splats: 99, specials: 99, medals: ['a', 'b', 'c'], won: true, main: ch.key.startsWith('win:') ? ch.key.slice(4) : 'pistol' };
+    let fin = []; for (let i = 0; i < 3; i++) fin = fin.concat(applyDaily(st, line, '2026-03-02'));
+    ok(fin.some(c => c.id === ch.id) && fin.length === new Set(fin.map(c => c.id)).size, 'finishing a challenge pays out once');
+  }
+
   console.log('Leaderboard');
   const lb = await (await fetch(`${BASE}/api/leaderboard`)).json();
   ok(lb.top.length === 2 && lb.top[0].xp > 0, 'leaderboard lists players by XP');

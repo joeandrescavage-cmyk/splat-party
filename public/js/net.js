@@ -102,7 +102,10 @@ export class LocalServer {
     }, 0);
   }
   get me() { return this.match.players[0]; }
-  send(obj) { if (obj.t === 'in') this.match.setInput(1, obj); }
+  send(obj) {
+    if (obj.t === 'in') this.match.setInput(1, obj);
+    else if (obj.t === 'qc') this.match.events.push({ e: 'qc', p: 1, i: obj.i });
+  }
   stop() { clearTimeout(this.timer); this.timer = null; }
   on(type, fn) { if (!this.handlers.has(type)) this.handlers.set(type, new Set()); this.handlers.get(type).add(fn); return () => this.handlers.get(type).delete(fn); }
   emit(type, m) { for (const fn of this.handlers.get(type) || []) fn(m); }

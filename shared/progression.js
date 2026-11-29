@@ -9,6 +9,7 @@
 //  - Per-match medals (Top Painter, Splat Master, ...) give +50 XP each.
 
 import { cashForMatch } from './shop.js';
+import { applyDaily } from './daily.js';
 
 export const XP_RULES = { participation: 100, perTP: 0.25, perSplat: 50, win: 300, draw: 150, medal: 50, firstWinBonus: 0.25 };
 
@@ -119,5 +120,6 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
     if (a.check(s, line)) { s.awards.push(a.id); newAwards.push(a.id); }
   }
   s.cash = (s.cash || 0) + cashGained;
-  return { cashGained, stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
+  const dailyDone = applyDaily(s, line, today);
+  return { cashGained, dailyDone, stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
 }

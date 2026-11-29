@@ -246,7 +246,7 @@ export class Matchmaker {
     const slots = [];
     for (const t of [0, 1]) for (let i = 0; i < per; i++) {
       const c = teams[t][i];
-      slots.push(c ? { conn: c, name: displayName(c), loadout: c.loadout } : botSlot());
+      slots.push(c ? { conn: c, name: displayName(c), loadout: c.loadout, rookie: !!c.rookie } : botSlot());
     }
 
     const stageId = pickStage();
@@ -300,6 +300,16 @@ export class Matchmaker {
   step() { for (const m of this.matches) m.step(); }
 
   // ------------------------------------------------------------ client messages
+  /** Preset callouts to teammates (0..5), at most one per 1.5 seconds. */
+  quickChat(client, i) {
+    const st = client.state;
+    if (!st || st.where !== 'match' || !Number.isInteger(i) || i < 0 || i > 5) return;
+    const now = Date.now();
+    if (now - (client.lastQc || 0) < 1500) return;
+    client.lastQc = now;
+    st.match.events.push({ e: 'qc', p: st.playerId, i });
+  }
+
   input(client, msg) {
     const s = client.state;
     if (s?.where === 'match') s.match.setInput(s.playerId, msg);

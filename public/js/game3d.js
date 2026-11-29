@@ -16,6 +16,7 @@ import { TouchControls } from './touch.js';
 
 const B = BABYLON;
 const PI = Math.PI;
+export const QUICK_CHAT = ['👍 Nice!', '🆘 Help!', '👉 This way!', '🎨 Paint here!', '⚠️ Watch out!', '😄 GG!'];
 const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
@@ -65,6 +66,7 @@ export class Game {
     this.setupWorld();
     this.setupScene();
     this.setupHud();     // the HUD must exist before input adds touch controls into it
+    this.setupQuickChat();
     this.setupInput();
     this.bindNet();
     this.lastFrame = clockNow();
@@ -382,7 +384,8 @@ export class Game {
         this.audio?.splat();
         const v = info(e.v), k = info(e.k);
         if (v) this.feed(k ? `${k.name} splatted ${v.name}` : `${v.name} got splatted`, e.t);
-        if (k && e.k === this.myId) setTimeout(() => this.audio?.voice(k.char), 120);
+        if (k && e.k === this.myId) { setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.banner(`SPLATTED ${v ? v.name : ''}!`, 'good'); }
+        if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'paint'})` : '';
         if (e.v === this.myId) this.flash('splatted');
         break;
       }
@@ -402,8 +405,19 @@ export class Game {
       }
       case 'freeze': this.audio?.whistle(); this.judgeGallons = e.gal || null; break;
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
+      case 'qc': {
+        const p = info(e.p);
+        if (!p || p.team !== this.myTeam) break;                     // team callouts only
+        const text = QUICK_CHAT[e.i]; if (!text) break;
+        this.feed(`${p.id === this.myId ? 'You' : p.name}: ${text}`, p.team);
+        const tag = this.nameTags?.get(p.id);
+        if (tag) { let bub = tag.querySelector('.bubble'); if (!bub) { bub = document.createElement('span'); bub.className = 'bubble'; tag.prepend(bub); }
+          bub.textContent = text; bub.classList.remove('show'); void bub.offsetWidth; bub.classList.add('show'); }
+        this.audio?.blip?.();
+        break;
+      }
       case 'hit':
-        if (e.k === this.myId) this.audio?.hit();
+        if (e.k === this.myId) { this.audio?.hit(); this.hitMarker(false); }
         else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); }
         break;
     }
@@ -1039,6 +1053,8 @@ export class Game {
       </div>
       <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
       <div class="hurt"></div>
+      <div class="hitmark"></div>
+      <div class="qc"><button class="qc-open" aria-label="Quick chat">💬</button><div class="qc-menu">${QUICK_CHAT.map((q, i) => `<button data-qc="${i}"><kbd>${i + 1}</kbd> ${q}</button>`).join('')}</div></div>
       <canvas class="owls"></canvas>`;
     const q = s => h.querySelector(s);
     this.hudEls = {
@@ -1094,7 +1110,7 @@ export class Game {
     e.hurt.style.opacity = this.me.alive ? Math.max(0, (0.7 - hpFrac) * 1.2) : 0;
     if (!this.me.alive && this.state === 'play') {
       e.center.className = 'center-msg respawn';
-      e.center.textContent = `Splatted! Back in ${this.me.respawn || ''}...`;
+      e.center.textContent = `${this.killer ? `Splatted by ${this.killer}!` : 'Splatted!'} Back in ${this.me.respawn || ''}...`;
       this.wasDead = true;
     } else if (this.wasDead) { this.wasDead = false; e.center.textContent = ''; e.center.className = 'center-msg'; }
     // Enemy-paint warning: sticky feet.
@@ -1151,6 +1167,31 @@ export class Game {
   }
 
   flash() { this.shake = 0.25; }
+
+  /** Crosshair "X" when your paint lands; bigger and gold for a splat. */
+  hitMarker(splat) {
+    const el = this.hud.querySelector('.hitmark');
+    if (!el) return;
+    el.className = 'hitmark'; void el.offsetWidth;
+    el.className = 'hitmark on' + (splat ? ' splat' : '');
+  }
+
+  /** Quick chat: preset callouts to your team. */
+  setupQuickChat() {
+    const box = this.hud.querySelector('.qc');
+    if (!box) return;
+    const stop = e => e.stopPropagation();
+    box.addEventListener('touchstart', stop, { passive: true }); box.addEventListener('pointerdown', stop);
+    box.querySelector('.qc-open').onclick = () => box.classList.toggle('open');
+    for (const b of box.querySelectorAll('[data-qc]')) b.onclick = () => { this.net.send({ t: 'qc', i: Number(b.dataset.qc) }); box.classList.remove('open'); };
+    const key = e => {
+      if (this.state !== 'play' || e.repeat || e.target.tagName === 'INPUT') return;
+      const i = '123456'.indexOf(e.key);
+      if (i >= 0 && i < QUICK_CHAT.length) this.net.send({ t: 'qc', i });
+    };
+    window.addEventListener('keydown', key);
+    this.disposers.push(() => window.removeEventListener('keydown', key));
+  }
 
   // ------------------------------------------------------------------ end of match
   /** Countdown finished: GO! */

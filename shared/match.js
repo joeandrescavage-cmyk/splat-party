@@ -89,6 +89,10 @@ export class Match {
     // team plays a little easier (humans + bots vs pure bots felt lopsided).
     const humans = [0, 1].map(t => this.players.filter(p => p.team === t && !p.bot).length);
     for (const p of this.players) if (p.bot && humans[p.team] === 0 && humans[1 - p.team] > 0) p.brain.easier();
+    // Brand-new players (every human in the match is on their first few games): the other team's bots go gentle.
+    const people = players.filter(pl => !pl.bot);
+    this.rookieMatch = people.length > 0 && people.every(pl => pl.rookie);
+    if (this.rookieMatch) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
     this.revealed = new Set();
   }
 

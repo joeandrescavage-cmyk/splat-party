@@ -81,7 +81,7 @@ function saveResults(match, res) {
     });
     if (p.conn) p.conn.user = db.userById(user.id);
     out[p.id] = {
-      xpGained: prog.xpGained, cashGained: prog.cashGained, breakdown: prog.breakdown, levelBefore: prog.levelBefore,
+      xpGained: prog.xpGained, cashGained: prog.cashGained, dailyDone: prog.dailyDone.map(c => ({ text: c.text, cash: c.cash })), breakdown: prog.breakdown, levelBefore: prog.levelBefore,
       levelAfter: prog.levelAfter, newAwards: prog.newAwards, profile: publicProfile(db.userById(user.id)),
     };
   }
@@ -214,6 +214,10 @@ wss.on('connection', (ws, req) => {
         client.name = client.user ? client.user.username : sanitizeName(msg.name);
         client.loadout = enforceOwnership(sanitizeLoadout(msg.loadout), client.user ? (db.userById(client.user.id)?.stats.owned || []) : null);
         if (client.user) db.saveLoadout(client.user.id, client.loadout);
+        client.rookie = client.user ? (db.userById(client.user.id)?.stats.matches || 0) < 3 : msg.rookie === true;   // first matches get gentler bots
+        break;
+      case 'qc': mm.quickChat(client, msg.i); break;
+      case '__unused':
         break;
       case 'queue': mm.enqueue(client, String(msg.mode)); break;
       case 'cancel': case 'leave': mm.removeEverywhere(client); client.send({ t: 'menu' }); break;

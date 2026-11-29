@@ -145,11 +145,12 @@ async function logout() {
 function saveLoadout() {
   S.loadout = enforceOwnership(S.loadout, S.user?.owned || null);
   store.set('sp_loadout', S.loadout);
-  net.send({ t: 'hello', name: displayName(), loadout: S.loadout });
+  net.send({ t: 'hello', name: displayName(), loadout: S.loadout, rookie: store.get('sp_played', 0) < 3 });
 }
 
 // ===================================================================== home
 function refreshHome() {
+  renderDaily();
   renderLoadoutSummary();
   const r = S.rotation;
   const list = $('#rotation-list');
@@ -383,6 +384,7 @@ function showResults(endMsg, game, conn) {
   const won = res.winner === myTeam, draw = res.winner === -1;
   const prog = endMsg.progress;
   game.destroy(); S.game = null;
+  if (conn === net) { store.set('sp_played', store.get('sp_played', 0) + 1); saveLoadout(); }
   S.fsOverlay?.(); S.fsOverlay = null; updateMic();
   $('#app').classList.remove('hidden'); $('#game').classList.add('hidden');
   const teamBlock = t => `<div class="res-team" style="border-color:${colors[t]}">
@@ -402,6 +404,7 @@ function showResults(endMsg, game, conn) {
     }).join('');
     xp = `<div class="xp-box"><h2>+${prog.xpGained} XP ${prog.cashGained ? `<span class="cashgain">+${prog.cashGained} 💰 Splat Cash</span>` : ''} ${prog.levelAfter > prog.levelBefore ? `<span class="newbadge">⬆️ Level ${prog.levelAfter}!</span>` : ''}</h2>
       ${prog.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
+      ${(prog.dailyDone || []).map(c => `<div class="line daily-done"><span>✅ Daily: ${esc(c.text)}</span><b>+${c.cash} 💰</b></div>`).join('')}
       ${newB ? `<h2 class="mt">New badges!</h2>${newB}` : ''}</div>`;
     S.user = prog.profile; renderTop();
   } else if (conn === net) {
@@ -668,9 +671,9 @@ const HELP = {
     </ul>`],
   controls: ['Controls', `
     <h3>Keyboard and mouse</h3>
-    <p>Click the game to aim with the mouse. <kbd>W A S D</kbd> move · <kbd>Left-click</kbd> shoot · <kbd>Space</kbd> jump · hold <kbd>Shift</kbd> swim · <kbd>F</kbd> dash · <kbd>Q</kbd> or right-click sub · <kbd>E</kbd> special · <kbd>M</kbd> big map · hold <kbd>V</kbd> talk.</p>
+    <p>Click the game to aim with the mouse. <kbd>W A S D</kbd> move · <kbd>Left-click</kbd> shoot · <kbd>Space</kbd> jump · hold <kbd>Shift</kbd> swim · <kbd>F</kbd> dash · <kbd>Q</kbd> or right-click sub · <kbd>E</kbd> special · <kbd>M</kbd> big map · hold <kbd>V</kbd> talk · <kbd>1</kbd>–<kbd>6</kbd> quick chat to your team.</p>
     <h3>Phone or tablet</h3>
-    <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps, hold <b>SWIM</b> to swim, <b>DASH</b> for a burst of speed. <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Turn your phone sideways and tap for full screen.</p>
+    <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps, hold <b>SWIM</b> to swim, <b>DASH</b> for a burst of speed. <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Tap 💬 for quick chat to your team. Turn your phone sideways and tap for full screen.</p>
     <h3>Gamepad</h3>
     <p>Left stick move · right stick aim · RT shoot · A jump · LT swim · B dash · RB sub · Y special.</p>
     <p class="hint">You can change keys in Settings ⚙️.</p>`],
@@ -712,3 +715,44 @@ function helpModal(tab = 'play') {
 $('#btn-help').onclick = () => { audio.click(); helpModal('play'); };
 // Create voice chat up front (signed-in players) so its status is ready before the Party screen opens.
 net.on('welcome', m => { if (m.user) renderVoiceBox(); });
+
+// ===================================================================== daily bonus + challenges
+function renderDaily() {
+  const el = $('#daily'); if (!el) return;
+  if (OFFLINE) { el.innerHTML = ''; return; }
+  const d = S.user?.daily;
+  if (!d) { el.innerHTML = `<div class="daily-head"><b>🎁 Daily bonus + challenges</b><button id="daily-signup" class="small">Sign up to earn 💰</button></div>`; $('#daily-signup').onclick = () => authModal('register'); return; }
+  el.innerHTML = `
+    <div class="daily-head"><b>🎁 Daily</b> <span class="streak">🔥 ${d.streak} day${d.streak === 1 ? '' : 's'}</span>
+      ${d.claimed ? `<span class="hint">Bonus claimed. Tomorrow: ${d.nextBonus} 💰</span>` : `<button id="daily-claim" class="small">Claim ${d.nextBonus} 💰</button>`}</div>
+    ${d.challenges.map(c => `<div class="chal ${c.done ? 'done' : ''}"><span>${c.done ? '✅' : '🎯'} ${esc(c.text)}</span><i><u style="width:${Math.round(c.have / c.goal * 100)}%"></u></i><b>${c.done ? 'Done' : `+${c.cash} 💰`}</b></div>`).join('')}`;
+  const btn = $('#daily-claim');
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/daily/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      const j = await r.json();
+      if (!r.ok) { toast(j.error || 'Could not claim.', 'error'); return; }
+      S.user = j.user; renderTop(); renderDaily(); audio.fanfare?.(true);
+      toast(`🎁 +${j.cash} Splat Cash! ${j.user.daily.streak > 1 ? `${j.user.daily.streak}-day streak!` : 'Come back tomorrow for more.'}`, 'party');
+    } catch { toast('Could not reach the server.', 'error'); btn.disabled = false; }
+  };
+}
+
+// ===================================================================== invite link: splatparty.io/?join=CODE
+$('#party-invite').onclick = async () => {
+  if (!S.party) return;
+  const url = `${location.origin}/?join=${S.party.code}`;
+  try {
+    if (navigator.share && isTouchDevice()) await navigator.share({ title: 'Splat Party', text: 'Join my paint war!', url });
+    else { await navigator.clipboard.writeText(url); toast('🔗 Invite link copied! Paste it to a friend.', 'party'); }
+  } catch { modal(`<h2>Invite link</h2><p>Copy this and send it to a friend:</p><input value="${url}" readonly style="width:100%" onfocus="this.select()">`); }
+};
+{
+  const code = new URLSearchParams(location.search).get('join');
+  if (code && !OFFLINE) {
+    history.replaceState(null, '', location.pathname);
+    let done = false;
+    net.on('welcome', () => { if (done) return; done = true; setTimeout(() => { saveLoadout(); net.send({ t: 'join', code: code.toUpperCase().slice(0, 8) }); }, 300); });
+  }
+}

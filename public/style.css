@@ -602,3 +602,36 @@ kbd { font-family: var(--font); font-weight: 800; font-size: .85em; background: 
 .center-msg.respawn { background: #fff; color: #000; border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
 
 .opt { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }
+
+/* ---------- daily card ---------- */
+.daily { background: #1a1a23; border: 3px solid #000; box-shadow: 4px 4px 0 #000; border-radius: 16px 10px 16px 10px; padding: 10px 12px; margin: 12px 0 4px; font-size: 14px; }
+.daily-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.daily-head b { font-family: var(--display); font-weight: 400; font-size: 18px; }
+.daily-head button { margin-left: auto; }
+.daily .streak { background: var(--pink); color: #fff; font-weight: 800; border-radius: 999px; padding: 1px 10px; border: 2px solid #000; }
+.chal { display: grid; grid-template-columns: 1fr 70px auto; align-items: center; gap: 10px; padding: 3px 0; font-weight: 700; }
+.chal i { height: 10px; background: #000; border-radius: 999px; overflow: hidden; display: block; }
+.chal i u { display: block; height: 100%; background: var(--lime); }
+.chal b { color: var(--gold); white-space: nowrap; } .chal.done { opacity: .6; } .chal.done b { color: var(--lime); }
+.xp-box .daily-done b { color: var(--gold); }
+
+/* ---------- hit marker ---------- */
+.hitmark { position: absolute; left: 50%; top: 46%; width: 44px; height: 44px; margin: -22px; pointer-events: none; opacity: 0; }
+.hitmark::before, .hitmark::after { content: ''; position: absolute; left: 50%; top: 0; width: 6px; height: 100%; margin-left: -3px; background: #fff; border: 2px solid #000; border-radius: 3px; transform: rotate(45deg); }
+.hitmark::after { transform: rotate(-45deg); }
+.hitmark.on { animation: hitPop .22s ease-out; }
+.hitmark.on.splat { animation: hitPop .45s ease-out; } .hitmark.splat::before, .hitmark.splat::after { background: var(--gold); width: 9px; margin-left: -4.5px; }
+@keyframes hitPop { 0% { opacity: 1; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(1.5); } }
+
+/* ---------- quick chat ---------- */
+.qc { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); z-index: 6; pointer-events: auto; }
+.qc-open { width: 46px; height: 46px; padding: 0; font-size: 20px; background: #fff; }
+.qc-open::after, .qc-menu button::after { display: none !important; }
+.qc-menu { display: none; position: absolute; left: 54px; top: 50%; transform: translateY(-50%); flex-direction: column; gap: 6px; width: max-content; }
+.qc.open .qc-menu { display: flex; }
+.qc-menu button { font-family: var(--font); font-weight: 800; font-size: 14px; padding: 6px 12px; background: #fff; text-align: left; }
+#hud.touch-on .qc { top: auto; bottom: max(270px, calc(env(safe-area-inset-bottom) + 270px)); transform: none; }
+#hud.touch-on .qc kbd { display: none; }
+.nametag .bubble { display: none; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; background: #fff; color: #000; font-weight: 800; font-size: 13px; border: 2px solid #000; border-radius: 12px; padding: 2px 10px; margin-bottom: 4px; }
+.nametag .bubble.show { display: block; animation: bubble 2.6s ease-out forwards; }
+@keyframes bubble { 0% { opacity: 0; transform: translateX(-50%) scale(.6); } 8%, 80% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; } }
