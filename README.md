@@ -30,10 +30,10 @@ The recommended setup is one Linux VPS (e.g. Hetzner Cloud CX22, 2 vCPU / 4 GB, 
 3. On the server:
    ```bash
    git clone https://github.com/YOUR-NAME/splat-party.git && cd splat-party
-   echo "DOMAIN=yourgame.com" > .env
+   echo "DOMAIN=splatparty.io" > .env
    docker compose up -d
    ```
-   Caddy fetches a free HTTPS certificate automatically. The game is live at `https://yourgame.com`.
+   Caddy fetches a free HTTPS certificate automatically. The game is live at `https://splatparty.io`.
 4. **Update** to a new version: `git pull && docker compose up -d --build` (running matches are allowed to finish first).
 5. **Back up** player data: the `gamedata` Docker volume holds `splatparty.db`. For example, `docker compose cp game:/data/splatparty.db ./backup.db`.
 
@@ -46,7 +46,7 @@ The recommended setup is one Linux VPS (e.g. Hetzner Cloud CX22, 2 vCPU / 4 GB, 
 | `BOT_FILL_SECONDS` | 30 | How long the lobby waits for real players before adding bots |
 | `MAX_CONNECTIONS` | 2000 | Connection cap per server |
 | `MAX_MATCHES` | 250 | Match cap per server |
-| `PUBLIC_URL` | | Your site's address, e.g. `https://yourgame.com` (needed for Google sign-in) |
+| `PUBLIC_URL` | | Your site's address, e.g. `https://splatparty.io` (needed for Google sign-in) |
 | `TRUST_PROXY` / `COOKIE_SECURE` | 0 | Set both to `1` behind HTTPS/Caddy (docker-compose does this) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | | Enables "Continue with Google" |
 | `TURN_URL` / `TURN_USER` / `TURN_PASS` | | TURN relay for voice chat behind strict firewalls |
@@ -56,7 +56,7 @@ The recommended setup is one Linux VPS (e.g. Hetzner Cloud CX22, 2 vCPU / 4 GB, 
 ### Google sign-in
 
 1. In Google Cloud Console, go to **APIs & Services → Credentials → Create OAuth client ID → Web application**.
-2. Authorized redirect URI: `https://yourgame.com/api/auth/google/callback`
+2. Authorized redirect URI: `https://splatparty.io/api/auth/google/callback`
 3. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID=...` and `GOOGLE_CLIENT_SECRET=...`, then run `docker compose up -d`.
 
 Only Google's anonymous account ID is stored, never the email address.

@@ -1,6 +1,6 @@
 # One-command deploy on any Linux server (Hetzner, DigitalOcean, ...):
 #   1. Point your domain's DNS at the server.
-#   2. Put DOMAIN=yourgame.com in a .env file next to this one.
+#   2. Put DOMAIN=splatparty.io in a .env file next to this one.
 #   3. docker compose up -d
 # Caddy gets a free HTTPS certificate automatically and forwards to the game.
 services:
