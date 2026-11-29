@@ -69,7 +69,6 @@ Voice is peer-to-peer. Most players connect fine with the built-in free STUN ser
 
 ```bash
 docker compose exec game node scripts/admin.js reports                 # open player reports
-docker compose exec game node scripts/admin.js approve-voice <user>    # after a parent consents (under-13 voice)
 docker compose exec game node scripts/admin.js mute <user> 24          # voice-mute for 24 hours
 docker compose exec game node scripts/admin.js ban-voice <user>
 docker compose exec game node scripts/admin.js delete-account <user>   # privacy deletion request
@@ -80,14 +79,14 @@ Built-in protections:
 - **Voice:**
   - friends in the same party only, off by default, push-to-talk
   - the speech-to-text word filter auto-mutes, with escalating strikes
-  - under-13s need parent approval
+  - audio is peer-to-peer and never recorded
 - **Players:** anyone can mute, block or report anyone. Block works on teammates too.
 
 ### Before launch: children's privacy checklist (not legal advice)
 
 The audience includes under-13s, so in the US **COPPA** applies. Have someone qualified review this before launch.
 - Publish a privacy policy that lists what's collected: username, password hash, gameplay stats, and the Google account ID if used.
-- Decide how parents give **verifiable consent** for under-13 voice chat, and how you record it (`approve-voice`).
+- Voice chat is open to all logged-in players without a parent-consent step. Get a qualified review of whether that's acceptable for your audience.
 - Honor deletion requests (`delete-account`).
 - Voice audio is never stored. Only strike records (category and matched word) are kept.
 

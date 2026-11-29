@@ -114,19 +114,11 @@ try {
   console.log('    lobby after match:', JSON.stringify(back.players));
   ok(back.players.length === 2, 'both players returned to the party after the match');
 
-  console.log('Voice gating & moderation');
+  console.log('Voice moderation');
   A.send({ t: 'voiceOn' });
-  const vs = await A.wait(m => m.t === 'voiceStatus' && m.reason === 'setup', 3000, 'voice setup needed');
-  ok(!vs.allowed, 'voice requires age setup first');
-  B.send({ t: 'voiceSetup', age: 'under13' });
-  ok((await B.wait(m => m.t === 'voiceStatus' && m.reason === 'parent', 3000)).allowed === false, 'under-13 needs parent approval');
-  B.send({ t: 'voiceSetup', age: '13plus' });
-  ok((await B.wait(m => m.t === 'voiceStatus' && m.reason !== 'setup', 3000)).reason === 'parent', 'under-13 cannot switch themselves to 13+');
-  A.send({ t: 'voiceSetup', age: '13plus' });
-  await A.wait(m => m.t === 'voiceStatus' && m.allowed, 3000);
   A.send({ t: 'voiceStrike', cat: 'profanity', word: 'test' });
   const struck = await A.wait(m => m.t === 'voiceStatus' && m.struck, 3000, 'strike');
-  ok(!struck.canTalk && struck.mutedUntil > Date.now(), 'a strike mutes voice (10 minutes on the first)');
+  ok(!struck.canTalk && struck.mutedUntil > Date.now(), 'a banned word mutes voice (10 minutes on the first strike)');
 
   console.log('Blocking');
   A.send({ t: 'leave' }); B.send({ t: 'leave' });

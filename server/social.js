@@ -199,9 +199,9 @@ export function createSocial({ db, mm, log }) {
     const now = Date.now();
     const banned = v.muted_until === -1;
     const muted = banned || v.muted_until > now;
-    let allowed = true, reason = null;
-    if (!v.age_group) { allowed = false; reason = 'setup'; }
-    else if (v.age_group === 'under13' && !v.parent_ok) { allowed = false; reason = 'parent'; }
+    // Any logged-in player may use party voice chat (friends only); moderation
+    // strikes and moderator mutes/bans still apply.
+    const allowed = true, reason = null;
     return { allowed, reason, canTalk: allowed && !muted, mutedUntil: v.muted_until, banned, strikes: v.strikes };
   }
 
