@@ -9,6 +9,7 @@ import { TICK_RATE, sanitizeLoadout, sanitizeName } from '../shared/config.js';
 import { currentRotation, STAGES } from '../shared/stages.js';
 import { Matchmaker } from './matchmaker.js';
 import { openDb } from './db.js';
+import { startBackups } from './backup.js';
 import { createAuth, publicProfile } from './auth.js';
 import { createSocial } from './social.js';
 import { applyMatch } from '../shared/progression.js';
@@ -51,6 +52,7 @@ const MIME = {
 const fileCache = new Map();
 
 const db = openDb(DATA_DIR);
+const backups = env('BACKUPS', '1') === '0' ? null : startBackups({ db, dataDir: DATA_DIR, log, keepDays: Number(env('BACKUP_KEEP_DAYS', 14)) });
 const auth = createAuth({
   db, log, cookieSecure: COOKIE_SECURE, trustProxy: TRUST_PROXY,
   publicUrl: env('PUBLIC_URL', '').replace(/\/$/, ''),

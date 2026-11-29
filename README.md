@@ -35,7 +35,7 @@ The recommended setup is one Linux VPS (e.g. Hetzner Cloud CX22, 2 vCPU / 4 GB, 
    ```
    Caddy fetches a free HTTPS certificate automatically. The game is live at `https://splatparty.io`.
 4. **Update** to a new version: `git pull && docker compose up -d --build` (running matches are allowed to finish first).
-5. **Back up** player data: the `gamedata` Docker volume holds `splatparty.db`. For example, `docker compose cp game:/data/splatparty.db ./backup.db`.
+5. **Backups** happen automatically: once a day the server saves a full copy of player data to `/data/backups/splatparty-YYYY-MM-DD.db` inside the `gamedata` volume and keeps the last 14 days (`BACKUP_KEEP_DAYS`). To download one: `docker compose cp game:/data/backups ./backups`. To restore: stop the game (`docker compose stop game`), copy a backup over `/data/splatparty.db` with `docker compose cp`, then `docker compose start game`. For a copy that survives losing the whole server, also turn on DigitalOcean droplet backups.
 
 ### Settings (environment variables)
 

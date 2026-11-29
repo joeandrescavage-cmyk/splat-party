@@ -140,6 +140,10 @@ export function openDb(dataDir) {
   };
 
   return {
+    /** Write a consistent copy of the whole database to `dest` (safe while the game runs). */
+    backupTo(dest) {
+      db.exec(`VACUUM INTO '${String(dest).replace(/'/g, "''")}'`);
+    },
     createUser(username, passHash) {
       const r = q.createUser.run(username, passHash, Date.now(), JSON.stringify(emptyStats()));
       return Number(r.lastInsertRowid);

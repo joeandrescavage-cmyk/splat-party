@@ -12,6 +12,7 @@ import { Training } from './training.js';
 import { Voice } from './voice.js';
 import { buildPuppet, CHAR_COLORS } from './scene/puppet3d.js';
 import { glossMaterial, toonMaterial } from './scene/materials.js';
+import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -279,6 +280,7 @@ net.on('queued', m => {
 function startGame(init, conn, tutorial) {
   hideQueue(); closeModal(); stopPreview();
   if (S.game) { S.game.destroy(); S.game = null; }
+  S.fsOverlay?.(); S.fsOverlay = attachMatchOverlay($('#game'));
   $('#app').classList.add('hidden');
   $('#game').classList.remove('hidden');
   S.game = new Game({
@@ -305,6 +307,7 @@ $('#quit').onclick = () => {
 
 function endGameToHome() {
   if (S.game) { S.game.destroy(); S.game = null; }
+  S.fsOverlay?.(); S.fsOverlay = null;
   if (S.party) showParty(); else show('home');
 }
 
@@ -314,6 +317,7 @@ function showResults(endMsg, game, conn) {
   const won = res.winner === myTeam, draw = res.winner === -1;
   const prog = endMsg.progress;
   game.destroy(); S.game = null;
+  S.fsOverlay?.(); S.fsOverlay = null;
   $('#app').classList.remove('hidden'); $('#game').classList.add('hidden');
   const teamBlock = t => `<div class="res-team" style="border-color:${colors[t]}">
     <b>${t === myTeam ? 'Your team' : 'Other team'}: ${res.percent[t]}%</b>
@@ -508,6 +512,7 @@ $('#btn-settings').onclick = () => {
     <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
     <label>Mouse sensitivity <input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${store.get('sp_sens', 1)}"></label>
+    ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-fs" ${store.get('sp_fs', true) ? 'checked' : ''}> Full screen when a match starts${canFullscreen() ? '' : ' (on iPhone: Share → Add to Home Screen)'}</label>` : ''}
     <h3>Graphics</h3>
     <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
     <h3>Controls</h3>
@@ -523,6 +528,8 @@ $('#btn-settings').onclick = () => {
       saveBinds(nb);
       store.set('sp_quality', b.querySelector('#st-q').value);
       store.set('sp_sens', Number(b.querySelector('#st-sens').value));
+      const fs = b.querySelector('#st-fs');
+      if (fs) { store.set('sp_fs', fs.checked); setAutoFullscreen(fs.checked); }
       closeModal(); toast('Settings saved');
     };
   });
@@ -557,3 +564,7 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
   setTimeout(() => $('#loading').classList.add('hidden'), 4000);   // works offline too (Practice/Training)
   if (!store.get('sp_trained', false)) setTimeout(() => toast('New here? Try Training Island. It takes 3 minutes!', 'party', [['Start training', startTraining]]), 1500);
 })();
+
+// ===================================================================== full screen on phones
+setAutoFullscreen(store.get('sp_fs', true));
+autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start');
