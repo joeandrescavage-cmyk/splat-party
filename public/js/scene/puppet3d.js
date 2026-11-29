@@ -169,10 +169,10 @@ function crown(k, c, d, R, { n = 14, len = 0.55, w = 0.62, lift = 0.15, minY = -
   }
 }
 function capOf(k, c, slice = 0.56, tilt = -0.55, size = 2.42) {
-  const cap = B.MeshBuilder.CreateSphere('hcap', { diameter: size, segments: 16, slice }, k.scene);
+  const cap = B.MeshBuilder.CreateSphere('hcap', { diameter: size, segments: 12, slice }, k.scene);
   cap.position.set(0, 0.1, -0.1); cap.rotation.x = tilt; cap.scaling.set(0.94, 1, 1);
   k._place(cap, c);
-  const fr = B.MeshBuilder.CreateSphere('hfr', { diameter: 2.36, segments: 16, slice: 0.24 }, k.scene);   // covers the forehead
+  const fr = B.MeshBuilder.CreateSphere('hfr', { diameter: 2.36, segments: 12, slice: 0.24 }, k.scene);   // covers the forehead
   fr.position.set(0, 0, 0.02); fr.scaling.set(0.93, 1, 1);
   k._place(fr, c);
 }
@@ -284,7 +284,7 @@ function hair(k, L, R) {
 /** Hats from the Splat Shop (head space; the head is about 1.1 units in radius). */
 function shopHat(k, hat, team) {
   const dome = (color, y, sx, sy, sz, tilt = -0.12, slice = 0.5) => {
-    const m = B.MeshBuilder.CreateSphere('hat', { diameter: 2.5, segments: 16, slice }, k.scene);
+    const m = B.MeshBuilder.CreateSphere('hat', { diameter: 2.5, segments: 12, slice }, k.scene);
     m.position.set(0, y, -0.05); m.scaling.set(sx, sy, sz); m.rotation.x = tilt;
     k._place(m, color);
   };
@@ -328,7 +328,7 @@ function shopHat(k, hat, team) {
 
 function headAccessory(k, L) {
   if (L.acc === 'capBack') {      // baseball cap worn backwards
-    const cap = B.MeshBuilder.CreateSphere('cap', { diameter: 2.5, segments: 16, slice: 0.5 }, k.scene);
+    const cap = B.MeshBuilder.CreateSphere('cap', { diameter: 2.5, segments: 12, slice: 0.5 }, k.scene);
     cap.position.set(0, 0.42, -0.08); cap.scaling.set(0.98, 0.78, 1.0); cap.rotation.x = 0.1;
     k._place(cap, '#c0282e');
     k.box('#c0282e', 1.4, 0.1, 0.9, [0, 0.35, -1.25], [0.25, 0, 0]);
@@ -336,7 +336,7 @@ function headAccessory(k, L) {
     k.sphere('#ffffff', 0.2, [0, 1.42, -0.1], null, 6);
   }
   if (L.acc === 'capGoggles') {
-    const cap = B.MeshBuilder.CreateSphere('cap', { diameter: 2.5, segments: 16, slice: 0.5 }, k.scene);
+    const cap = B.MeshBuilder.CreateSphere('cap', { diameter: 2.5, segments: 12, slice: 0.5 }, k.scene);
     cap.position.set(0, 0.42, -0.05); cap.scaling.set(0.98, 0.78, 1.0); cap.rotation.x = -0.12;
     k._place(cap, '#22252e');
     k.box('#22252e', 1.5, 0.1, 1.0, [0, 0.46, 1.12], [-0.12, 0, 0]);                        // brim
@@ -425,7 +425,7 @@ function face(kh, L, kind, axo) {
       kh.sphere('#141018', 0.36, [x + s * 0.03, y - 0.02, z + 0.14], [0.6, 1, 0.3], 12);   // pupil
       kh.sphere('#ffffff', 0.17, [x - 0.05, y + 0.15, z + 0.18], [0.8, 1.15, 0.4], 8);   // shine
       kh.sphere('#ffffff', 0.07, [x + 0.07, y - 0.18, z + 0.18], null, 5);
-      const lid = B.MeshBuilder.CreateSphere('lid', { diameter: 0.86, segments: 12, slice: 0.36 }, kh.scene);   // half-lidded: cool, confident
+      const lid = B.MeshBuilder.CreateSphere('lid', { diameter: 0.86, segments: 7, slice: 0.36 }, kh.scene);   // half-lidded: cool, confident
       lid.position.set(x, y + 0.04, z + 0.02); lid.scaling.set(0.64, 1.06, 0.46); lid.rotation.set(-0.2, 0, s * 0.32);
       kh._place(lid, shade(sk, -0.06));
       kh.box('#1a1420', 0.5, 0.07, 0.05, [x + s * 0.02, y + 0.26, z + 0.1], [0, 0, s * 0.32]);   // lid line
@@ -436,7 +436,7 @@ function face(kh, L, kind, axo) {
     kh.sphere(shade(sk, -0.04), 0.3, [0, -0.25, 1.03], [1, 0.82, 0.85], 12);             // button nose
     const mood = L.mood || 'smirk';
     if (mood === 'grin') {           // toothy grin with one fang
-      const grin = B.MeshBuilder.CreateSphere('grin', { diameter: 0.6, segments: 12, slice: 0.5 }, kh.scene);
+      const grin = B.MeshBuilder.CreateSphere('grin', { diameter: 0.6, segments: 7, slice: 0.5 }, kh.scene);
       grin.position.set(0.02, -0.5, 0.92); grin.scaling.set(1.05, 0.6, 0.4); grin.rotation.set(0, 0, PI + 0.08);
       kh._place(grin, '#3a1020');
       kh.box('#ffffff', 0.5, 0.08, 0.06, [0.02, -0.5, 1.0], [0, 0, 0.08]);
@@ -753,6 +753,9 @@ function partyGlasses(k, eyes) {
 /** Build a character. Returns nodes to animate. */
 export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit, style, axo = false, hat, recolor }) {
   let L = LOOKS[char] || LOOKS.kai;
+  // Characters are built with size-aware detail (see Kit.lod): smooth where it shows, cheap where it doesn't.
+  const prevDetail = Kit.detail, prevLod = Kit.lod;
+  Kit.lod = true; Kit.detail = Kit.charDetail || 1;
   if (recolor) L = { ...L, ...recolor, top2: shade(recolor.top, -0.3), sleeve2: null };   // shop outfit
   if (hat && (L.acc === 'capGoggles' || L.acc === 'capBack')) L = { ...L, acc: null };
   CUR = STYLES[style] || STYLES[DEFAULT_STYLE]; BODY_S = CUR.body; HEAD_S = CUR.headS;
@@ -847,6 +850,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   const subMesh = ks.merge('subm' + id, material);
   subNode.setEnabled(false);
 
+  Kit.detail = prevDetail; Kit.lod = prevLod;
   return { root, tilt, body, jawPivot, jawMesh, newtNode, newtMesh, subNode, subMesh, limbs, char, seed: hashStr(id + char) };
 }
 

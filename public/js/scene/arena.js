@@ -202,6 +202,12 @@ function paintFloor(canvas, theme, info, ppc) {
   });
 }
 
+function shadeHex(hex, amt) {
+  const c = B.Color3.FromHexString(hex);
+  const f = v => Math.max(0, Math.min(1, amt < 0 ? v * (1 + amt) : v + (1 - v) * amt));
+  return new B.Color3(f(c.r), f(c.g), f(c.b)).toHexString();
+}
+
 /** Room walls around the arena, with themed details painted on. */
 function wallTexture(scene, theme, lengthUnits) {
   const T = THEMES[theme] || THEMES.school;
@@ -299,18 +305,45 @@ export function buildArena(scene, info, { colors, quality }) {
   wallMat.diffuseTexture = wallTexture(scene, theme, Math.max(w, h));
   wallMat.specularColor = B.Color3.Black();
   wallMat.emissiveColor = new B.Color3(0.15, 0.15, 0.18);
-  const walls = [
-    [w / 2, -0.5, w + 2, 0],          // top (far)
-    [w / 2, -h + 0.5, w + 2, PI],     // bottom (near camera): kept low so it never blocks the view
-    [0.5, -h / 2, h + 2, -PI / 2],
-    [w - 0.5, -h / 2, h + 2, PI / 2],
-  ];
-  walls.forEach(([x, z, len, rot], i) => {
-    const hh = wallH;
-    const m = B.MeshBuilder.CreateBox('roomWall' + i, { width: len, height: hh, depth: 1 }, scene);
-    m.position.set(x, hh / 2, z); m.rotation.y = rot; m.material = wallMat; m.parent = root;
-    m.freezeWorldMatrix();
-  });
+  // Only the far wall stays as a tall "feature wall" (it carries the big decorations).
+  // The other three sides are open: low ledges follow the arena's outline, with scenery beyond.
+  {
+    const m = B.MeshBuilder.CreateBox('roomWall0', { width: w + 2, height: wallH, depth: 1 }, scene);
+    m.position.set(w / 2, wallH / 2, 0.5); m.material = wallMat; m.parent = root; m.freezeWorldMatrix();
+  }
+  const ledgeK = new Kit(scene, root);
+  const ledgeTop = shadeHex(T.wall, -0.12), ledgeSide = shadeHex(T.wall, -0.32);
+  for (const e of info.edgeBlocks || []) {
+    if (e.y === 0 && e.h === 1) continue;                      // the far wall covers the top border row
+    const tall = (e.w > 3 && e.h > 3) ? 3.6 : 2.6;             // cut-in areas sit a little higher than the thin border
+    ledgeK.box(ledgeSide, e.w, tall, e.h, [e.x + e.w / 2, tall / 2, -(e.y + e.h / 2)]);
+    ledgeK.box(ledgeTop, e.w + 0.3, 0.35, e.h + 0.3, [e.x + e.w / 2, tall + 0.17, -(e.y + e.h / 2)]);
+    ledgeK.box(T.trim, e.w + 0.34, 0.14, e.h + 0.34, [e.x + e.w / 2, tall - 0.25, -(e.y + e.h / 2)]);
+  }
+  const ledges = ledgeK.merge('ledges', null);
+  // Scenery beyond the ledges: a ring of themed blocks (taller further out) so it feels like a place, not a box.
+  {
+    let seed = (w * 7919 + h * 104729) >>> 0 || 1;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const cols = [shadeHex(T.wall, -0.2), shadeHex(T.wall, -0.4), shadeHex(T.alt, -0.25), shadeHex(T.trim, -0.35)];
+    const spot = (x, z, depth, low) => {
+      const bw = 5 + rand() * 9, bd = 5 + rand() * 9, bh = low ? 1.5 + rand() * 3 : 3 + depth * 0.55 + rand() * (4 + depth * 0.5);
+      ledgeK.box(cols[Math.floor(rand() * cols.length)], bw, bh, bd, [x, bh / 2 - 0.1, z]);
+      if (rand() < 0.6) ledgeK.box(T.trim, bw + 0.1, 0.4, bd + 0.1, [x, bh * (0.55 + rand() * 0.35), z]);     // glowing band
+      if (rand() < 0.35) ledgeK.box(shadeHex(T.sky, 0.1), bw * 0.5, bh * 0.25, bd + 0.12, [x, bh * 0.5, z]);    // big window / sign
+    };
+    for (let ring = 0; ring < 3; ring++) {
+      const d = 7 + ring * 11;
+      for (let x = -d; x <= w + d; x += 9 + rand() * 5) spot(x, -h - d - rand() * 4, d, true);    // near side stays low so the overview camera sees in
+      for (let z = -h - d; z <= d * 0.2; z += 9 + rand() * 5) { spot(-d - rand() * 4, z, d); spot(w + d + rand() * 4, z, d); }   // left and right
+      for (let x = -d; x <= w + d; x += 10 + rand() * 6) spot(x, 6 + d + rand() * 4, d + 8);      // behind the feature wall
+    }
+  }
+  const scenery = ledgeK.merge('scenery', null);
+  const ledgeMat = new B.StandardMaterial('ledgeMat', scene);
+  ledgeMat.specularColor = B.Color3.Black(); ledgeMat.emissiveColor = new B.Color3(0.16, 0.16, 0.2);
+  for (const m of [ledges, scenery]) if (m) { m.material = ledgeMat; m.useVertexColors = true; m.isPickable = false; m.freezeWorldMatrix(); }
+  ledgeMat.freeze();
   wallMat.freeze();
 
   // ---- Props

@@ -230,7 +230,12 @@ export class Kit {
   // Curve detail multiplier: 1 on weak devices, higher on capable ones (set by quality preset).
   static detail = 1.8;
   constructor(scene, parent) { this.scene = scene; this.parent = parent; this.parts = []; this.n = 0; }
-  _seg(n) { return Math.max(4, Math.round(n * Kit.detail)); }
+  // Size-aware detail (characters): big shapes stay smooth, tiny ones (beads, drips, laces) get few polygons.
+  static lod = false;
+  _seg(n, size = 99, full = 1.0) {
+    const f = Kit.lod ? Math.max(0.3, Math.min(1, size / full)) : 1;
+    return Math.max(Kit.lod ? 3 : 4, Math.round(n * Kit.detail * f));
+  }
   _place(m, color, pos, rot, scale) {
     paintVerts(m, color);
     if (pos) m.position.set(pos[0], pos[1], pos[2]);
@@ -243,16 +248,16 @@ export class Kit {
     return this._place(B.MeshBuilder.CreateBox('p' + this.n++, { width: w, height: h, depth: d }, this.scene), color, pos, rot);
   }
   cyl(color, dTop, dBot, h, pos, rot, tess = 14) {
-    return this._place(B.MeshBuilder.CreateCylinder('p' + this.n++, { diameterTop: dTop, diameterBottom: dBot, height: h, tessellation: this._seg(tess) }, this.scene), color, pos, rot);
+    return this._place(B.MeshBuilder.CreateCylinder('p' + this.n++, { diameterTop: dTop, diameterBottom: dBot, height: h, tessellation: Math.max(5, this._seg(tess, Math.max(dTop, dBot), 0.42)) }, this.scene), color, pos, rot);
   }
   sphere(color, d, pos, scale, seg = 10, rot) {
-    return this._place(B.MeshBuilder.CreateSphere('p' + this.n++, { diameter: d, segments: this._seg(seg) }, this.scene), color, pos, rot, scale);
+    return this._place(B.MeshBuilder.CreateSphere('p' + this.n++, { diameter: d, segments: this._seg(seg, d) }, this.scene), color, pos, rot, scale);
   }
   torus(color, d, thick, pos, rot, tess = 16) {
-    return this._place(B.MeshBuilder.CreateTorus('p' + this.n++, { diameter: d, thickness: thick, tessellation: this._seg(tess) }, this.scene), color, pos, rot);
+    return this._place(B.MeshBuilder.CreateTorus('p' + this.n++, { diameter: d, thickness: thick, tessellation: Math.max(6, this._seg(tess, d, 1.6)) }, this.scene), color, pos, rot);
   }
   disc(color, r, pos, rot, tess = 20) {
-    return this._place(B.MeshBuilder.CreateDisc('p' + this.n++, { radius: r, tessellation: this._seg(tess), sideOrientation: B.Mesh.DOUBLESIDE }, this.scene), color, pos, rot);
+    return this._place(B.MeshBuilder.CreateDisc('p' + this.n++, { radius: r, tessellation: Math.max(6, this._seg(tess, r * 2, 0.6)), sideOrientation: B.Mesh.DOUBLESIDE }, this.scene), color, pos, rot);
   }
   /** Merge everything added so far into a single mesh. */
   merge(name, material) {

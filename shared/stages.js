@@ -263,6 +263,41 @@ export function buildStage(id, w, h) {
     }
   }
 
+  // ---- Natural outline: cut the corners and push a few alcoves in from the edges so the
+  // arena isn't a plain rectangle. Everything is mirrored (180°) so both teams get the same shape.
+  const edge = new Uint8Array(w * h);
+  {
+    let seed = [...id].reduce((a2, c) => (a2 * 131 + c.charCodeAt(0)) >>> 0, 17) || 1;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const clear = (x0, y0, x1, y1) => { for (let y = Math.max(1, y0); y < Math.min(h - 1, y1); y++) for (let x = Math.max(1, x0); x < Math.min(w - 1, x1); x++) if (walls[y * w + x]) return false; return true; };
+    const mark = (x, y) => { for (const i of [y * w + x, (h - 1 - y) * w + (w - 1 - x)]) edge[i] = 1; };
+    // Diagonal corner cuts (top-left and, mirrored, bottom-right; then top-right / bottom-left).
+    for (const right of [false, true]) {
+      let c = Math.round(h * (0.16 + rand() * 0.1));
+      const inCut = (x, y, cc) => (right ? w - 1 - x : x) + y < cc;
+      const free = cc => { for (let y = 1; y < cc; y++) for (let x = 1; x < cc; x++) { const xx = right ? w - 1 - x : x; if (inCut(xx, y, cc) && walls[y * w + xx]) return false; } return true; };
+      while (c > 3 && !free(c + 2)) c -= 2;
+      if (c > 3) for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) { const xx = right ? w - 1 - x : x; if (inCut(xx, y, c)) mark(xx, y); }
+    }
+    // Alcoves: rectangular steps pushed in from the top edge (mirrored onto the bottom edge).
+    for (let n = 0, tries = 0; n < 2 && tries < 30; tries++) {
+      const bw = Math.round(w * (0.08 + rand() * 0.08)), bd = Math.round(h * (0.06 + rand() * 0.07)), x0 = Math.round(w * (0.22 + rand() * 0.56) - bw / 2);
+      if (!clear(x0 - 3, 0, x0 + bw + 3, bd + 3)) continue;
+      let overlap = false; for (let x = x0 - 3; x < x0 + bw + 3 && !overlap; x++) if (edge[1 * w + Math.max(0, Math.min(w - 1, x))]) overlap = true;
+      if (overlap) continue;
+      for (let y = 0; y < bd; y++) for (let x = x0; x < x0 + bw; x++) mark(x, y);
+      n++;
+    }
+    // One step in from the left side (mirrored on the right), kept away from the nests.
+    for (let tries = 0; tries < 20; tries++) {
+      const bd = Math.round(w * (0.05 + rand() * 0.05)), bh = Math.round(h * (0.12 + rand() * 0.1)), y0 = Math.round(h * (0.66 + rand() * 0.16) - bh / 2);
+      if (y0 < h / 2 + NEST_RADIUS + 5 || !clear(0, y0 - 3, bd + 3, y0 + bh + 3)) continue;
+      for (let y = y0; y < y0 + bh; y++) for (let x = 0; x < bd; x++) mark(x, y);
+      break;
+    }
+    for (let i = 0; i < w * h; i++) if (edge[i]) { walls[i] = 1; heights[i] = BORDER_HEIGHT; }
+  }
+
   // Border.
   for (let x = 0; x < w; x++) { walls[x] = 1; walls[(h - 1) * w + x] = 1; heights[x] = heights[(h - 1) * w + x] = BORDER_HEIGHT; }
   for (let y = 0; y < h; y++) { walls[y * w] = 1; walls[y * w + w - 1] = 1; heights[y * w] = heights[y * w + w - 1] = BORDER_HEIGHT; }
@@ -289,5 +324,17 @@ export function buildStage(id, w, h) {
   }
   for (let i = 0; i < w * h; i++) if (!walls[i] && !seen[i]) { walls[i] = 1; heights[i] = BORDER_HEIGHT; }
 
-  return { w, h, walls, heights, nests, props };
+  // Outline blocks for drawing: the straight border plus the cut-in areas, merged into rectangles.
+  for (let x = 0; x < w; x++) { edge[x] = 1; edge[(h - 1) * w + x] = 1; }
+  for (let y = 0; y < h; y++) { edge[y * w] = 1; edge[y * w + w - 1] = 1; }
+  for (const n of nests) for (let y = n.y - NEST_RADIUS - 3; y <= n.y + NEST_RADIUS + 3; y++) for (let x = n.x - NEST_RADIUS - 3; x <= n.x + NEST_RADIUS + 3; x++) if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && !walls[y * w + x]) edge[y * w + x] = 0;
+  const edgeBlocks = [], used = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!edge[y * w + x] || used[y * w + x]) continue;
+    let x1 = x; while (x1 + 1 < w && edge[y * w + x1 + 1] && !used[y * w + x1 + 1]) x1++;
+    let y1 = y; grow: while (y1 + 1 < h) { for (let xx = x; xx <= x1; xx++) if (!edge[(y1 + 1) * w + xx] || used[(y1 + 1) * w + xx]) break grow; y1++; }
+    for (let yy = y; yy <= y1; yy++) for (let xx = x; xx <= x1; xx++) used[yy * w + xx] = 1;
+    edgeBlocks.push({ x, y, w: x1 - x + 1, h: y1 - y + 1 });
+  }
+  return { w, h, walls, heights, nests, props, edgeBlocks };
 }

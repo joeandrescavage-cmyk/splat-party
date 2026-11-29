@@ -62,6 +62,7 @@ export class Game {
     this.onEnd = onEnd; this.tutorial = tutorial || null;
     this.quality = detectQuality();
     Kit.detail = { ultra: 2.4, high: 1.8, medium: 1.3, low: 1 }[this.quality] || 1;
+    Kit.charDetail = { ultra: 1.5, high: 1.15, medium: 0.9, low: 0.75 }[this.quality] || 1;
     this.disposers = [];
     this.setupWorld();
     this.setupScene();
@@ -863,7 +864,9 @@ export class Game {
     // Characters are always drawn (no off-screen culling guesses = no flicker).
     for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
     p.parts = parts;
-    if (this.quality !== 'low') for (const m of parts) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
+    // Outlines cost a second draw of each piece: every piece on strong devices, just body and head otherwise.
+    const outlined = this.quality === 'low' ? [] : (this.quality === 'high' || this.quality === 'ultra') ? parts : [p.body, p.limbs.head].filter(Boolean);
+    if (!this.outlinesOff) for (const m of outlined) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
     if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);
     const sm = new B.StandardMaterial('shMat' + id, this.scene);
@@ -1026,9 +1029,15 @@ export class Game {
     this.fpsT = 0; this.fpsN = 0;
     // Ultra steps down to High first if this device can't keep up.
     if (this.ultra?.on && fps < 45) { this.ultra.dispose(); this.quality = 'high'; return; }
-    if (fps < 40 && this.dpr > 0.6) { this.dpr *= 0.8; this.engine.setHardwareScalingLevel(1 / this.dpr); }
-    else if (fps > 58 && this.dpr < Math.min(2, window.devicePixelRatio || 1)) { this.dpr = Math.min(window.devicePixelRatio || 1, this.dpr * 1.1); this.engine.setHardwareScalingLevel(1 / this.dpr); }
-    if (fps < 30 && this.fx) { this.fx.dispose(); this.fx = null; }
+    // Slow frames: shed extras first (post effects, then outlines). Only then lower the resolution,
+    // gently and never below a floor, so the game stays sharp instead of going pixelated.
+    const maxDpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.5, low: 1 }[this.quality] || 1);
+    const floor = Math.min(maxDpr, this.quality === 'low' ? 0.85 : 1);
+    if (fps < 40) {
+      if (this.fx) { this.fx.dispose(); this.fx = null; }
+      else if (!this.outlinesOff) { this.outlinesOff = true; for (const v of this.puppets.values()) for (const m of v.p.parts) m.renderOutline = false; }
+      else if (this.dpr > floor) { this.dpr = Math.max(floor, this.dpr * 0.88); this.engine.setHardwareScalingLevel(1 / this.dpr); }
+    } else if (fps > 56 && this.dpr < maxDpr) { this.dpr = Math.min(maxDpr, this.dpr * 1.1); this.engine.setHardwareScalingLevel(1 / this.dpr); }
   }
 
   // ------------------------------------------------------------------ HUD
