@@ -34,6 +34,9 @@ chars.forEach((ch, i) => {
     if (L.footR) { L.footR.rotation.x = -0.7 * s; L.footR.position.y = s > 0 ? 0.25 : 0; }
     if (L.armL) L.armL.rotation.x = -0.55 * s;
     if (L.armR) L.armR.rotation.x = -0.18;
+    if (L.shinL) L.shinL.rotation.x = s < 0 ? 1.1 : 0.2;
+    if (L.shinR) L.shinR.rotation.x = s > 0 ? 1.1 : 0.2;
+    if (L.foreL) L.foreL.rotation.x = -1.1;
     p.tilt.rotation.x = 0.14; p.tilt.rotation.z = 0.09 * s; p.tilt.position.y = 0.3;
   }
   for (const m of Object.values(p.limbs)) if (m) { m.renderOutline = true; m.outlineWidth = 0.045; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }

@@ -42,7 +42,10 @@ const LOOKS = {
 export const CHAR_COLORS = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.hair]));
 
 // Body layout (world units inside the character).
-const HEAD_POS = [0, 5.72, 0.02], HEAD_S = 0.58;   // head is built at "chibi" size, then scaled
+// Bodies are built at full size, then squashed to an 11-13-year-old build (BODY_S);
+// the head is built at "chibi" size and scaled down by HEAD_S.
+const BODY_S = [0.94, 0.86, 0.94];
+const HEAD_POS = [0, 5.27 * 0.86 + 0.43, 0.02], HEAD_S = 0.58;
 const SH_Y = 4.72, SH_X = 0.72;                     // shoulders
 const HIP_Y = 3.1, HIP_X = 0.27;                    // hips
 const HAND = [0.78, 3.8, 0.9];                      // where the gear is held
@@ -394,36 +397,48 @@ function tail(k, L, team) {
   }
 }
 
+// Legs bend at the hip (thigh mesh) and the knee (shin + shoe mesh, child of the thigh).
+const KNEE_Y = 1.78;
 function legsAndShoes(L, team) {
   for (const s of [-1, 1]) {
-    const k = s < 0 ? RIG.footL : RIG.footR, x = s * HIP_X;
+    const kT = s < 0 ? RIG.footL : RIG.footR, kS = s < 0 ? RIG.shinL : RIG.shinR, x = s * HIP_X;
     RIG[s < 0 ? 'hipL' : 'hipR'] = [x, HIP_Y, 0];
-    const hip = [x, HIP_Y, 0], knee = [x * 1.04, 1.78, 0.04], ank = [x * 1.04, 0.45, 0];
+    RIG[s < 0 ? 'kneeL' : 'kneeR'] = [x * 1.04, KNEE_Y, 0.04];
+    const hip = [x, HIP_Y, 0], knee = [x * 1.04, KNEE_Y, 0.04], ank = [x * 1.04, 0.45, 0];
     const p = L.pants;
     const w = { jeans: [0.42, 0.36], ripped: [0.42, 0.36], baggy: [0.56, 0.6], cargo: [0.5, 0.42], joggers: [0.46, 0.34], leggings: [0.36, 0.27], wide: [0.58, 0.64] }[L.legs];
     if (w) {
-      limb(k, p, hip, knee, w[0], null, (w[0] + w[1]) / 2); limb(k, p, knee, ank, (w[0] + w[1]) / 2, null, w[1]);
-      k.sphere(p, (w[0] + w[1]) / 2, knee, null, 8);
-      if (L.legs === 'ripped') for (const y of [1.78, 2.2]) { k.disc(L.skin, 0.07, [x * 1.04, y, 0.24], [0, PI, 0], 10); k.box('#f2f2f2', 0.16, 0.02, 0.02, [x * 1.04, y + 0.06, 0.245]); }
-      if (L.legs === 'baggy') k.torus(shade(p, 0.15), 0.6, 0.1, [ank[0], 0.55, 0], null, 14);   // rolled cuff
-      if (L.legs === 'cargo') {
-        k.box(shade(p, -0.15), 0.08, 0.38, 0.32, [x + s * 0.27, 2.25, 0.02]);            // thigh pocket
-        k.cyl(shade(p, -0.2), 0.46, 0.46, 0.12, [ank[0], 0.55, 0], null, 12);           // ankle cinch
-        if (L.outer === 'vest') k.box('#111', 0.05, 0.05, 0.5, [x + s * 0.2, 2.6, 0], [0.5, 0, 0]);   // strap
+      const wk = (w[0] + w[1]) / 2;
+      limb(kT, p, hip, knee, w[0], null, wk); kT.sphere(p, wk, knee, null, 8);
+      limb(kS, p, knee, ank, wk, null, w[1]); kS.sphere(p, wk * 0.98, knee, null, 8);
+      if (L.legs === 'ripped') {
+        kS.disc(L.skin, 0.07, [x * 1.04, 1.7, 0.25], [0, PI, 0], 10); kS.box('#f2f2f2', 0.16, 0.02, 0.02, [x * 1.04, 1.76, 0.255]);
+        kT.disc(L.skin, 0.07, [x * 1.04, 2.2, 0.24], [0, PI, 0], 10); kT.box('#f2f2f2', 0.16, 0.02, 0.02, [x * 1.04, 2.26, 0.245]);
       }
-      if (L.legs === 'joggers') k.cyl(shade(p, -0.2), 0.36, 0.36, 0.14, [ank[0], 0.55, 0], null, 12);
-      if (L.legs === 'leggings') k.box(L.top || team, 0.04, 2.6, 0.04, [x + s * 0.17, 1.8, 0]);
+      if (L.legs === 'baggy') kS.torus(shade(p, 0.15), 0.6, 0.1, [ank[0], 0.55, 0], null, 14);   // rolled cuff
+      if (L.legs === 'cargo') {
+        kT.box(shade(p, -0.15), 0.08, 0.38, 0.32, [x + s * 0.27, 2.3, 0.02]);           // thigh pocket
+        kS.cyl(shade(p, -0.2), 0.46, 0.46, 0.12, [ank[0], 0.55, 0], null, 12);          // ankle cinch
+        if (L.outer === 'vest') kT.box('#111', 0.05, 0.05, 0.5, [x + s * 0.2, 2.6, 0], [0.5, 0, 0]);   // strap
+      }
+      if (L.legs === 'joggers') kS.cyl(shade(p, -0.2), 0.36, 0.36, 0.14, [ank[0], 0.55, 0], null, 12);
+      if (L.legs === 'leggings') {
+        limb(kT, L.top || team, [x + s * 0.17, HIP_Y, 0], [x * 1.04 + s * 0.16, KNEE_Y, 0.04], 0.045);
+        limb(kS, L.top || team, [x * 1.04 + s * 0.16, KNEE_Y, 0.04], [ank[0] + s * 0.13, 0.5, 0], 0.045);
+      }
     } else {                                                                            // skirt: legs, socks
       const leg = L.spots ? mix(L.skin, L.axo, 0.45) : L.skin;
-      limb(k, leg, [x, HIP_Y - 0.2, 0], knee, 0.32, null, 0.28); limb(k, leg, knee, ank, 0.28, null, 0.22);
-      k.sphere(leg, 0.29, knee, null, 8);
-      if (L.spots) for (let i = 0; i < 6; i++) k.sphere(shade(L.axo, -0.15), 0.08, [x + s * (i % 2 ? 0.12 : -0.05), 0.8 + i * 0.32, 0.12], null, 4);
+      limb(kT, leg, [x, HIP_Y - 0.2, 0], knee, 0.32, null, 0.28); kT.sphere(leg, 0.29, knee, null, 8);
+      limb(kS, leg, knee, ank, 0.28, null, 0.22); kS.sphere(leg, 0.285, knee, null, 8);
+      if (L.spots) for (let i = 0; i < 6; i++) { const y = 0.8 + i * 0.32; (y > KNEE_Y ? kT : kS).sphere(shade(L.axo, -0.15), 0.08, [x + s * (i % 2 ? 0.12 : -0.05), y, 0.13], null, 4); }
       if (L.socks) {
-        limb(k, L.socks, [x * 1.04, 2.1, 0.03], ank, 0.31, null, 0.25);
-        for (const y of [1.88, 1.98]) k.cyl(team, 0.32, 0.32, 0.05, [x * 1.04, y, 0.03], null, 10);   // team stripes
+        limb(kT, L.socks, [x * 1.04, 2.1, 0.03], knee, 0.31, null, 0.3); kT.sphere(L.socks, 0.3, knee, null, 8);
+        limb(kS, L.socks, knee, ank, 0.3, null, 0.25); kS.sphere(L.socks, 0.3, knee, null, 8);
+        for (const y of [1.9, 2.0]) kT.cyl(team, 0.32, 0.32, 0.05, [x * 1.04, y, 0.035], null, 10);   // team stripes
       }
     }
-    // Shoes.
+    // Shoes ride on the shin.
+    const k = kS;
     const sh = L.shoe, sole = { boots: '#2a1a14', canvas: '#f4f2ea', runner: '#f8f8f8' }[L.shoes] || '#f4f4f4';
     const soleH = { chunky: 0.18, platform: 0.24, boots: 0.14 }[L.shoes] || 0.1;
     const fx = ank[0];
@@ -437,31 +452,38 @@ function legsAndShoes(L, team) {
   }
 }
 
+// Arms bend at the shoulder (upper-arm mesh) and the elbow (forearm + hand mesh, child of the upper arm).
 function armsAndHands(L, team) {
   const up = L.outer === 'varsity' ? L.top2 : L.outer === 'vest' ? L.inner : L.top;
   const fore = L.sleeve2 || up;
   const wide = L.outer === 'longsleeve' || L.outer === 'hoodie' ? 1.15 : 1;
   const cuff = { varsity: '#ff8fb0', track: L.top2, sweater: shade(L.top, -0.25), hoodie: shade(L.top, -0.25) }[L.outer];
   const patchCols = ['#ffd23f', '#4fd17a'];
+  const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   for (const s of [-1, 1]) {
-    const k = s < 0 ? RIG.armL : RIG.armR;
+    const kU = s < 0 ? RIG.armL : RIG.armR, kF = s < 0 ? RIG.foreL : RIG.foreR;
     const sh = [s * SH_X, SH_Y - 0.06, 0];
     const el = s < 0 ? [-0.86, 3.92, 0.02] : [0.88, 4.0, 0.32];
     const wr = s < 0 ? [-0.9, 3.28, 0.1] : [0.8, 3.84, 0.78];
     const hand = s < 0 ? [-0.9, 3.12, 0.13] : HAND;
+    RIG[s < 0 ? 'shoulderL' : 'shoulderR'] = sh;
+    RIG[s < 0 ? 'elbowL' : 'elbowR'] = el;
     const upC = L.outer === 'patchwork' ? patchCols[(s + 1) / 2] : up, foreC = L.outer === 'patchwork' ? patchCols[(1 - s) / 2] : fore;
-    k.sphere(L.outer === 'offshoulder' ? L.skin : upC, 0.42 * wide, sh, null, 8);
-    limb(k, upC, sh, el, 0.38 * wide, null, 0.34 * wide);
-    k.sphere(upC, 0.34 * wide, el, null, 8);
-    limb(k, foreC, el, wr, 0.33 * wide, null, 0.3 * wide);
-    if (L.outer === 'vest') limb(k, L.inner, sh, [sh[0] + (el[0] - sh[0]) * 0.45, sh[1] + (el[1] - sh[1]) * 0.45, sh[2] + (el[2] - sh[2]) * 0.45], 0.42, null, 0.4);   // tee sleeve
-    if (L.outer === 'track') limb(k, L.top2, [sh[0] + s * 0.17, sh[1], sh[2]], [wr[0] + s * 0.14, wr[1], wr[2]], 0.05);
-    if (cuff) limb(k, cuff, [wr[0] + (el[0] - wr[0]) * 0.15, wr[1] + (el[1] - wr[1]) * 0.15, wr[2] + (el[2] - wr[2]) * 0.15], wr, 0.33 * wide);
-    k.sphere(L.skin, 0.27, hand, [0.85, 1.1, 0.95], 8);                                  // hand
-    k.sphere(L.skin, 0.12, [hand[0] - s * 0.11, hand[1] + 0.04, hand[2] + 0.06], null, 5);   // thumb
-    if (L.outer === 'longsleeve') k.disc('#9fd8ff', 0.08, [sh[0] + s * 0.2, 4.2, 0.08], [0, -s * PI / 2, 0], 8);
+    kU.sphere(L.outer === 'offshoulder' ? L.skin : upC, 0.42 * wide, sh, null, 8);
+    limb(kU, upC, sh, el, 0.38 * wide, null, 0.34 * wide);
+    kU.sphere(upC, 0.34 * wide, el, null, 8);
+    kF.sphere(foreC, 0.335 * wide, el, null, 8);                                       // elbow joint
+    limb(kF, foreC, el, wr, 0.33 * wide, null, 0.3 * wide);
+    if (L.outer === 'vest') limb(kU, L.inner, sh, lerp3(sh, el, 0.45), 0.42, null, 0.4);   // tee sleeve
+    if (L.outer === 'track') {
+      limb(kU, L.top2, [sh[0] + s * 0.17, sh[1], sh[2]], [el[0] + s * 0.16, el[1], el[2]], 0.05);
+      limb(kF, L.top2, [el[0] + s * 0.16, el[1], el[2]], [wr[0] + s * 0.14, wr[1], wr[2]], 0.05);
+    }
+    if (cuff) limb(kF, cuff, lerp3(wr, el, 0.15), wr, 0.33 * wide);
+    kF.sphere(L.skin, 0.27, hand, [0.85, 1.1, 0.95], 8);                                 // hand
+    kF.sphere(L.skin, 0.12, [hand[0] - s * 0.11, hand[1] + 0.04, hand[2] + 0.06], null, 5);   // thumb
+    if (L.outer === 'longsleeve') kU.disc('#9fd8ff', 0.08, [sh[0] + s * 0.2, 4.2, 0.08], [0, -s * PI / 2, 0], 8);
   }
-  RIG.shoulderL = [-SH_X, SH_Y - 0.06, 0]; RIG.shoulderR = [SH_X, SH_Y - 0.06, 0];
 }
 
 function hashStr(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
@@ -503,13 +525,16 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   const frame = new B.TransformNode('frame' + id, scene); frame.parent = tilt;
   const bw = L.build || 1;
   frame.scaling.set(bw, 1, bw);
-  const k = new Kit(scene, frame);
+  const bodyNode = new B.TransformNode('bodyn' + id, scene); bodyNode.parent = frame;
+  bodyNode.scaling.set(...BODY_S);
+  const k = new Kit(scene, bodyNode);
   const headNode = new B.TransformNode('head' + id, scene); headNode.parent = frame;
   headNode.position.set(...HEAD_POS); headNode.scaling.set(HEAD_S / bw, HEAD_S, HEAD_S / bw);
   const kh = new Kit(scene, headNode);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = headNode;
   const kj = new Kit(scene, jawPivot);
-  RIG = { armL: new Kit(scene, frame), armR: new Kit(scene, frame), footL: new Kit(scene, frame), footR: new Kit(scene, frame), tail: new Kit(scene, frame) };
+  const kit = () => new Kit(scene, bodyNode);
+  RIG = { armL: kit(), armR: kit(), foreL: kit(), foreR: kit(), footL: kit(), footR: kit(), shinL: kit(), shinR: kit(), tail: kit() };
   const rig = RIG;
 
   torso(k, L, teamColor);
@@ -539,7 +564,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
 
   legsAndShoes(L, teamColor);
   armsAndHands(L, teamColor);
-  buildGear(rig.armR, gear, teamColor, HAND, k);
+  buildGear(rig.foreR, gear, teamColor, HAND, k);
   RIG = null;
   if (outfit) addOutfit(kh, k, outfit);
   if (outfit === 'party' && kh.eyes?.length) partyGlasses(kh, kh.eyes.slice(0, 2));
@@ -548,10 +573,18 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   const jawMesh = kj.merge('jawm' + id, material);
   const headMesh = kh.merge('headm' + id, material);
   if (headMesh) headMesh.setPivotPoint(new B.Vector3(0, -1.3, 0));
-  const limbMesh = (kit, name, pivot) => { const m = kit.merge(name + id, material); if (m && pivot) m.setPivotPoint(new B.Vector3(...pivot)); return m; };
+  const limbMesh = (kit, name, pivot, parent) => {
+    const m = kit.merge(name + id, material);
+    if (m && pivot) m.setPivotPoint(new B.Vector3(...pivot));
+    if (m && parent) m.parent = parent;     // same local space, so the child just follows the parent's bend
+    return m;
+  };
+  const armL = limbMesh(rig.armL, 'armL', rig.shoulderL), armR = limbMesh(rig.armR, 'armR', rig.shoulderR);
+  const footL = limbMesh(rig.footL, 'footL', rig.hipL), footR = limbMesh(rig.footR, 'footR', rig.hipR);
   const limbs = {
-    armL: limbMesh(rig.armL, 'armL', rig.shoulderL), armR: limbMesh(rig.armR, 'armR', rig.shoulderR),
-    footL: limbMesh(rig.footL, 'footL', rig.hipL), footR: limbMesh(rig.footR, 'footR', rig.hipR),
+    armL, armR, footL, footR,
+    foreL: limbMesh(rig.foreL, 'foreL', rig.elbowL, armL), foreR: limbMesh(rig.foreR, 'foreR', rig.elbowR, armR),
+    shinL: limbMesh(rig.shinL, 'shinL', rig.kneeL, footL), shinR: limbMesh(rig.shinR, 'shinR', rig.kneeR, footR),
     tail: limbMesh(rig.tail, 'tail', [0, 3.0, -0.3]), head: headMesh,
   };
 

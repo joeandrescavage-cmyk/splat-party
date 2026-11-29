@@ -746,7 +746,7 @@ export class Game {
     const breath = Math.sin(t * 2.4) * 0.03 * (1 - a);
     p.tilt.position.y += Math.abs(s) * 0.32 * a + (footless ? Math.sin(t * 3) * 0.15 : 0);
     p.tilt.rotation.z = s * 0.09 * a + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
-    p.tilt.rotation.x = lerp(p.tilt.rotation.x, a * 0.14, k);
+    p.tilt.rotation.x = lerp(p.tilt.rotation.x, a * 0.2, k);
     const puff = 1;
     view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
     p.tilt.scaling.set(view.puff, view.puff * (1 + breath - Math.abs(s) * 0.04 * a), view.puff);
@@ -755,6 +755,12 @@ export class Game {
     if (L.footL) { L.footL.rotation.x = s * 0.7 * a; L.footL.position.y = Math.max(0, -s) * 0.25 * a; }
     if (L.footR) { L.footR.rotation.x = -s * 0.7 * a; L.footR.position.y = Math.max(0, s) * 0.25 * a; }
     if (L.armL) L.armL.rotation.x = -s * 0.55 * a + Math.sin(t * 1.7 + view.p.seed) * 0.05;
+    // Knees fold as each leg swings forward; elbows bend into a running pump.
+    const c = Math.cos(view.walk);
+    if (L.shinL) L.shinL.rotation.x = a * (0.15 + 1.0 * Math.max(0, -c));
+    if (L.shinR) L.shinR.rotation.x = a * (0.15 + 1.0 * Math.max(0, c));
+    if (L.foreL) L.foreL.rotation.x = -0.12 - a * (0.95 + 0.25 * s);
+    if (L.foreR) L.foreR.rotation.x = lerp(L.foreR.rotation.x, firing ? -0.08 : -0.1 * a, Math.min(1, dt * 15));
     if (L.armR) {
       const recoil = firing ? -0.18 * Math.abs(Math.sin(t * 22)) : 0;
       L.armR.rotation.x = lerp(L.armR.rotation.x, recoil + s * 0.15 * a, Math.min(1, dt * 20));
@@ -764,6 +770,9 @@ export class Game {
       if (L.footL) L.footL.rotation.x = -0.6;
       if (L.footR) L.footR.rotation.x = -0.4;
       if (L.armL) L.armL.rotation.x = -1.2;
+      if (L.shinL) L.shinL.rotation.x = 1.1;
+      if (L.shinR) L.shinR.rotation.x = 0.7;
+      if (L.foreL) L.foreL.rotation.x = -0.9;
       p.tilt.scaling.y *= 1.06;
     }
     // Idle fidget every few seconds: a little hop of the shoulders.
@@ -815,7 +824,7 @@ export class Game {
       this.hudEls.tags.appendChild(tag);
       this.nameTags.set(id, tag);
     }
-    const pos = B.Vector3.Project(new B.Vector3(toX(x), 7.6, toZ(y)), B.Matrix.Identity(), this.scene.getTransformMatrix(),
+    const pos = B.Vector3.Project(new B.Vector3(toX(x), 6.9, toZ(y)), B.Matrix.Identity(), this.scene.getTransformMatrix(),
       this.cam.viewport.toGlobal(this.engine.getRenderWidth(), this.engine.getRenderHeight()));
     const sx = pos.x / this.dpr, sy = pos.y / this.dpr;
     const show = pos.z > 0 && pos.z < 1 && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
@@ -849,7 +858,7 @@ export class Game {
       const q = prevMap.get(id) || p;
       const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
       const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
-      const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 1.9 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
+      const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 1.5 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
       v.position.set(toX(px), (hgt || baseY) + pz * U + lift, toZ(py));
       if (kind === 'bowl') v.rotation.x += 0.2;
       if (kind === 'balloon') v.rotation.y += 0.05;
