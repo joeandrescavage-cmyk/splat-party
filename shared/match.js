@@ -31,7 +31,7 @@ export class Match {
     const stage = buildStage(stageId, m.w, m.h);
     this.stage = stageById(stageId);
     this.world = {
-      w: stage.w, h: stage.h, walls: stage.walls,
+      w: stage.w, h: stage.h, walls: stage.walls, heights: stage.heights,
       paint: new Uint8Array(stage.w * stage.h),
       nest: buildNestGrid(stage.w, stage.h, stage.nests),
     };
@@ -69,7 +69,7 @@ export class Match {
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'clownfish',
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
-        cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false,
+        cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
         input: { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false, seq: 0 },
         prevSb: false, prevSp: false, prevF: false,
         painted: 0, splats: 0, deaths: 0, specials: 0, lastSeq: 0, disconnected: false, inQ: [],
@@ -162,7 +162,7 @@ export class Match {
     const ang = (mates / 4) * Math.PI * 2;
     p.x = (n.x + 0.5) * CELL + Math.cos(ang) * 14;
     p.y = (n.y + 0.5) * CELL + Math.sin(ang) * 14;
-    p.hp = p.maxHp; p.ink = p.inkMax; p.alive = true; p.form = 0;
+    p.hp = p.maxHp; p.ink = p.inkMax; p.alive = true; p.form = 0; p.z = 0; p.vz = 0;
     p.frog = 0; p.bubble = 0; p.spawnShield = 60;
   }
 
@@ -174,7 +174,7 @@ export class Match {
     const inp = {
       mx: num(msg.mx, -1, 1), my: num(msg.my, -1, 1), a: num(msg.a, -10, 10),
       d: num(msg.d, 0, 1000),
-      f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp, ds: !!msg.ds,
+      f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp, ds: !!msg.ds, j: !!msg.j,
       seq: Math.max(0, Math.floor(num(msg.s, 0, 1e9))),
     };
     // Inputs are queued and consumed one per tick so client prediction matches.
@@ -412,7 +412,7 @@ export class Match {
   spawnShot(p, g, ang, range) {
     this.projectiles.push({
       id: this.nextEnt++, k: g.proj, owner: p, team: p.team, g,
-      x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10,
+      x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10, h: (p.z || 0) + 1.8,
       vx: Math.cos(ang) * g.speed, vy: Math.sin(ang) * g.speed, left: range,
     });
   }
@@ -482,14 +482,14 @@ export class Match {
           const ci = cellIndex(w, pr.x, pr.y);
           // Blocked by enemy bubble shields.
           if (this.hitsEnemyBubble(pr)) { alive = false; break; }
-          if (ci < 0 || w.walls[ci]) {
+          if (ci < 0 || (w.walls[ci] && w.heights[ci] > (pr.h ?? 1.8))) {
             this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
             if (g.blast) this.explode(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team, pr.owner, g.blastDamage, g.blast);
             alive = false; break;
           }
           for (const q of this.players) {
             if (!q.alive || q.team === pr.team) continue;
-            if (Math.hypot(q.x - pr.x, q.y - pr.y) < PLAYER.radius + 3) {
+            if (Math.hypot(q.x - pr.x, q.y - pr.y) < PLAYER.radius + 3 && Math.abs((pr.h ?? 1.8) - ((q.z || 0) + 1.8)) < 2.6) {
               this.damage(q, g.damage, pr.owner, pr.sx ?? pr.owner.x, pr.sy ?? pr.owner.y);
               this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
               if (g.blast) this.explode(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team, pr.owner, 0, g.blast);
@@ -660,7 +660,7 @@ export class Match {
     const ev = this.events; this.events = [];
     const left = Math.max(0, this.duration - this.tick);
     const proj = this.projectiles.map(pr =>
-      [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0]);
+      [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0, pr.h ? r2(pr.h) : 0]);
     const gad = this.gadgets.map(g => [g.id, g.k, r2(g.x), r2(g.y), g.team, g.life]);
     for (const viewer of this.players) {
       if (!viewer.conn || viewer.disconnected) continue;
@@ -680,7 +680,7 @@ export class Match {
           : [p.id, r2(p.x), r2(p.y), Math.round(p.a * 100) / 100, p.form, Math.round(p.hp),
              p.alive ? 1 : Math.ceil(p.respawn / TICK_RATE) * -1,
              p.frog > 0 ? 1 : 0, p.bubble > 0 ? 1 : 0, sub ? 1 : 0, 0,
-             p.input.f && p.form === 0 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0]);
+             p.input.f && p.form === 0 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0, r2(p.z || 0)]);
       }
       const me = viewer;
       viewer.conn.send({
@@ -688,7 +688,7 @@ export class Match {
         ack: me.lastSeq,
         me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
-             me.dashT, me.dashCd],
+             me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev,
       });

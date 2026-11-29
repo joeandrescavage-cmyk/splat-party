@@ -18,6 +18,7 @@ export class TouchControls {
       <div class="stick"><div class="knob"></div></div>
       <button class="tbtn fire" aria-label="Fire"><span>🔫</span><small>FIRE</small></button>
       <button class="tbtn fire2" aria-label="Fire"><span>🔫</span></button>
+      <button class="tbtn jmp" aria-label="Jump"><span>⤴️</span><small>JUMP</small></button>
       <button class="tbtn dsh" aria-label="Dash"><span>💨</span><small>DASH</small></button>
       <button class="tbtn swim" aria-label="Swim"><span>🫧</span><small>SWIM</small></button>
       <button class="tbtn sub" aria-label="Sub"><span>💣</span><small>SUB</small></button>
@@ -29,7 +30,7 @@ export class TouchControls {
     this.fireTouch = null;       // finger holding a FIRE button (can drag to aim)
     this.aimDelta = 0;           // accumulated aim turn since last read
     this.lastLook = 0;           // time of last aim swipe
-    this.btn = { swim: false, dash: false, sub: false, special: false };
+    this.btn = { swim: false, dash: false, jump: false, sub: false, special: false };
     const stickEl = this.el.querySelector('.stick');
 
     const start = e => {
@@ -107,7 +108,7 @@ export class TouchControls {
       }, { passive: false });
       b.addEventListener('touchend', e => { e.preventDefault(); if (hold) this.btn[key] = false; b.classList.remove('down'); });
     };
-    bind('swim', 'swim', true); bind('dsh', 'dash', true); bind('sub', 'sub', false); bind('spc', 'special', false);
+    bind('swim', 'swim', true); bind('dsh', 'dash', true); bind('jmp', 'jump', true); bind('sub', 'sub', false); bind('spc', 'special', false);
 
     this.cleanup = () => {
       surface.removeEventListener('touchstart', start); surface.removeEventListener('touchmove', moveH);
@@ -131,7 +132,7 @@ export class TouchControls {
       aiming: !!this.look || !!this.fireTouch,
       sinceLook: performance.now() - this.lastLook,
       firing: !!this.fireTouch,
-      swim: this.btn.swim, dash: this.btn.dash, sub: this.btn.sub, special: this.btn.special,
+      swim: this.btn.swim, dash: this.btn.dash, jump: this.btn.jump, sub: this.btn.sub, special: this.btn.special,
     };
     this.aimDelta = 0;
     this.btn.sub = false; this.btn.special = false;   // one-shot presses

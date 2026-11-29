@@ -165,19 +165,37 @@ export function stageById(id) {
 
 export const NEST_RADIUS = 5; // cells
 
+// How tall each prop's top surface is, in cells (a character is about 4.4 tall).
+// Low things (up to ~3) can be jumped onto; taller ones must be painted and climbed.
+export const PROP_HEIGHTS = {
+  desk: 2.8, teacherDesk: 3.2, lockers: 6.3, bookshelf: 5.3, backpack: 3,
+  laneDivider: 1.2, pins: 2.6, ballReturn: 2.4, ballRack: 3.6, shoeCounter: 3.2,
+  rinkIsland: 1.3, rail: 2.6, djBooth: 3, bench: 1.5, skateRack: 4.6,
+  fountain: 1.3, table: 2.7, foodCounter: 3.2, kiosk: 2.8, planter: 1.7,
+  bed: 4, tvConsole: 2.4, controller: 1.8, sneaker: 3.2, pizzaBox: 0.8, beanbag: 2.6, bricks: 3.2,
+  cabinets: 6.6, clawMachine: 7.2, airHockey: 2.3, prizeCounter: 3, ticketPile: 1,
+  xmasTree: 12, fireplace: 5.2, sleigh: 3.2, conveyor: 2, presents: 4.5, gingerbread: 4.6, snowman: 7, candyCane: 6,
+  countdownSign: 1.2, balloonArch: 6.5, snackTable: 2.7, photoBooth: 6.2, confettiCannon: 4.2, speaker: 6,
+};
+export const BORDER_HEIGHT = 99;   // outer walls: never climbable
+
 /**
  * Build the wall grid for a stage at a given size (in cells).
- * Returns { w, h, walls, nests, props } where props are in cell units:
+ * Returns { w, h, walls, heights, nests, props } where heights[i] is the top of
+ * a wall cell (0 for floor) and props are in cell units:
  *   { p, x, y, w, h, flip, floor }   (x,y,w,h = bounding box)
  */
 export function buildStage(id, w, h) {
   const stage = stageById(id);
   const walls = new Uint8Array(w * h);
+  const heights = new Float32Array(w * h);
   const props = [];
+  let curH = 3;
   const set = (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
-    walls[y * w + x] = 1;
-    walls[(h - 1 - y) * w + (w - 1 - x)] = 1; // 180° mirror
+    for (const i of [y * w + x, (h - 1 - y) * w + (w - 1 - x)]) {   // 180° mirror
+      walls[i] = 1; heights[i] = Math.max(heights[i], curH);
+    }
   };
   const addProp = (p, x, y, bw, bh, floor, round) => {
     props.push({ p, x, y, w: bw, h: bh, flip: false, floor, round });
@@ -186,6 +204,7 @@ export function buildStage(id, w, h) {
     if (Math.abs(mx - x) > 0.5 || Math.abs(my - y) > 0.5) props.push({ p, x: mx, y: my, w: bw, h: bh, flip: true, floor, round });
   };
   for (const s of stage.shapes) {
+    curH = PROP_HEIGHTS[s.p] ?? 3;
     if (s.c) {
       const cx = s.c[0] * w, cy = s.c[1] * h, r = s.c[2] * Math.min(w, h) * 1.4;
       addProp(s.p, cx - r, cy - r, r * 2, r * 2, !!s.floor, true);
@@ -203,8 +222,8 @@ export function buildStage(id, w, h) {
     }
   }
   // Border.
-  for (let x = 0; x < w; x++) { walls[x] = 1; walls[(h - 1) * w + x] = 1; }
-  for (let y = 0; y < h; y++) { walls[y * w] = 1; walls[y * w + w - 1] = 1; }
+  for (let x = 0; x < w; x++) { walls[x] = 1; walls[(h - 1) * w + x] = 1; heights[x] = heights[(h - 1) * w + x] = BORDER_HEIGHT; }
+  for (let y = 0; y < h; y++) { walls[y * w] = 1; walls[y * w + w - 1] = 1; heights[y * w] = heights[y * w + w - 1] = BORDER_HEIGHT; }
 
   const nests = [{ x: 6, y: Math.floor(h / 2) }, { x: w - 7, y: h - 1 - Math.floor(h / 2) }];
   // Keep nests clear.
@@ -212,7 +231,7 @@ export function buildStage(id, w, h) {
     const r = NEST_RADIUS + 3;
     for (let y = n.y - r; y <= n.y + r; y++)
       for (let x = n.x - r; x <= n.x + r; x++)
-        if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && (x - n.x) ** 2 + (y - n.y) ** 2 <= r * r) walls[y * w + x] = 0;
+        if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && (x - n.x) ** 2 + (y - n.y) ** 2 <= r * r) { walls[y * w + x] = 0; heights[y * w + x] = 0; }
   }
   // Fill floor pockets unreachable from the nest so every countable cell can be painted.
   const seen = new Uint8Array(w * h);
@@ -226,7 +245,7 @@ export function buildStage(id, w, h) {
       if (!walls[j] && !seen[j]) { seen[j] = 1; q.push(j); }
     }
   }
-  for (let i = 0; i < w * h; i++) if (!walls[i] && !seen[i]) walls[i] = 1;
+  for (let i = 0; i < w * h; i++) if (!walls[i] && !seen[i]) { walls[i] = 1; heights[i] = BORDER_HEIGHT; }
 
-  return { w, h, walls, nests, props };
+  return { w, h, walls, heights, nests, props };
 }

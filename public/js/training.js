@@ -6,10 +6,11 @@ import { isSubmerged } from '/shared/sim.js';
 const STEPS = [
   { key: 'move', title: 'Move around', text: 'Click the game to lock your mouse. <kbd>W</kbd><kbd>S</kbd> walk forward and back, <kbd>A</kbd><kbd>D</kbd> sidestep, and moving the mouse turns you.', touch: 'Drag your LEFT thumb to move. Swipe on the right side to turn.' },
   { key: 'paint', title: 'Shoot paint', text: 'Turn toward the floor ahead and hold <kbd>Left-click</kbd> to paint it.', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
-  { key: 'dash', title: 'Dash!', text: 'Press <kbd>Shift</kbd> for a quick burst of speed. It recharges in a few seconds.', touch: 'Tap the 💨 DASH button.' },
-  { key: 'swim', title: 'Slime form', text: 'Hold <kbd>Space</kbd> to turn into slime. Swim through <b>your</b> paint: you\'re super fast and hidden!', touch: 'Hold the 🫧 SWIM button over your paint.' },
+  { key: 'dash', title: 'Dash!', text: 'Press <kbd>F</kbd> for a quick burst of speed. It recharges in a few seconds.', touch: 'Tap the 💨 DASH button.' },
+  { key: 'swim', title: 'Slime form', text: 'Hold <kbd>Shift</kbd> to turn into your swim form. Swim through <b>your</b> paint: you\'re super fast and hidden!', touch: 'Hold the 🫧 SWIM button over your paint.' },
   { key: 'refill', title: 'Refill your tank', text: 'Out of paint? Swim in your own color to refill the tank (bar at the bottom).', touch: 'Hold 🫧 SWIM in your paint to refill.' },
-  { key: 'climb', title: 'Climb walls', text: 'Shoot a wall to paint it, then swim straight into it to climb!', touch: 'Paint a wall, then swim into it.' },
+  { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
+  { key: 'climb', title: 'Climb walls', text: 'Paint a tall wall, then swim straight into it to climb to the top!', touch: 'Paint a tall wall, then hold 🫧 SWIM and move into it.' },
   { key: 'sub', title: 'Throw your Sub', text: 'Press <kbd>Q</kbd> or <kbd>Right-click</kbd> to throw your sub gear.', touch: 'Tap the 💣 SUB button.' },
   { key: 'special', title: 'Use your Special', text: 'Painting charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
   { key: 'splat', title: 'Splat the practice dummy', text: 'Hit the other player with paint to splat them. Careful: enemy paint makes you slow and sticky!', touch: 'Aim at the dummy and shoot!' },
@@ -86,10 +87,11 @@ export class Training {
         return this.moved > 220;
       }
       case 'dash': return me.dashT > 0;
+      case 'jump': return me.z > 2;
       case 'paint': return me.painted - this.startPainted > 70;
       case 'swim': this.swimT = isSubmerged(this.m.world, me) && Math.hypot(me.vx, me.vy) > 1 ? this.swimT + 1 : Math.max(0, this.swimT - 0.5); return this.swimT > 40;
       case 'refill': return me.ink > 90;
-      case 'climb': { const w = this.m.world; const i = Math.floor(me.y / CELL) * w.w + Math.floor(me.x / CELL); return me.form === 1 && w.walls[i] === 1; }
+      case 'climb': { const w = this.m.world; const i = Math.floor(me.y / CELL) * w.w + Math.floor(me.x / CELL); return w.walls[i] === 1 && me.z > 4; }
       case 'sub': return this.countMine() > this.startProj || me.ink < me.inkMax - 40;
       case 'special': return me.specials > this.startSpecials;
       case 'splat': { const bot = this.m.players.find(p => p.bot); return bot.deaths > this.startDeaths; }

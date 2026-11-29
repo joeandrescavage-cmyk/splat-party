@@ -240,6 +240,7 @@ export class Audio {
     this.squelch(0.02, 0.12, 0.04, 2400, 4200, 2);
     this.pop(0.1, 1046, 0.025);
   }
+  jump() { this.tone(330, 0.16, 'triangle', 0.07, 0, null, 880); this.pop(0.05, 1200, 0.02); }   // springy "boing"
   bubble() { this.pop(0, 650 + Math.random() * 500, 0.016); }
   dash() {          // swoosh + springy boing + tiny sparkle
     this.squelch(0, 0.28, 0.06, 500, 2600, 1.5);

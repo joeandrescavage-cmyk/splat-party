@@ -26,10 +26,20 @@ export function paintUnder(world, p) {
   return i < 0 ? 0 : world.paint[i];
 }
 
+export const JUMP = { vel: 0.62, gravity: 0.055, step: 0.45 };
+
+/** Height of the surface at a cell (0 = floor). */
+export function groundAt(world, i) { return world.walls[i] ? (world.heights ? world.heights[i] : 99) : 0; }
+
 function blockedCell(world, p, i) {
   if (world.walls[i]) {
-    // Slime-Newts can suction-climb walls coated in their own team's paint.
-    return !(p.form === 1 && world.paint[i] === p.team + 1);
+    const top = world.heights ? world.heights[i] : 99;
+    if (top >= 90) return true;                                      // outer walls
+    // Swim form suction-climbs walls coated in your team's paint.
+    if (p.form === 1 && world.paint[i] === p.team + 1) return false;
+    // Otherwise you can only move onto a surface you're already level with
+    // (walking on top of things, or landing on them from a jump).
+    return top > (p.z || 0) + JUMP.step;
   }
   const n = world.nest[i];
   return n !== 0 && n !== p.team + 1; // enemy nests are sealed off
@@ -86,6 +96,11 @@ function baseSpeed(world, p, firing) {
 
 /** Advance one tick of movement for player p given input {mx,my,f}. */
 export function stepMovement(world, p, input) {
+  stepHorizontal(world, p, input);
+  stepVertical(world, p, input);
+}
+
+function stepHorizontal(world, p, input) {
   let mx = input.mx || 0, my = input.my || 0;
   const len = Math.hypot(mx, my);
   if (len < 0.01) { p.vx = 0; p.vy = 0; return; }
@@ -99,6 +114,28 @@ export function stepMovement(world, p, input) {
     if (!collides(world, p, p.x + dx, p.y)) p.x += dx;
     if (!collides(world, p, p.x, p.y + dy)) p.y += dy;
   }
+}
+
+/**
+ * Vertical movement: jumping, gravity, landing on tops, climbing painted walls.
+ * Called once per input after horizontal movement (server and prediction).
+ */
+export function stepVertical(world, p, inp) {
+  const i = cellIndex(world, p.x, p.y);
+  const ground = i < 0 ? 0 : groundAt(world, i);
+  const grounded = (p.z || 0) <= ground + 0.01 && (p.vz || 0) <= 0;
+  if (inp.j && !p.prevJ && grounded && p.form === 0 && !(p.frog > 0)) p.vz = JUMP.vel;
+  p.prevJ = !!inp.j;
+  // Swimming up a painted wall: ride up to its top.
+  if (p.form === 1 && i >= 0 && world.walls[i] && world.paint[i] === p.team + 1 && ground < 90) {
+    p.z = Math.min(ground, (p.z || 0) + 0.5);
+    p.vz = 0;
+    return;
+  }
+  p.vz = (p.vz || 0) - JUMP.gravity;
+  p.z = (p.z || 0) + p.vz;
+  const g = ground >= 90 ? 0 : ground;
+  if (p.z <= g) { p.z = g; p.vz = 0; }
 }
 
 /** If an imp ended up inside a wall (e.g. left newt form mid-climb), drop it to the nearest floor. */

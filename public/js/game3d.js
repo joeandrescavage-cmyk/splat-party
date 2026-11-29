@@ -3,7 +3,7 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, maxHpFor } from '/shared/config.js';
-import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged } from '/shared/sim.js';
+import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged, groundAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage } from '/shared/stages.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
 import { Kit, glossMaterial, blobTexture, setupPostFX } from './scene/materials.js';
@@ -107,7 +107,7 @@ export class Game {
     this.me = {
       id: me.id, team: me.team, char: me.char, main: me.main, x: 0, y: 0, vx: 0, vy: 0, form: 0, a: 0,
       alive: true, hp: maxHpFor(me.char), maxHp: maxHpFor(me.char), speedMul: 1, slowed: false, frog: 0,
-      ink: 100, charge: 0, buffSecs: 0, dashT: 0, dashCd: 0, prevDs: false,
+      ink: 100, charge: 0, buffSecs: 0, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
     };
     this.snaps = [];
     this.pending = [];
@@ -133,6 +133,7 @@ export class Game {
     // The client rebuilds prop placement from the same shared stage definition
     // the server used, so visuals line up exactly with the collision walls.
     const built = buildStage(st.id, this.w, this.h);
+    this.world.heights = built.heights;
     const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, theme: this.init.stage.theme || st.theme };
     this.arena = buildArena(scene, info, { colors: this.colors, quality: this.quality });
     // Seed paint from the initial state.
@@ -325,7 +326,7 @@ export class Game {
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
-    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd] = m.me;
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz] = m.me;
     if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
     if (ink >= 100 && this.me.ink < 97 && this.me.form === 1) this.audio?.ding();
     if (ink < 15 && this.me.ink >= 15) this.audio?.lowInk();
@@ -336,7 +337,7 @@ export class Game {
     // Players.
     const players = new Map();
     for (const a of m.p) {
-      players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12] });
+      players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12], z: a[13] || 0 });
     }
     this.snaps.push({ t: now, players, proj: m.pr, gad: m.g });
     while (this.snaps.length > 30) this.snaps.shift();
@@ -353,6 +354,7 @@ export class Game {
         const before = { x: this.me.x, y: this.me.y };
         this.me.x = meS.x; this.me.y = meS.y; this.me.form = meS.form;
         this.me.dashT = dashT || 0; this.me.dashCd = dashCd || 0;
+        this.me.z = meZ || 0; this.me.vz = meVz || 0; this.me.prevJ = false;
         this.pending = this.pending.filter(p => p.s > m.ack);
         this.me.prevDs = false;
         for (const p of this.pending) this.predictStep(p);
@@ -481,7 +483,8 @@ export class Game {
     if (k.has('arrowright')) this.yaw += 2.6 * step;
     let fire = this.mouse.down || k.has(b.fire2);
     let newt = k.has(b.swim);
-    let dash = k.has(b.dash) || k.has('shift');
+    let dash = k.has(b.dash);
+    let jump = k.has(b.jump);
     let dist = this.aimDist;
 
     // Mouse not locked: steer by holding the pointer toward a screen edge.
@@ -500,6 +503,7 @@ export class Game {
       fire = fire || t.firing;
       newt = newt || t.swim;
       dash = dash || t.dash;
+      jump = jump || t.jump;
       if (t.sub) this.edge.sb = true;
       if (t.special) this.edge.sp = true;
     }
@@ -511,6 +515,7 @@ export class Game {
       if (dz(gp.axes[3])) this.aimDist = Math.max(50, Math.min(300, this.aimDist - dz(gp.axes[3]) * 200 * step));
       fire = fire || gp.buttons[7]?.pressed;
       newt = newt || gp.buttons[6]?.pressed;
+      jump = jump || gp.buttons[0]?.pressed;
       dash = dash || gp.buttons[1]?.pressed || gp.buttons[4]?.pressed;
       if (gp.buttons[5]?.pressed && !this.gpSb) this.edge.sb = true; this.gpSb = gp.buttons[5]?.pressed;
       if (gp.buttons[3]?.pressed && !this.gpSp) this.edge.sp = true; this.gpSp = gp.buttons[3]?.pressed;
@@ -522,7 +527,7 @@ export class Game {
     const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
     const aim = this.yaw;
     this.me.a = aim;
-    const inp = { t: 'in', s: ++this.seq, mx, my, a: aim, d: dist, f: !!fire, n: !!newt, ds: !!dash, sb: this.edge.sb, sp: this.edge.sp };
+    const inp = { t: 'in', s: ++this.seq, mx, my, a: aim, d: dist, f: !!fire, n: !!newt, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
     this.edge.sb = false; this.edge.sp = false;
     return inp;
   }
@@ -647,8 +652,11 @@ export class Game {
       view.p.root.setEnabled(show);
       view.shadow.setEnabled(show && form === 0);
       if (!show) { this.setTag(id, null); continue; }
-      view.p.root.position.set(toX(x), 0, toZ(y));
-      view.shadow.position.set(toX(x), 0.06, toZ(y));
+      const pz = id === this.myId && this.me.alive ? this.me.z || 0 : lerp(pa.z || 0, pb.z || 0, f);
+      const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(groundAt(this.world, ci), 20);
+      view.p.root.position.set(toX(x), pz, toZ(y));
+      view.shadow.position.set(toX(x), surf + 0.06, toZ(y));
+      view.air = pz > surf + 0.25;
 
       const submerged = pb.sub && form === 1;
       const mine = id === this.myId;
@@ -714,6 +722,7 @@ export class Game {
     if (!a || !me.alive) return;
     const under = paintUnder(this.world, me);
     const own = under === me.team + 1;
+    if (inp.j && me.vz > 0.5) a.jump?.();
     if (prevForm === 0 && me.form === 1 && own) a.dive();
     if (prevForm === 1 && me.form === 0) a.surface();
     const moving = Math.hypot(me.vx || 0, me.vy || 0) > 0.5;
@@ -748,6 +757,13 @@ export class Game {
     if (L.armR) {
       const recoil = firing ? -0.18 * Math.abs(Math.sin(t * 22)) : 0;
       L.armR.rotation.x = lerp(L.armR.rotation.x, recoil + s * 0.15 * a, Math.min(1, dt * 20));
+    }
+    // In the air: tuck the feet, throw the arms up.
+    if (view.air) {
+      if (L.footL) L.footL.rotation.x = -0.6;
+      if (L.footR) L.footR.rotation.x = -0.4;
+      if (L.armL) L.armL.rotation.x = -1.2;
+      p.tilt.scaling.y *= 1.06;
     }
     // Idle fidget every few seconds: a little hop of the shoulders.
     const fidget = !moving && !firing ? Math.max(0, Math.sin(t * 0.7 + view.p.seed) - 0.97) * 6 : 0;
@@ -817,7 +833,7 @@ export class Game {
     const prevMap = new Map(a.proj.map(p => [p[0], p]));
     const seen = new Set();
     for (const p of b.proj) {
-      const [id, kind, x, y, team, z] = p;
+      const [id, kind, x, y, team, z, hgt] = p;
       seen.add(id);
       let v = this.projViews.get(id);
       if (!v) {
@@ -831,7 +847,7 @@ export class Game {
       const q = prevMap.get(id) || p;
       const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
       const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
-      v.position.set(toX(px), baseY + pz * U, toZ(py));
+      v.position.set(toX(px), (hgt || baseY) + pz * U, toZ(py));
       if (kind === 'bowl') v.rotation.x += 0.2;
       if (kind === 'balloon') v.rotation.y += 0.05;
       if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.15) this.burst(team, px, py, 1, 1.4, 0.3);
@@ -888,16 +904,17 @@ export class Game {
     if (this.camYaw === undefined) this.camYaw = this.yaw ?? 0;
     this.camYaw = lerpAng(this.camYaw, this.yaw ?? 0, 1 - Math.pow(0.000001, dt));
     const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
-    const P = new B.Vector3(tx, 1.6, tz);
+    const camZ = (this.camZ = lerp(this.camZ || 0, this.me.z || 0, Math.min(1, dt * 6)));
+    const P = new B.Vector3(tx, 1.6 + camZ, tz);
     let cx = tx - fx * CAM.dist * pull, cz = tz - fz * CAM.dist * pull;
     // Keep the camera inside the room so walls never block the view.
     const m = 1.6;
     cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
-    const goalPos = new B.Vector3(cx, CAM.height * pull, cz);
+    const goalPos = new B.Vector3(cx, CAM.height * pull + camZ, cz);
     const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
     this.camSnapped = true;
     this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
-    this.camTarget = new B.Vector3(tx + fx * CAM.lookAhead, 0.5, tz + fz * CAM.lookAhead);
+    this.camTarget = new B.Vector3(tx + fx * CAM.lookAhead, 0.5 + camZ * 0.6, tz + fz * CAM.lookAhead);
     this.cam.setTarget(this.camTarget);
     if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, P)); }
     // Light shake on getting splatted.
@@ -1113,8 +1130,13 @@ export class Game {
 }
 
 // Key bindings (saved per device; remappable in Settings).
-export const DEFAULT_BINDS = { up: 'w', down: 's', left: 'a', right: 'd', swim: ' ', dash: 'shift', sub: 'q', special: 'e', fire2: 'f', map: 'm' };
+export const DEFAULT_BINDS = { up: 'w', down: 's', left: 'a', right: 'd', jump: ' ', swim: 'shift', dash: 'f', sub: 'q', special: 'e', fire2: 'g', map: 'm' };
 export function loadBinds() {
-  try { return { ...DEFAULT_BINDS, ...JSON.parse(localStorage.getItem('sp_binds') || '{}') }; } catch { return { ...DEFAULT_BINDS }; }
+  try {
+    const saved = JSON.parse(localStorage.getItem('sp_binds') || '{}');
+    // Older saves used Space for swim and Shift for dash: move to the new layout.
+    if (!saved.jump && (saved.swim === ' ' || saved.dash === 'shift')) { delete saved.swim; delete saved.dash; }
+    return { ...DEFAULT_BINDS, ...saved };
+  } catch { return { ...DEFAULT_BINDS }; }
 }
 export function saveBinds(b) { try { localStorage.setItem('sp_binds', JSON.stringify(b)); } catch {} }
