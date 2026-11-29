@@ -192,7 +192,7 @@ function startPreview() {
     const mat = toonMaterial(scene, 'pv');
     const outfit = (S.rotation?.events || [])[0]?.outfit || null;
     const p = buildPuppet(scene, { char: S.loadout.char, teamColor: '#ff3fa4', gear: S.loadout.main, id: 1, material: mat, outfit });
-    for (const m of [p.body, p.jawMesh, ...Object.values(p.limbs)].filter(Boolean)) { m.renderOutline = true; m.outlineWidth = 0.055; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
+    for (const m of [p.body, p.jawMesh, ...Object.values(p.limbs)].filter(Boolean)) { m.renderOutline = true; m.outlineWidth = 0.03; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
     let t = 0;
     engine.runRenderLoop(() => {
       t += engine.getDeltaTime() / 1000;

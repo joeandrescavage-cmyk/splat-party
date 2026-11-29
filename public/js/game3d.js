@@ -797,7 +797,7 @@ export class Game {
     // Characters are always drawn (no off-screen culling guesses = no flicker).
     for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
     p.parts = parts;
-    if (this.quality !== 'low') for (const m of parts) { m.renderOutline = true; m.outlineWidth = 0.06; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
+    if (this.quality !== 'low') for (const m of parts) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
     if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);
     const sm = new B.StandardMaterial('shMat' + id, this.scene);

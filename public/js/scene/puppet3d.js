@@ -17,7 +17,7 @@ const TONGUE = '#ff7a8f';
 //  shoes: hitop | chunky | boots | platform | runner | canvas
 const LOOKS = {
   kai:   { skin: '#f2c9a8', axo: '#ffa98a', hair: '#1fb3a6', hair2: '#0d7f80', style: 'shaggy', iris: '#ffb347',
-           outer: 'flannel', top: '#c4612a', top2: '#4a2a18', inner: '#c9c9cc', legs: 'ripped', pants: '#9fb6cf', shoes: 'hitop', shoe: '#1d1d22' },
+           outer: 'flannel', top: '#c4612a', top2: '#4a2a18', inner: '#c9c9cc', legs: 'ripped', pants: '#9fb6cf', shoes: 'hitop', shoe: '#1d1d22', acc: 'capGoggles' },
   rook:  { skin: '#7a4a2e', axo: '#ff9fb0', hair: '#2a1a12', hair2: '#4a2e1e', style: 'curly', iris: '#d9a35a',
            outer: 'vest', top: '#4d5338', top2: '#2e3322', inner: '#ece4cf', sleeve2: '#202024', legs: 'cargo', pants: '#1f1f24', shoes: 'chunky', shoe: '#2b2b30', build: 1.06 },
   nova:  { skin: '#ffe0cc', axo: '#ffa8a0', hair: '#ffe08a', hair2: '#ff8fc0', style: 'longwavy', iris: '#2fd0c8',
@@ -52,9 +52,11 @@ const STYLES = {
   toy:    { headS: 0.76, body: [0.92, 0.72, 0.92], limb: 1.15, face: 'toy',    shape: [0.96, 0.94, 0.94] },
   noodle: { headS: 0.66, body: [0.82, 0.86, 0.82], limb: 0.72, face: 'noodle', shape: [0.86, 1.08, 0.88] },
   sporty: { headS: 0.5,  body: [0.96, 0.92, 0.96], limb: 1.12, face: 'sporty', shape: [0.84, 1.05, 0.9] },
+  // Classic adventure-game look: big round head, short chunky body, huge expressive eyes, mitten hands.
+  adventure: { headS: 0.84, body: [0.95, 0.66, 0.95], limb: 1.25, face: 'adventure', shape: [0.98, 0.96, 0.95], hand: 1.45 },
 };
 export const STYLE_NAMES = Object.keys(STYLES);
-export let DEFAULT_STYLE = 'toy';        // chosen look: cartoon toy-figure humans
+export let DEFAULT_STYLE = 'adventure';  // chosen look: classic adventure-game cartoon kids
 let CUR = STYLES.anime;
 let BODY_S = CUR.body, HEAD_S = CUR.headS;
 const headPos = () => [0, 5.27 * BODY_S[1] + 0.74 * HEAD_S, 0.04];
@@ -87,7 +89,7 @@ function orient(m, a, b) {
 /** A tube from a to b (optionally tapering, optionally capped with a ball). */
 function limb(k, color, from, to, thick, cap, thick2 = thick) {
   const len = B.Vector3.Distance(new B.Vector3(...from), new B.Vector3(...to));
-  const m = k.cyl(color, thick2, thick, len, null, null, 10);
+  const m = k.cyl(color, thick2, thick, len, null, null, 14);
   orient(m, from, to);
   if (cap) k.sphere(cap, thick2 * 1.3, to, null, 8);
   return m;
@@ -269,6 +271,18 @@ function hair(k, L, R) {
 }
 
 function headAccessory(k, L) {
+  if (L.acc === 'capGoggles') {
+    const cap = B.MeshBuilder.CreateSphere('cap', { diameter: 2.5, segments: 16, slice: 0.5 }, k.scene);
+    cap.position.set(0, 0.42, -0.05); cap.scaling.set(0.98, 0.78, 1.0); cap.rotation.x = -0.12;
+    k._place(cap, '#22252e');
+    k.box('#22252e', 1.5, 0.1, 1.0, [0, 0.46, 1.12], [-0.12, 0, 0]);                        // brim
+    k.torus('#1b1b20', 2.42, 0.12, [0, 0.62, -0.05], [-0.12, 0, 0], 20);                   // goggle strap
+    for (const s of [-1, 1]) {
+      k.cyl('#c0c8d0', 0.62, 0.62, 0.28, [s * 0.38, 0.95, 0.9], [PI / 2 - 0.35, 0, 0], 14);
+      k.cyl('#ff5ca8', 0.48, 0.48, 0.3, [s * 0.38, 0.95, 0.91], [PI / 2 - 0.35, 0, 0], 14);  // tinted lenses
+      k.sphere('#ffffff', 0.12, [s * 0.38 - 0.1, 1.05, 1.06], null, 5);
+    }
+  }
   if (L.acc === 'glasses') {
     for (const s of [-1, 1]) {
       const r = k.torus('#151518', 0.82, 0.07, [s * 0.43, -0.04, 1.02], [PI / 2, 0, 0], 16);
@@ -335,6 +349,31 @@ function face(kh, L, kind, axo) {
     ears(0.92, 0.0, 0.9);
     return { y: -0.6, z: 0.95, w: 0.3 };
   }
+  if (kind === 'adventure') {      // classic adventure-game kid: big oval eyes, button nose, smile
+    for (const s of [-1, 1]) kh.sphere(sk, 0.8, [s * 0.5, -0.46, 0.48], [1, 0.8, 0.7], 12);     // soft cheeks
+    for (const s of [-1, 1]) {
+      const x = s * 0.34, y = 0.06, z = 0.88; rec(x, y, z);
+      kh.sphere('#1a1420', 0.86, [x, y, z - 0.03], [0.62, 1.04, 0.4], 16);               // eye outline
+      kh.sphere('#ffffff', 0.8, [x, y, z], [0.6, 1.0, 0.42], 16);                        // white
+      kh.sphere(L.iris, 0.66, [x + s * 0.03, y - 0.04, z + 0.09], [0.6, 0.94, 0.36], 14);  // big colored iris
+      kh.sphere(shade(L.iris, 0.4), 0.38, [x + s * 0.03, y - 0.19, z + 0.11], [0.66, 0.55, 0.3], 10);
+      kh.sphere('#141018', 0.36, [x + s * 0.03, y - 0.02, z + 0.14], [0.6, 1, 0.3], 12);   // pupil
+      kh.sphere('#ffffff', 0.17, [x - 0.05, y + 0.15, z + 0.18], [0.8, 1.15, 0.4], 8);   // shine
+      kh.sphere('#ffffff', 0.07, [x + 0.07, y - 0.18, z + 0.18], null, 5);
+      kh.box(brow, 0.32, 0.1, 0.07, [x + s * 0.02, 0.62, 0.92], [0, 0, s * -0.14]);       // brows
+      if (L.female) kh.box('#1a1420', 0.14, 0.05, 0.04, [x + s * 0.25, y + 0.3, z + 0.02], [0, 0, s * 0.7]);   // lash
+      kh.disc('#ff9a9a', 0.13, [s * 0.64, -0.36, 0.84], [0, PI + s * 0.64, 0], 12);       // blush
+    }
+    kh.sphere(shade(sk, -0.04), 0.3, [0, -0.25, 1.03], [1, 0.82, 0.85], 12);             // button nose
+    // Big open grin: dark mouth (lower half-oval), top teeth, tongue.
+    const grin = B.MeshBuilder.CreateSphere('grin', { diameter: 0.62, segments: 12, slice: 0.5 }, kh.scene);
+    grin.position.set(0, -0.48, 0.92); grin.scaling.set(1.05, 0.66, 0.4); grin.rotation.z = PI;
+    kh._place(grin, '#3a1020');
+    kh.box('#ffffff', 0.5, 0.08, 0.06, [0, -0.5, 1.0]);                                   // top teeth
+    kh.sphere('#ff6f86', 0.28, [0, -0.63, 0.98], [1.1, 0.45, 0.4], 8);                     // tongue
+    ears(0.96, -0.06, 0.95);
+    return { y: -0.6, z: 0.8, w: 0.06 };
+  }
   // sporty: stylized-realistic hero face
   kh.sphere(sk, 1.35, [0, -0.6, 0.3], [0.95, 0.8, 0.9], 12);                   // jaw
   for (const s of [-1, 1]) {
@@ -354,6 +393,31 @@ function face(kh, L, kind, axo) {
 
 // ---------------------------------------------------------------- body
 
+/** Small paint-tank backpack with a glowing window of team paint. */
+function paintPack(k, team) {
+  k.box('#2a2a30', 0.78, 1.0, 0.36, [0, 4.15, -0.56]);
+  k.cyl(team, 0.46, 0.46, 0.74, [0, 4.16, -0.78], null, 16);              // tank of team paint
+  k.sphere(shade(team, 0.5), 0.14, [-0.12, 4.32, -0.98], [0.6, 1.6, 0.4], 6);   // glossy shine
+  for (const y of [3.8, 4.55]) k.cyl('#9aa0aa', 0.5, 0.5, 0.08, [0, y, -0.78], null, 16);   // metal rings
+  k.cyl('#9aa0aa', 0.22, 0.28, 0.12, [0, 4.64, -0.78], null, 12);           // cap
+  for (const s of [-1, 1]) k.box('#2a2a30', 0.08, 0.95, 0.06, [s * 0.3, 4.3, 0.41]);   // straps
+}
+
+/** Glossy splats of team paint on clothes and shoes: they've been in a battle. */
+function paintSplats(k, rig, team, R) {
+  const dk = shade(team, -0.15);
+  for (let i = 0; i < 4; i++) {
+    const th = -0.9 + R() * 1.8 + (i % 2 ? PI : 0), y = 3.4 + R() * 1.1;
+    const r = 0.1 + R() * 0.08;
+    k.sphere(i % 3 ? team : dk, r * 2, [Math.sin(th) * 0.64, y, Math.cos(th) * 0.45], [1, 1.3, 0.35], 6, [0, th, 0]);
+    k.sphere(team, r * 0.9, [Math.sin(th) * 0.64, y - r * 1.6, Math.cos(th) * 0.45], [0.6, 1.6, 0.35], 5, [0, th, 0]);   // drip
+  }
+  for (const kk of [rig.shinL, rig.shinR]) {
+    const x = kk === rig.shinL ? -HIP_X * 1.04 : HIP_X * 1.04;
+    kk.sphere(team, 0.22, [x + (R() - 0.5) * 0.15, 0.95 + R() * 0.5, 0.2], [1, 1.2, 0.4], 6);
+  }
+}
+
 /** Position on the torso surface (elliptical cylinder) at angle th (0 = front). */
 function onTorso(th, y, rx = 0.62, rz = 0.42) { return [Math.sin(th) * rx, y, Math.cos(th) * rz]; }
 function patch(k, color, th, y, w, h, out = 0.02, rx, rz) {
@@ -368,7 +432,7 @@ function torso(k, L, team) {
   const base = L.outer === 'vest' ? L.inner : t;
   const sq = m => { m.scaling.z = 0.66; return m; };
   const offSh = L.outer === 'offshoulder';
-  sq(k.cyl(base, shW, waist, offSh ? 1.32 : 1.62, [0, offSh ? 3.86 : 3.98, 0], null, 18));          // torso
+  sq(k.cyl(base, shW, waist, offSh ? 1.32 : 1.62, [0, offSh ? 3.86 : 3.98, 0], null, 24));          // torso
   k.sphere(offSh ? L.skin : base, shW * 1.02, [0, SH_Y - 0.04, 0], [1, 0.42, 0.66], 14);             // shoulders
   k.cyl(L.skin, 0.34, 0.4, 0.55, [0, 5.0, 0.02], null, 10);                                          // neck
   const FZ = 0.43;
@@ -567,8 +631,10 @@ function armsAndHands(L, team) {
       limb(kF, L.top2, [el[0] + s * 0.16, el[1], el[2]], [wr[0] + s * 0.14, wr[1], wr[2]], 0.05);
     }
     if (cuff) limb(kF, cuff, lerp3(wr, el, 0.15), wr, 0.33 * wide);
-    kF.sphere(L.skin, 0.27, hand, [0.85, 1.1, 0.95], 8);                                 // hand
-    kF.sphere(L.skin, 0.12, [hand[0] - s * 0.11, hand[1] + 0.04, hand[2] + 0.06], null, 5);   // thumb
+    limb(kF, team, lerp3(wr, el, 0.06), lerp3(wr, el, -0.08), 0.36 * wide);             // team wristband
+    const hs = CUR.hand || 1;
+    kF.sphere(L.skin, 0.27 * hs, hand, [0.9, 1.05, 0.95], 10);                          // hand
+    kF.sphere(L.skin, 0.12 * hs, [hand[0] - s * 0.12 * hs, hand[1] + 0.05 * hs, hand[2] + 0.06 * hs], null, 6);   // thumb
     if (L.outer === 'longsleeve') kU.disc('#9fd8ff', 0.08, [sh[0] + s * 0.2, 4.2, 0.08], [0, -s * PI / 2, 0], 8);
   }
 }
@@ -627,6 +693,8 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   const rig = RIG;
 
   torso(k, L, teamColor);
+  if (gear !== 'tank') paintPack(k, teamColor);
+  paintSplats(k, rig, teamColor, R);
   if (axo) tail(rig.tail, L, teamColor);
   if (L.acc === 'headphones') {
     k.torus('#1b1b24', 0.78, 0.09, [0, 4.98, 0.06], [0.3, 0, 0], 18);

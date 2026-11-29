@@ -26,7 +26,7 @@ chars.forEach((ch, i) => {
   const team = i % 2;
   const p = buildPuppet(scene, { char: ch, team, teamColor: teams[team], gear: gears[i], id: i + 1, material: mat, outfit: Q.get('outfit'), style: Q.get('style') || undefined, axo: Q.get('axo') === '1' });
   p.root.position.set((i - (chars.length - 1) / 2) * Number(Q.get('gap') || 5.6), 0, 0);
-  for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.06; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
+  for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   p.root.rotation.y = Math.PI + (mode === 'side' ? -0.9 : -0.25 + (i % 3) * 0.2);
   p.jawPivot.rotation.x = Q.get('jaw') !== null ? Number(Q.get('jaw')) : (i % 2 ? 0.55 : 0.15);
   if (new URLSearchParams(location.search).get('walk')) {
@@ -40,7 +40,7 @@ chars.forEach((ch, i) => {
     if (L.foreL) L.foreL.rotation.x = -1.1;
     p.tilt.rotation.x = 0.14; p.tilt.rotation.z = 0.09 * s; p.tilt.position.y = 0.3;
   }
-  for (const m of Object.values(p.limbs)) if (m) { m.renderOutline = true; m.outlineWidth = 0.06; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
+  for (const m of Object.values(p.limbs)) if (m) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   // blob shadow
   const sh = BABYLON.MeshBuilder.CreateDisc('s', { radius: 1.6 }, scene); sh.rotation.x = Math.PI / 2; sh.position.set(p.root.position.x, 0.02, 0);
   const sm = new BABYLON.StandardMaterial('sm', scene); sm.diffuseColor = new BABYLON.Color3(0,0,0); sm.alpha = 0.3; sh.material = sm;
