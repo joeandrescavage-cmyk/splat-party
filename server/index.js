@@ -1,0 +1,262 @@
+// Splat Party game server: static file hosting + WebSocket game protocol.
+import http from 'node:http';
+import zlib from 'node:zlib';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { TICK_RATE, sanitizeLoadout, sanitizeName } from '../shared/config.js';
+import { currentRotation, STAGES } from '../shared/stages.js';
+import { Matchmaker } from './matchmaker.js';
+import { openDb } from './db.js';
+import { createAuth, publicProfile } from './auth.js';
+import { applyMatch } from '../shared/progression.js';
+
+const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
+const PORT = Number(env('PORT', 8080));
+const HOST = env('HOST', '0.0.0.0');
+const MAX_CONNECTIONS = Number(env('MAX_CONNECTIONS', 2000));
+const MAX_MATCHES = Number(env('MAX_MATCHES', 250));
+const BOT_FILL_SECONDS = Number(env('BOT_FILL_SECONDS', 30));
+const MATCH_SECONDS = env('MATCH_SECONDS') ? Number(env('MATCH_SECONDS')) : undefined;
+const ALLOWED_ORIGINS = env('ALLOWED_ORIGINS', '').split(',').map(s => s.trim()).filter(Boolean);
+const MAX_MSGS_PER_SEC = 90;
+const DATA_DIR = env('DATA_DIR', path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data'));
+const TRUST_PROXY = env('TRUST_PROXY', '0') === '1';
+const COOKIE_SECURE = env('COOKIE_SECURE') === undefined ? undefined : env('COOKIE_SECURE') === '1';
+
+const log = {
+  info: (...a) => console.log(new Date().toISOString(), ...a),
+  warn: (...a) => console.warn(new Date().toISOString(), ...a),
+};
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const STATIC = [
+  { prefix: '/shared/', dir: path.join(ROOT, 'shared') },
+  { prefix: '/vendor/babylon/', dir: path.join(ROOT, 'node_modules', 'babylonjs'), allow: ['babylon.js'], immutable: true },
+  { prefix: '/', dir: path.join(ROOT, 'public') },
+];
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+};
+const fileCache = new Map();
+
+const db = openDb(DATA_DIR);
+const auth = createAuth({
+  db, log, cookieSecure: COOKIE_SECURE, trustProxy: TRUST_PROXY,
+  publicUrl: env('PUBLIC_URL', '').replace(/\/$/, ''),
+  google: { clientId: env('GOOGLE_CLIENT_ID', ''), clientSecret: env('GOOGLE_CLIENT_SECRET', '') },
+});
+
+// Save progress for every logged-in player when a match ends.
+function saveResults(match, res) {
+  const out = {};
+  for (const p of match.players) {
+    if (!p.userId) continue;
+    const user = db.userById(p.userId);
+    if (!user) continue;
+    const line = res.players.find(l => l.id === p.id);
+    const won = res.winner === p.team, draw = res.winner === -1;
+    const prog = applyMatch(user.stats, {
+      painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials,
+      won, draw, mode: res.mode, stage: res.stage, main: line.main, private: match.isPrivate,
+      medals: line.medals,
+    });
+    db.saveStats(user.id, prog.stats);
+    db.addHistory(user.id, {
+      mode: res.mode, stage: res.stage, result: won ? 'win' : draw ? 'draw' : 'loss',
+      painted: line.painted, splats: line.splats, deaths: line.deaths, xp: prog.xpGained,
+    });
+    if (p.conn) p.conn.user = db.userById(user.id);
+    out[p.id] = {
+      xpGained: prog.xpGained, breakdown: prog.breakdown, levelBefore: prog.levelBefore,
+      levelAfter: prog.levelAfter, newAwards: prog.newAwards, profile: publicProfile(db.userById(user.id)),
+    };
+  }
+  return out;
+}
+
+const mm = new Matchmaker({ botFillSeconds: BOT_FILL_SECONDS, matchSeconds: MATCH_SECONDS, maxMatches: MAX_MATCHES, log, onResult: saveResults });
+const startedAt = Date.now();
+let draining = false;
+
+// ------------------------------------------------------------------ HTTP
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/healthz') {
+    res.writeHead(draining ? 503 : 200, { 'content-type': 'text/plain' });
+    return res.end(draining ? 'draining' : 'ok');
+  }
+  if (url.pathname === '/api/status') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    return res.end(JSON.stringify({
+      ...mm.stats(), connections: wss.clients.size, uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+      tickMs: Math.round(tickStats.avg * 100) / 100, rotation: currentRotation(),
+      stages: STAGES.map(s => ({ id: s.id, name: s.name })),
+    }));
+  }
+  try {
+    if (await auth.handle(req, res, url)) return;
+  } catch (err) {
+    log.warn('api error', err);
+    if (!res.headersSent) { res.writeHead(500, { 'content-type': 'application/json' }); res.end('{"error":"Server error"}'); }
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+
+  const route = STATIC.find(r => url.pathname.startsWith(r.prefix));
+  let rel;
+  try { rel = decodeURIComponent(url.pathname.slice(route.prefix.length)); } catch { res.writeHead(400); return res.end(); }
+  if (rel === '' || rel.endsWith('/')) rel += 'index.html';
+  if (route.allow && !route.allow.includes(rel)) { res.writeHead(404); return res.end(); }
+  const file = path.normalize(path.join(route.dir, rel));
+  if (!file.startsWith(route.dir + path.sep)) { res.writeHead(403); return res.end(); }
+  try {
+    let entry = fileCache.get(file);
+    if (!entry) {
+      const st = await stat(file);
+      if (!st.isFile()) throw new Error('not a file');
+      const body = await readFile(file);
+      const type = MIME[path.extname(file)] || 'application/octet-stream';
+      entry = { body, type };
+      // Pre-compress text assets once (brotli + gzip) and keep them in memory.
+      if (/^(text|application\/(json|manifest))|svg/.test(type) && body.length > 1024) {
+        entry.br = zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: body.length > 1e6 ? 9 : 11 } });
+        entry.gz = zlib.gzipSync(body, { level: 9 });
+      }
+      if (process.env.NODE_ENV === 'production' || route.immutable) fileCache.set(file, entry);
+    }
+    const ae = String(req.headers['accept-encoding'] || '');
+    let out = entry.body, enc;
+    if (entry.br && /\bbr\b/.test(ae)) { out = entry.br; enc = 'br'; }
+    else if (entry.gz && /\bgzip\b/.test(ae)) { out = entry.gz; enc = 'gzip'; }
+    const headers = {
+      'content-type': entry.type,
+      'cache-control': route.immutable ? 'public, max-age=31536000, immutable'
+        : entry.type.startsWith('text/html') ? 'no-cache' : 'public, max-age=300',
+      'x-content-type-options': 'nosniff',
+      'content-length': out.length,
+      vary: 'accept-encoding',
+    };
+    if (enc) headers['content-encoding'] = enc;
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : out);
+  } catch {
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('Not found');
+  }
+});
+
+// ------------------------------------------------------------------ WebSocket
+const wss = new WebSocketServer({
+  server, path: '/ws', maxPayload: 2048, perMessageDeflate: false,
+  verifyClient: (info, cb) => {
+    if (draining) return cb(false, 503, 'Server restarting');
+    if (wss.clients.size >= MAX_CONNECTIONS) return cb(false, 503, 'Server full');
+    if (ALLOWED_ORIGINS.length && !ALLOWED_ORIGINS.includes(info.origin)) return cb(false, 403, 'Origin not allowed');
+    cb(true);
+  },
+});
+
+wss.on('connection', (ws, req) => {
+  const user = auth.userFromRequest(req);
+  const client = {
+    ws, user, name: user ? user.username : sanitizeName(''),
+    loadout: sanitizeLoadout(user?.loadout), state: null,
+    msgCount: 0, msgWindow: Date.now(),
+    send(obj) {
+      if (ws.readyState !== 1) return;
+      // Slow consumer protection: drop snapshots if the socket is backed up.
+      if (ws.bufferedAmount > 512 * 1024) {
+        if (obj.t === 's') return;
+        if (ws.bufferedAmount > 4 * 1024 * 1024) return ws.terminate();
+      }
+      ws.send(JSON.stringify(obj));
+    },
+  };
+
+  client.send({ t: 'welcome', rotation: currentRotation(), now: Date.now(), tickRate: TICK_RATE, user: publicProfile(user) });
+
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) return;
+    const now = Date.now();
+    if (now - client.msgWindow > 1000) { client.msgWindow = now; client.msgCount = 0; }
+    if (++client.msgCount > MAX_MSGS_PER_SEC) return; // silently drop floods
+    let msg;
+    try { msg = JSON.parse(data); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+    switch (msg.t) {
+      case 'in': mm.input(client, msg); break;
+      case 'hello':
+        client.name = client.user ? client.user.username : sanitizeName(msg.name);
+        client.loadout = sanitizeLoadout(msg.loadout);
+        if (client.user) db.saveLoadout(client.user.id, client.loadout);
+        break;
+      case 'queue': mm.enqueue(client, String(msg.mode)); break;
+      case 'cancel': case 'leave': mm.removeEverywhere(client); client.send({ t: 'menu' }); break;
+      case 'create': mm.createLobby(client, String(msg.mode)); break;
+      case 'join': mm.joinLobby(client, msg.code); break;
+      case 'mode': mm.setLobbyMode(client, String(msg.mode)); break;
+      case 'start': mm.startLobby(client); break;
+      case 'ping': client.send({ t: 'pong', c: msg.c }); break;
+    }
+  });
+  ws.on('close', () => mm.removeEverywhere(client));
+  ws.on('error', () => {});
+});
+
+// Heartbeat: drop dead sockets every 20 seconds.
+const heartbeat = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws._spDead) { ws.terminate(); continue; }
+    ws._spDead = true;
+    ws.ping();
+  }
+}, 20000);
+wss.on('connection', ws => ws.on('pong', () => { ws._spDead = false; }));
+
+// ------------------------------------------------------------------ Game loop
+const tickStats = { avg: 0 };
+const TICK_MS = 1000 / TICK_RATE;
+let nextTick = performance.now();
+let lastQueueCheck = 0;
+function loop() {
+  const t0 = performance.now();
+  try {
+    mm.step();
+    if (t0 - lastQueueCheck > 1000) { mm.tickQueues(); lastQueueCheck = t0; }
+  } catch (err) {
+    log.warn('tick error', err);
+  }
+  const dt = performance.now() - t0;
+  tickStats.avg = tickStats.avg * 0.98 + dt * 0.02;
+  nextTick += TICK_MS;
+  const now = performance.now();
+  if (now - nextTick > 250) nextTick = now; // we fell far behind; don't spiral
+  setTimeout(loop, Math.max(0, nextTick - now));
+}
+loop();
+
+server.listen(PORT, HOST, () => log.info(`Splat Party listening on http://${HOST}:${PORT}`));
+
+// ------------------------------------------------------------------ Graceful shutdown
+function shutdown(signal) {
+  if (draining) return;
+  draining = true;
+  mm.draining = true;
+  log.info(`${signal} received: draining (${mm.matches.size} matches running)`);
+  for (const q of Object.values(mm.queues)) for (const c of q.players.splice(0)) c.send({ t: 'error', msg: 'Server is restarting, please re-queue.' });
+  const deadline = Date.now() + Number(env('DRAIN_SECONDS', 200)) * 1000;
+  const check = setInterval(() => {
+    if (mm.matches.size === 0 || Date.now() > deadline) {
+      clearInterval(check); clearInterval(heartbeat);
+      for (const ws of wss.clients) ws.close(1012, 'Server restarting');
+      server.close(() => { db.close(); process.exit(0); });
+      setTimeout(() => process.exit(0), 3000).unref();
+    }
+  }, 500);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

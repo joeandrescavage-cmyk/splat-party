@@ -1,0 +1,113 @@
+// Points, levels, ranks and awards. Shared so the client can show the catalog.
+//
+// POINT SYSTEM
+//  - Turf Points (TP): 1 TP per floor cell you paint. Lifetime total is shown on your profile.
+//  - XP: earned every match:
+//        participation 100  +  TP / 4  +  50 per splat  +  win bonus 300 (draw 150)
+//    Bonus: +25% XP for the first win of each day.
+//  - Level: XP curve below. Every 5 levels unlocks a new rank title.
+//  - Per-match medals (Top Painter, Splat Master, ...) give +50 XP each.
+
+export const XP_RULES = { participation: 100, perTP: 0.25, perSplat: 50, win: 300, draw: 150, medal: 50, firstWinBonus: 0.25 };
+
+export function xpForLevel(level) {           // total XP needed to reach `level`
+  return Math.round(250 * (level - 1) * (level + 2) / 2);
+}
+export function levelFromXp(xp) {
+  let l = 1;
+  while (xp >= xpForLevel(l + 1) && l < 99) l++;
+  return l;
+}
+
+export const RANKS = [
+  'Felt Rookie', 'Button Eye', 'Stitch Sprinter', 'Goo Guppy', 'Splat Scout',
+  'Turf Tumbler', 'Slime Skipper', 'Paint Prodigy', 'Gloop Legend', 'Owl-Approved',
+];
+export function rankForLevel(level) {
+  return RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 5))];
+}
+
+// Per-match medals (shown on the results screen).
+export const MEDALS = {
+  topPainter: { name: 'Top Painter', icon: '🖌️' },
+  splatMaster: { name: 'Splat Master', icon: '💥' },
+  survivor: { name: 'Survivor', icon: '🛡️' },
+  specialist: { name: 'Specialist', icon: '✨' },
+};
+
+// Permanent awards (badges). `check(stats, match)` runs after each match.
+// stats = the player's lifetime record AFTER this match is added.
+// match = this match's line for the player.
+export const AWARDS = [
+  { id: 'first_match', name: 'Opening Night', desc: 'Play your first match.', icon: '🎭', check: s => s.matches >= 1 },
+  { id: 'first_win', name: 'Standing Ovation', desc: 'Win a match.', icon: '🏆', check: s => s.wins >= 1 },
+  { id: 'first_splat', name: 'First Splat', desc: 'Splat an opponent.', icon: '💦', check: s => s.splats >= 1 },
+  { id: 'turf_titan', name: 'Turf Titan', desc: 'Paint 1,200 TP in one match.', icon: '🗺️', check: (s, m) => m.painted >= 1200 },
+  { id: 'sharpshooter', name: 'Sharpshooter', desc: 'Get 6 splats in one match.', icon: '🎯', check: (s, m) => m.splats >= 6 },
+  { id: 'untouchable', name: 'Untouchable', desc: 'Win without being splatted.', icon: '🫧', check: (s, m) => m.won && m.deaths === 0 },
+  { id: 'special_delivery', name: 'Special Delivery', desc: 'Use 4 specials in one match.', icon: '📦', check: (s, m) => m.specials >= 4 },
+  { id: 'streak3', name: 'Hot Streak', desc: 'Win 3 matches in a row.', icon: '🔥', check: s => s.bestStreak >= 3 },
+  { id: 'streak10', name: 'Unstoppable Felt', desc: 'Win 10 matches in a row.', icon: '☄️', check: s => s.bestStreak >= 10 },
+  { id: 'globetrotter', name: 'Field Trip', desc: 'Play on all 6 stages.', icon: '🚌', check: s => s.stages.length >= 6 },
+  { id: 'gear_head', name: 'Gear Head', desc: 'Win with every main gear.', icon: '🔧', check: s => s.mainsWon.length >= 6 },
+  { id: 'all_modes', name: 'Triple Threat', desc: 'Win in 1v1, 2v2 and 4v4.', icon: '🎪', check: s => s.modesWon.length >= 3 },
+  { id: 'duelist', name: 'Duelist', desc: 'Win 10 1v1 matches.', icon: '⚔️', check: s => (s.modeWins['1v1'] || 0) >= 10 },
+  { id: 'party_animal', name: 'Party Animal', desc: 'Win a private lobby match with friends.', icon: '🎉', check: (s, m) => m.won && m.private },
+  { id: 'century', name: 'Century Club', desc: 'Play 100 matches.', icon: '💯', check: s => s.matches >= 100 },
+  { id: 'million', name: 'Paint the Town', desc: 'Earn 100,000 lifetime TP.', icon: '🌈', check: s => s.turf >= 100000 },
+  { id: 'level10', name: 'Splat Scout', desc: 'Reach level 10.', icon: '🎖️', check: s => s.level >= 10 },
+  { id: 'level25', name: 'Paint Prodigy', desc: 'Reach level 25.', icon: '👑', check: s => s.level >= 25 },
+];
+
+export function emptyStats() {
+  return {
+    matches: 0, wins: 0, losses: 0, draws: 0, xp: 0, level: 1, turf: 0, splats: 0, deaths: 0,
+    streak: 0, bestStreak: 0, stages: [], mainsWon: [], modesWon: [], modeWins: {},
+    awards: [], lastWinDay: '',
+  };
+}
+
+/**
+ * Apply one match to a player's lifetime stats.
+ * line: { painted, splats, deaths, specials, won, draw, mode, stage, main, private, medals: [] }
+ * Returns { stats, xpGained, levelBefore, levelAfter, newAwards, breakdown }
+ */
+export function applyMatch(prev, line, today = new Date().toISOString().slice(0, 10)) {
+  const s = { ...emptyStats(), ...structuredClone(prev) };
+  const breakdown = [];
+  let xp = XP_RULES.participation; breakdown.push(['Played', XP_RULES.participation]);
+  const tpXp = Math.round(line.painted * XP_RULES.perTP); xp += tpXp; breakdown.push(['Turf painted', tpXp]);
+  if (line.splats) { const v = line.splats * XP_RULES.perSplat; xp += v; breakdown.push(['Splats', v]); }
+  if (line.won) { xp += XP_RULES.win; breakdown.push(['Victory', XP_RULES.win]); }
+  else if (line.draw) { xp += XP_RULES.draw; breakdown.push(['Draw', XP_RULES.draw]); }
+  if (line.medals?.length) { const v = line.medals.length * XP_RULES.medal; xp += v; breakdown.push(['Medals', v]); }
+  if (line.won && s.lastWinDay !== today) {
+    const v = Math.round(xp * XP_RULES.firstWinBonus); xp += v; breakdown.push(['First win of the day', v]);
+    s.lastWinDay = today;
+  }
+
+  const levelBefore = s.level;
+  s.matches++;
+  s.xp += xp;
+  s.level = levelFromXp(s.xp);
+  s.turf += line.painted;
+  s.splats += line.splats;
+  s.deaths += line.deaths;
+  if (line.won) {
+    s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak);
+    if (!s.mainsWon.includes(line.main)) s.mainsWon.push(line.main);
+    if (!s.modesWon.includes(line.mode)) s.modesWon.push(line.mode);
+    s.modeWins[line.mode] = (s.modeWins[line.mode] || 0) + 1;
+  } else {
+    s.streak = 0;
+    if (line.draw) s.draws++; else s.losses++;
+  }
+  if (!s.stages.includes(line.stage)) s.stages.push(line.stage);
+
+  const newAwards = [];
+  for (const a of AWARDS) {
+    if (s.awards.includes(a.id)) continue;
+    if (a.check(s, line)) { s.awards.push(a.id); newAwards.push(a.id); }
+  }
+  return { stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
+}

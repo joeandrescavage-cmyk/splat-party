@@ -1,0 +1,112 @@
+// Movement & paint helpers shared by the authoritative server and the
+// client's local prediction, so both compute identical movement.
+import { CELL, PLAYER, MAINS } from './config.js';
+import { NEST_RADIUS } from './stages.js';
+
+/** Build the nest ownership grid: 0 = none, 1 = team 0 nest, 2 = team 1 nest. */
+export function buildNestGrid(w, h, nests) {
+  const g = new Uint8Array(w * h);
+  nests.forEach((n, t) => {
+    for (let y = n.y - NEST_RADIUS; y <= n.y + NEST_RADIUS; y++)
+      for (let x = n.x - NEST_RADIUS; x <= n.x + NEST_RADIUS; x++)
+        if (x >= 0 && y >= 0 && x < w && y < h && (x - n.x) ** 2 + (y - n.y) ** 2 <= NEST_RADIUS * NEST_RADIUS)
+          g[y * w + x] = t + 1;
+  });
+  return g;
+}
+
+export function cellIndex(world, px, py) {
+  const cx = Math.floor(px / CELL), cy = Math.floor(py / CELL);
+  if (cx < 0 || cy < 0 || cx >= world.w || cy >= world.h) return -1;
+  return cy * world.w + cx;
+}
+
+export function paintUnder(world, p) {
+  const i = cellIndex(world, p.x, p.y);
+  return i < 0 ? 0 : world.paint[i];
+}
+
+function blockedCell(world, p, i) {
+  if (world.walls[i]) {
+    // Slime-Newts can suction-climb walls coated in their own team's paint.
+    return !(p.form === 1 && world.paint[i] === p.team + 1);
+  }
+  const n = world.nest[i];
+  return n !== 0 && n !== p.team + 1; // enemy nests are sealed off
+}
+
+export function collides(world, p, x, y) {
+  const r = PLAYER.radius;
+  const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
+  const y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);
+  for (let cy = y0; cy <= y1; cy++) {
+    for (let cx = x0; cx <= x1; cx++) {
+      if (cx < 0 || cy < 0 || cx >= world.w || cy >= world.h) return true;
+      const i = cy * world.w + cx;
+      if (!blockedCell(world, p, i)) continue;
+      const nx = Math.max(cx * CELL, Math.min(x, cx * CELL + CELL));
+      const ny = Math.max(cy * CELL, Math.min(y, cy * CELL + CELL));
+      if ((nx - x) ** 2 + (ny - y) ** 2 < r * r) return true;
+    }
+  }
+  return false;
+}
+
+/** Is the player a submerged newt (hidden, fast, refilling)? */
+export function isSubmerged(world, p) {
+  return p.form === 1 && paintUnder(world, p) === p.team + 1;
+}
+
+export function moveSpeed(world, p, firing) {
+  const under = paintUnder(world, p);
+  const own = under === p.team + 1, enemy = under !== 0 && !own;
+  if (p.frog > 0) return 3.6;
+  if (p.form === 1) {
+    if (own) return PLAYER.newtSwim;
+    return enemy ? PLAYER.enemyPaintNewt : PLAYER.newtDry;
+  }
+  let s = enemy ? PLAYER.enemyPaintImp : PLAYER.impSpeed;
+  if (firing) s *= MAINS[p.main]?.moveMul ?? 1;
+  return s;
+}
+
+/** Advance one tick of movement for player p given input {mx,my,f}. */
+export function stepMovement(world, p, input) {
+  let mx = input.mx || 0, my = input.my || 0;
+  const len = Math.hypot(mx, my);
+  if (len < 0.01) { p.vx = 0; p.vy = 0; return; }
+  if (len > 1) { mx /= len; my /= len; }
+  const speed = moveSpeed(world, p, input.f && p.form === 0);
+  let dx = mx * speed, dy = my * speed;
+  p.vx = dx; p.vy = dy;
+  const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 3);
+  dx /= steps; dy /= steps;
+  for (let s = 0; s < steps; s++) {
+    if (!collides(world, p, p.x + dx, p.y)) p.x += dx;
+    if (!collides(world, p, p.x, p.y + dy)) p.y += dy;
+  }
+}
+
+/** If an imp ended up inside a wall (e.g. left newt form mid-climb), drop it to the nearest floor. */
+export function ejectFromWalls(world, p) {
+  if (!collides(world, p, p.x, p.y)) return;
+  for (let r = 2; r < 200; r += 2) {
+    for (let a = 0; a < 16; a++) {
+      const ang = (a / 16) * Math.PI * 2;
+      const x = p.x + Math.cos(ang) * r, y = p.y + Math.sin(ang) * r;
+      if (!collides(world, p, x, y)) { p.x = x; p.y = y; return; }
+    }
+  }
+}
+
+/** Does the straight line between two points cross a wall? */
+export function lineBlocked(world, x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0);
+  const steps = Math.ceil(d / (CELL / 2));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const c = cellIndex(world, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    if (c < 0 || world.walls[c]) return true;
+  }
+  return false;
+}

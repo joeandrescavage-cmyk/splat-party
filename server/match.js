@@ -1,0 +1,572 @@
+// Authoritative match simulation. One Match instance = one arena.
+import {
+  TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS,
+  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS,
+} from '../shared/config.js';
+import { buildStage, stageById } from '../shared/stages.js';
+import {
+  buildNestGrid, cellIndex, paintUnder, stepMovement, ejectFromWalls, isSubmerged, collides,
+} from '../shared/sim.js';
+import { BotBrain } from './bot.js';
+
+let nextMatchId = 1;
+const r2 = v => Math.round(v * 10) / 10;
+
+export class Match {
+  /**
+   * @param {object} opts { mode, stageId, players: [{conn|null, name, loadout, bot}] , onEnd }
+   */
+  constructor({ mode, stageId, players, onEnd, onResult, seconds, isPrivate }) {
+    this.id = nextMatchId++;
+    this.mode = mode;
+    const m = MODES[mode];
+    const stage = buildStage(stageId, m.w, m.h);
+    this.stage = stageById(stageId);
+    this.world = {
+      w: stage.w, h: stage.h, walls: stage.walls,
+      paint: new Uint8Array(stage.w * stage.h),
+      nest: buildNestGrid(stage.w, stage.h, stage.nests),
+    };
+    this.nests = stage.nests;
+    this.colors = COLOR_PAIRS[Math.floor(Math.random() * COLOR_PAIRS.length)];
+    if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
+    this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
+    this.tick = 0;
+    this.state = 'play'; // play -> judging -> done
+    this.onEnd = onEnd;
+    this.onResult = onResult;
+    this.isPrivate = !!isPrivate;
+    this.paintDiff = [];
+    this.events = [];
+    this.projectiles = [];
+    this.gadgets = [];     // sprinklers, storms
+    this.nextEnt = 1;
+
+    // Nests start pre-painted.
+    for (let i = 0; i < this.world.nest.length; i++) if (this.world.nest[i]) this.world.paint[i] = this.world.nest[i];
+
+    this.players = players.map((pl, idx) => {
+      const team = idx < m.perTeam ? 0 : 1;
+      const p = {
+        id: idx + 1, name: pl.name, team, bot: !!pl.bot, conn: pl.conn || null,
+        main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'rabbit',
+        x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
+        hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
+        cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0,
+        input: { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false, seq: 0 },
+        prevSb: false, prevSp: false, prevF: false,
+        painted: 0, splats: 0, deaths: 0, specials: 0, lastSeq: 0, disconnected: false, inQ: [],
+        userId: pl.conn?.user?.id || null,
+      };
+      if (p.bot) p.brain = new BotBrain(p, this);
+      return p;
+    });
+    for (const p of this.players) this.spawn(p);
+  }
+
+  spawn(p) {
+    const n = this.nests[p.team];
+    const mates = this.players ? this.players.filter(q => q.team === p.team).indexOf(p) : 0;
+    const ang = (mates / 4) * Math.PI * 2;
+    p.x = (n.x + 0.5) * CELL + Math.cos(ang) * 14;
+    p.y = (n.y + 0.5) * CELL + Math.sin(ang) * 14;
+    p.hp = PLAYER.maxHp; p.ink = PLAYER.inkMax; p.alive = true; p.form = 0;
+    p.frog = 0; p.bubble = 0; p.spawnShield = 60;
+  }
+
+  // ---------------------------------------------------------------- input
+  setInput(playerId, msg) {
+    const p = this.players[playerId - 1];
+    if (!p || p.bot) return;
+    const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
+    const inp = {
+      mx: num(msg.mx, -1, 1), my: num(msg.my, -1, 1), a: num(msg.a, -10, 10),
+      d: num(msg.d, 0, 1000),
+      f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp,
+      seq: Math.max(0, Math.floor(num(msg.s, 0, 1e9))),
+    };
+    // Inputs are queued and consumed one per tick so client prediction matches.
+    p.inQ.push(inp);
+    if (p.inQ.length > 8) p.inQ.splice(0, p.inQ.length - 8);
+  }
+
+  // ---------------------------------------------------------------- paint
+  /** Paint a disc of cells (radius in cells) for team. Returns newly painted floor cells. */
+  paint(px, py, rCells, team) {
+    const w = this.world;
+    const val = team + 1;
+    const cx = px / CELL, cy = py / CELL;
+    let fresh = 0;
+    const rr = rCells * rCells;
+    for (let y = Math.floor(cy - rCells); y <= cy + rCells; y++) {
+      if (y < 0 || y >= w.h) continue;
+      for (let x = Math.floor(cx - rCells); x <= cx + rCells; x++) {
+        if (x < 0 || x >= w.w) continue;
+        if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > rr) continue;
+        const i = y * w.w + x;
+        if (w.nest[i] || w.paint[i] === val) continue;
+        // Outer wall border never takes paint.
+        if (x === 0 || y === 0 || x === w.w - 1 || y === w.h - 1) continue;
+        w.paint[i] = val;
+        this.paintDiff.push(i * 4 + val);
+        if (!w.walls[i]) fresh++;
+      }
+    }
+    return fresh;
+  }
+
+  credit(p, cells) {
+    if (!p || cells <= 0) return;
+    p.painted += cells;
+    if (p.frog <= 0 && p.bubble <= 0) p.charge = Math.min(PLAYER.specialCells, p.charge + cells);
+  }
+
+  // ---------------------------------------------------------------- damage
+  shielded(target, fromX, fromY) {
+    if (target.spawnShield > 0) return true;
+    for (const q of this.players) {
+      if (q.alive && q.bubble > 0 && q.team === target.team) {
+        const r = SPECIALS.bubble.radius;
+        const dIn = Math.hypot(target.x - q.x, target.y - q.y) < r;
+        const srcOut = fromX === undefined || Math.hypot(fromX - q.x, fromY - q.y) > r;
+        if (dIn && srcOut) return true;
+      }
+    }
+    return false;
+  }
+
+  damage(target, amount, attacker, fromX, fromY) {
+    if (!target.alive || this.state !== 'play') return;
+    if (attacker && attacker.team === target.team) return;
+    if (this.shielded(target, fromX, fromY)) return;
+    if (target.frog > 0) amount *= 0.3;
+    target.hp -= amount;
+    target.lastHurt = this.tick;
+    if (target.hp <= 0) this.splat(target, attacker);
+  }
+
+  splat(target, attacker) {
+    target.alive = false;
+    target.hp = 0;
+    target.deaths++;
+    target.respawn = RESPAWN_TICKS;
+    target.frog = 0; target.bubble = 0;
+    const team = attacker ? attacker.team : 1 - target.team;
+    this.credit(attacker, this.paint(target.x, target.y, 4, team));
+    if (attacker) attacker.splats++;
+    this.events.push({ e: 'splat', x: r2(target.x), y: r2(target.y), t: team, v: target.id, k: attacker ? attacker.id : 0 });
+  }
+
+  explode(x, y, radiusCells, team, owner, dmgCenter, blastPx) {
+    this.credit(owner, this.paint(x, y, radiusCells, team));
+    const reach = blastPx || radiusCells * CELL;
+    for (const q of this.players) {
+      if (!q.alive || q.team === team) continue;
+      const d = Math.hypot(q.x - x, q.y - y);
+      if (d < reach + PLAYER.radius) this.damage(q, dmgCenter * (1 - 0.5 * Math.min(1, d / reach)), owner, x, y);
+    }
+    this.events.push({ e: 'boom', x: r2(x), y: r2(y), r: reach, t: team });
+  }
+
+  // ---------------------------------------------------------------- tick
+  step() {
+    if (this.state === 'done') return;
+    this.tick++;
+    if (this.state === 'judging') {
+      if (this.tick >= this.judgeEnd) this.finish();
+      else if ((this.tick % SNAPSHOT_EVERY) === 0) this.broadcastSnapshot();
+      return;
+    }
+
+    for (const p of this.players) {
+      if (p.bot) p.brain.think();
+      this.stepPlayer(p);
+    }
+    this.stepProjectiles();
+    this.stepGadgets();
+
+    if (this.tick >= this.duration) {
+      this.state = 'judging';
+      this.judgeEnd = this.tick + JUDGE_SECONDS * TICK_RATE;
+      this.result = this.score();
+      this.events.push({ e: 'freeze' });
+    }
+    if (this.tick % SNAPSHOT_EVERY === 0) this.broadcastSnapshot();
+  }
+
+  stepPlayer(p) {
+    if (!p.bot && p.inQ.length) {
+      // Catch up if a network burst queued several inputs, keeping latency low,
+      // but never lose a sub/special button press from a skipped input.
+      let sb = false, sp = false;
+      while (p.inQ.length > 3) { const skip = p.inQ.shift(); sb ||= skip.sb; sp ||= skip.sp; }
+      const next = p.inQ.shift();
+      next.sb ||= sb; next.sp ||= sp;
+      p.input = next;
+    }
+    const inp = p.input;
+    p.lastSeq = inp.seq;
+    if (!p.alive) {
+      if (--p.respawn <= 0) this.spawn(p);
+      return;
+    }
+    if (p.spawnShield > 0) p.spawnShield--;
+    p.a = inp.a;
+
+    // Form: hold to be a Slime-Newt (not while riding the frog).
+    const wantNewt = inp.n && p.frog <= 0;
+    p.form = wantNewt ? 1 : 0;
+    stepMovement(this.world, p, inp);
+    if (p.form === 0) ejectFromWalls(this.world, p);
+
+    const under = paintUnder(this.world, p);
+    const own = under === p.team + 1;
+    const enemy = under !== 0 && !own;
+
+    // Turf damage from enemy paint.
+    if (enemy && p.hp > PLAYER.enemyPaintFloor && p.frog <= 0) {
+      p.hp = Math.max(PLAYER.enemyPaintFloor, p.hp - PLAYER.enemyPaintDps);
+      p.lastHurt = this.tick;
+    } else if (this.tick - p.lastHurt > PLAYER.regenDelay && p.hp < PLAYER.maxHp) {
+      p.hp = Math.min(PLAYER.maxHp, p.hp + PLAYER.regenRate * (own && p.form === 1 ? 2 : 1));
+    }
+
+    // Ink.
+    if (p.form === 1 && own) p.ink = Math.min(PLAYER.inkMax, p.ink + PLAYER.inkRegenSwim);
+    else if (!inp.f) p.ink = Math.min(PLAYER.inkMax, p.ink + PLAYER.inkRegenImp);
+
+    if (p.cooldown > 0) p.cooldown--;
+    if (p.frog > 0) { this.stepFrog(p); }
+    else if (p.form === 0 && inp.f) this.fireMain(p);
+
+    if (p.bubble > 0) p.bubble--;
+
+    // Sub & special trigger on press (edge).
+    if (inp.sb && !p.prevSb && p.form === 0 && p.frog <= 0) this.useSub(p);
+    if (inp.sp && !p.prevSp && p.charge >= PLAYER.specialCells) this.useSpecial(p);
+    p.prevSb = inp.sb; p.prevSp = inp.sp; p.prevF = inp.f;
+  }
+
+  fireMain(p) {
+    const g = MAINS[p.main];
+    if (g.kind === 'roller') {
+      const moving = Math.hypot(p.vx, p.vy) > 0.5;
+      if (moving && p.ink >= g.cost) {
+        p.ink -= g.cost;
+        const ang = Math.atan2(p.vy, p.vx);
+        const fx = p.x + Math.cos(ang) * 12, fy = p.y + Math.sin(ang) * 12;
+        this.credit(p, this.paint(fx, fy, g.width, p.team));
+        for (const q of this.players) {
+          if (q.alive && q.team !== p.team && Math.hypot(q.x - fx, q.y - fy) < g.width * CELL + PLAYER.radius)
+            this.damage(q, g.rollDamage, p, fx, fy);
+        }
+        return;
+      }
+      if (!moving && p.cooldown <= 0 && p.ink >= g.flickCost) {
+        p.ink -= g.flickCost;
+        p.cooldown = g.cooldown;
+        const half = (g.fan - 1) / 2;
+        for (let k = -half; k <= half; k++) this.spawnShot(p, g, p.a + k * g.fanStep, g.range * (1 - Math.abs(k) * 0.12));
+      }
+      return;
+    }
+    if (p.cooldown > 0 || p.ink < g.cost) return;
+    p.ink -= g.cost;
+    p.cooldown = g.cooldown;
+    if (g.kind === 'lob') {
+      const dist = Math.max(40, Math.min(g.range, p.input.d || g.range));
+      const tx = p.x + Math.cos(p.a) * dist, ty = p.y + Math.sin(p.a) * dist;
+      this.projectiles.push({
+        id: this.nextEnt++, k: 'lob', owner: p, team: p.team, g,
+        x: p.x, y: p.y, sx: p.x, sy: p.y, tx, ty, t: 0, dur: Math.max(10, Math.round(dist / g.speed)),
+      });
+      return;
+    }
+    this.spawnShot(p, g, p.a + (Math.random() - 0.5) * 2 * g.spread, g.range);
+  }
+
+  spawnShot(p, g, ang, range) {
+    this.projectiles.push({
+      id: this.nextEnt++, k: g.proj, owner: p, team: p.team, g,
+      x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10,
+      vx: Math.cos(ang) * g.speed, vy: Math.sin(ang) * g.speed, left: range,
+    });
+  }
+
+  useSub(p) {
+    const s = SUBS[p.sub];
+    if (p.ink < s.cost) return;
+    if (p.sub === 'sprinkler') {
+      // Only one active sprinkler per player.
+      this.gadgets = this.gadgets.filter(g => !(g.k === 'sprinkler' && g.owner === p));
+      this.gadgets.push({ id: this.nextEnt++, k: 'sprinkler', owner: p, team: p.team, x: p.x, y: p.y, life: s.life });
+    } else if (p.sub === 'balloon') {
+      this.projectiles.push({
+        id: this.nextEnt++, k: 'balloon', owner: p, team: p.team, s,
+        x: p.x, y: p.y, vx: Math.cos(p.a) * s.speed, vy: Math.sin(p.a) * s.speed, life: s.fuse,
+      });
+    } else if (p.sub === 'beetle') {
+      this.projectiles.push({
+        id: this.nextEnt++, k: 'beetle', owner: p, team: p.team, s,
+        x: p.x, y: p.y, vx: Math.cos(p.a) * s.speed, vy: Math.sin(p.a) * s.speed, life: s.life,
+      });
+    }
+    p.ink -= s.cost;
+    this.events.push({ e: 'sub', x: r2(p.x), y: r2(p.y), t: p.team });
+  }
+
+  useSpecial(p) {
+    p.charge = 0;
+    p.specials++;
+    const sp = SPECIALS[p.special];
+    if (p.special === 'storm') {
+      const dist = Math.min(sp.range, p.input.d || sp.range);
+      this.gadgets.push({
+        id: this.nextEnt++, k: 'storm', owner: p, team: p.team,
+        x: p.x + Math.cos(p.a) * dist, y: p.y + Math.sin(p.a) * dist, life: sp.duration,
+      });
+    } else if (p.special === 'bubble') {
+      p.bubble = sp.duration;
+    } else if (p.special === 'frog') {
+      p.frog = sp.duration; p.stompCd = 10; p.form = 0;
+    }
+    this.events.push({ e: 'special', x: r2(p.x), y: r2(p.y), t: p.team, k: p.special, v: p.id });
+  }
+
+  stepFrog(p) {
+    const sp = SPECIALS.frog;
+    p.frog--;
+    p.ink = PLAYER.inkMax;
+    this.credit(p, this.paint(p.x, p.y, 1.5, p.team));
+    if (p.stompCd > 0) p.stompCd--;
+    if (p.input.f && p.stompCd <= 0) {
+      p.stompCd = sp.stompEvery;
+      const x = p.x + Math.cos(p.a) * 40, y = p.y + Math.sin(p.a) * 40;
+      this.explode(x, y, sp.radius, p.team, p, sp.damage);
+    }
+  }
+
+  stepProjectiles() {
+    const w = this.world;
+    const keep = [];
+    for (const pr of this.projectiles) {
+      let alive = true;
+      if (pr.k === 'shot' || pr.k === 'blob' || pr.k === 'stream') {
+        const g = pr.g;
+        const sub = 2;
+        for (let s = 0; s < sub && alive; s++) {
+          pr.x += pr.vx / sub; pr.y += pr.vy / sub;
+          pr.left -= g.speed / sub;
+          const ci = cellIndex(w, pr.x, pr.y);
+          // Blocked by enemy bubble shields.
+          if (this.hitsEnemyBubble(pr)) { alive = false; break; }
+          if (ci < 0 || w.walls[ci]) {
+            this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash, pr.team));
+            if (g.blast) this.explode(pr.x, pr.y, g.splash, pr.team, pr.owner, g.blastDamage, g.blast);
+            alive = false; break;
+          }
+          for (const q of this.players) {
+            if (!q.alive || q.team === pr.team) continue;
+            if (Math.hypot(q.x - pr.x, q.y - pr.y) < PLAYER.radius + 3) {
+              this.damage(q, g.damage, pr.owner, pr.sx ?? pr.owner.x, pr.sy ?? pr.owner.y);
+              this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash, pr.team));
+              if (g.blast) this.explode(pr.x, pr.y, g.splash, pr.team, pr.owner, 0, g.blast);
+              alive = false; break;
+            }
+          }
+          if (alive && pr.left <= 0) {
+            this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash, pr.team));
+            if (g.blast) this.explode(pr.x, pr.y, g.splash, pr.team, pr.owner, g.blastDamage, g.blast);
+            alive = false;
+          }
+        }
+        if (alive && g.trail && this.tick % 2 === 0) this.credit(pr.owner, this.paint(pr.x, pr.y, 0.9, pr.team));
+      } else if (pr.k === 'lob') {
+        pr.t++;
+        const t = pr.t / pr.dur;
+        pr.x = pr.sx + (pr.tx - pr.sx) * t;
+        pr.y = pr.sy + (pr.ty - pr.sy) * t;
+        pr.z = Math.sin(Math.PI * t) * 40;
+        if (pr.t >= pr.dur) {
+          this.explode(pr.x, pr.y, pr.g.splash, pr.team, pr.owner, pr.g.blastDamage, pr.g.blast);
+          alive = false;
+        }
+      } else if (pr.k === 'balloon') {
+        pr.life--;
+        pr.vx *= 0.97; pr.vy *= 0.97;
+        const nx = pr.x + pr.vx, ny = pr.y + pr.vy;
+        const cx = cellIndex(w, nx, pr.y), cy = cellIndex(w, pr.x, ny);
+        if (cx < 0 || w.walls[cx]) pr.vx = -pr.vx * 0.8; else pr.x = nx;
+        if (cy < 0 || w.walls[cy]) pr.vy = -pr.vy * 0.8; else pr.y = ny;
+        if (pr.life <= 0) {
+          this.explode(pr.x, pr.y, pr.s.radius, pr.team, pr.owner, pr.s.damage);
+          alive = false;
+        }
+      } else if (pr.k === 'beetle') {
+        pr.life--;
+        const nx = pr.x + pr.vx, ny = pr.y + pr.vy;
+        const ci = cellIndex(w, nx, ny);
+        if (ci < 0 || w.walls[ci]) {
+          // Turn along the wall.
+          const ang = Math.atan2(pr.vy, pr.vx) + Math.PI / 2;
+          pr.vx = Math.cos(ang) * pr.s.speed; pr.vy = Math.sin(ang) * pr.s.speed;
+        } else { pr.x = nx; pr.y = ny; }
+        this.credit(pr.owner, this.paint(pr.x, pr.y, 1.6, pr.team));
+        const near = this.players.some(q => q.alive && q.team !== pr.team && Math.hypot(q.x - pr.x, q.y - pr.y) < 26);
+        if (near || pr.life <= 0) {
+          this.explode(pr.x, pr.y, pr.s.radius, pr.team, pr.owner, pr.s.damage);
+          alive = false;
+        }
+      }
+      if (alive) keep.push(pr);
+    }
+    this.projectiles = keep;
+  }
+
+  hitsEnemyBubble(pr) {
+    for (const q of this.players) {
+      if (q.alive && q.bubble > 0 && q.team !== pr.team &&
+          Math.hypot(pr.x - q.x, pr.y - q.y) < SPECIALS.bubble.radius) return true;
+    }
+    return false;
+  }
+
+  stepGadgets() {
+    const keep = [];
+    for (const g of this.gadgets) {
+      g.life--;
+      if (g.k === 'sprinkler') {
+        if (this.tick % 4 === 0) {
+          const ang = Math.random() * Math.PI * 2, d = Math.random() * SUBS.sprinkler.radius * CELL;
+          this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.5, g.team));
+        }
+        for (const q of this.players)
+          if (q.alive && q.team !== g.team && Math.hypot(q.x - g.x, q.y - g.y) < 40) this.damage(q, 1.2, g.owner, g.x, g.y);
+      } else if (g.k === 'storm') {
+        const R = SPECIALS.storm.radius * CELL;
+        for (let k = 0; k < 3; k++) {
+          const ang = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R;
+          this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.4, g.team));
+        }
+        for (const q of this.players)
+          if (q.alive && q.team !== g.team && Math.hypot(q.x - g.x, q.y - g.y) < R) this.damage(q, 1.6, g.owner, g.x, g.y);
+      }
+      if (g.life > 0) keep.push(g);
+    }
+    this.gadgets = keep;
+  }
+
+  // ---------------------------------------------------------------- scoring
+  score() {
+    const w = this.world;
+    let a = 0, b = 0, total = 0;
+    for (let i = 0; i < w.paint.length; i++) {
+      if (w.walls[i]) continue;
+      total++;
+      if (w.paint[i] === 1) a++; else if (w.paint[i] === 2) b++;
+    }
+    const pa = (a / total) * 100, pb = (b / total) * 100;
+    const percent = [Math.round(pa * 10) / 10, Math.round(pb * 10) / 10];
+    const winner = percent[0] === percent[1] ? -1 : percent[0] > percent[1] ? 0 : 1;
+    // Per-match medals.
+    const best = (key, min) => {
+      const top = Math.max(...this.players.map(p => p[key]));
+      return top >= min ? this.players.filter(p => p[key] === top).map(p => p.id) : [];
+    };
+    const medals = {
+      topPainter: best('painted', 1),
+      splatMaster: best('splats', 2),
+      specialist: best('specials', 2),
+      survivor: this.players.filter(p => p.deaths === 0 && p.painted > 200).map(p => p.id),
+    };
+    return {
+      percent, winner, mode: this.mode, stage: this.stage.id, stageName: this.stage.name,
+      players: this.players.map(p => ({
+        id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
+        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, main: p.main,
+        medals: Object.keys(medals).filter(k => medals[k].includes(p.id)),
+      })),
+    };
+  }
+
+  // ---------------------------------------------------------------- networking
+  initMessage(forPlayer) {
+    return {
+      t: 'start',
+      matchId: this.id, mode: this.mode,
+      stage: { id: this.stage.id, name: this.stage.name },
+      w: this.world.w, h: this.world.h, cell: CELL,
+      walls: Buffer.from(this.world.walls).toString('base64'),
+      paint: Buffer.from(this.world.paint).toString('base64'),
+      nests: this.nests,
+      colors: this.colors,
+      duration: this.duration, tick: this.tick,
+      you: forPlayer.id,
+      players: this.players.map(p => ({
+        id: p.id, name: p.name, team: p.team, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,
+      })),
+    };
+  }
+
+  broadcastSnapshot() {
+    const pd = this.paintDiff; this.paintDiff = [];
+    const ev = this.events; this.events = [];
+    const left = Math.max(0, this.duration - this.tick);
+    const proj = this.projectiles.map(pr =>
+      [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0]);
+    const gad = this.gadgets.map(g => [g.id, g.k, r2(g.x), r2(g.y), g.team, g.life]);
+    for (const viewer of this.players) {
+      if (!viewer.conn || viewer.disconnected) continue;
+      const pl = [];
+      for (const p of this.players) {
+        const sub = isSubmerged(this.world, p);
+        // Hide submerged enemies unless very close: the client can't cheat to see them.
+        let hidden = false;
+        if (p.team !== viewer.team && sub && p.alive) {
+          hidden = !this.players.some(q => q.team === viewer.team && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 48);
+        }
+        pl.push(hidden
+          ? [p.id, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+          : [p.id, r2(p.x), r2(p.y), Math.round(p.a * 100) / 100, p.form, Math.round(p.hp),
+             p.alive ? 1 : Math.ceil(p.respawn / TICK_RATE) * -1,
+             p.frog > 0 ? 1 : 0, p.bubble > 0 ? 1 : 0, sub ? 1 : 0, 0,
+             p.input.f && p.form === 0 && p.alive ? 1 : 0]);
+      }
+      const me = viewer;
+      viewer.conn.send({
+        t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state,
+        ack: me.lastSeq,
+        me: [Math.round(me.ink), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0],
+        p: pl, pr: proj, g: gad, pd, ev,
+      });
+    }
+  }
+
+  finish() {
+    this.state = 'done';
+    const res = this.result || this.score();
+    let progress = {};
+    try { progress = this.onResult?.(this, res) || {}; } catch (err) { console.error('progress save failed', err); }
+    for (const p of this.players) {
+      if (p.conn && !p.disconnected) p.conn.send({ t: 'end', result: res, you: p.id, progress: progress[p.id] || null });
+    }
+    this.onEnd?.(this);
+  }
+
+  playerLeft(playerId) {
+    const p = this.players[playerId - 1];
+    if (!p) return;
+    // Hand the slot to a bot so the match stays fair for everyone else.
+    p.disconnected = true;
+    p.conn = null;
+    p.bot = true;
+    p.name = p.name + ' (bot)';
+    p.brain = new BotBrain(p, this);
+    if (this.players.every(q => !q.conn)) {
+      this.state = 'done';
+      this.onEnd?.(this);
+    }
+  }
+
+  humanCount() { return this.players.filter(p => p.conn).length; }
+}

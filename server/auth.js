@@ -1,0 +1,252 @@
+// Accounts: username/password and "Sign in with Google" (OAuth 2.0 code flow).
+// Only a minimal profile is stored: username + password hash, or Google's
+// opaque account id. No emails or real names are kept.
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+import { emptyStats, levelFromXp, rankForLevel } from '../shared/progression.js';
+import { sanitizeLoadout } from '../shared/config.js';
+
+const scrypt = promisify(crypto.scrypt);
+const SESSION_DAYS = 30;
+const COOKIE = 'sp_session';
+
+// A short blocklist for usernames; extend for production moderation needs.
+const BLOCKED = ['fuck', 'shit', 'bitch', 'cunt', 'nigg', 'fag', 'dick', 'pussy', 'cock', 'slut', 'whore', 'rape', 'nazi', 'hitler', 'porn', 'sex', 'admin', 'moderator'];
+
+export function validUsername(u) {
+  if (typeof u !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(u)) return 'Usernames are 3-16 letters, numbers or _.';
+  const low = u.toLowerCase().replace(/[_0-9]/g, m => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', _: '' }[m] ?? m));
+  if (BLOCKED.some(b => low.includes(b))) return 'Please choose a different username.';
+  return null;
+}
+
+async function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const key = await scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1 });
+  return `scrypt$${salt.toString('base64')}$${key.toString('base64')}`;
+}
+async function verifyPassword(pw, stored) {
+  const [alg, salt, key] = String(stored).split('$');
+  if (alg !== 'scrypt') return false;
+  const got = await scrypt(pw, Buffer.from(salt, 'base64'), 64, { N: 16384, r: 8, p: 1 });
+  const want = Buffer.from(key, 'base64');
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+
+function parseCookies(header) {
+  const out = {};
+  for (const part of String(header || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+export function publicProfile(user) {
+  if (!user) return null;
+  const s = { ...emptyStats(), ...user.stats };
+  const level = levelFromXp(s.xp);
+  return {
+    username: user.username, google: user.passHash.startsWith('google$'),
+    level, rank: rankForLevel(level), xp: s.xp,
+    stats: {
+      matches: s.matches, wins: s.wins, losses: s.losses, draws: s.draws, turf: s.turf,
+      splats: s.splats, deaths: s.deaths, streak: s.streak, bestStreak: s.bestStreak,
+    },
+    awards: s.awards, loadout: user.loadout,
+  };
+}
+
+export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUrl }) {
+  // Simple fixed-window rate limiter per IP for auth endpoints.
+  const hits = new Map();
+  const limited = (ip, max = 10) => {
+    const now = Date.now();
+    let h = hits.get(ip);
+    if (!h || now - h.t > 60000) { h = { t: now, n: 0 }; hits.set(ip, h); }
+    return ++h.n > max;
+  };
+  setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (now - v.t > 60000) hits.delete(k); db.purgeSessions(); }, 60000).unref();
+
+  const ipOf = req => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
+  const isSecure = req => cookieSecure ?? (req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted);
+
+  function setSessionCookie(req, res, token, maxAge) {
+    const parts = [`${COOKIE}=${token}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAge}`];
+    if (isSecure(req)) parts.push('Secure');
+    res.setHeader('set-cookie', parts.join('; '));
+  }
+
+  function startSession(req, res, userId) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    db.addSession(sha(token), userId, Date.now() + SESSION_DAYS * 86400000);
+    db.touchLogin(userId);
+    setSessionCookie(req, res, token, SESSION_DAYS * 86400);
+  }
+
+  /** Resolve the logged-in user from a request's cookies (HTTP or WebSocket upgrade). */
+  function userFromRequest(req) {
+    const token = parseCookies(req.headers.cookie)[COOKIE];
+    if (!token) return null;
+    const s = db.session(sha(token));
+    if (!s || s.expires_at < Date.now()) return null;
+    return db.userById(s.user_id);
+  }
+
+  const json = (res, code, obj) => {
+    res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(obj));
+  };
+  const readBody = req => new Promise((resolve) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > 4096) req.destroy(); else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { resolve({}); } });
+    req.on('error', () => resolve({}));
+  });
+
+  const googleEnabled = !!(google.clientId && google.clientSecret);
+  const redirectUri = req => `${publicUrl || `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`}/api/auth/google/callback`;
+
+  /** Returns true if it handled the request. */
+  async function handle(req, res, url) {
+    const p = url.pathname;
+    if (!p.startsWith('/api/')) return false;
+
+    if (p === '/api/me' && req.method === 'GET') {
+      const u = userFromRequest(req);
+      json(res, 200, { user: publicProfile(u), history: u ? db.history(u.id) : [], googleEnabled });
+      return true;
+    }
+    if (p === '/api/leaderboard' && req.method === 'GET') {
+      json(res, 200, { top: db.leaderboard(25).map(r => ({ ...r, rank: rankForLevel(r.level) })) });
+      return true;
+    }
+    // CSRF guard for state-changing JSON endpoints: require same-origin JSON requests.
+    const sameOrigin = () => {
+      const o = req.headers.origin;
+      return !o || o === `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}` || (publicUrl && o === publicUrl);
+    };
+
+    if (p === '/api/register' && req.method === 'POST') {
+      if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
+      if (limited(ipOf(req), 5)) return json(res, 429, { error: 'Too many attempts. Wait a minute.' }), true;
+      const { username, password } = await readBody(req);
+      const bad = validUsername(username);
+      if (bad) return json(res, 400, { error: bad }), true;
+      if (typeof password !== 'string' || password.length < 8 || password.length > 128)
+        return json(res, 400, { error: 'Passwords need at least 8 characters.' }), true;
+      if (db.userByName(username)) return json(res, 409, { error: 'That username is taken.' }), true;
+      let id;
+      try { id = db.createUser(username, await hashPassword(password)); }
+      catch { return json(res, 409, { error: 'That username is taken.' }), true; }
+      startSession(req, res, id);
+      log.info(`user registered id=${id}`);
+      json(res, 200, { user: publicProfile(db.userById(id)) });
+      return true;
+    }
+    if (p === '/api/login' && req.method === 'POST') {
+      if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
+      if (limited(ipOf(req), 10)) return json(res, 429, { error: 'Too many attempts. Wait a minute.' }), true;
+      const { username, password } = await readBody(req);
+      const u = typeof username === 'string' ? db.userByName(username) : null;
+      if (!u || typeof password !== 'string' || !(await verifyPassword(password, u.passHash)))
+        return json(res, 401, { error: 'Wrong username or password.' }), true;
+      startSession(req, res, u.id);
+      json(res, 200, { user: publicProfile(u) });
+      return true;
+    }
+    if (p === '/api/logout' && req.method === 'POST') {
+      const token = parseCookies(req.headers.cookie)[COOKIE];
+      if (token) db.delSession(sha(token));
+      setSessionCookie(req, res, '', 0);
+      json(res, 200, { ok: true });
+      return true;
+    }
+    if (p === '/api/rename' && req.method === 'POST') {
+      if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
+      const u = userFromRequest(req);
+      if (!u) return json(res, 401, { error: 'Not logged in' }), true;
+      if (limited(ipOf(req), 5)) return json(res, 429, { error: 'Too many attempts. Wait a minute.' }), true;
+      const { username } = await readBody(req);
+      const bad = validUsername(username);
+      if (bad) return json(res, 400, { error: bad }), true;
+      const other = db.userByName(username);
+      if (other && other.id !== u.id) return json(res, 409, { error: 'That username is taken.' }), true;
+      try { db.rename(u.id, username); } catch { return json(res, 409, { error: 'That username is taken.' }), true; }
+      json(res, 200, { user: publicProfile(db.userById(u.id)) });
+      return true;
+    }
+    if (p === '/api/loadout' && req.method === 'POST') {
+      if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
+      const u = userFromRequest(req);
+      if (!u) return json(res, 401, { error: 'Not logged in' }), true;
+      db.saveLoadout(u.id, sanitizeLoadout(await readBody(req)));
+      json(res, 200, { ok: true });
+      return true;
+    }
+
+    // ---- Google sign-in -------------------------------------------------
+    if (p === '/api/auth/google' && req.method === 'GET') {
+      if (!googleEnabled) return json(res, 404, { error: 'Google sign-in is not configured.' }), true;
+      const state = crypto.randomBytes(16).toString('base64url');
+      const params = new URLSearchParams({
+        client_id: google.clientId, redirect_uri: redirectUri(req), response_type: 'code',
+        scope: 'openid', state, prompt: 'select_account',
+      });
+      res.writeHead(302, {
+        location: `https://accounts.google.com/o/oauth2/v2/auth?${params}`,
+        'set-cookie': `sp_oauth=${state}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=600${isSecure(req) ? '; Secure' : ''}`,
+      });
+      res.end();
+      return true;
+    }
+    if (p === '/api/auth/google/callback' && req.method === 'GET') {
+      if (!googleEnabled) return json(res, 404, { error: 'Google sign-in is not configured.' }), true;
+      const fail = msg => { res.writeHead(302, { location: `/?auth_error=${encodeURIComponent(msg)}` }); res.end(); return true; };
+      const state = url.searchParams.get('state');
+      if (!state || parseCookies(req.headers.cookie).sp_oauth !== state) return fail('Sign-in expired, please try again.');
+      const code = url.searchParams.get('code');
+      if (!code) return fail('Google sign-in was cancelled.');
+      try {
+        const tr = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            code, client_id: google.clientId, client_secret: google.clientSecret,
+            redirect_uri: redirectUri(req), grant_type: 'authorization_code',
+          }),
+        });
+        const tok = await tr.json();
+        if (!tok.id_token) return fail('Google sign-in failed.');
+        // The token came straight from Google over TLS, so its payload is trusted;
+        // still check audience and issuer.
+        const payload = JSON.parse(Buffer.from(tok.id_token.split('.')[1], 'base64url').toString());
+        if (payload.aud !== google.clientId || !['accounts.google.com', 'https://accounts.google.com'].includes(payload.iss))
+          return fail('Google sign-in failed.');
+        const googleKey = `google$${sha('g:' + payload.sub)}`;
+        let user = db.userByGoogle(googleKey);
+        if (!user) {
+          // New player: generate a fun username they can play with right away.
+          const adjectives = ['Fuzzy', 'Gooey', 'Sparkly', 'Wobbly', 'Zippy', 'Bouncy', 'Sneaky', 'Jolly'];
+          const nouns = ['Newt', 'Imp', 'Owl', 'Gecko', 'Splat', 'Gloop', 'Noodle', 'Puff'];
+          let name;
+          do name = adjectives[crypto.randomInt(8)] + nouns[crypto.randomInt(8)] + crypto.randomInt(100, 1000);
+          while (db.userByName(name));
+          const id = db.createUser(name, googleKey);
+          user = db.userById(id);
+          log.info(`user registered via google id=${id}`);
+        }
+        startSession(req, res, user.id);
+        res.writeHead(302, { location: '/', 'set-cookie': res.getHeader('set-cookie') });
+        res.end();
+      } catch (err) {
+        log.warn('google auth error', err.message);
+        return fail('Google sign-in failed.');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  return { handle, userFromRequest, googleEnabled };
+}

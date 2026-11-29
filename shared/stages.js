@@ -1,0 +1,180 @@
+// Stage layouts themed after places kids & teens love.
+// Each stage is described for the LEFT half of the arena in normalized
+// coordinates and mirrored with a 180° rotation so both teams get an
+// identical, fair layout.
+//
+// Entries:  { p: propType, r: [x, y, w, h] }      rectangle prop (blocks movement)
+//           { p: propType, c: [cx, cy, radius] }  round prop (blocks movement)
+//           add  floor: true  for decoration that you can walk/paint over.
+// Prop art lives in public/js/stageArt.js.
+
+export const STAGES = [
+  {
+    id: 'homeroom', name: 'Homeroom Havoc', theme: 'school',
+    blurb: 'Desks, lockers and a very unattended classroom.',
+    shapes: [
+      { p: 'lockers', r: [0.12, 0.0, 0.30, 0.07] },
+      { p: 'desk', r: [0.17, 0.22, 0.06, 0.08] },
+      { p: 'desk', r: [0.17, 0.42, 0.06, 0.08] },
+      { p: 'desk', r: [0.17, 0.62, 0.06, 0.08] },
+      { p: 'desk', r: [0.30, 0.22, 0.06, 0.08] },
+      { p: 'desk', r: [0.30, 0.62, 0.06, 0.08] },
+      { p: 'teacherDesk', r: [0.44, 0.40, 0.12, 0.08] },
+      { p: 'bookshelf', r: [0.36, 0.86, 0.12, 0.06] },
+      { p: 'backpack', c: [0.31, 0.46, 0.022] },
+      { p: 'rug', r: [0.40, 0.30, 0.20, 0.40], floor: true },
+      { p: 'paperBall', r: [0.25, 0.80, 0.02, 0.03], floor: true },
+    ],
+  },
+  {
+    id: 'strikezone', name: 'Strike Zone Lanes', theme: 'bowling',
+    blurb: 'Glow-bowl night. Mind the gutters.',
+    shapes: [
+      { p: 'laneDivider', r: [0.10, 0.25, 0.30, 0.025] },
+      { p: 'laneDivider', r: [0.10, 0.725, 0.24, 0.025] },
+      { p: 'pins', r: [0.40, 0.12, 0.05, 0.10] },
+      { p: 'ballReturn', r: [0.24, 0.44, 0.04, 0.12] },
+      { p: 'ballRack', r: [0.44, 0.44, 0.12, 0.12] },
+      { p: 'shoeCounter', r: [0.06, 0.88, 0.16, 0.06] },
+      { p: 'laneArrows', r: [0.14, 0.32, 0.20, 0.36], floor: true },
+    ],
+  },
+  {
+    id: 'rollerrink', name: 'Roller Rink Rumble', theme: 'rink',
+    blurb: 'Couples skate is cancelled. Paint skate is ON.',
+    shapes: [
+      { p: 'rinkIsland', c: [0.50, 0.50, 0.085] },
+      { p: 'rail', r: [0.20, 0.20, 0.18, 0.025] },
+      { p: 'rail', r: [0.20, 0.78, 0.18, 0.025] },
+      { p: 'djBooth', r: [0.07, 0.06, 0.12, 0.08] },
+      { p: 'bench', r: [0.30, 0.40, 0.03, 0.20] },
+      { p: 'skateRack', c: [0.12, 0.84, 0.03] },
+      { p: 'rinkLines', r: [0.02, 0.02, 0.96, 0.96], floor: true },
+    ],
+  },
+  {
+    id: 'foodcourt', name: 'Mega Mall Food Court', theme: 'mall',
+    blurb: 'Fries, fountains and phone-case kiosks.',
+    shapes: [
+      { p: 'fountain', c: [0.50, 0.50, 0.075] },
+      { p: 'table', c: [0.22, 0.25, 0.035] },
+      { p: 'table', c: [0.22, 0.75, 0.035] },
+      { p: 'table', c: [0.34, 0.50, 0.035] },
+      { p: 'foodCounter', r: [0.30, 0.0, 0.16, 0.10] },
+      { p: 'kiosk', r: [0.38, 0.78, 0.07, 0.08] },
+      { p: 'planter', c: [0.10, 0.12, 0.03] },
+      { p: 'mallTiles', r: [0.40, 0.30, 0.20, 0.40], floor: true },
+    ],
+  },
+  {
+    id: 'gamingden', name: 'Bedroom Gaming Den', theme: 'bedroom',
+    blurb: 'You are tiny. The sneakers are not.',
+    shapes: [
+      { p: 'bed', r: [0.10, 0.0, 0.24, 0.20] },
+      { p: 'tvConsole', r: [0.44, 0.0, 0.12, 0.10] },
+      { p: 'controller', r: [0.42, 0.42, 0.16, 0.16] },
+      { p: 'sneaker', r: [0.20, 0.58, 0.10, 0.07] },
+      { p: 'pizzaBox', r: [0.30, 0.30, 0.08, 0.12] },
+      { p: 'beanbag', c: [0.12, 0.78, 0.05] },
+      { p: 'bricks', r: [0.38, 0.80, 0.05, 0.05] },
+      { p: 'rugRound', c: [0.50, 0.50, 0.24], floor: true },
+      { p: 'sock', r: [0.22, 0.38, 0.05, 0.03], floor: true },
+    ],
+  },
+  {
+    id: 'arcade', name: 'Pixel Palace Arcade', theme: 'arcade',
+    blurb: 'Neon carpet, ticket chaos, one broken claw machine.',
+    shapes: [
+      { p: 'cabinets', r: [0.12, 0.0, 0.24, 0.09] },
+      { p: 'cabinets', r: [0.08, 0.91, 0.20, 0.09] },
+      { p: 'clawMachine', r: [0.44, 0.10, 0.07, 0.11] },
+      { p: 'airHockey', r: [0.24, 0.40, 0.08, 0.20] },
+      { p: 'prizeCounter', r: [0.45, 0.45, 0.10, 0.10] },
+      { p: 'dancePad', r: [0.36, 0.72, 0.08, 0.10], floor: true },
+      { p: 'ticketPile', c: [0.36, 0.30, 0.02] },
+    ],
+  },
+];
+
+export const ROTATION_MS = 2 * 60 * 60 * 1000;
+
+/** The two stages currently in rotation (changes every two hours, UTC-aligned). */
+export function currentRotation(now = Date.now()) {
+  const k = Math.floor(now / ROTATION_MS);
+  const n = STAGES.length;
+  const a = k % n;
+  const b = (a + 1 + (Math.floor(k / n) % (n - 1))) % n;
+  return { stages: [STAGES[a].id, STAGES[b].id], endsAt: (k + 1) * ROTATION_MS };
+}
+
+export function stageById(id) {
+  return STAGES.find(s => s.id === id) || STAGES[0];
+}
+
+export const NEST_RADIUS = 5; // cells
+
+/**
+ * Build the wall grid for a stage at a given size (in cells).
+ * Returns { w, h, walls, nests, props } where props are in cell units:
+ *   { p, x, y, w, h, flip, floor }   (x,y,w,h = bounding box)
+ */
+export function buildStage(id, w, h) {
+  const stage = stageById(id);
+  const walls = new Uint8Array(w * h);
+  const props = [];
+  const set = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    walls[y * w + x] = 1;
+    walls[(h - 1 - y) * w + (w - 1 - x)] = 1; // 180° mirror
+  };
+  const addProp = (p, x, y, bw, bh, floor, round) => {
+    props.push({ p, x, y, w: bw, h: bh, flip: false, floor, round });
+    const mx = w - x - bw, my = h - y - bh;
+    // Skip the mirror copy for props that are centered on the middle.
+    if (Math.abs(mx - x) > 0.5 || Math.abs(my - y) > 0.5) props.push({ p, x: mx, y: my, w: bw, h: bh, flip: true, floor, round });
+  };
+  for (const s of stage.shapes) {
+    if (s.c) {
+      const cx = s.c[0] * w, cy = s.c[1] * h, r = s.c[2] * Math.min(w, h) * 1.4;
+      addProp(s.p, cx - r, cy - r, r * 2, r * 2, !!s.floor, true);
+      if (s.floor) continue;
+      for (let y = Math.floor(cy - r); y <= cy + r; y++)
+        for (let x = Math.floor(cx - r); x <= cx + r; x++)
+          if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) set(x, y);
+    } else {
+      const x0 = Math.round(s.r[0] * w), y0 = Math.round(s.r[1] * h);
+      const x1 = Math.max(x0 + 1, Math.round((s.r[0] + s.r[2]) * w));
+      const y1 = Math.max(y0 + 1, Math.round((s.r[1] + s.r[3]) * h));
+      addProp(s.p, x0, y0, x1 - x0, y1 - y0, !!s.floor, false);
+      if (s.floor) continue;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y);
+    }
+  }
+  // Border.
+  for (let x = 0; x < w; x++) { walls[x] = 1; walls[(h - 1) * w + x] = 1; }
+  for (let y = 0; y < h; y++) { walls[y * w] = 1; walls[y * w + w - 1] = 1; }
+
+  const nests = [{ x: 6, y: Math.floor(h / 2) }, { x: w - 7, y: h - 1 - Math.floor(h / 2) }];
+  // Keep nests clear.
+  for (const n of nests) {
+    const r = NEST_RADIUS + 3;
+    for (let y = n.y - r; y <= n.y + r; y++)
+      for (let x = n.x - r; x <= n.x + r; x++)
+        if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && (x - n.x) ** 2 + (y - n.y) ** 2 <= r * r) walls[y * w + x] = 0;
+  }
+  // Fill floor pockets unreachable from the nest so every countable cell can be painted.
+  const seen = new Uint8Array(w * h);
+  const q = [nests[0].y * w + nests[0].x];
+  seen[q[0]] = 1;
+  while (q.length) {
+    const i = q.pop();
+    const x = i % w, y = (i / w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const j = (y + dy) * w + (x + dx);
+      if (!walls[j] && !seen[j]) { seen[j] = 1; q.push(j); }
+    }
+  }
+  for (let i = 0; i < w * h; i++) if (!walls[i] && !seen[i]) walls[i] = 1;
+
+  return { w, h, walls, nests, props };
+}

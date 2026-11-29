@@ -1,0 +1,21 @@
+{
+  "name": "splat-party",
+  "version": "1.0.0",
+  "description": "Splat Party: online 1v1 / 2v2 / 4v4 territory-painting party game.",
+  "type": "module",
+  "private": true,
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "NODE_ENV=production node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node test/smoke.js",
+    "bench": "node scripts/bench.js"
+  },
+  "dependencies": {
+    "babylonjs": "^7.54.3",
+    "ws": "^8.18.0"
+  }
+}
