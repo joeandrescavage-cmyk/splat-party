@@ -1,388 +1,326 @@
-// 3D cartoon characters: an original undersea cast with solid, glossy,
-// rubbery bodies. Each character = one merged body mesh (1 draw call) plus a
-// hinged jaw mesh that flaps open when firing.
+// 3D characters: anime-style axolotl teens. Glowing axolotl gill-frills in the
+// team color, big anime eyes, their own hair and outfit. In ink they morph into
+// a glowing axolotl. Body = one merged mesh; jaw, arms and legs are separate
+// meshes so the mouth can flap and the limbs can walk and swing.
 /* global BABYLON */
 import { Kit } from './materials.js';
 const B = BABYLON;
 const PI = Math.PI;
 
-const MOUTH = '#3b0a12';
-const TONGUE = '#ff6b81';
-const EYE = '#ffffff';
+const MOUTH = '#5a1a28';
+const TONGUE = '#ff7a8f';
 
-// Main color per character (used for the swim-form blob tint & UI).
-export const CHAR_COLORS = {
-  clownfish: '#ff7a1a', hermit: '#e8452c', octopus: '#9b5de5', blobfish: '#f7a1b5', narwhal: '#7d9fc4',
-  puffer: '#ffd23f', cucumber: '#7a8f3a', turtle: '#4caf6a', jelly: '#ff8fd8', manatee: '#9a8f86',
+// Each teen's look. topType: hoodie | jacket | tee | vest | jersey.
+const LOOKS = {
+  kai:   { skin: '#f2c9a8', hair: '#ff6fa8', style: 'spiky', iris: '#2ad4ff', top: '#22252e', topType: 'hoodie', pants: '#3b3f4a', acc: 'goggles' },
+  rook:  { skin: '#8d5a3b', hair: '#241812', style: 'buzz', iris: '#e0a030', top: '#55613a', topType: 'jacket', pants: '#2d2a26', acc: 'cap', build: 1.12 },
+  nova:  { skin: '#ffd9c2', hair: '#9b6bff', style: 'buns', iris: '#ff5ca8', top: '#f4f1ff', topType: 'tee', pants: '#2b2b48', acc: 'headphones' },
+  juno:  { skin: '#c98f6a', hair: '#ff9d3a', style: 'bob', iris: '#4fd17a', top: '#ffd23f', topType: 'hoodie', pants: '#41505e', acc: 'none', sleepy: true },
+  zuri:  { skin: '#5a3a2a', hair: '#f4f4f4', style: 'ponytail', iris: '#2fe0c8', top: '#2e6bff', topType: 'jacket', pants: '#1f2a44', acc: 'none' },
+  dex:   { skin: '#ffe0c7', hair: '#ffd23f', style: 'spikyTall', iris: '#ff3b3b', top: '#e0313f', topType: 'jacket', pants: '#2a2a2a', acc: 'none' },
+  sage:  { skin: '#b97d55', hair: '#3fbf7f', style: 'locs', iris: '#7a5230', top: '#6c7a5a', topType: 'tee', pants: '#d9c9a3', acc: 'sunglasses' },
+  atlas: { skin: '#f0c09a', hair: '#3a2a1e', style: 'undercut', iris: '#7a5230', top: '#ff7a00', topType: 'jersey', pants: '#2b3a55', acc: 'none', build: 1.18 },
+  luna:  { skin: '#f1ddff', hair: '#6fd8ff', style: 'long', iris: '#a678ff', top: '#2b2b48', topType: 'jacket', pants: '#3a3a5a', acc: 'none' },
+  mika:  { skin: '#ffcfb8', hair: '#ff5c8a', style: 'wavy', iris: '#ffc23d', top: '#7b5cff', topType: 'vest', pants: '#3b2f5e', acc: 'beanie' },
 };
 
-function eye(k, x, y, z, d, opts = {}) {
-  (k.eyes ||= []).push({ x, y, z, d });
-  k.sphere(EYE, d, [x, y, z], null, 12);
-  const pz = z + d * 0.42;
-  k.sphere('#111111', d * (opts.pupil || 0.45), [x + (opts.px || 0), y + (opts.py || 0), pz], [1, 1, 0.45], 10);
-  k.sphere('#ffffff', d * 0.14, [x - d * 0.1 + (opts.px || 0), y + d * 0.14 + (opts.py || 0), pz + d * 0.06], null, 4);
-  if (opts.lid) { // droopy half-lid
-    const lid = B.MeshBuilder.CreateSphere('lid', { diameter: d * 1.06, segments: 10, slice: 0.5 }, k.scene);
-    lid.position.set(x, y, z); lid.rotation.x = -opts.lid;
-    k._place(lid, opts.lidColor);
-  }
+// Main color per character (Locker swatches & swim-form accent).
+export const CHAR_COLORS = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.hair]));
+
+const HEAD_Y = 3.85, HEAD_D = 2.25;            // big anime head
+const HAND = [1.25, 1.75, 1.6];                 // where the gear is held
+
+function shade(hex, amt) {
+  const c = B.Color3.FromHexString(hex);
+  const f = v => Math.max(0, Math.min(1, amt < 0 ? v * (1 + amt) : v + (1 - v) * amt));
+  return new B.Color3(f(c.r), f(c.g), f(c.b)).toHexString();
 }
 
-// While a character is being built, arms and feet go into their own meshes
-// (RIG) so they can swing and step independently of the body.
+// While a character is being built, arms and legs go into their own meshes.
 let RIG = null;
 
-function sneakers(k, team, sole = '#ffffff', spread = 0.55, legColor = null) {
-  for (const s of [-1, 1]) {
-    const kk = RIG ? (s < 0 ? RIG.footL : RIG.footR) : k;
-    if (RIG) RIG[s < 0 ? 'hipL' : 'hipR'] = [s * spread, legColor ? 0.95 : 0.6, 0.1];
-    if (legColor) kk.cyl(legColor, 0.32, 0.32, 0.7, [s * spread, 0.55, 0], null, 8);
-    kk.sphere(team, 0.95, [s * spread, 0.28, 0.2], [0.9, 0.55, 1.45], 10);
-    kk.box(sole, 0.75, 0.12, 1.25, [s * spread, 0.06, 0.2]);
-    kk.box('#ffffff', 0.5, 0.06, 0.06, [s * spread, 0.5, 0.6]); // laces
-  }
-}
-
-/** A stubby arm from shoulder to hand, ending in a mitt/fin. */
-function arm(k, color, from, to, thick = 0.38, hand = null) {
-  if (RIG) { const left = from[0] < 0; k = left ? RIG.armL : RIG.armR; RIG[left ? 'shoulderL' : 'shoulderR'] = from; }
+/** A cylinder from point a to point b (optionally capped with a ball). */
+function limb(k, color, from, to, thick, cap) {
   const a = new B.Vector3(...from), b = new B.Vector3(...to);
   const mid = a.add(b).scale(0.5);
-  const len = B.Vector3.Distance(a, b);
-  const m = k.cyl(color, thick, thick, len, [mid.x, mid.y, mid.z], null, 8);
-  const dir = b.subtract(a).normalize();
-  const up = new B.Vector3(0, 1, 0);
-  const axis = B.Vector3.Cross(up, dir);
-  const ang = Math.acos(Math.max(-1, Math.min(1, B.Vector3.Dot(up, dir))));
-  if (axis.length() > 1e-4) m.rotationQuaternion = B.Quaternion.RotationAxis(axis.normalize(), ang);
-  k.sphere(hand || color, thick * 1.5, to, null, 8);
+  const m = k.cyl(color, thick, thick, B.Vector3.Distance(a, b), [mid.x, mid.y, mid.z], null, 10);
+  const dir = b.subtract(a).normalize(), up = new B.Vector3(0, 1, 0), axis = B.Vector3.Cross(up, dir);
+  if (axis.length() > 1e-4) m.rotationQuaternion = B.Quaternion.RotationAxis(axis.normalize(), Math.acos(Math.max(-1, Math.min(1, B.Vector3.Dot(up, dir)))));
+  if (cap) k.sphere(cap, thick * 1.35, to, null, 8);
 }
 
-const HAND = [1.25, 1.75, 1.6]; // where the gear is held (same for everyone)
-
-// Where holiday outfits sit on each character: hat [x, y, z, scale, tilt], scarf [y, diameter, z].
-const OUTFIT_ANCHORS = {
-  clownfish: { hat: [0, 3.65, 0.25, 1.0, -0.15], scarf: [1.75, 2.2, 0.05] },
-  hermit:    { hat: [0.15, 4.2, -0.3, 1.0, 0.35], scarf: [2.55, 1.9, 0.75] },
-  octopus:   { hat: [0, 4.5, -0.2, 1.15, -0.1], scarf: [1.85, 2.3, 0] },
-  blobfish:  { hat: [0, 3.25, 0, 1.15, -0.1], scarf: [1.0, 2.6, 0.25] },
-  narwhal:   { hat: [-0.55, 3.7, 0.0, 0.95, 0.4], scarf: [1.6, 2.4, 0.05] },
-  puffer:    { hat: [0, 3.75, 0, 1.05, -0.12], scarf: [1.25, 2.3, 0.1] },
-  cucumber:  { hat: [0, 4.35, 0, 0.95, -0.1], scarf: [2.85, 2.35, 0] },
-  turtle:    { hat: [0, 4.2, 0.55, 0.9, -0.15], scarf: [2.9, 1.6, 0.45] },
-  jelly:     { hat: [0, 4.0, 0, 1.1, -0.1], scarf: [2.2, 3.2, 0] },
-  manatee:   { hat: [0, 4.4, 0.3, 1.0, -0.15], scarf: [2.85, 2.4, 0.3] },
-};
-
-/** Holiday outfits (see shared/events.js). */
-function addOutfit(k, char, outfit) {
-  const a = OUTFIT_ANCHORS[char] || OUTFIT_ANCHORS.clownfish;
-  if (outfit === 'santa') {
-    const [x, y, z, sc, tilt] = a.hat;
-    const R = '#d7192b', W = '#ffffff';
-    // Floppy Santa hat: two cones + fur brim + pom-pom.
-    k.cyl(R, 0.9 * sc, 1.75 * sc, 1.1 * sc, [x, y + 0.5 * sc, z], [tilt, 0, 0], 14);
-    k.cyl(R, 0.12 * sc, 0.9 * sc, 0.9 * sc, [x, y + 1.25 * sc, z - 0.35 * sc], [tilt - 0.9, 0, 0], 12);
-    k.torus(W, 1.75 * sc, 0.38 * sc, [x, y, z], [tilt, 0, 0], 18);
-    k.sphere(W, 0.55 * sc, [x, y + 1.45 * sc, z - 0.85 * sc], null, 8);
-    // Red & white striped scarf.
-    const [ny, nd, nz] = a.scarf;
-    k.torus(R, nd, 0.34, [0, ny, nz], null, 20);
-    for (let i = 0; i < 6; i++) {
-      const ang = (i / 6) * Math.PI * 2;
-      k.sphere(W, 0.36, [Math.cos(ang) * nd / 2, ny, nz + Math.sin(ang) * nd / 2], [1, 0.9, 1], 6);
-    }
-    k.box(R, 0.45, 1.0, 0.16, [nd * 0.25, ny - 0.5, nz + nd * 0.45], [0.2, 0, 0.15]);
-    k.box(W, 0.46, 0.14, 0.17, [nd * 0.25, ny - 0.75, nz + nd * 0.47], [0.2, 0, 0.15]);
-  } else if (outfit === 'party') {
-    const [x, y, z, sc, tilt] = a.hat;
-    const G = '#ffd23f', P = '#7b5cff';
-    // Striped cone party hat with a tinsel pom.
-    for (let i = 0; i < 4; i++) {
-      const d0 = 1.5 * sc * (1 - i / 4), d1 = 1.5 * sc * (1 - (i + 1) / 4);
-      k.cyl(i % 2 ? P : G, d1, d0, 0.5 * sc, [x, y + (0.25 + i * 0.5) * sc, z], [tilt, 0, 0], 14);
-    }
-    k.sphere('#ff3fa4', 0.5 * sc, [x, y + 2.1 * sc, z - 0.25 * sc * Math.sign(-tilt || 1)], null, 8);
-    for (let i = 0; i < 6; i++) k.cyl('#c0c0c0', 0.02, 0.06, 0.5 * sc, [x, y + 2.25 * sc, z], [Math.cos(i) * 0.9, 0, Math.sin(i) * 0.9], 4);
-    k.cyl('#ffffff', 0.04, 0.04, 1.6 * sc, [x - 0.6 * sc, y - 0.4, z + 0.4], [0.2, 0, 0.5], 4); // elastic strap
+function eye(k, x, y, z, L, side) {
+  (k.eyes ||= []).push({ x, y, z, d: 0.62 });
+  k.sphere('#ffffff', 0.82, [x, y, z], [0.8, 1.15, 0.35], 14);                          // white
+  k.sphere(L.iris, 0.68, [x + side * 0.02, y - 0.04, z + 0.08], [0.78, 1.08, 0.3], 14);  // big iris
+  k.sphere(shade(L.iris, 0.35), 0.4, [x + side * 0.02, y - 0.16, z + 0.1], [0.8, 0.7, 0.3], 10);   // lighter lower iris
+  k.sphere(shade(L.iris, -0.6), 0.32, [x + side * 0.02, y - 0.02, z + 0.13], [0.85, 1.05, 0.3], 10);
+  k.sphere('#ffffff', 0.22, [x - 0.1, y + 0.16, z + 0.17], null, 6);                     // anime highlights
+  k.sphere('#ffffff', 0.09, [x + 0.1, y - 0.18, z + 0.17], null, 4);
+  k.box('#1a1420', 0.66, 0.08, 0.07, [x + side * 0.03, y + 0.47, z + 0.04], [0, 0, side * 0.15]);   // lash line
+  k.box('#1a1420', 0.14, 0.06, 0.05, [x + side * 0.36, y + 0.42, z + 0.02], [0, 0, side * 0.6]);    // lash flick
+  if (L.sleepy) {
+    const lid = B.MeshBuilder.CreateSphere('lid', { diameter: 0.86, segments: 10, slice: 0.5 }, k.scene);
+    lid.position.set(x, y + 0.02, z + 0.02); lid.scaling.set(0.82, 1.17, 0.42); lid.rotation.x = -0.25;
+    k._place(lid, L.skin);
   }
 }
 
-/** Novelty New Year glasses, placed over the eyes. */
-function partyGlasses(k, eyes) {
-  for (const e of eyes) {
-    k.torus('#ffd23f', e.d * 1.25, 0.12, [e.x, e.y, e.z + e.d * 0.5], [Math.PI / 2, 0, 0], 14);
-    k.cyl('#7b5cff', e.d * 1.15, e.d * 1.15, 0.05, [e.x, e.y, e.z + e.d * 0.5], [Math.PI / 2, 0, 0], 14);
-    for (let i = 0; i < 5; i++) {                      // star points sparkle around each lens
-      const a = (i / 5) * Math.PI * 2;
-      k.cyl('#ffd23f', 0, 0.16, 0.35, [e.x + Math.cos(a) * e.d * 0.75, e.y + Math.sin(a) * e.d * 0.75, e.z + e.d * 0.5], [0, 0, a - Math.PI / 2], 4);
-    }
+function hair(k, L) {
+  const hy = HEAD_Y, c = L.hair, d = shade(c, -0.18);
+  if (L.style !== 'buzz') {
+    const cap = B.MeshBuilder.CreateSphere('hcap', { diameter: HEAD_D * 1.08, segments: 16, slice: 0.55 }, k.scene);
+    cap.position.set(0, hy + 0.08, -0.18); cap.rotation.x = -0.5;
+    k._place(cap, c);
+    // Bangs: three soft swoops sweeping to one side.
+    k.sphere(c, 1.0, [-0.45, hy + 0.88, 0.62], [1.05, 0.45, 0.55], 10, [0.4, 0, 0.35]);
+    k.sphere(d, 0.95, [0.1, hy + 0.95, 0.66], [1.0, 0.42, 0.5], 10, [0.4, 0, 0.15]);
+    k.sphere(c, 0.85, [0.6, hy + 0.85, 0.55], [0.9, 0.42, 0.5], 10, [0.4, 0, -0.25]);
+    for (const sd of [-1, 1]) k.sphere(c, 0.7, [sd * 1.0, hy + 0.2, 0.25], [0.45, 1.2, 0.6], 8);   // side locks by the cheeks
+  } else {
+    const cap = B.MeshBuilder.CreateSphere('hcap', { diameter: HEAD_D * 1.03, segments: 14, slice: 0.5 }, k.scene);
+    cap.position.set(0, hy, -0.02); cap.rotation.x = -0.3;
+    k._place(cap, c);
   }
-  if (eyes.length === 2) k.box('#ffd23f', Math.abs(eyes[1].x - eyes[0].x) - eyes[0].d, 0.1, 0.1, [(eyes[0].x + eyes[1].x) / 2, eyes[0].y, eyes[0].z + eyes[0].d * 0.5]);
+  switch (L.style) {
+    case 'spiky':
+      for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; k.cyl(i % 2 ? c : d, 0, 0.45, 0.9, [Math.sin(a) * 0.7, hy + 1.1, -0.2 + Math.cos(a) * 0.1], [-0.5, 0, -a * 0.7], 6); }
+      break;
+    case 'spikyTall':
+      for (let i = 0; i < 6; i++) { const a = -1 + i * 0.4; k.cyl(i % 2 ? c : d, 0, 0.5, 1.4, [Math.sin(a) * 0.55, hy + 1.35, -0.1], [-0.25, 0, -a * 0.5], 6); }
+      break;
+    case 'buns':
+      for (const s of [-1, 1]) { k.sphere(c, 0.8, [s * 0.75, hy + 1.05, -0.2], null, 10); k.torus('#ff5ca8', 0.6, 0.08, [s * 0.75, hy + 0.85, -0.2], [0.3, 0, s * 0.4], 10); }
+      break;
+    case 'bob':
+      for (const s of [-1, 1]) k.sphere(c, 1.1, [s * 0.95, hy - 0.25, -0.15], [0.55, 1.15, 0.9], 10);
+      k.sphere(d, 0.4, [0.5, hy + 1.1, 0.1], [1, 0.6, 1], 6);
+      break;
+    case 'ponytail':
+      for (let i = 0; i < 5; i++) k.sphere(i % 2 ? c : d, 0.7 - i * 0.07, [0, hy + 0.55 - i * 0.42, -1.15 - i * 0.12], null, 8);
+      k.torus('#2e6bff', 0.45, 0.09, [0, hy + 0.6, -1.0], [PI / 2, 0, 0], 10);
+      break;
+    case 'locs':
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; if (Math.sin(a) > 0.55) continue; limb(k, i % 2 ? c : d, [Math.cos(a) * 0.85, hy + 0.3, Math.sin(a) * 0.85 - 0.1], [Math.cos(a) * 1.0, hy - 1.15, Math.sin(a) * 1.0 - 0.15], 0.2); }
+      break;
+    case 'undercut':
+      k.sphere(c, 1.5, [0, hy + 0.85, 0.15], [0.9, 0.4, 1], 10);
+      break;
+    case 'long':
+      k.sphere(c, 1.9, [0, hy - 0.7, -0.75], [1.05, 1.5, 0.4], 12);
+      for (const s of [-1, 1]) k.sphere(c, 0.75, [s * 0.95, hy - 0.6, 0.15], [0.5, 1.8, 0.6], 8);
+      break;
+    case 'wavy':
+      k.sphere(c, 1.9, [0, hy - 0.6, -0.7], [1.08, 1.35, 0.45], 12);
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.sphere(i % 2 ? c : d, 0.6, [s * (1.0 + (i % 2) * 0.12), hy - 0.1 - i * 0.5, 0.05], null, 8);
+      break;
+  }
 }
 
-// Each builder adds body parts to k and jaw parts to kj (jaw pivot sits at the
-// back of the mouth). Returns the mouth { y, z, w }.
-const CHARS = {
-  clownfish(k, kj, t) {
-    const o = '#ff7a1a', w = '#ffffff', blk = '#1a1a1a';
-    k.sphere(o, 3.0, [0, 2.3, 0], [0.85, 1.05, 1.0], 14);
-    for (const [y, sc] of [[3.05, 0.78], [2.15, 0.99], [1.3, 0.8]]) {   // white stripes, black edges
-      k.cyl(blk, 3.08 * sc, 3.08 * sc, 0.34, [0, y, 0], null, 18).scaling.x = 0.86;
-      k.cyl(w, 3.14 * sc, 3.14 * sc, 0.24, [0, y, 0], null, 18).scaling.x = 0.86;
+function accessory(k, L) {
+  const hy = HEAD_Y;
+  switch (L.acc) {
+    case 'goggles':
+      k.torus('#222', 2.2, 0.12, [0, hy + 0.55, -0.05], [-0.25, 0, 0], 20);
+      for (const s of [-1, 1]) { k.cyl('#c0c8d0', 0.55, 0.55, 0.3, [s * 0.38, hy + 0.85, 0.82], [PI / 2 - 0.5, 0, 0], 12); k.cyl('#7fe6ff', 0.42, 0.42, 0.32, [s * 0.38, hy + 0.85, 0.83], [PI / 2 - 0.5, 0, 0], 12); }
+      break;
+    case 'cap':
+      k.sphere('#e0313f', HEAD_D * 1.06, [0, hy + 0.2, -0.05], [1, 0.62, 1], 12);
+      k.box('#e0313f', 1.2, 0.1, 0.9, [0, hy + 0.4, -1.3], [-0.2, 0, 0]);               // brim, worn backwards
+      k.sphere('#ffffff', 0.25, [0, hy + 0.9, 0], null, 6);
+      break;
+    case 'headphones':
+      k.torus('#1b1b24', 2.35, 0.14, [0, hy + 0.15, -0.05], [0, 0, PI / 2], 20);
+      for (const s of [-1, 1]) { k.cyl('#1b1b24', 0.75, 0.75, 0.35, [s * 1.15, hy, 0], [0, 0, PI / 2], 14); k.cyl('#ff5ca8', 0.55, 0.55, 0.37, [s * 1.15, hy, 0], [0, 0, PI / 2], 14); }
+      break;
+    case 'sunglasses':
+      for (const s of [-1, 1]) k.box('#111', 0.6, 0.32, 0.08, [s * 0.38, hy + 0.05, 1.02]);
+      k.box('#111', 0.3, 0.06, 0.06, [0, hy + 0.12, 1.04]);
+      k.box('#55c1ff', 0.4, 0.06, 0.02, [-0.42, hy + 0.12, 1.07], [0, 0, 0.3]);
+      break;
+    case 'beanie': {
+      const b = B.MeshBuilder.CreateSphere('bean', { diameter: HEAD_D * 1.1, segments: 14, slice: 0.5 }, k.scene);
+      b.position.set(0, hy + 0.2, -0.05); b.rotation.x = -0.15;
+      k._place(b, '#ffffff');
+      k.torus('#e8e8ee', 2.2, 0.28, [0, hy + 0.22, -0.05], [-0.15, 0, 0], 20);
+      k.sphere('#ff5c8a', 0.55, [0, hy + 1.45, -0.2], null, 8);
+      break;
     }
-    k.sphere(o, 1.6, [0, 4.0, -0.4], [0.25, 0.8, 1.2], 8);                 // dorsal fin
-    k.sphere(o, 1.8, [0, 2.0, -1.65], [0.25, 1.0, 0.7], 8, [0.4, 0, 0]);    // tail fin
-    k.box('#5ec8ff', 1.1, 1.0, 0.5, [0, 2.4, -1.35]);                       // tiny backpack
-    k.box('#ffe14d', 0.2, 0.9, 0.12, [-0.4, 2.6, -1.1]);
-    eye(k, -0.5, 3.0, 1.05, 0.9); eye(k, 0.5, 3.0, 1.05, 0.9);
-    arm(k, o, [-1.15, 2.2, 0.2], [-1.6, 1.5, 0.6], 0.3, blk);
-    arm(k, o, [1.1, 2.2, 0.3], HAND, 0.3, blk);
-    sneakers(k, t, '#fff', 0.5, o);
-    kj.sphere(o, 1.1, [0, 0, 0.55], [1, 0.45, 0.9], 10);
-    return { y: 2.3, z: 1.05, w: 0.55 };
-  },
-  hermit(k, kj, t) {
-    const red = '#e8452c';
-    k.cyl('#d81e3c', 2.3, 2.3, 3.0, [0, 2.6, -0.7], [0.35, 0, 0.15], 18);       // dented soda can
-    k.cyl('#c9ccd6', 2.32, 2.32, 0.18, [0, 4.05, -0.18], [0.35, 0, 0.15], 18);
-    k.cyl('#ffffff', 2.34, 2.34, 0.5, [0, 2.7, -0.7], [0.35, 0, 0.15], 18);      // label band
-    k.sphere('#a8152c', 0.9, [0.95, 2.3, -0.3], [0.4, 1, 1], 6);                  // dent
-    k.torus('#c9ccd6', 0.5, 0.08, [0.2, 4.25, 0.1], [0.35, 0, 0.15], 10);         // pull tab
-    k.sphere(red, 2.0, [0, 1.9, 0.75], [1.1, 0.85, 0.9], 12);                     // crab peeking out
-    for (const s of [-1, 1]) {
-      k.cyl(red, 0.18, 0.18, 1.2, [s * 0.45, 3.0, 1.0], [0, 0, s * -0.2], 6);    // eye stalks
-      eye(k, s * 0.55, 3.65, 1.0, 0.75);
-      for (let l = 0; l < 3; l++) k.cyl(red, 0.18, 0.12, 1.0, [s * (1.05 + l * 0.05), 0.6, 0.9 - l * 0.4], [0, 0, s * 0.8], 5);
+  }
+}
+
+function top(k, L, team) {
+  const t = L.top, dk = shade(t, -0.2);
+  k.cyl(t, 1.55, 1.75, 1.45, [0, 2.3, 0], null, 16);                                   // torso
+  k.sphere(t, 1.8, [0, 2.95, 0], [1, 0.45, 0.85], 12);                                 // shoulders
+  k.cyl(L.pants, 1.7, 1.6, 0.5, [0, 1.45, 0], null, 16);                               // waist / hips
+  k.cyl(L.skin, 0.55, 0.6, 0.4, [0, 3.15, 0.05], null, 10);                            // neck
+  switch (L.topType) {
+    case 'hoodie':
+      k.torus(dk, 1.3, 0.35, [0, 3.05, -0.25], [0.5, 0, 0], 16);                         // hood around the neck
+      k.box(dk, 1.0, 0.45, 0.12, [0, 1.95, 0.83]);                                       // front pocket
+      for (const s of [-1, 1]) k.cyl(team, 0.07, 0.07, 0.6, [s * 0.2, 2.6, 0.85], null, 4);   // team drawstrings
+      break;
+    case 'jacket':
+      k.box(dk, 0.08, 1.4, 0.05, [0, 2.3, 0.86]);                                        // zipper
+      for (const s of [-1, 1]) k.box(team, 0.08, 1.35, 0.06, [s * 0.75, 2.3, 0.6], [0, s * 0.6, 0]);   // team stripes
+      k.torus(dk, 1.15, 0.2, [0, 3.05, 0], null, 14);                                   // collar
+      break;
+    case 'tee':
+      k.disc(team, 0.38, [0, 2.45, 0.87], [0, PI, 0], 16);                              // team logo
+      break;
+    case 'vest':
+      for (let i = 0; i < 4; i++) k.torus(dk, 1.72 - i * 0.03, 0.09, [0, 1.85 + i * 0.32, 0], null, 18);   // puffer quilting
+      k.box(team, 0.08, 1.3, 0.05, [0, 2.3, 0.88]);
+      break;
+    case 'jersey':
+      k.box('#ffffff', 0.7, 0.55, 0.05, [0, 2.4, 0.88]);
+      k.box(team, 0.5, 0.38, 0.06, [0, 2.4, 0.9]);
+      for (const s of [-1, 1]) k.box('#ffffff', 0.1, 1.2, 0.05, [s * 0.72, 2.3, 0.62], [0, s * 0.6, 0]);
+      break;
+  }
+  // Little axolotl tail peeking out the back.
+  k.sphere(L.skin, 1.0, [0, 1.45, -1.05], [0.45, 0.4, 1.3], 10, [0.35, 0, 0]);
+  k.sphere(shade(team, 0.3), 0.7, [0, 1.65, -1.25], [0.12, 0.6, 1.1], 8, [0.35, 0, 0]);
+}
+
+/** Glowing axolotl gill-frills in the team color, three on each side of the head. */
+function gills(k, team, hy, scale = 1, z = -0.1) {
+  const g = shade(team, 0.15), tip = shade(team, 0.45);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const a = 0.55 - i * 0.55;
+    const base = [s * 1.0 * scale, hy + 0.25 * scale - i * 0.3 * scale, z - i * 0.15 * scale];
+    const end = [s * (1.75 - i * 0.1) * scale, hy + (0.75 - i * 0.55) * scale + Math.sin(a) * 0.2, z - (0.3 + i * 0.35) * scale];
+    limb(k, g, base, end, 0.16 * scale);
+    for (let f = 1; f <= 3; f++) {                                                   // feathery fronds
+      const t = f / 3.4, px = base[0] + (end[0] - base[0]) * t, py = base[1] + (end[1] - base[1]) * t, pz = base[2] + (end[2] - base[2]) * t;
+      k.sphere(tip, 0.22 * scale, [px, py + 0.12 * scale, pz], [0.6, 1.3, 0.6], 6);
     }
-    arm(k, red, [-1.0, 1.9, 0.9], [-1.7, 1.6, 1.4], 0.32);
-    k.sphere(red, 1.0, [-1.8, 1.65, 1.6], [0.8, 0.6, 1.2], 8);                     // small claw
-    arm(k, red, [1.0, 1.9, 0.9], HAND, 0.36);
-    k.sphere(red, 1.5, [1.4, 1.8, 2.1], [0.9, 0.7, 1.2], 10);                      // big claw
-    kj.sphere(red, 1.0, [0, 0, 0.5], [1.1, 0.4, 0.8], 8);
-    return { y: 1.85, z: 1.55, w: 0.5 };
-  },
-  octopus(k, kj, t) {
-    const p = '#9b5de5', pl = '#c9a7ff';
-    k.sphere(p, 3.2, [0, 3.0, -0.2], [1, 1.1, 1], 14);                             // big head
-    for (let i = 0; i < 6; i++) k.sphere(pl, 0.35, [-0.9 + (i % 3) * 0.9, 3.6 + Math.floor(i / 3) * 0.6, 1.1], null, 6);
-    k.torus('#222222', 3.3, 0.18, [0, 3.2, -0.2], [0, 0, PI / 2], 20);           // headphones
-    for (const s of [-1, 1]) { k.cyl(t, 0.9, 0.9, 0.45, [s * 1.65, 3.0, -0.2], [0, 0, PI / 2], 14); k.cyl('#111', 0.95, 0.95, 0.1, [s * 1.9, 3.0, -0.2], [0, 0, PI / 2], 14); }
-    for (let i = 0; i < 6; i++) {                                                   // tentacles (+2 arms)
-      const a = (i / 6) * PI * 2 + 0.5;
-      const x = Math.cos(a) * 0.9, z = Math.sin(a) * 0.7;
-      k.cyl(p, 0.55, 0.25, 1.6, [x * 1.2, 0.8, z * 1.2 - 0.2], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5], 8);
-      k.sphere(p, 0.4, [x * 1.7, 0.15, z * 1.7 - 0.2], null, 6);
-    }
-    eye(k, -0.55, 3.15, 1.15, 1.0); eye(k, 0.55, 3.15, 1.15, 1.0);
-    arm(k, p, [-1.1, 1.9, 0.3], [-1.8, 1.3, 0.8], 0.4, p);
-    arm(k, p, [1.0, 1.9, 0.5], HAND, 0.4, p);
-    kj.sphere(pl, 0.8, [0, 0, 0.4], [1, 0.5, 0.8], 8);
-    return { y: 2.3, z: 1.35, w: 0.45 };
-  },
-  blobfish(k, kj, t) {
-    const pk = '#f7a1b5';
-    k.sphere(pk, 3.3, [0, 2.0, 0], [1, 0.85, 0.95], 14);                           // saggy blob
-    k.sphere(pk, 2.0, [0, 1.15, 0.3], [1.3, 0.6, 1.0], 10);                        // jowls
-    k.sphere('#f28aa3', 1.3, [0, 2.2, 1.45], [1, 1.1, 0.8], 10);                    // droopy nose
-    eye(k, -0.75, 2.75, 1.05, 0.85, { lid: 0.5, lidColor: pk, py: -0.08 });
-    eye(k, 0.75, 2.75, 1.05, 0.85, { lid: 0.5, lidColor: pk, py: -0.08 });
-    k.box('#7a4a5a', 0.45, 0.08, 0.08, [-0.75, 3.3, 1.2], [0, 0, -0.3]);           // sad brows
-    k.box('#7a4a5a', 0.45, 0.08, 0.08, [0.75, 3.3, 1.2], [0, 0, 0.3]);
-    arm(k, pk, [-1.3, 1.8, 0.3], [-1.75, 1.2, 0.7], 0.34);
-    arm(k, pk, [1.3, 1.8, 0.5], HAND, 0.34);
-    sneakers(k, t, '#fff', 0.6);
-    kj.sphere(pk, 1.3, [0, -0.05, 0.45], [1, 0.4, 0.7], 10);
-    return { y: 1.55, z: 1.45, w: 0.65 };
-  },
-  narwhal(k, kj, t) {
-    const b = '#7d9fc4', w = '#e8f0fa';
-    k.sphere(b, 3.0, [0, 2.3, 0], [0.95, 1.1, 1.0], 14);
-    k.sphere(w, 2.2, [0, 1.9, 0.55], [0.9, 1.0, 0.7], 12);                          // belly
-    for (let i = 0; i < 5; i++) k.sphere('#5c7da3', 0.3, [-0.9 + i * 0.45, 3.4 - (i % 2) * 0.3, 0.9], null, 5);
-    k.cyl('#fff4d6', 0.05, 0.38, 2.4, [0, 4.4, 1.2], [0.75, 0, 0], 10);             // spiral horn
-    for (let i = 0; i < 5; i++) k.torus('#e8d7aa', 0.33 - i * 0.05, 0.05, [0, 3.85 + i * 0.33, 0.75 + i * 0.3], [0.75, 0, 0], 10);
-    k.sphere(b, 1.6, [0, 1.6, -1.6], [1.4, 0.25, 0.7], 8);                          // tail flukes
-    eye(k, -0.55, 2.95, 1.1, 0.8); eye(k, 0.55, 2.95, 1.1, 0.8);
-    arm(k, b, [-1.25, 2.1, 0.2], [-1.75, 1.5, 0.6], 0.32);
-    arm(k, b, [1.2, 2.1, 0.4], HAND, 0.32);
-    sneakers(k, t, '#fff', 0.5, b);
-    kj.sphere(w, 1.0, [0, 0, 0.5], [1, 0.4, 0.8], 8);
-    return { y: 2.3, z: 1.35, w: 0.5 };
-  },
-  puffer(k, kj, t) {
-    const y = '#ffd23f';
-    k.sphere(y, 3.0, [0, 2.4, 0], null, 14);
-    for (let i = 0; i < 26; i++) {                                                  // spikes
-      const phi = Math.acos(1 - 2 * (i + 0.5) / 26), th = PI * (1 + Math.sqrt(5)) * i;
-      const dx = Math.sin(phi) * Math.cos(th), dy = Math.cos(phi), dz = Math.sin(phi) * Math.sin(th);
-      if (dz > 0.6) continue; // keep the face clear
-      const c = k.cyl('#e0a800', 0, 0.22, 0.55, [dx * 1.6, 2.4 + dy * 1.6, dz * 1.6], null, 5);
-      const dir = new B.Vector3(dx, dy, dz), up = new B.Vector3(0, 1, 0), ax = B.Vector3.Cross(up, dir);
-      if (ax.length() > 1e-4) c.rotationQuaternion = B.Quaternion.RotationAxis(ax.normalize(), Math.acos(Math.max(-1, Math.min(1, dy))));
-    }
-    k.sphere('#fff3b0', 2.0, [0, 1.9, 0.75], [1, 0.8, 0.6], 10);                   // belly
-    k.torus('#ff6b81', 1.0, 0.32, [0, 2.15, 1.45], [PI / 2, 0, 0], 14);              // big lips
-    eye(k, -0.6, 3.05, 1.15, 0.95); eye(k, 0.6, 3.05, 1.15, 0.95);
-    k.sphere(y, 1.0, [0, 2.4, -1.65], [0.25, 0.9, 0.7], 8);
-    arm(k, y, [-1.4, 2.2, 0.2], [-1.85, 1.6, 0.6], 0.3);
-    arm(k, y, [1.4, 2.2, 0.4], HAND, 0.3);
-    sneakers(k, t, '#fff', 0.55, y);
-    kj.torus('#ff6b81', 0.85, 0.28, [0, -0.05, 0.35], [PI / 2, 0, 0], 12);
-    return { y: 2.15, z: 1.25, w: 0.4 };
-  },
-  cucumber(k, kj, t) {
-    const g = '#7a8f3a', gl = '#9bb04f';
-    k.cyl(g, 2.0, 2.3, 3.4, [0, 2.2, 0], null, 14);
-    k.sphere(g, 2.0, [0, 3.9, 0], [1, 0.6, 1], 12);
-    k.sphere(g, 2.3, [0, 0.5, 0], [1, 0.4, 1], 12);
-    for (let i = 0; i < 18; i++) {                                                  // lumps
-      const a = i * 2.4, yy = 0.9 + (i % 6) * 0.55;
-      k.sphere(gl, 0.45, [Math.cos(a) * 1.08, yy, Math.sin(a) * 1.08], null, 5);
-    }
-    k.box('#111111', 0.8, 0.45, 0.12, [-0.45, 3.4, 1.1]);                          // sunglasses
-    k.box('#111111', 0.8, 0.45, 0.12, [0.45, 3.4, 1.1]);
-    k.box('#111111', 2.1, 0.1, 0.1, [0, 3.55, 1.1]);
-    k.box('#55c1ff', 0.6, 0.12, 0.05, [-0.5, 3.5, 1.17], [0, 0, 0.3]);             // lens glint
-    arm(k, g, [-1.0, 2.2, 0.2], [-1.5, 1.6, 0.6], 0.3);
-    arm(k, g, [1.0, 2.2, 0.4], HAND, 0.3);
-    sneakers(k, t, '#fff', 0.55);
-    kj.sphere(gl, 0.9, [0, 0, 0.45], [1, 0.4, 0.8], 8);
-    return { y: 2.7, z: 1.12, w: 0.45 };
-  },
-  turtle(k, kj, t) {
-    const sh = '#2f7a46', skin = '#8fd18b';
-    k.sphere(skin, 2.4, [0, 1.9, 0.2], [1, 1.1, 0.9], 12);
-    k.sphere(sh, 3.3, [0, 2.3, -0.75], [1.0, 1.05, 0.7], 14);                       // shell
-    const stickers = ['#ff3fa4', '#ffd23f', '#18c2ff', '#ffffff', '#ff7a00'];
-    for (let i = 0; i < 6; i++) k.cyl(stickers[i % 5], 0.6, 0.6, 0.05, [-0.9 + (i % 3) * 0.9, 1.6 + Math.floor(i / 3) * 1.2, -1.85], [PI / 2, 0, 0], 10);
-    for (let i = 0; i < 5; i++) k.cyl('#d9d2c0', 0.3, 0.4, 0.3, [1.0 - i * 0.5, 3.4 - (i % 2) * 0.4, -1.5], [PI / 2 - 0.5, 0, 0], 6); // barnacles
-    k.sphere(skin, 1.9, [0, 3.45, 0.55], null, 12);                                 // head
-    for (let i = 0; i < 3; i++) k.torus('#79bd76', 1.25 - i * 0.05, 0.09, [0, 2.75 + i * 0.12, 0.45], null, 12); // wrinkly neck
-    eye(k, -0.45, 3.75, 1.3, 0.7, { lid: 0.35, lidColor: skin });
-    eye(k, 0.45, 3.75, 1.3, 0.7, { lid: 0.35, lidColor: skin });
-    for (const s of [-1, 1]) k.sphere('#ffffff', 0.55, [s * 0.5, 4.2, 1.15], [1.2, 0.45, 0.6], 6); // bushy brows
-    arm(k, skin, [-1.05, 2.0, 0.4], [-1.55, 1.4, 0.8], 0.36);
-    arm(k, skin, [1.0, 2.0, 0.5], HAND, 0.36);
-    sneakers(k, t, '#fff', 0.55, skin);
-    kj.sphere(skin, 0.9, [0, 0, 0.4], [1, 0.4, 0.8], 8);
-    return { y: 3.3, z: 1.3, w: 0.42 };
-  },
-  jelly(k, kj, t) {
-    const pk = '#ff8fd8', in_ = '#ffd1f1';
-    const bell = B.MeshBuilder.CreateSphere('bell', { diameter: 3.2, segments: 14, slice: 0.55 }, k.scene);
-    bell.position.set(0, 2.4, 0); bell.scaling.set(1, 1.1, 1);
-    k._place(bell, pk);
-    k.sphere(in_, 2.0, [0, 2.9, 0], [1, 0.7, 1], 10);                                // glowy core
-    k.torus(pk, 3.0, 0.3, [0, 2.4, 0], null, 22);                                    // frilly rim
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * PI * 2;
-      k.cyl(i % 2 ? pk : in_, 0.18, 0.08, 1.9, [Math.cos(a) * 1.15, 1.35, Math.sin(a) * 1.15], [Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2], 5);
-    }
-    eye(k, -0.5, 3.0, 1.35, 0.8); eye(k, 0.5, 3.0, 1.35, 0.8);
-    arm(k, pk, [-1.1, 2.2, 0.4], [-1.6, 1.6, 0.8], 0.22);
-    arm(k, pk, [1.1, 2.2, 0.5], HAND, 0.22);
-    kj.sphere(in_, 0.8, [0, 0, 0.4], [1, 0.4, 0.8], 8);
-    return { y: 2.5, z: 1.5, w: 0.4 };
-  },
-  manatee(k, kj, t) {
-    const gr = '#9a8f86', lt = '#c2b8ae';
-    k.sphere(gr, 3.4, [0, 2.0, 0], [1, 1.05, 0.95], 14);
-    k.sphere(lt, 2.5, [0, 1.7, 0.6], [0.9, 0.9, 0.6], 12);                           // belly
-    k.sphere(gr, 2.2, [0, 3.6, 0.3], [1, 0.9, 0.95], 12);                            // head
-    k.sphere(lt, 1.4, [0, 3.35, 1.15], [1.1, 0.75, 0.7], 10);                        // whiskery snout
-    for (let i = 0; i < 6; i++) k.sphere('#5d544c', 0.1, [-0.35 + (i % 3) * 0.35, 3.35 + Math.floor(i / 3) * 0.2, 1.6], null, 4);
-    k.sphere('#5d544c', 0.25, [-0.2, 3.65, 1.45], null, 5); k.sphere('#5d544c', 0.25, [0.2, 3.65, 1.45], null, 5);
-    eye(k, -0.6, 4.05, 1.0, 0.55); eye(k, 0.6, 4.05, 1.0, 0.55);
-    k.torus('#ff5c8a', 3.6, 0.55, [0, 1.6, 0], null, 22);                            // floaty ring
-    for (let i = 0; i < 4; i++) k.box('#ffffff', 0.5, 0.58, 0.58, [Math.cos(i * PI / 2) * 1.8, 1.6, Math.sin(i * PI / 2) * 1.8]);
-    k.sphere(gr, 1.8, [0, 1.2, -1.8], [1, 0.25, 0.8], 8);                            // paddle tail
-    arm(k, gr, [-1.45, 2.3, 0.3], [-1.9, 2.0, 0.8], 0.42);
-    arm(k, gr, [1.4, 2.3, 0.5], HAND, 0.42);
-    kj.sphere(lt, 1.0, [0, 0, 0.45], [1, 0.4, 0.8], 8);
-    return { y: 3.0, z: 1.55, w: 0.5 };
-  },
-};
+    k.sphere(tip, 0.24 * scale, end, null, 6);
+  }
+}
+
+function legsAndShoes(L, team) {
+  for (const s of [-1, 1]) {
+    const k = s < 0 ? RIG.footL : RIG.footR;
+    RIG[s < 0 ? 'hipL' : 'hipR'] = [s * 0.45, 1.45, 0];
+    k.cyl(L.pants, 0.55, 0.48, 1.15, [s * 0.45, 0.95, 0], null, 10);
+    k.sphere(team, 0.85, [s * 0.45, 0.26, 0.15], [0.95, 0.6, 1.5], 10);            // team sneakers
+    k.box('#ffffff', 0.72, 0.13, 1.2, [s * 0.45, 0.06, 0.15]);
+    k.box('#ffffff', 0.42, 0.06, 0.06, [s * 0.45, 0.48, 0.55]);
+  }
+}
+
+function armsAndHands(L) {
+  const sleeve = L.topType === 'tee' || L.topType === 'jersey' ? L.skin : L.top;
+  RIG.shoulderL = [-0.92, 2.9, 0]; RIG.shoulderR = [0.92, 2.9, 0];
+  limb(RIG.armL, L.top, [-0.92, 2.9, 0], [-1.1, 2.35, 0.15], 0.5);
+  limb(RIG.armL, sleeve, [-1.1, 2.35, 0.15], [-1.15, 1.75, 0.35], 0.42, L.skin);
+  limb(RIG.armR, L.top, [0.92, 2.9, 0], [1.1, 2.4, 0.5], 0.5);
+  limb(RIG.armR, sleeve, [1.1, 2.4, 0.5], HAND, 0.42, L.skin);
+}
 
 function hashStr(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
+// Holiday outfits (every teen shares proportions, so one placement fits all).
+function addOutfit(k, L, outfit) {
+  const hy = HEAD_Y + 1.0;
+  if (outfit === 'santa') {
+    const R = '#d7192b', W = '#ffffff';
+    k.cyl(R, 0.9, 1.9, 1.2, [0, hy + 0.5, -0.1], [-0.15, 0, 0], 14);
+    k.cyl(R, 0.12, 0.9, 1.0, [0, hy + 1.3, -0.5], [-1.0, 0, 0], 12);
+    k.torus(W, 1.95, 0.4, [0, hy, -0.1], [-0.15, 0, 0], 18);
+    k.sphere(W, 0.6, [0, hy + 1.45, -1.05], null, 8);
+    k.torus(R, 1.4, 0.32, [0, 3.1, 0.05], null, 20);                                  // scarf
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.sphere(W, 0.32, [Math.cos(a) * 0.7, 3.1, 0.05 + Math.sin(a) * 0.7], null, 6); }
+    k.box(R, 0.4, 0.9, 0.15, [0.35, 2.65, 0.75], [0.2, 0, 0.15]);
+  } else if (outfit === 'party') {
+    const G = '#ffd23f', P = '#7b5cff';
+    for (let i = 0; i < 4; i++) {
+      const d0 = 1.5 * (1 - i / 4), d1 = 1.5 * (1 - (i + 1) / 4);
+      k.cyl(i % 2 ? P : G, d1, d0, 0.5, [0.3, hy + 0.15 + i * 0.5, 0.1], [0, 0, -0.25], 14);
+    }
+    k.sphere('#ff3fa4', 0.5, [0.8, hy + 2.05, 0.1], null, 8);
+  }
+}
+
+function partyGlasses(k, eyes) {
+  for (const e of eyes) {
+    k.torus('#ffd23f', 0.8, 0.1, [e.x, e.y, e.z + 0.24], [PI / 2, 0, 0], 14);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; k.cyl('#ffd23f', 0, 0.14, 0.3, [e.x + Math.cos(a) * 0.5, e.y + Math.sin(a) * 0.5, e.z + 0.24], [0, 0, a - PI / 2], 4); }
+  }
+}
+
 /** Build a character. Returns nodes to animate. */
 export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit }) {
-  const builder = CHARS[char] || CHARS.clownfish;
+  const L = LOOKS[char] || LOOKS.kai;
   const root = new B.TransformNode('pup' + id, scene);
   const tilt = new B.TransformNode('tilt' + id, scene); tilt.parent = root;
+  if (L.build) tilt.scaling.set(L.build, 1, L.build);
   const k = new Kit(scene, tilt);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
   const kj = new Kit(scene, jawPivot);
   RIG = { armL: new Kit(scene, tilt), armR: new Kit(scene, tilt), footL: new Kit(scene, tilt), footR: new Kit(scene, tilt) };
   const rig = RIG;
 
-  const mouth = builder(k, kj, teamColor);
-  k.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.12], [1, 0.35, 0.5], 10);  // mouth opening
-  jawPivot.position.set(0, mouth.y - 0.05, mouth.z - 0.5);
-  kj.sphere(TONGUE, mouth.w * 1.2, [0, 0.08, 0.5], [1, 0.3, 0.8], 8);
+  top(k, L, teamColor);
+  k.sphere(L.skin, HEAD_D, [0, HEAD_Y, 0], [1, 0.97, 0.95], 16);                      // head
+  k.sphere(L.skin, 1.2, [0, HEAD_Y - 0.55, 0.45], [1.05, 0.7, 0.9], 12);               // soft anime chin
+  eye(k, -0.43, HEAD_Y - 0.02, 0.85, L, -1);
+  eye(k, 0.43, HEAD_Y - 0.02, 0.85, L, 1);
+  for (const s of [-1, 1]) k.disc('#ff9fb6', 0.19, [s * 0.72, HEAD_Y - 0.4, 0.9], [0, PI + s * 0.55, 0], 12);   // blush
+  for (const s of [-1, 1]) k.box(shade(L.hair, -0.35), 0.38, 0.07, 0.06, [s * 0.43, HEAD_Y + 0.62, 0.95], [0, 0, s * -0.12]);   // brows
+  k.sphere(shade(L.skin, -0.12), 0.12, [0, HEAD_Y - 0.15, 1.08], null, 6);              // tiny nose
+  hair(k, L);
+  gills(k, teamColor, HEAD_Y);
+  accessory(k, L);
+  // Small anime mouth with a hinged lower lip that opens when firing.
+  const mouth = { y: HEAD_Y - 0.48, z: 0.98, w: 0.2 };
+  k.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.05], [1, 0.4, 0.4], 10);
+  jawPivot.position.set(0, mouth.y - 0.03, mouth.z - 0.3);
+  kj.sphere(L.skin, 0.55, [0, -0.04, 0.32], [1, 0.35, 0.5], 8);
+  kj.sphere(TONGUE, 0.25, [0, 0.03, 0.34], [1, 0.4, 0.6], 6);
+
+  legsAndShoes(L, teamColor);
+  armsAndHands(L);
   buildGear(rig.armR, gear, teamColor, HAND, k);
   RIG = null;
-  if (outfit) addOutfit(k, char, outfit);
+  if (outfit) addOutfit(k, L, outfit);
   if (outfit === 'party' && k.eyes?.length) partyGlasses(k, k.eyes.slice(0, 2));
 
   const body = k.merge('body' + id, material);
   const jawMesh = kj.merge('jawm' + id, material);
-  // Limbs pivot at the shoulder / hip so they swing naturally.
-  const limb = (kit, name, pivot) => {
-    const m = kit.merge(name + id, material);
-    if (m && pivot) m.setPivotPoint(new B.Vector3(...pivot));
-    return m;
-  };
+  const limbMesh = (kit, name, pivot) => { const m = kit.merge(name + id, material); if (m && pivot) m.setPivotPoint(new B.Vector3(...pivot)); return m; };
   const limbs = {
-    armL: limb(rig.armL, 'armL', rig.shoulderL), armR: limb(rig.armR, 'armR', rig.shoulderR || [1.0, 2.0, 0.4]),
-    footL: limb(rig.footL, 'footL', rig.hipL), footR: limb(rig.footR, 'footR', rig.hipR),
+    armL: limbMesh(rig.armL, 'armL', rig.shoulderL), armR: limbMesh(rig.armR, 'armR', rig.shoulderR),
+    footL: limbMesh(rig.footL, 'footL', rig.hipL), footR: limbMesh(rig.footR, 'footR', rig.hipR),
   };
 
-  // Slime form: a glossy goo blob in team color with the character's eyes & signature item.
+  // Swim form: a glowing axolotl in the team color with the teen's hair color on its head.
   const newtNode = new B.TransformNode('newt' + id, scene); newtNode.parent = root;
   const kn = new Kit(scene, newtNode);
-  kn.sphere(teamColor, 2.6, [0, 0.55, 0], [1, 0.4, 1.35], 12);
-  kn.sphere(CHAR_COLORS[char] || '#ffffff', 1.6, [0, 0.8, 0.2], [0.9, 0.35, 1.1], 10);
-  kn.sphere(teamColor, 1.2, [0, 0.4, -1.5], [0.6, 0.25, 1.2], 8);
-  eye(kn, -0.35, 1.05, 1.0, 0.55); eye(kn, 0.35, 1.05, 1.0, 0.55);
-  signature(kn, char);
-  if (outfit === 'party') {
-    kn.cyl('#ffd23f', 0, 0.8, 1.0, [0, 1.6, 0.3], [-0.3, 0, 0], 10);
-    kn.sphere('#ff3fa4', 0.3, [0, 2.1, 0.15], null, 6);
-  } else if (outfit === 'santa') {
-    kn.cyl('#d7192b', 0, 0.8, 0.9, [0, 1.55, 0.3], [-0.3, 0, 0], 10);
-    kn.torus('#ffffff', 0.8, 0.18, [0, 1.15, 0.42], [-0.3, 0, 0], 12);
-    kn.sphere('#ffffff', 0.3, [0, 2.0, 0.1], null, 6);
-  }
+  kn.sphere(teamColor, 2.2, [0, 0.55, 0.1], [0.85, 0.42, 1.25], 12);                     // body
+  kn.sphere(teamColor, 1.7, [0, 0.7, 1.25], [1.05, 0.6, 0.85], 12);                      // wide axolotl head
+  kn.sphere(shade(teamColor, 0.4), 1.2, [0, 0.4, 0.4], [0.7, 0.25, 1.2], 8);             // glowing belly
+  kn.sphere(L.hair, 0.8, [0, 1.05, 1.1], [1, 0.35, 0.8], 8);                              // hair-color spot
+  kn.sphere(teamColor, 1.4, [0, 0.55, -1.35], [0.25, 0.55, 1.4], 8);                      // tail fin
+  for (const [x, zz] of [[-0.75, 0.75], [0.75, 0.75], [-0.7, -0.6], [0.7, -0.6]]) kn.sphere(shade(teamColor, -0.15), 0.42, [x, 0.22, zz], [1, 0.5, 1.2], 6);
+  gills(kn, teamColor, 0.85, 0.55, 1.15);
+  for (const s of [-1, 1]) { kn.sphere('#111', 0.24, [s * 0.5, 0.95, 1.8], null, 6); kn.sphere('#fff', 0.08, [s * 0.47, 1.0, 1.9], null, 4); }
+  kn.torus(MOUTH, 0.55, 0.06, [0, 0.6, 2.0], [PI / 2 - 0.4, 0, 0], 10);                // happy smile
+  if (outfit === 'santa') { kn.cyl('#d7192b', 0, 0.75, 0.85, [0, 1.45, 1.2], [-0.3, 0, 0], 10); kn.sphere('#fff', 0.28, [0, 1.85, 1.0], null, 6); }
+  if (outfit === 'party') { kn.cyl('#ffd23f', 0, 0.75, 0.95, [0, 1.5, 1.2], [-0.3, 0, 0], 10); kn.sphere('#ff3fa4', 0.28, [0, 1.95, 1.05], null, 6); }
   const newtMesh = kn.merge('newtm' + id, material);
   newtNode.setEnabled(false);
 
-  // Submerged: just eyes poking out of the paint.
+  // Submerged: just the eyes and gill tips poking out of the ink.
   const subNode = new B.TransformNode('sub' + id, scene); subNode.parent = root;
   const ks = new Kit(scene, subNode);
-  eye(ks, -0.32, 0.15, 0.3, 0.55); eye(ks, 0.32, 0.15, 0.3, 0.55);
+  for (const s of [-1, 1]) { ks.sphere('#111', 0.3, [s * 0.35, 0.15, 0.3], null, 6); ks.sphere('#fff', 0.1, [s * 0.32, 0.22, 0.42], null, 4); ks.sphere(shade(teamColor, 0.45), 0.25, [s * 0.75, 0.12, -0.1], null, 6); }
   const subMesh = ks.merge('subm' + id, material);
   subNode.setEnabled(false);
 
   return { root, tilt, body, jawPivot, jawMesh, newtNode, newtMesh, subNode, subMesh, limbs, char, seed: hashStr(id + char) };
-}
-
-/** Tiny version of each character's signature item, worn in slime form. */
-function signature(k, char) {
-  switch (char) {
-    case 'clownfish': k.box('#5ec8ff', 0.5, 0.4, 0.3, [0, 1.0, -0.6]); break;
-    case 'hermit': k.cyl('#d81e3c', 0.7, 0.7, 0.8, [0, 1.0, -0.7], [0.5, 0, 0], 12); break;
-    case 'octopus': k.torus('#222', 1.0, 0.08, [0, 1.15, 0.6], [0, 0, PI / 2], 14); break;
-    case 'blobfish': k.sphere('#f28aa3', 0.5, [0, 0.95, 1.3], null, 8); break;
-    case 'narwhal': k.cyl('#fff4d6', 0.03, 0.2, 1.2, [0, 1.3, 1.4], [0.9, 0, 0], 8); break;
-    case 'puffer': for (let i = 0; i < 6; i++) k.cyl('#e0a800', 0, 0.15, 0.35, [Math.cos(i) * 0.8, 0.9, Math.sin(i) * 0.6 - 0.2], null, 4); break;
-    case 'cucumber': k.box('#111', 0.9, 0.18, 0.06, [0, 1.15, 1.25]); break;
-    case 'turtle': k.sphere('#2f7a46', 1.3, [0, 0.95, -0.3], [1, 0.4, 1], 10); break;
-    case 'jelly': for (let i = 0; i < 4; i++) k.cyl('#ff8fd8', 0.08, 0.04, 0.8, [-0.45 + i * 0.3, 0.4, -1.4], [PI / 2, 0, 0], 4); break;
-    case 'manatee': k.torus('#ff5c8a', 1.6, 0.18, [0, 0.6, 0], null, 14); break;
-  }
 }
 
 /** The paint tools: squirt pistol, pump soaker, tank blaster, roller, brush, bucket. */
@@ -399,9 +337,8 @@ export function buildGear(k, gear, teamColor, at, kBody = k) {
     k.cyl(teamColor, 0.6, 0.6, 0.8, [x, y + 0.45, z + 0.1], [PI / 2, 0, 0], 12);
     k.cyl('#ffffff', 0.15, 0.15, 0.4, [x, y + 0.05, z + 1.5], [PI / 2, 0, 0], 6);
   } else if (gear === 'tank') {
-    kBody.cyl(teamColor, 0.9, 0.9, 1.6, [0, 2.2, -1.5], null, 12);          // backpack tank stays on the body
-    kBody.cyl('#9aa0aa', 0.95, 0.95, 0.15, [0, 2.95, -1.5], null, 12);
-    k.torus('#333333', 1.4, 0.08, [x * 0.5, y + 0.4, -0.3], [PI / 2, 0, 0.6], 10);
+    kBody.cyl(teamColor, 0.9, 0.9, 1.6, [0, 2.4, -1.0], null, 12);                    // backpack tank on the body
+    kBody.cyl('#9aa0aa', 0.95, 0.95, 0.15, [0, 3.15, -1.0], null, 12);
     k.box('#9b5de5', 0.35, 0.35, 1.4, [x, y, z + 0.3]);
     k.cyl('#ffffff', 0.18, 0.18, 0.4, [x, y, z + 1.1], [PI / 2, 0, 0], 6);
   } else if (gear === 'roller') {

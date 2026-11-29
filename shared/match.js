@@ -66,7 +66,7 @@ export class Match {
       const team = idx < m.perTeam ? 0 : 1;
       const p = {
         id: idx + 1, name: pl.name, team, bot: !!pl.bot, conn: pl.conn || null,
-        main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'clownfish',
+        main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
@@ -251,7 +251,7 @@ export class Match {
     const team = attacker ? attacker.team : 1 - target.team;
     this.credit(attacker, this.paint(target.x, target.y, 4, team));
     // Puff's Pop Burst: a big splash of his own team's paint.
-    if (target.char === 'puffer') this.credit(target, this.paint(target.x, target.y, 6, target.team));
+    if (target.char === 'dex') this.credit(target, this.paint(target.x, target.y, 6, target.team));
     if (attacker) attacker.splats++;
     this.events.push({ e: 'splat', x: r2(target.x), y: r2(target.y), t: team, v: target.id, k: attacker ? attacker.id : 0 });
   }
@@ -347,7 +347,7 @@ export class Match {
     }
 
     // Jelly's Glow Sting: enemies right next to her get stung.
-    if (p.char === 'jelly' && !isSubmerged(this.world, p)) {
+    if (p.char === 'luna' && !isSubmerged(this.world, p)) {
       for (const q of this.players)
         if (q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < ABILITY.stingRange) this.damage(q, ABILITY.stingDps, p, p.x, p.y);
     }

@@ -74,7 +74,7 @@ export class LocalServer {
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const players = [{ conn, name, loadout }];
     const names = ['Riptide', 'Undertow', 'Barracuda', 'Krakenjr', 'Moray', 'Hammerhead', 'Abyss', 'Sharkbait', 'Rogue Wave', 'Depth Charge', 'Neon Eel', 'Glowfang', 'Lowtide', 'Brine', 'Stingray', 'Bad Tide', 'Squidkid', 'Tsunami', 'Coral Crush', 'Deadwater', 'Saltyy', 'Inkblot', 'Wavebreaker', 'Bluefin'].sort(() => Math.random() - 0.5);
-    const chars = ['clownfish', 'hermit', 'octopus', 'blobfish', 'narwhal', 'puffer', 'cucumber', 'turtle', 'jelly', 'manatee'];
+    const chars = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika'];
     for (let i = 1; i < per * 2; i++) {
       players.push({ bot: true, name: names[i - 1], loadout: {
         main: pick(['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket']), sub: pick(['balloon', 'beetle', 'sprinkler']),

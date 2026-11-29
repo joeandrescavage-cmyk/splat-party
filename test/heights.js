@@ -7,8 +7,8 @@ let fails = 0;
 const ok = (c, msg) => { console.log(`${c ? '  ✓' : '  ✗'} ${msg}`); if (!c) fails++; };
 const m = new Match({
   mode: '4v4', stageId: 'homeroom', seconds: 120,
-  players: [{ name: 'me', loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'clownfish' }, conn: { send() {} } },
-    ...Array.from({ length: 7 }, (_, k) => ({ bot: true, name: 'b' + k, loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'puffer' } }))],
+  players: [{ name: 'me', loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' }, conn: { send() {} } },
+    ...Array.from({ length: 7 }, (_, k) => ({ bot: true, name: 'b' + k, loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'dex' } }))],
 });
 for (const p of m.players) if (p.bot) { p.brain.think = () => { p.input = { mx: 0, my: 0, a: 0 }; }; p.x = p.y = -999; }
 const me = m.players[0], w = m.world;

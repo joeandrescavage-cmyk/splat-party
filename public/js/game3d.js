@@ -747,7 +747,7 @@ export class Game {
     p.tilt.position.y += Math.abs(s) * 0.32 * a + (footless ? Math.sin(t * 3) * 0.15 : 0);
     p.tilt.rotation.z = s * 0.09 * a + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
     p.tilt.rotation.x = lerp(p.tilt.rotation.x, a * 0.14, k);
-    const puff = info.char === 'puffer' && firing ? 1.18 : 1;
+    const puff = 1;
     view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
     p.tilt.scaling.set(view.puff, view.puff * (1 + breath - Math.abs(s) * 0.04 * a), view.puff);
     // Feet step; arms swing opposite; the gear arm kicks back while firing.

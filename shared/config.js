@@ -92,36 +92,37 @@ export const SPECIALS = {
   frog:   { name: 'Mecha-Frog', desc: 'Ride an armored frog that stomps huge splashes.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
 };
 
-// Playable characters: an original undersea cast (cosmetic only, no gameplay difference).
+// Playable characters: anime-style axolotl teens. In ink they morph into a
+// glowing axolotl to swim and refill. Each has one small passive ability.
 export const CHARACTERS = {
-  clownfish: { name: 'Coral', species: 'Clownfish', desc: 'Hyper, talks with her fins, never takes off her tiny backpack.', ability: 'Fin Dash', abilityDesc: 'Swims 10% faster through her team\'s paint.' },
-  hermit:    { name: 'Shelby', species: 'Hermit Crab', desc: 'Lives in a dented soda can instead of a shell.', ability: 'Can Armor', abilityDesc: 'Takes 15% less damage while standing still.' },
-  octopus:   { name: 'Inky', species: 'Octopus', desc: 'Wannabe DJ with headphones and way too many arms.', ability: 'Ink Reserve', abilityDesc: '20% bigger paint tank.' },
-  blobfish:  { name: 'Blobby', species: 'Blobfish', desc: 'Droopy, sleepy, surprisingly fast.', ability: 'Squishy', abilityDesc: 'Respawns 1 second faster.' },
-  narwhal:   { name: 'Nell', species: 'Narwhal', desc: 'Her horn is always getting stuck in things.', ability: 'Long Horn', abilityDesc: 'Main gear reaches 12% farther.' },
-  puffer:    { name: 'Puff', species: 'Pufferfish', desc: 'Inflates when startled, and every time he fires.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of his own team\'s paint.' },
-  cucumber:  { name: 'Gus', species: 'Sea Cucumber', desc: 'Lumpy, chill, never seen without sunglasses.', ability: 'Chill Vibes', abilityDesc: 'Enemy paint barely slows him and hurts half as much.' },
-  turtle:    { name: 'Sheldon', species: 'Sea Turtle', desc: 'Ancient, shell covered in stickers and barnacles.', ability: 'Old Shell', abilityDesc: '120 health instead of 100.', maxHp: 120 },
-  jelly:     { name: 'Jelly', species: 'Jellyfish', desc: 'Wobbly, glowing, tentacles everywhere.', ability: 'Glow Sting', abilityDesc: 'Enemies who get too close take stinging damage.' },
-  manatee:   { name: 'Maxine', species: 'Manatee', desc: 'Gentle giant with a floaty ring.', ability: 'Floaty Ring', abilityDesc: 'Special gauge fills 15% faster.' },
+  kai:   { name: 'Kai', species: 'Pink spikes, goggles, dark hoodie', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
+  rook:  { name: 'Rook', species: 'Backwards cap, bulky jacket', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },
+  nova:  { name: 'Nova', species: 'Twin buns, DJ headphones', desc: 'Always has a playlist for the match.', ability: 'Big Tank', abilityDesc: '20% bigger ink tank.' },
+  juno:  { name: 'Juno', species: 'Messy bob, sleepy eyes', desc: 'Looks half asleep. Is not.', ability: 'Bounce Back', abilityDesc: 'Respawns 1 second faster.' },
+  zuri:  { name: 'Zuri', species: 'White ponytail, track jacket', desc: 'Picks you off from across the map.', ability: 'Long Shot', abilityDesc: 'Main gear reaches 12% farther.' },
+  dex:   { name: 'Dex', species: 'Blond spikes, red bomber', desc: 'Goes out with a bang. Every time.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of his team\'s ink.' },
+  sage:  { name: 'Sage', species: 'Green locs, sunglasses', desc: 'Unbothered. Moisturized. Painting.', ability: 'Chill', abilityDesc: 'Enemy ink barely slows him and hurts half as much.' },
+  atlas: { name: 'Atlas', species: 'Undercut, big build, jersey', desc: 'The team\'s tank and hype man.', ability: 'Tough', abilityDesc: '120 health instead of 100.', maxHp: 120 },
+  luna:  { name: 'Luna', species: 'Long ice-blue hair, windbreaker', desc: 'Quiet, glowy, a little electric.', ability: 'Static Sting', abilityDesc: 'Enemies who get too close get zapped.' },
+  mika:  { name: 'Mika', species: 'Wavy pink hair, beanie', desc: 'Main character energy.', ability: 'Hype', abilityDesc: 'Special gauge fills 15% faster.' },
 };
 
 // Numeric tuning for character abilities (used by server and client prediction).
 export const ABILITY = {
-  swimMul: { clownfish: 1.10 },
-  armorStill: { hermit: 0.85 },
-  inkMax: { octopus: 120 },
-  respawnTicks: { blobfish: -30 },
-  rangeMul: { narwhal: 1.12 },
-  enemyPaintSpeed: { cucumber: 1.7 },
-  turfDamageMul: { cucumber: 0.5 },
+  swimMul: { kai: 1.10 },
+  armorStill: { rook: 0.85 },
+  inkMax: { nova: 120 },
+  respawnTicks: { juno: -30 },
+  rangeMul: { zuri: 1.12 },
+  enemyPaintSpeed: { sage: 1.7 },
+  turfDamageMul: { sage: 0.5 },
   stingRange: 24, stingDps: 2.2,
-  chargeMul: { manatee: 1.15 },
+  chargeMul: { mika: 1.15 },
 };
 export const maxHpFor = c => CHARACTERS[c]?.maxHp || PLAYER.maxHp;
 export const inkMaxFor = c => ABILITY.inkMax[c] || PLAYER.inkMax;
 
-export const DEFAULT_LOADOUT = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'clownfish' };
+export const DEFAULT_LOADOUT = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' };
 
 export function sanitizeLoadout(l) {
   l = l || {};

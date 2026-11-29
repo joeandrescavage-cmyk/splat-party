@@ -28,7 +28,7 @@ if (q.get('nopaint') === '1') arena.paintData.fill(0);
 arena.paintTex.update(arena.paintData);
 const mat = glossMaterial(scene, 'pm'); mat.specularColor = new BABYLON.Color3(0.35, 0.35, 0.35);
 const outfit = id === 'workshop' ? 'santa' : id === 'countdown' ? 'party' : null;
-const chars = ['clownfish', 'hermit', 'octopus', 'puffer', 'narwhal', 'jelly'];
+const chars = ['kai', 'rook', 'nova', 'dex', 'zuri', 'luna'];
 const spots = [[0.3, 0.42], [0.36, 0.6], [0.24, 0.52], [0.7, 0.55], [0.64, 0.4], [0.76, 0.46]];
 chars.forEach((c, i) => {
   const p = buildPuppet(scene, { char: c, teamColor: colors[i < 3 ? 0 : 1], gear: ['pistol','roller','soaker','tank','brush','bucket'][i], id: i + 1, material: mat, outfit });

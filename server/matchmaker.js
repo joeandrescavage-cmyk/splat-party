@@ -14,7 +14,7 @@ const BOT_NAMES = ['Riptide', 'Undertow', 'Barracuda', 'Krakenjr', 'Moray', 'Ham
 const MAINS = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'];
 const SUBS = ['balloon', 'beetle', 'sprinkler'];
 const SPS = ['storm', 'bubble', 'frog'];
-const CHARS = ['clownfish', 'hermit', 'octopus', 'blobfish', 'narwhal', 'puffer', 'cucumber', 'turtle', 'jelly', 'manatee'];
+const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const displayName = c => (c.user ? c.user.username : c.name);
 

@@ -8,8 +8,8 @@ import { maxHpFor } from '../shared/config.js';
 const m = new Match({
   mode: '1v1', stageId: 'homeroom', seconds: 60,
   players: [
-    { name: 'me', loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'clownfish' }, conn: { send() {} } },
-    { bot: true, name: 'b', loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'puffer' } },
+    { name: 'me', loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' }, conn: { send() {} } },
+    { bot: true, name: 'b', loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'dex' } },
   ],
 });
 m.players[1].brain.think = () => { m.players[1].input = { mx: 0, my: 0, a: 0 }; };   // keep the bot still

@@ -8,7 +8,7 @@ const canvas = document.getElementById('c');
 const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new BABYLON.Scene(engine);
 scene.clearColor = new BABYLON.Color4(0.16, 0.12, 0.22, 1);
-const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, Number(new URLSearchParams(location.search).get('beta') || 1.15), 34, new BABYLON.Vector3(0, 2.2, 0), scene); cam.radius = 31;
+const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, Number(new URLSearchParams(location.search).get('beta') || 1.32), 34, new BABYLON.Vector3(0, 2.2, 0), scene); cam.radius = 26;
 cam.fov = 0.55;
 const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, -0.3), scene);
 hemi.intensity = 0.85; hemi.groundColor = new BABYLON.Color3(0.35, 0.3, 0.45);
@@ -17,7 +17,7 @@ const felt = feltTexture(scene); const mat = glossMaterial(scene); mat.specularC
 const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 70, height: 20 }, scene);
 const gm = new BABYLON.StandardMaterial('gm', scene); gm.diffuseColor = BABYLON.Color3.FromHexString('#3d3252'); gm.diffuseTexture = felt; gm.diffuseTexture.uScale = 12; gm.diffuseTexture.vScale = 4; gm.specularColor = new BABYLON.Color3(0,0,0);
 ground.material = gm;
-const chars = ['clownfish','hermit','octopus','blobfish','narwhal','puffer','cucumber','turtle','jelly','manatee'];
+const chars = ['kai','rook','nova','juno','zuri','dex','sage','atlas','luna','mika'];
 const gears = ['pistol','soaker','tank','roller','brush','bucket','pistol','soaker','tank','brush'];
 const teams = ['#ff3fa4','#2ff0c4'];
 const mode = new URLSearchParams(location.search).get('mode') || 'front';

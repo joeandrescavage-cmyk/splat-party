@@ -81,7 +81,7 @@ try {
   const bId = aFriends.list[0].id;
 
   console.log('Join & Wait while friend is in a match');
-  B.send({ t: 'hello', name: 'x', loadout: { char: 'puffer', main: 'tank' } });
+  B.send({ t: 'hello', name: 'x', loadout: { char: 'dex', main: 'tank' } });
   B.send({ t: 'queue', mode: '1v1' });
   await B.wait(m => m.t === 'start', 5000, 'B match start');
   ok(true, 'B (solo) matched against a bot after the lobby timer');

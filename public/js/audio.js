@@ -259,7 +259,7 @@ export class Audio {
 
   /** Cartoony gibberish "ha-HA!" in each character's own voice pitch. */
   voice(char) {
-    const pitch = { clownfish: 1.6, hermit: 1.1, octopus: 1.0, blobfish: 0.6, narwhal: 1.3, puffer: 1.2, cucumber: 0.75, turtle: 0.55, jelly: 1.8, manatee: 0.5 }[char] || 1;
+    const pitch = { kai: 1.6, rook: 1.1, nova: 1.0, juno: 0.6, zuri: 1.3, dex: 1.2, sage: 0.75, atlas: 0.55, luna: 1.8, mika: 0.5 }[char] || 1;
     const syll = [[0, 0.09], [0.11, 0.14]];
     for (const [t, d] of syll) {
       const f = 240 * pitch * (t ? 1.35 : 1);

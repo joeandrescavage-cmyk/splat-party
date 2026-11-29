@@ -5,7 +5,7 @@ import { STAGES } from '../shared/stages.js';
 
 const N = Number(process.argv[2] || 12);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const loadout = () => ({ main: pick(['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket']), sub: pick(['balloon', 'beetle', 'sprinkler']), special: pick(['storm', 'bubble', 'frog']), char: 'clownfish' });
+const loadout = () => ({ main: pick(['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket']), sub: pick(['balloon', 'beetle', 'sprinkler']), special: pick(['storm', 'bubble', 'frog']), char: 'kai' });
 let totalA = 0, totalB = 0;
 for (const st of STAGES) {
   let a = 0, b = 0, pa = 0, pb = 0;
