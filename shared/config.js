@@ -27,7 +27,7 @@ export const PLAYER = {
   regenDelay: 30,          // ticks without damage before regen
   regenRate: 1.2,
   inkMax: 100,
-  inkRegenImp: 0.12,
+  inkRegenImp: 0.22,       // slow refill while not shooting (swimming is much faster)
   inkRegenSwim: 1.4,
   specialCells: 220,       // newly painted floor cells to fill the special gauge
   dashTicks: 30,           // 1 second burst
@@ -48,32 +48,32 @@ export const COLOR_PAIRS = [
 export const MAINS = {
   pistol: {
     name: 'Squirt Pistol', desc: 'Rapid-fire water pistol. Short range, easy to use.',
-    kind: 'shot', cooldown: 3, cost: 0.9, speed: 9, range: 175, spread: 0.12,
+    kind: 'shot', cooldown: 3, cost: 0.6, speed: 9, range: 175, spread: 0.12,
     damage: 32, splash: 1.6, trail: true, moveMul: 1, proj: 'shot',
   },
   soaker: {
     name: 'Pump Soaker', desc: 'Pump-action water gun. Slow, long-range bursting blobs.',
-    kind: 'shot', cooldown: 20, cost: 7, speed: 8, range: 330, spread: 0.02,
+    kind: 'shot', cooldown: 20, cost: 5.5, speed: 8, range: 330, spread: 0.02,
     damage: 75, splash: 4, blast: 32, blastDamage: 35, trail: true, moveMul: 0.9, proj: 'blob',
   },
   tank: {
     name: 'Tank Blaster', desc: 'Backpack-tank water gun. Steady mid-range stream that drinks ink.',
-    kind: 'shot', cooldown: 2, cost: 1.0, speed: 10, range: 215, spread: 0.05,
+    kind: 'shot', cooldown: 2, cost: 0.7, speed: 10, range: 215, spread: 0.05,
     damage: 20, splash: 1.3, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
     name: 'Paint Roller', desc: 'Roll to paint a wide lane. Flick when standing still.',
-    kind: 'roller', cooldown: 14, cost: 0.35, flickCost: 7, width: 3, rollDamage: 9,
+    kind: 'roller', cooldown: 14, cost: 0.16, flickCost: 5, width: 3, rollDamage: 9,
     speed: 8, range: 110, damage: 45, splash: 2, moveMul: 0.85, fan: 5, fanStep: 0.16, proj: 'shot',
   },
   brush: {
     name: 'Paint Brush', desc: 'Dash while painting a thin trail. Quick short flicks.',
-    kind: 'roller', cooldown: 7, cost: 0.2, flickCost: 3.5, width: 1.6, rollDamage: 6,
+    kind: 'roller', cooldown: 7, cost: 0.1, flickCost: 2.5, width: 1.6, rollDamage: 6,
     speed: 8.5, range: 90, damage: 28, splash: 1.5, moveMul: 1.25, fan: 3, fanStep: 0.22, proj: 'shot',
   },
   bucket: {
     name: 'Slosh Bucket', desc: 'Throw big splashes over walls to where you aim.',
-    kind: 'lob', cooldown: 13, cost: 6, speed: 7, range: 160,
+    kind: 'lob', cooldown: 13, cost: 5, speed: 7, range: 160,
     damage: 60, splash: 5, blast: 38, blastDamage: 60, moveMul: 0.95, proj: 'lob',
   },
 };

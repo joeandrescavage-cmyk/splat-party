@@ -66,7 +66,16 @@ export class BotBrain {
     this.reaction = 12 + Math.floor(Math.random() * 8); // ticks before reacting to a new enemy
     this.seenId = 0; this.seenT = 0;
     this.aggression = 0.2 + Math.random() * 0.4;
+    this.fireDuty = 33;   // of every 45 ticks, how many it holds the trigger
     this.wander = Math.random() * Math.PI * 2;
+  }
+
+  /** Easier profile, used for an all-bot team playing against humans. */
+  easier() {
+    this.aimErr += 0.1;
+    this.reaction += 5;
+    this.aggression *= 0.7;
+    this.fireDuty = 27;
   }
 
   nearestEnemy(range) {
@@ -184,7 +193,7 @@ export class BotBrain {
       const ex = enemy.x + enemy.vx * lead, ey = enemy.y + enemy.vy * lead;
       inp.a = Math.atan2(ey - p.y, ex - p.x) + (Math.random() - 0.5) * this.aimErr * 2;
       inp.d = Math.hypot(ex - p.x, ey - p.y);
-      inp.f = (m.tick + p.id * 7) % 45 < 33;
+      inp.f = (m.tick + p.id * 7) % 45 < this.fireDuty;
       if (g.kind === 'roller') { inp.mx = Math.cos(inp.a); inp.my = Math.sin(inp.a); }
       if (p.ink > SUBS[p.sub].cost + 15 && Math.random() < 0.008) inp.sb = true;
     } else {

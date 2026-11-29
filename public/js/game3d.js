@@ -617,17 +617,28 @@ export class Game {
       const pb = b.players.get(id), pa = a.players.get(id) || pb;
       if (!pb) continue;
       let x, y, ang, form = pb.form, alive = pb.life > 0, hidden = pb.hidden;
+      if (hidden && view.lx !== undefined) { x = view.lx; y = view.ly; }
       if (id === this.myId && this.me.alive) {
         x = this.me.x + this.renderOffset.x; y = this.me.y + this.renderOffset.y; ang = this.me.a; form = this.me.form; alive = true; hidden = 0;
       } else {
-        if (pa.hidden || pb.hidden) { x = pb.x; y = pb.y; } else { x = lerp(pa.x, pb.x, f); y = lerp(pa.y, pb.y, f); }
+        if (pb.hidden) { x = view.lx ?? pb.x; y = view.ly ?? pb.y; }
+        else if (pa.hidden) { x = pb.x; y = pb.y; }
+        else { x = lerp(pa.x, pb.x, f); y = lerp(pa.y, pb.y, f); }
         ang = lerpAng(pa.a, pb.a, f);
       }
       const moving = Math.hypot(x - (view.lx ?? x), y - (view.ly ?? y)) > 0.05;
       const mvAng = moving ? Math.atan2(y - view.ly, x - view.lx) : (view.mvAng ?? ang);
-      view.lx = x; view.ly = y; view.mvAng = mvAng;
+      if (!hidden) { view.lx = x; view.ly = y; }
+      view.mvAng = mvAng;
 
-      const show = alive && !hidden;
+      // Swimmers slipping out of sight fade away instead of blinking out.
+      view.vis = lerp(view.vis ?? 1, hidden ? 0 : 1, Math.min(1, dt * 10));
+      if (!hidden && alive && (view.vis ?? 1) < 0.2 && !view.wasHidden) view.vis = 1;
+      view.wasHidden = hidden;
+      const vis = view.vis;
+      if (vis < 0.98 || view.lastVis < 0.98) for (const m of view.p.parts) m.visibility = vis;
+      view.lastVis = vis;
+      const show = alive && vis > 0.03;
       if (id === this.myId && this.aimLine) {
         const on = show && form === 0 && this.state === 'play';
         this.aimLine.setEnabled(on);
@@ -753,7 +764,10 @@ export class Game {
     const p = buildPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
     });
-    const parts = [p.body, p.jawMesh, p.newtMesh, ...Object.values(p.limbs)].filter(Boolean);
+    const parts = [p.body, p.jawMesh, p.newtMesh, p.subMesh, ...Object.values(p.limbs)].filter(Boolean);
+    // Characters are always drawn (no off-screen culling guesses = no flicker).
+    for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
+    p.parts = parts;
     if (this.quality !== 'low') for (const m of parts) { m.renderOutline = true; m.outlineWidth = 0.05; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
     if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);

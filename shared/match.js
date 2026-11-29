@@ -80,6 +80,11 @@ export class Match {
       return p;
     });
     for (const p of this.players) this.spawn(p);
+    // Fairness: when one team is all bots and the other has humans, the all-bot
+    // team plays a little easier (humans + bots vs pure bots felt lopsided).
+    const humans = [0, 1].map(t => this.players.filter(p => p.team === t && !p.bot).length);
+    for (const p of this.players) if (p.bot && humans[p.team] === 0 && humans[1 - p.team] > 0) p.brain.easier();
+    this.revealed = new Set();
   }
 
   centerFloor() {
@@ -665,7 +670,10 @@ export class Match {
         // Hide submerged enemies unless very close: the client can't cheat to see them.
         let hidden = false;
         if (p.team !== viewer.team && sub && p.alive) {
-          hidden = !this.players.some(q => q.team === viewer.team && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 48);
+          const key = viewer.team + ':' + p.id;
+          const r = this.revealed.has(key) ? 64 : 48;
+          hidden = !this.players.some(q => q.team === viewer.team && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < r);
+          if (hidden) this.revealed.delete(key); else this.revealed.add(key);
         }
         pl.push(hidden
           ? [p.id, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
