@@ -1,6 +1,6 @@
 // Measures server CPU cost per tick for N simultaneous all-bot 4v4 matches.
 // Usage: node scripts/bench.js [matches=100] [seconds=10]
-import { Match } from '../server/match.js';
+import { Match } from '../shared/match.js';
 import { currentRotation } from '../shared/stages.js';
 import { TICK_RATE } from '../shared/config.js';
 

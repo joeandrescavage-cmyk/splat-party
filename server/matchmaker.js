@@ -2,7 +2,7 @@
 // slots only after the lobby timer expires) and private friend lobbies.
 import { MODES, DEFAULT_LOADOUT } from '../shared/config.js';
 import { currentRotation } from '../shared/stages.js';
-import { Match } from './match.js';
+import { Match } from '../shared/match.js';
 
 const BOT_NAMES = [
   'Wobbles', 'Fizzwick', 'Gumbolina', 'Bunsby', 'Lumpkin', 'Snorf', 'Mopsy', 'Grizzlebee',
@@ -146,7 +146,7 @@ export class Matchmaker {
       usedNames.add(name);
       const mains = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'], subs = ['balloon', 'beetle', 'sprinkler'], sps = ['storm', 'bubble', 'frog'];
       const pick = a => a[Math.floor(Math.random() * a.length)];
-      const chars = ['wolf', 'moose', 'deer', 'rabbit', 'bear', 'raccoon', 'pig', 'fox'];
+      const chars = ['clownfish', 'hermit', 'octopus', 'blobfish', 'narwhal', 'puffer', 'cucumber', 'turtle', 'jelly', 'manatee'];
       return { conn: null, bot: true, name, loadout: { main: pick(mains), sub: pick(subs), special: pick(sps), char: pick(chars) } };
     });
 

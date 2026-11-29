@@ -1,7 +1,7 @@
 // Server-side bot AI. Bots fill empty slots and replace players who disconnect.
 // They produce the same input object a human client would.
-import { CELL, MAINS, SUBS, PLAYER } from '../shared/config.js';
-import { lineBlocked, isSubmerged, paintUnder } from '../shared/sim.js';
+import { CELL, MAINS, SUBS, PLAYER } from './config.js';
+import { lineBlocked, isSubmerged, paintUnder } from './sim.js';
 
 const COARSE = 4; // cells per pathfinding node
 

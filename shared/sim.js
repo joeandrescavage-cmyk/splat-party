@@ -1,6 +1,6 @@
 // Movement & paint helpers shared by the authoritative server and the
 // client's local prediction, so both compute identical movement.
-import { CELL, PLAYER, MAINS } from './config.js';
+import { CELL, PLAYER, MAINS, ABILITY } from './config.js';
 import { NEST_RADIUS } from './stages.js';
 
 /** Build the nest ownership grid: 0 = none, 1 = team 0 nest, 2 = team 1 nest. */
@@ -62,10 +62,10 @@ export function moveSpeed(world, p, firing) {
   const own = under === p.team + 1, enemy = under !== 0 && !own;
   if (p.frog > 0) return 3.6;
   if (p.form === 1) {
-    if (own) return PLAYER.newtSwim;
-    return enemy ? PLAYER.enemyPaintNewt : PLAYER.newtDry;
+    if (own) return PLAYER.newtSwim * (ABILITY.swimMul[p.char] || 1);
+    return enemy ? (ABILITY.enemyPaintSpeed[p.char] ?? PLAYER.enemyPaintNewt) : PLAYER.newtDry;
   }
-  let s = enemy ? PLAYER.enemyPaintImp : PLAYER.impSpeed;
+  let s = enemy ? (ABILITY.enemyPaintSpeed[p.char] ?? PLAYER.enemyPaintImp) : PLAYER.impSpeed;
   if (firing) s *= MAINS[p.main]?.moveMul ?? 1;
   return s;
 }

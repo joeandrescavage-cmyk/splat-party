@@ -2,29 +2,30 @@
 <body><canvas id="c"></canvas>
 <script src="../node_modules/babylonjs/babylon.js"></script>
 <script type="module">
-import { feltTexture, feltMaterial } from '../public/js/scene/materials.js';
+import { feltTexture, glossMaterial } from '../public/js/scene/materials.js';
 import { buildPuppet } from '../public/js/scene/puppet3d.js';
 const canvas = document.getElementById('c');
 const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true });
 const scene = new BABYLON.Scene(engine);
 scene.clearColor = new BABYLON.Color4(0.16, 0.12, 0.22, 1);
-const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.15, 34, new BABYLON.Vector3(0, 2.2, 0), scene);
+const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.15, 34, new BABYLON.Vector3(0, 2.2, 0), scene); cam.radius = 31;
 cam.fov = 0.55;
 const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, -0.3), scene);
 hemi.intensity = 0.85; hemi.groundColor = new BABYLON.Color3(0.35, 0.3, 0.45);
 const dir = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.4, -1, 0.6), scene); dir.intensity = 0.6;
-const felt = feltTexture(scene); const mat = feltMaterial(scene, felt);
-const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 60, height: 20 }, scene);
+const felt = feltTexture(scene); const mat = glossMaterial(scene); mat.specularColor = new BABYLON.Color3(0.35,0.35,0.35); mat.specularPower = 24;
+const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 70, height: 20 }, scene);
 const gm = new BABYLON.StandardMaterial('gm', scene); gm.diffuseColor = BABYLON.Color3.FromHexString('#3d3252'); gm.diffuseTexture = felt; gm.diffuseTexture.uScale = 12; gm.diffuseTexture.vScale = 4; gm.specularColor = new BABYLON.Color3(0,0,0);
 ground.material = gm;
-const chars = ['wolf','moose','deer','rabbit','bear','raccoon','pig','fox'];
-const gears = ['pistol','soaker','tank','roller','brush','bucket','pistol','soaker'];
+const chars = ['clownfish','hermit','octopus','blobfish','narwhal','puffer','cucumber','turtle','jelly','manatee'];
+const gears = ['pistol','soaker','tank','roller','brush','bucket','pistol','soaker','tank','brush'];
 const teams = ['#ff3fa4','#2ff0c4'];
 const mode = new URLSearchParams(location.search).get('mode') || 'front';
 chars.forEach((ch, i) => {
   const team = i % 2;
   const p = buildPuppet(scene, { char: ch, team, teamColor: teams[team], gear: gears[i], id: i + 1, material: mat });
-  p.root.position.set((i - 3.5) * 6.2, 0, 0);
+  p.root.position.set((i - 4.5) * 5.6, 0, 0);
+  for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.045; m.outlineColor = new BABYLON.Color3(0.08,0.05,0.12); }
   p.root.rotation.y = Math.PI + (mode === 'side' ? -0.9 : -0.25 + (i % 3) * 0.2);
   p.jawPivot.rotation.x = i % 2 ? 0.55 : 0.15;
   // blob shadow

@@ -1,15 +1,21 @@
 // Authoritative match simulation. One Match instance = one arena.
 import {
   TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS,
-  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS,
-} from '../shared/config.js';
-import { buildStage, stageById } from '../shared/stages.js';
+  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, maxHpFor, inkMaxFor,
+} from './config.js';
+import { buildStage, stageById } from './stages.js';
 import {
   buildNestGrid, cellIndex, paintUnder, stepMovement, ejectFromWalls, isSubmerged, collides,
-} from '../shared/sim.js';
+} from './sim.js';
 import { BotBrain } from './bot.js';
 
 let nextMatchId = 1;
+// Works in Node (server) and in the browser (offline Training / Practice).
+const toB64 = (u8) => {
+  if (typeof Buffer !== 'undefined') return Buffer.from(u8).toString('base64');
+  let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+  return btoa(s);
+};
 const r2 = v => Math.round(v * 10) / 10;
 
 export class Match {
@@ -49,7 +55,7 @@ export class Match {
       const team = idx < m.perTeam ? 0 : 1;
       const p = {
         id: idx + 1, name: pl.name, team, bot: !!pl.bot, conn: pl.conn || null,
-        main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'rabbit',
+        main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'clownfish',
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0,
@@ -58,6 +64,7 @@ export class Match {
         painted: 0, splats: 0, deaths: 0, specials: 0, lastSeq: 0, disconnected: false, inQ: [],
         userId: pl.conn?.user?.id || null,
       };
+      p.maxHp = maxHpFor(p.char); p.inkMax = inkMaxFor(p.char);
       if (p.bot) p.brain = new BotBrain(p, this);
       return p;
     });
@@ -70,7 +77,7 @@ export class Match {
     const ang = (mates / 4) * Math.PI * 2;
     p.x = (n.x + 0.5) * CELL + Math.cos(ang) * 14;
     p.y = (n.y + 0.5) * CELL + Math.sin(ang) * 14;
-    p.hp = PLAYER.maxHp; p.ink = PLAYER.inkMax; p.alive = true; p.form = 0;
+    p.hp = p.maxHp; p.ink = p.inkMax; p.alive = true; p.form = 0;
     p.frog = 0; p.bubble = 0; p.spawnShield = 60;
   }
 
@@ -118,7 +125,7 @@ export class Match {
   credit(p, cells) {
     if (!p || cells <= 0) return;
     p.painted += cells;
-    if (p.frog <= 0 && p.bubble <= 0) p.charge = Math.min(PLAYER.specialCells, p.charge + cells);
+    if (p.frog <= 0 && p.bubble <= 0) p.charge = Math.min(PLAYER.specialCells, p.charge + cells * (ABILITY.chargeMul[p.char] || 1));
   }
 
   // ---------------------------------------------------------------- damage
@@ -140,6 +147,8 @@ export class Match {
     if (attacker && attacker.team === target.team) return;
     if (this.shielded(target, fromX, fromY)) return;
     if (target.frog > 0) amount *= 0.3;
+    // Shelby's Can Armor: tougher while standing still.
+    if (ABILITY.armorStill[target.char] && target.form === 0 && Math.hypot(target.vx, target.vy) < 0.3) amount *= ABILITY.armorStill[target.char];
     target.hp -= amount;
     target.lastHurt = this.tick;
     if (target.hp <= 0) this.splat(target, attacker);
@@ -149,10 +158,12 @@ export class Match {
     target.alive = false;
     target.hp = 0;
     target.deaths++;
-    target.respawn = RESPAWN_TICKS;
+    target.respawn = RESPAWN_TICKS + (ABILITY.respawnTicks[target.char] || 0);
     target.frog = 0; target.bubble = 0;
     const team = attacker ? attacker.team : 1 - target.team;
     this.credit(attacker, this.paint(target.x, target.y, 4, team));
+    // Puff's Pop Burst: a big splash of his own team's paint.
+    if (target.char === 'puffer') this.credit(target, this.paint(target.x, target.y, 6, target.team));
     if (attacker) attacker.splats++;
     this.events.push({ e: 'splat', x: r2(target.x), y: r2(target.y), t: team, v: target.id, k: attacker ? attacker.id : 0 });
   }
@@ -225,15 +236,21 @@ export class Match {
 
     // Turf damage from enemy paint.
     if (enemy && p.hp > PLAYER.enemyPaintFloor && p.frog <= 0) {
-      p.hp = Math.max(PLAYER.enemyPaintFloor, p.hp - PLAYER.enemyPaintDps);
+      p.hp = Math.max(PLAYER.enemyPaintFloor, p.hp - PLAYER.enemyPaintDps * (ABILITY.turfDamageMul[p.char] || 1));
       p.lastHurt = this.tick;
-    } else if (this.tick - p.lastHurt > PLAYER.regenDelay && p.hp < PLAYER.maxHp) {
-      p.hp = Math.min(PLAYER.maxHp, p.hp + PLAYER.regenRate * (own && p.form === 1 ? 2 : 1));
+    } else if (this.tick - p.lastHurt > PLAYER.regenDelay && p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + PLAYER.regenRate * (own && p.form === 1 ? 2 : 1));
+    }
+
+    // Jelly's Glow Sting: enemies right next to her get stung.
+    if (p.char === 'jelly' && !isSubmerged(this.world, p)) {
+      for (const q of this.players)
+        if (q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < ABILITY.stingRange) this.damage(q, ABILITY.stingDps, p, p.x, p.y);
     }
 
     // Ink.
-    if (p.form === 1 && own) p.ink = Math.min(PLAYER.inkMax, p.ink + PLAYER.inkRegenSwim);
-    else if (!inp.f) p.ink = Math.min(PLAYER.inkMax, p.ink + PLAYER.inkRegenImp);
+    if (p.form === 1 && own) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenSwim);
+    else if (!inp.f) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenImp);
 
     if (p.cooldown > 0) p.cooldown--;
     if (p.frog > 0) { this.stepFrog(p); }
@@ -266,7 +283,7 @@ export class Match {
         p.ink -= g.flickCost;
         p.cooldown = g.cooldown;
         const half = (g.fan - 1) / 2;
-        for (let k = -half; k <= half; k++) this.spawnShot(p, g, p.a + k * g.fanStep, g.range * (1 - Math.abs(k) * 0.12));
+        for (let k = -half; k <= half; k++) this.spawnShot(p, g, p.a + k * g.fanStep, g.range * (ABILITY.rangeMul[p.char] || 1) * (1 - Math.abs(k) * 0.12));
       }
       return;
     }
@@ -274,7 +291,8 @@ export class Match {
     p.ink -= g.cost;
     p.cooldown = g.cooldown;
     if (g.kind === 'lob') {
-      const dist = Math.max(40, Math.min(g.range, p.input.d || g.range));
+      const range = g.range * (ABILITY.rangeMul[p.char] || 1);
+      const dist = Math.max(40, Math.min(range, p.input.d || range));
       const tx = p.x + Math.cos(p.a) * dist, ty = p.y + Math.sin(p.a) * dist;
       this.projectiles.push({
         id: this.nextEnt++, k: 'lob', owner: p, team: p.team, g,
@@ -282,7 +300,7 @@ export class Match {
       });
       return;
     }
-    this.spawnShot(p, g, p.a + (Math.random() - 0.5) * 2 * g.spread, g.range);
+    this.spawnShot(p, g, p.a + (Math.random() - 0.5) * 2 * g.spread, g.range * (ABILITY.rangeMul[p.char] || 1));
   }
 
   spawnShot(p, g, ang, range) {
@@ -336,7 +354,7 @@ export class Match {
   stepFrog(p) {
     const sp = SPECIALS.frog;
     p.frog--;
-    p.ink = PLAYER.inkMax;
+    p.ink = p.inkMax;
     this.credit(p, this.paint(p.x, p.y, 1.5, p.team));
     if (p.stompCd > 0) p.stompCd--;
     if (p.input.f && p.stompCd <= 0) {
@@ -496,8 +514,8 @@ export class Match {
       matchId: this.id, mode: this.mode,
       stage: { id: this.stage.id, name: this.stage.name },
       w: this.world.w, h: this.world.h, cell: CELL,
-      walls: Buffer.from(this.world.walls).toString('base64'),
-      paint: Buffer.from(this.world.paint).toString('base64'),
+      walls: toB64(this.world.walls),
+      paint: toB64(this.world.paint),
       nests: this.nests,
       colors: this.colors,
       duration: this.duration, tick: this.tick,
@@ -536,7 +554,7 @@ export class Match {
       viewer.conn.send({
         t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state,
         ack: me.lastSeq,
-        me: [Math.round(me.ink), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0],
+        me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0],
         p: pl, pr: proj, g: gad, pd, ev,
       });
     }

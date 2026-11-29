@@ -89,19 +89,36 @@ export const SPECIALS = {
   frog:   { name: 'Mecha-Frog', desc: 'Ride an armored frog that stomps huge splashes.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
 };
 
-// Playable felt-puppet animals (cosmetic only, no gameplay difference).
+// Playable characters: an original undersea cast (cosmetic only, no gameplay difference).
 export const CHARACTERS = {
-  wolf:    { name: 'Wolf', desc: 'Long snout, scruffy cheeks, tries to look tough.' },
-  moose:   { name: 'Moose', desc: 'Giant floppy antlers and a big bulb nose.' },
-  deer:    { name: 'Deer', desc: 'Satellite-dish ears and freckles.' },
-  rabbit:  { name: 'Rabbit', desc: 'Huge ears (one flops) and buck teeth.' },
-  bear:    { name: 'Bear', desc: 'Tubby, round ears, honey muzzle.' },
-  raccoon: { name: 'Raccoon', desc: 'Bandit mask and a striped tail.' },
-  pig:     { name: 'Pig', desc: 'Big snout, corkscrew tail.' },
-  fox:     { name: 'Fox', desc: 'Tall ears and an enormous bushy tail.' },
+  clownfish: { name: 'Coral', species: 'Clownfish', desc: 'Hyper, talks with her fins, never takes off her tiny backpack.', ability: 'Fin Dash', abilityDesc: 'Swims 10% faster through her team\'s paint.' },
+  hermit:    { name: 'Shelby', species: 'Hermit Crab', desc: 'Lives in a dented soda can instead of a shell.', ability: 'Can Armor', abilityDesc: 'Takes 15% less damage while standing still.' },
+  octopus:   { name: 'Inky', species: 'Octopus', desc: 'Wannabe DJ with headphones and way too many arms.', ability: 'Ink Reserve', abilityDesc: '20% bigger paint tank.' },
+  blobfish:  { name: 'Blobby', species: 'Blobfish', desc: 'Droopy, sleepy, surprisingly fast.', ability: 'Squishy', abilityDesc: 'Respawns 1 second faster.' },
+  narwhal:   { name: 'Nell', species: 'Narwhal', desc: 'Her horn is always getting stuck in things.', ability: 'Long Horn', abilityDesc: 'Main gear reaches 12% farther.' },
+  puffer:    { name: 'Puff', species: 'Pufferfish', desc: 'Inflates when startled, and every time he fires.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of his own team\'s paint.' },
+  cucumber:  { name: 'Gus', species: 'Sea Cucumber', desc: 'Lumpy, chill, never seen without sunglasses.', ability: 'Chill Vibes', abilityDesc: 'Enemy paint barely slows him and hurts half as much.' },
+  turtle:    { name: 'Sheldon', species: 'Sea Turtle', desc: 'Ancient, shell covered in stickers and barnacles.', ability: 'Old Shell', abilityDesc: '120 health instead of 100.', maxHp: 120 },
+  jelly:     { name: 'Jelly', species: 'Jellyfish', desc: 'Wobbly, glowing, tentacles everywhere.', ability: 'Glow Sting', abilityDesc: 'Enemies who get too close take stinging damage.' },
+  manatee:   { name: 'Maxine', species: 'Manatee', desc: 'Gentle giant with a floaty ring.', ability: 'Floaty Ring', abilityDesc: 'Special gauge fills 15% faster.' },
 };
 
-export const DEFAULT_LOADOUT = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'rabbit' };
+// Numeric tuning for character abilities (used by server and client prediction).
+export const ABILITY = {
+  swimMul: { clownfish: 1.10 },
+  armorStill: { hermit: 0.85 },
+  inkMax: { octopus: 120 },
+  respawnTicks: { blobfish: -30 },
+  rangeMul: { narwhal: 1.12 },
+  enemyPaintSpeed: { cucumber: 1.7 },
+  turfDamageMul: { cucumber: 0.5 },
+  stingRange: 24, stingDps: 2.2,
+  chargeMul: { manatee: 1.15 },
+};
+export const maxHpFor = c => CHARACTERS[c]?.maxHp || PLAYER.maxHp;
+export const inkMaxFor = c => ABILITY.inkMax[c] || PLAYER.inkMax;
+
+export const DEFAULT_LOADOUT = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'clownfish' };
 
 export function sanitizeLoadout(l) {
   l = l || {};
