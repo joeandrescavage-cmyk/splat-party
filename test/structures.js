@@ -88,3 +88,28 @@ void PLAYER;
   }
   ok(`no invisible walls and plenty of open floor on all ${n} level/size combinations`);
 }
+// Respawns drop you somewhere safe (not on top of enemies), and you can jump to a teammate.
+{
+  const { Match } = await import('../shared/match.js');
+  const lo = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' };
+  const m = new Match({ mode: '2v2', stageId: 'docks', players: Array.from({ length: 4 }, (_, i) => ({ bot: true, name: 'b' + i, loadout: lo })) });
+  for (const p of m.players) p.brain.think = () => {};
+  const [a, mate, e1, e2] = m.players, nest = m.nests[0];
+  // Enemies camp team 0's nest; a respawn must not land beside them.
+  e1.x = (nest.x + 12) * CELL; e1.y = nest.y * CELL; e2.x = (nest.x + 10) * CELL; e2.y = (nest.y + 6) * CELL;
+  for (let i = 0; i < 20; i++) {
+    m.spawn(a, true);
+    assert.ok(Math.min(Math.hypot(a.x - e1.x, a.y - e1.y), Math.hypot(a.x - e2.x, a.y - e2.y)) >= 150, 'respawned on top of an enemy');
+    assert.ok(!m.world.walls[cellOf(m.world, a.x, a.y)], 'respawned inside something'); assert.ok(a.z > 5 && a.spawnShield >= 90);
+  }
+  ok('respawns land on open floor, away from enemies, with a shield');
+  // Picking a teammate only works while you're waiting to respawn.
+  mate.x = 600; mate.y = 400; a.alive = true;
+  assert.equal(m.teleport(1, 2), false, 'jumped while alive');
+  a.alive = false;
+  assert.equal(m.teleport(1, 3), false, 'picked an enemy'); assert.equal(m.teleport(1, 2), true);
+  m.spawn(a, true);
+  assert.ok(Math.hypot(a.x - mate.x, a.y - mate.y) < 40, 'did not land beside the chosen teammate'); assert.ok(a.alive && a.z > 5);
+  ok('during the respawn countdown you can pick a teammate to land beside (never an enemy, never while alive)');
+}
+function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CELL); }

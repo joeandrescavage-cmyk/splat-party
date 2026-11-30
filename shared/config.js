@@ -5,9 +5,9 @@ export const SNAPSHOT_EVERY = 2;          // send a snapshot every N ticks (15 H
 export const CELL = 8;                    // world pixels per paint cell
 export const MATCH_SECONDS = 180;
 export const FINAL_MINUTE = 60;
-export const CAREER_SECONDS = 20 * 60;      // one Splat City session
+export const CAREER_SECONDS = 5 * 60;       // one career visit
 export const COUNTDOWN_SECONDS = 5;        // 5, 4, 3, 2, 1, GO! before every match
-export const RESPAWN_TICKS = 4 * TICK_RATE;
+export const RESPAWN_TICKS = 5 * TICK_RATE;   // five-second countdown: pick a teammate on the map to land beside, or drop somewhere safe
 export const JUDGE_SECONDS = 5;           // janitor judging animation before results
 export const GALLONS_PER_CELL = 0.25;     // the janitors measure spilled paint in gallons
 

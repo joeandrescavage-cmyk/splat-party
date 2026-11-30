@@ -105,6 +105,7 @@ export class LocalServer {
   send(obj) {
     if (obj.t === 'in') this.match.setInput(1, obj);
     else if (obj.t === 'qc') this.match.events.push({ e: 'qc', p: 1, i: obj.i });
+    else if (obj.t === 'tp') this.match.teleport(1, obj.id);
   }
   stop() { clearTimeout(this.timer); this.timer = null; }
   on(type, fn) { if (!this.handlers.has(type)) this.handlers.set(type, new Set()); this.handlers.get(type).add(fn); return () => this.handlers.get(type).delete(fn); }

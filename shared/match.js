@@ -45,8 +45,8 @@ export class Match {
     this.colors = COLOR_PAIRS[Math.floor(Math.random() * COLOR_PAIRS.length)];
     // Seasonal events: holiday outfits on every stage; holiday paint on the event stage.
     this.events = activeEvents();
-    this.outfit = this.events[0]?.outfit || null;
     const stageEvent = this.stage.event ? eventById(this.stage.event) : null;
+    this.outfit = stageEvent?.outfit || null;          // holiday hats belong to the holiday level only
     if (stageEvent) this.colors = stageEvent.colors.slice();
     if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
     this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
@@ -222,7 +222,37 @@ export class Match {
   splashMul(p) { return p?.buff?.effect === 'splash' ? this.itemDef.splashMul : 1; }
   rangeMul(p) { return (ABILITY.rangeMul[p.char] || 1) * (p.buff?.effect === 'power' ? this.itemDef.rangeMul : 1); }
 
-  spawn(p) {
+  /**
+   * A safe place to come back in: open floor on your side of the map, as far from enemies as
+   * possible, ideally on your own paint. Stops anyone from camping a base.
+   */
+  safeSpot(team) {
+    const w = this.world; let best = null, bs = -Infinity;
+    for (let k = 0; k < 70; k++) {
+      const fx = Math.random() * 0.62, x = Math.floor((team === 0 ? fx : 1 - fx) * (w.w - 8)) + 4, y = 4 + Math.floor(Math.random() * (w.h - 8)), c = y * w.w + x;
+      if (w.walls[c] || w.walls[c + 1] || w.walls[c - 1] || w.walls[c + w.w] || w.walls[c - w.w] || (w.nest[c] && w.nest[c] !== team + 1)) continue;
+      const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+      let near = 500;
+      for (const q of this.players) if (q.alive && q.team !== team) near = Math.min(near, Math.hypot(q.x - px, q.y - py));
+      if (near < 150) continue;
+      const s = Math.min(near, 420) + (w.paint[c] === team + 1 ? 90 : 0) + Math.random() * 60;
+      if (s > bs) { bs = s; best = { x: px, y: py }; }
+    }
+    return best;
+  }
+
+  /**
+   * While you wait to come back in, tap a teammate on the minimap to land beside them.
+   * Only works during the respawn countdown; it just records the choice.
+   */
+  teleport(playerId, targetId) {
+    const p = this.players[playerId - 1], q = this.players[targetId - 1];
+    if (!p || !q || p === q || p.team !== q.team || p.alive || !q.alive || this.state !== 'play') return false;
+    p.dropTo = q.id;
+    return true;
+  }
+
+  spawn(p, drop = false) {
     const n = this.nests[p.team];
     const mates = this.players ? this.players.filter(q => q.team === p.team).indexOf(p) : 0;
     const ang = (mates / 4) * Math.PI * 2;
@@ -230,6 +260,21 @@ export class Match {
     p.y = (n.y + 0.5) * CELL + Math.sin(ang) * 14;
     p.hp = p.maxHp; p.ink = p.inkMax; p.alive = true; p.form = 0; p.z = 0; p.vz = 0;
     p.frog = 0; p.bubble = 0; p.spawnShield = 60;
+    // Respawns drop you in somewhere safe, with a longer shield while you fall.
+    let s = null, to = 0;
+    if (drop) {
+      // Chosen teammate first (if they're still up), otherwise the safest open spot.
+      const q = p.dropTo ? this.players[p.dropTo - 1] : null;
+      if (q && q.alive && q.team === p.team) {
+        for (let a = 0; a < 8 && !s; a++) {
+          const ang = (a / 8) * Math.PI * 2, x = q.x + Math.cos(ang) * 22, y = q.y + Math.sin(ang) * 22, c = cellIndex(this.world, x, y);
+          if (c >= 0 && !this.world.walls[c]) { s = { x, y, z: (q.z || 0) }; to = q.id; }
+        }
+      }
+      s ||= this.safeSpot(p.team);
+    }
+    p.dropTo = null;
+    if (s) { p.x = s.x; p.y = s.y; p.z = (s.z || 0) + 15; p.vz = 0; p.spawnShield = 90; this.events.push({ e: 'drop', p: p.id, to, x: r2(s.x), y: r2(s.y) }); }
   }
 
   // ---------------------------------------------------------------- input
@@ -394,7 +439,7 @@ export class Match {
     const inp = p.input;
     p.lastSeq = inp.seq;
     if (!p.alive) {
-      if (--p.respawn <= 0) this.spawn(p);
+      if (--p.respawn <= 0) this.spawn(p, true);
       return;
     }
     if (p.spawnShield > 0) p.spawnShield--;

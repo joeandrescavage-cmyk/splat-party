@@ -949,3 +949,7 @@ input:focus, select:focus { outline: 2px solid var(--lime); outline-offset: 1px;
 #toasts { top: auto !important; bottom: 18px !important; }
 #toasts { left: 22px !important; transform: none !important; align-items: flex-start !important; }
 @media (max-width: 680px) { #toasts { left: 10px !important; right: 10px; } }
+
+/* Respawn: the map opens up so you can pick a teammate to land beside */
+.minimap.pick { border-color: var(--lime) !important; box-shadow: 0 0 0 4px rgba(200,255,26,.25), 0 20px 60px rgba(0,0,0,.6) !important; }
+.minimap.big.pick { width: min(56vw, 560px); bottom: 46%; }

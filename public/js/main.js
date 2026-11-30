@@ -216,7 +216,7 @@ function startPreview() {
     new B.HemisphericLight('h', new B.Vector3(0.3, 1, -0.5), scene).intensity = 1.05;
     new B.DirectionalLight('d', new B.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
     const mat = toonMaterial(scene, 'pv');
-    const outfit = (S.rotation?.events || [])[0]?.outfit || null;
+    const outfit = null;                                  // your own look in the lobby; holiday outfits are for the holiday level
     const TEAM = '#ff2fa0', TEAM2 = '#c6ff00';
     // Podium: a glossy disc with a big paint splat, plus a glowing ring.
     const pod = B.MeshBuilder.CreateCylinder('pod', { diameter: 9.5, height: 0.7, tessellation: 48 }, scene);
@@ -367,7 +367,7 @@ function careerMenu(coop) {
     <div class="districts">${list.map((c, i) => `<button class="district ${c.open ? '' : 'locked'} ${i === cur ? 'cur' : ''}" data-ch="${i}" ${c.open ? '' : 'disabled'}>
       <span class="d-n">${c.open ? (c.have === c.of ? '✅' : i + 1) : '🔒'}</span><span class="d-t"><b>${esc(c.name)}</b><small>${esc(c.open ? c.intro : 'Finish the district before this one')}</small></span>
       <span class="d-p">${c.have}/${c.of}</span></button>`).join('')}</div>
-    <p class="hint">Open world: every mission in a district is live at once, so roam and do them in any order. Each visit lasts 20 minutes and progress saves as you go.</p>`, body => {
+    <p class="hint">Open world: every mission in a district is live at once, so roam and do them in any order. Each visit lasts 5 minutes; finished missions are saved, so come back for the rest.</p>`, body => {
     for (const el of body.querySelectorAll('.district:not(.locked)')) el.onclick = () => {
       const ch = Number(el.dataset.ch); closeModal(); audio.click(); audio.ensure(); saveLoadout();
       if (!OFFLINE && net.connected) return net.send({ t: 'career', done: store.get('sp_career', []), chapter: ch });
@@ -504,7 +504,7 @@ function showResults(endMsg, game, conn) {
     <div class="res-players">${teamBlock(myTeam)}${teamBlock(1 - myTeam)}</div>
     ${xp}
     <div class="row" style="justify-content:center;margin-top:16px">
-      ${S.party ? '<button id="res-party" class="big">🎉 Back to Party</button>' : `<button id="res-again" class="big">▶ Play Again</button>`}
+      ${S.party ? '<button id="res-party" class="big">🎉 Back to Party</button>' : `<button id="res-again" class="big">${res.mode === 'career' ? '🌆 Next Visit' : '▶ Play Again'}</button>`}
       <button id="res-home" class="big secondary">🏠 Home</button>
     </div>`;
   show('results');
@@ -518,6 +518,7 @@ function showResults(endMsg, game, conn) {
   $('#res-home').onclick = () => { if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
   $('#res-party')?.addEventListener('click', showParty);
   $('#res-again')?.addEventListener('click', () => {
+    if (res.mode === 'career') { show('home'); careerMenu(false); return; }
     if (isLocal) startLocal({ mode: res.mode, stageId: res.stage });
     else { net.send({ t: 'queue', mode: res.mode }); showQueue(res.mode); }
   });

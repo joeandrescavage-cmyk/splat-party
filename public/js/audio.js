@@ -113,10 +113,14 @@ export class Audio {
   }
 
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume?.().catch?.(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+    // Any tap, key press or return to the tab wakes the audio if the device put it to sleep.
+    const wake = () => { if (this.ctx.state !== 'running') this.ctx.resume?.().catch?.(() => {}); };
+    for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, wake, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
     // Mastering: a gentle compressor glues everything together and stops loud moments from clipping.
     this.comp = this.ctx.createDynamicsCompressor();
     this.comp.threshold.value = -16; this.comp.ratio.value = 4; this.comp.attack.value = 0.004; this.comp.release.value = 0.18;
@@ -253,6 +257,11 @@ export class Audio {
     let next = this.ctx.currentTime + 0.05;
     const schedule = () => {
       if (!this.playing) return;
+      // Phones pause audio for calls, notifications and screen locks. Wake it back up, and if the
+      // clock ran on without us, pick the beat up from now instead of racing to catch up.
+      if (this.ctx.state !== 'running') { this.ctx.resume?.().catch?.(() => {}); this.timer = setTimeout(schedule, 200); return; }
+      if (next < this.ctx.currentTime - 0.3) next = this.ctx.currentTime + 0.05;
+      try {
       // Look-ahead scheduler: queue notes ~120 ms ahead for rock-solid timing.
       while (next < this.ctx.currentTime + 0.12) {
         const bpm = st.bpm * (this.overdriveOn ? 1.1 : 1);
@@ -322,6 +331,7 @@ export class Audio {
         }
         next += six;
       }
+      } catch (err) { next = this.ctx.currentTime + 0.1; console.warn('music hiccup', err); }   // one bad note must never end the song
       this.timer = setTimeout(schedule, 25);
     };
     schedule();

@@ -319,6 +319,24 @@ export class Game {
       m.scaling.y = 0.25; m.isPickable = false; m.setEnabled(false); m.visibility = 0;
       this.rings.push({ m, t: 1, size: 1 });
     }
+    // Footprints: a pool of little shoe-print decals.
+    {
+      const ft = new B.DynamicTexture('printTex', { width: 64, height: 128 }, s, true), f = ft.getContext();
+      f.clearRect(0, 0, 64, 128); f.fillStyle = '#fff';
+      f.beginPath(); f.ellipse(32, 44, 22, 40, 0, 0, 7); f.fill();                 // sole
+      f.beginPath(); f.ellipse(32, 106, 17, 18, 0, 0, 7); f.fill();                // heel
+      f.globalCompositeOperation = 'destination-out'; for (let y = 16; y < 80; y += 14) f.fillRect(8, y, 48, 4);   // tread
+      ft.update(); ft.hasAlpha = true;
+      const pm = new B.StandardMaterial('printMat', s);
+      pm.diffuseColor = new B.Color3(0.05, 0.05, 0.1); pm.specularColor = B.Color3.Black(); pm.opacityTexture = ft; pm.disableLighting = true; pm.emissiveColor = new B.Color3(0.05, 0.05, 0.1); pm.zOffset = -2;
+      const n = this.quality === 'low' ? 30 : 110;
+      this.prints = []; this.printN = 0;
+      for (let i = 0; i < n; i++) {
+        const m = B.MeshBuilder.CreateGround('print' + i, { width: 0.85, height: 1.5 }, s);
+        m.material = pm; m.isPickable = false; m.setEnabled(false);
+        this.prints.push({ m, life: 0 });
+      }
+    }
     // Bubbles: clear little spheres with a bright rim and a highlight, drifting up and popping.
     const bt = new B.DynamicTexture('bubbleTex', { width: 64, height: 64 }, s, true), c = bt.getContext();
     c.clearRect(0, 0, 64, 64);
@@ -353,6 +371,14 @@ export class Game {
     this.glintPs = gp;
     this.disposers.push(() => { bp.dispose(); gp.dispose(); });
   }
+  /** Leave one footprint at a world-pixel position. side: +1 right foot, -1 left. */
+  footprint(x, y, surf, ang, side) {
+    const pr = this.prints[this.printN++ % this.prints.length];
+    const ox = -Math.sin(ang) * 3.2 * side, oy = Math.cos(ang) * 3.2 * side;
+    pr.m.position.set(toX(x + ox), surf + 0.075, toZ(y + oy));
+    pr.m.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang));
+    pr.life = 1; pr.m.setEnabled(true);
+  }
   /** Sun glint at a 3D point. */
   glint(x, y, z) { const g = this.glintPs; if (!g) return; g.emitter = new B.Vector3(x, y, z); g.manualEmitCount = 1; }
   /** Paint landing: droplets fly up, a ring pops outward, bubbles drift off. x,y in world pixels; h = height. */
@@ -368,6 +394,11 @@ export class Game {
   }
   stepSplashFx() {
     const dt = Math.min(0.05, this.engine.getDeltaTime() / 1000);
+    for (const pr of this.prints || []) {
+      if (pr.life <= 0) continue;
+      pr.life -= dt / 5;                                                   // prints last about five seconds
+      if (pr.life <= 0) pr.m.setEnabled(false); else pr.m.visibility = Math.min(0.42, pr.life * 0.8);
+    }
     for (const r of this.rings || []) {
       if (r.t >= 1) continue;
       r.t = Math.min(1, r.t + dt / 0.38);
@@ -555,6 +586,13 @@ export class Game {
       }
       case 'careerDone': this.banner(`MISSION COMPLETE! ${e.title}  +${e.cash} cash`, 'good'); this.audio?.fanfare(true); break;
       case 'careerMsg': this.toast(e.msg); break;
+      case 'drop': {
+        const a = info(e.p), b2 = e.to ? info(e.to) : null;
+        this.splash(a?.team ?? 0, e.x, e.y, 0, 1.6);
+        if (a && b2 && a.team === this.myTeam) this.feed(`${a.id === this.myId ? 'You' : a.name} dropped in beside ${b2.id === this.myId ? 'you' : b2.name}`, a.team);
+        if (e.p === this.myId) { this.banner('DROPPING IN!', 'good'); this.dropTo = null; this.hudEls.map.classList.remove('big', 'pick'); this.pending = []; }
+        break;
+      }
       case 'chapterDone': setTimeout(() => { this.banner(`DISTRICT COMPLETE: ${e.name}!`, 'final'); this.toast(e.next ? `${e.next} is now unlocked! Keep roaming for street jobs, or leave and head there.` : 'You finished the whole career. You are a City Legend!'); this.audio?.fanfare(true); }, 2600); break;
       case 'freeze': this.audio?.whistle(); this.judgeGallons = e.gal || null; break;
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
@@ -874,6 +912,15 @@ export class Game {
       if (pb.bubble) view.bubble.position.set(toX(x), 2.5, toZ(y));
       view.glow.setEnabled(!!pb.buff);
       if (pb.buff) { view.glow.position.set(toX(x), 0.1, toZ(y)); view.glow.rotation.y = t * 2; }
+      // Footprints in the paint (walking only).
+      if (imp && !view.air && this.prints) {
+        view.stepAcc = (view.stepAcc || 0) + Math.min(30, Math.hypot(x - (view.fpx ?? x), y - (view.fpy ?? y)));
+        view.fpx = x; view.fpy = y;
+        if (view.stepAcc > 12) {
+          view.stepAcc = 0; view.foot = !view.foot;
+          if (ci >= 0 && this.world.paint[ci]) this.footprint(x, y, surf, view.mvAng ?? ang, view.foot ? 1 : -1);
+        }
+      }
       // Muzzle spray particles for anyone firing.
       if ((mine ? this.isFiring() : pb.firing) && imp && Math.random() < 0.35) {
         const hx = x + Math.cos(ang) * 14, hy = y + Math.sin(ang) * 14;
@@ -1183,6 +1230,22 @@ export class Game {
     // Backed against a wall: what the camera loses in distance it gains in height, so you never fill the screen.
     const lost = Math.hypot(tx - fx * CAM.dist * pull - cx, tz - fz * CAM.dist * pull - cz);
     const goalPos = new B.Vector3(cx, CAM.height * pull + camZ + Math.min(2.5, lost * 0.3), cz);
+    // Walk from you toward where the camera wants to be; if something tall is in the way, stop in
+    // front of it and rise a little instead of ending up inside it.
+    {
+      const w = this.world, y0 = 3.2 + camZ, steps = 14;
+      let ok = 1;
+      for (let i = 2; i <= steps; i++) {
+        const t = i / steps, gx = tx + (goalPos.x - tx) * t, gz = tz + (goalPos.z - tz) * t;
+        const cxI = Math.floor(gx), cyI = Math.floor(-gz);
+        if (cxI < 0 || cyI < 0 || cxI >= w.w || cyI >= w.h) break;
+        const hgt = w.walls[cyI * w.w + cxI] ? Math.min(w.heights[cyI * w.w + cxI], 14) : 0;
+        if (hgt > y0 + (goalPos.y - y0) * t - 0.8) { ok = Math.max(0.22, (i - 1.3) / steps); break; }
+      }
+      this.camClear = lerp(this.camClear ?? 1, ok, ok < (this.camClear ?? 1) ? Math.min(1, dt * 14) : Math.min(1, dt * 3));
+      const c = this.camClear;
+      if (c < 0.995) { goalPos.x = tx + (goalPos.x - tx) * c; goalPos.z = tz + (goalPos.z - tz) * c; goalPos.y += (1 - c) * 5.5; }
+    }
     const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
     this.camSnapped = true;
     this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
@@ -1266,6 +1329,23 @@ export class Game {
     this.hudEls.special.style.setProperty('--team', this.colors[this.myTeam]);
     setTimeout(() => this.hudEls.tip?.classList.add('hide'), 6000);
     this.mapCtx = this.hudEls.map.getContext('2d');
+    // While you wait to respawn, tap a teammate on the minimap to land beside them. Otherwise a tap enlarges the map.
+    const map = this.hudEls.map; map.style.pointerEvents = 'auto'; map.style.cursor = 'pointer';
+    const onMap = e => {
+      e.preventDefault(); e.stopPropagation();
+      const r = map.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * this.w * CELL, py = (e.clientY - r.top) / r.height * this.h * CELL;
+      const last = this.snaps[this.snaps.length - 1]; let best = null, bd = 14 * CELL;
+      if (last) for (const [id, p] of last.players) { const inf = this.infos.get(id); if (id === this.myId || inf.team !== this.myTeam || p.life <= 0) continue; const d = Math.hypot(p.x - px, p.y - py); if (d < bd) { bd = d; best = id; } }
+      if (!this.me.alive && this.state === 'play') {
+        if (best) { this.dropTo = best; this.net.send({ t: 'tp', id: best }); this.audio?.blip?.(); }
+      } else map.classList.toggle('big');
+    };
+    map.addEventListener('pointerdown', onMap);
+    const eat = e => e.stopPropagation();                       // keep the touch controls from treating this as aiming
+    map.addEventListener('touchstart', eat, { passive: true });
+    this.disposers.push(() => map.removeEventListener('pointerdown', onMap));
+    const mates = [...this.infos.values()].filter(i => i.team === this.myTeam).length;
+    this.hasMates = mates > 1;
     this.mapImg = this.mapCtx.createImageData(this.w, this.h);
     this.mapT = 0;
     this.banner(`${this.init.stage.name}`, 'stage');
@@ -1309,7 +1389,9 @@ export class Game {
     e.hurt.style.opacity = this.me.alive ? Math.max(0, (0.7 - hpFrac) * 1.2) : 0;
     if (!this.me.alive && this.state === 'play') {
       e.center.className = 'center-msg respawn';
-      e.center.textContent = `${this.killer ? `Splatted by ${this.killer}!` : 'Splatted!'} Back in ${this.me.respawn || ''}...`;
+      const pick = this.dropTo ? this.infos.get(this.dropTo)?.name : null;
+      e.center.textContent = `${this.killer ? `Splatted by ${this.killer}!` : 'Splatted!'} Dropping in ${this.me.respawn || ''}... ${this.hasMates ? (pick ? `Landing beside ${pick}.` : 'Tap a teammate on the map to land beside them.') : ''}`;
+      if (this.hasMates) this.hudEls.map.classList.add('big', 'pick');
       this.wasDead = true;
     } else if (this.wasDead) { this.wasDead = false; e.center.textContent = ''; e.center.className = 'center-msg'; }
     // Enemy-paint warning: sticky feet.
@@ -1343,6 +1425,10 @@ export class Game {
       this.mapCtx.strokeStyle = '#fff'; this.mapCtx.lineWidth = 1.5;
       this.mapCtx.beginPath(); this.mapCtx.moveTo(mex, mey); this.mapCtx.lineTo(mex + Math.cos(ya) * 8, mey + Math.sin(ya) * 8); this.mapCtx.stroke();
       if (this.item) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.fillRect(this.item[0] / CELL - 2, this.item[1] / CELL - 2, 4, 4); }
+      if (last && !this.me.alive) {      // choosing where to drop: teammates get a ring, your pick a bright one
+        for (const [id, p] of last.players) { const inf = this.infos.get(id); if (id === this.myId || inf.team !== this.myTeam || p.life <= 0) continue;
+          this.mapCtx.strokeStyle = id === this.dropTo ? '#c8ff1a' : '#fff'; this.mapCtx.lineWidth = id === this.dropTo ? 2.2 : 1.2;
+          this.mapCtx.beginPath(); this.mapCtx.arc(p.x / CELL, p.y / CELL, id === this.dropTo ? 6 : 4.6, 0, 7); this.mapCtx.stroke(); } }
       if (this.cans) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.strokeStyle = '#000'; this.mapCtx.lineWidth = 0.6; for (const c of this.cans.values()) { this.mapCtx.beginPath(); this.mapCtx.arc(c.x / CELL, c.y / CELL, 2.2, 0, 7); this.mapCtx.fill(); this.mapCtx.stroke(); } }
     }
     if (this.judging) this.drawJanitors(dt);

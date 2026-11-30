@@ -336,6 +336,12 @@ export class Matchmaker {
     if (s?.where === 'match') s.match.setInput(s.playerId, msg);
   }
 
+  /** Jump to a teammate (minimap tap). */
+  teleport(client, targetId) {
+    const s = client.state;
+    if (s?.where === 'match' && Number.isInteger(targetId)) s.match.teleport(s.playerId, targetId);
+  }
+
   /** Leave whatever the client is doing (queue, party, match). */
   removeEverywhere(client) {
     const s = client.state;

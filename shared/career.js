@@ -27,15 +27,15 @@ function missionsFor(d, i) {
   const k = 1 + i * 0.22, city = d.stage === 'splatcity', last = i === DISTRICTS.length - 1;
   const n = v => Math.round(v), r50 = v => Math.round(v / 50) * 50;
   const list = [
-    { title: 'Tag the Turf', kind: 'paint', goal: r50(9000 * k), text: g => `Paint ${g.toLocaleString('en-US')} turf anywhere in ${d.name}.` },
-    { title: 'Golden Cans', kind: 'cans', goal: 6 + i * 2, text: g => `Find ${g} golden paint cans hidden around the level.` },
-    { title: 'Rival Trouble', kind: 'splats', goal: 6 + i * 3, text: g => `Splat ${g} members of the rival crew.` },
+    { title: 'Tag the Turf', kind: 'paint', goal: r50(6000 * (1 + i * 0.12)), text: g => `Paint ${g.toLocaleString('en-US')} turf anywhere in ${d.name}.` },
+    { title: 'Golden Cans', kind: 'cans', goal: 4 + i, text: g => `Find ${g} golden paint cans hidden around the level.` },
+    { title: 'Rival Trouble', kind: 'splats', goal: 3 + i, text: g => `Splat ${g} members of the rival crew.` },
     city ? { title: 'Rooftop Run', kind: 'roofs', goal: 3 + (last ? 2 : 0), minZ: 5, text: g => `Paint a building and swim up it. Stand on ${g} different rooftops.` }
          : { title: 'High Ground', kind: 'roofs', goal: 4 + (i >> 1), minZ: 1.4, text: g => `Jump or climb on top of ${g} different things.` },
-    { title: 'Speed Painter', kind: 'speed', goal: r50(4000 + i * 300), secs: 45, text: g => `Paint ${g} turf in 45 seconds. The clock starts when you paint.` },
-    { title: 'Special Delivery', kind: 'specials', goal: 3 + i, text: g => `Use your special ${g} times.` },
+    { title: 'Speed Painter', kind: 'speed', goal: r50(3500 + i * 250), secs: 45, text: g => `Paint ${g} turf in 45 seconds. The clock starts when you paint.` },
+    { title: 'Special Delivery', kind: 'specials', goal: 2 + (i >> 1), text: g => `Use your special ${g} times.` },
     i % 2 === 0 && !last ? { title: `Take the Middle`, kind: 'plaza', goal: Math.min(85, 68 + i * 3), text: g => `Cover ${g}% of the middle of the level in your color.` }
-                : { title: last ? 'Paint the Whole City' : `Own ${d.name}`, kind: 'cover', goal: last ? 45 : 26 + i * 2, text: g => `Cover ${g}% of the whole level in your color.` },
+                : { title: last ? 'Paint the Whole City' : `Own ${d.name}`, kind: 'cover', goal: last ? 36 : 24 + i, text: g => `Cover ${g}% of the whole level in your color.` },
   ];
   return list.map((m, j) => ({ id: `${d.id}-${j + 1}`, chapter: i, title: m.title, text: m.text(m.goal), kind: m.kind, goal: m.goal, secs: m.secs, minZ: m.minZ,
     cash: n((40 + j * 12 + i * 10 + (j === 6 ? 60 : 0)) / 10) * 10, xp: n((50 + j * 12 + i * 10 + (j === 6 ? 60 : 0)) / 10) * 10 }));
@@ -50,9 +50,9 @@ export const currentChapter = done => { const i = CHAPTERS.findIndex(c => c.miss
 export const careerOverview = done => CHAPTERS.map((c, i) => ({ name: c.name, intro: c.intro, of: c.missions.length, have: c.missions.filter(m => done.includes(m.id)).length, open: chapterUnlocked(done, i) }));
 // After the story missions: repeatable street jobs with smaller pay.
 const BOUNTIES = [
-  { id: 'b-paint', title: 'Street Job: Fresh Coat', text: 'Paint 6,000 turf.', kind: 'paint', goal: 6000, cash: 70, xp: 60 },
-  { id: 'b-splats', title: 'Street Job: Turf Defense', text: 'Splat 8 rivals.', kind: 'splats', goal: 8, cash: 80, xp: 60 },
-  { id: 'b-cans', title: 'Street Job: Can Run', text: 'Find 8 golden cans.', kind: 'cans', goal: 8, cash: 80, xp: 60 },
+  { id: 'b-paint', title: 'Street Job: Fresh Coat', text: 'Paint 5,000 turf.', kind: 'paint', goal: 5000, cash: 70, xp: 60 },
+  { id: 'b-splats', title: 'Street Job: Turf Defense', text: 'Splat 4 rivals.', kind: 'splats', goal: 4, cash: 80, xp: 60 },
+  { id: 'b-cans', title: 'Street Job: Can Run', text: 'Find 5 golden cans.', kind: 'cans', goal: 5, cash: 80, xp: 60 },
 ];
 
 export class CareerDirector {

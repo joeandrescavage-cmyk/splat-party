@@ -235,6 +235,7 @@ wss.on('connection', (ws, req) => {
         client.rookie = client.user ? (db.userById(client.user.id)?.stats.matches || 0) < 3 : msg.rookie === true;   // first matches get gentler bots
         break;
       case 'qc': mm.quickChat(client, msg.i); break;
+      case 'tp': mm.teleport(client, msg.id); break;
       case 'career': mm.startCareer(client, msg.done, msg.chapter); break;
       case '__unused':
         break;
