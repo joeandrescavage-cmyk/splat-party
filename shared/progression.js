@@ -10,6 +10,7 @@
 
 import { cashForMatch } from './shop.js';
 import { applyDaily } from './daily.js';
+import { addPassPoints, applyWeekly, matchBonuses, featuredMode, isWeekend } from './season.js';
 
 export const XP_RULES = { participation: 100, perTP: 0.25, perSplat: 50, win: 300, draw: 150, medal: 50, firstWinBonus: 0.25 };
 
@@ -24,7 +25,9 @@ export function applyCareer(stats, mission, repeat) {
   if (!again) s.career.done.push(mission.id);
   const cash = again && !repeat ? Math.round(mission.cash / 4) : mission.cash, xp = again && !repeat ? Math.round(mission.xp / 4) : mission.xp;
   s.cash = (s.cash || 0) + cash; s.xp = (s.xp || 0) + xp; s.level = levelFromXp(s.xp);
-  return { cash, xp };
+  const weeklyDone = applyWeekly(s, { career: again ? 0 : 1 });
+  const passRewards = addPassPoints(s, xp + weeklyDone.reduce((a, c) => a + c.pts, 0));
+  return { cash, xp, passRewards, weeklyDone: weeklyDone.map(c => ({ text: c.text, cash: c.cash })) };
 }
 
 export function levelFromXp(xp) {
@@ -88,7 +91,8 @@ export function emptyStats() {
  * Returns { stats, xpGained, levelBefore, levelAfter, newAwards, breakdown }
  */
 export function applyMatch(prev, line, today = new Date().toISOString().slice(0, 10)) {
-  const cashGained = cashForMatch(line);
+  const now = new Date(today + 'T12:00:00Z');
+  let cashGained = cashForMatch(line);
   const s = { ...emptyStats(), ...structuredClone(prev) };
   const breakdown = [];
   let xp = XP_RULES.participation; breakdown.push(['Played', XP_RULES.participation]);
@@ -130,7 +134,16 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
     if (s.awards.includes(a.id)) continue;
     if (a.check(s, line)) { s.awards.push(a.id); newAwards.push(a.id); }
   }
+  // Featured mode and win streaks pay extra cash.
+  const bonus = matchBonuses(line, s.streak, now);
+  cashGained = Math.round(cashGained * bonus.mul);
   s.cash = (s.cash || 0) + cashGained;
   const dailyDone = applyDaily(s, line, today);
-  return { cashGained, dailyDone, stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
+  // Splat Pass points: the XP you earned, more in the featured mode, doubled at the weekend.
+  let passPts = xp * (!line.private && line.mode === featuredMode(now) ? 1.5 : 1) * (isWeekend(now) ? 2 : 1);
+  const weeklyDone = applyWeekly(s, { painted: line.painted, splats: line.splats, matches: 1, specials: line.specials || 0, medals: line.medals?.length || 0,
+    wins: line.won ? 1 : 0, featuredWins: line.won && !line.private && line.mode === featuredMode(now) ? 1 : 0 }, now);
+  for (const c of weeklyDone) passPts += c.pts;
+  const passRewards = addPassPoints(s, passPts, now);
+  return { cashGained, dailyDone, weeklyDone, passRewards, passPts: Math.round(passPts), cashBonus: bonus.notes, stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
 }

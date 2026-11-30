@@ -124,3 +124,9 @@ Nine districts, each its own level with seven missions (63 total); finishing a d
 and rivals get tougher. Roam freely, hunt golden paint cans, climb rooftops. Missions pay Splat Cash and XP
 the moment they are done, so progress is saved even if you leave early. Rules live in `shared/career.js`;
 tests in `test/career.js`.
+
+## Seasons and reasons to come back
+
+A free monthly Splat Pass (30 tiers of cash and gear), three weekly challenges, a featured mode each week
+that pays +50%, double pass points at weekends and a win-streak cash bonus. Rules live in `shared/season.js`;
+tests in `test/season.js`. Menu music is the `menu` style in `public/js/audio.js`.

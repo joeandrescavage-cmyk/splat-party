@@ -1,0 +1,46 @@
+// Splat Pass, weekly challenges, featured mode and win-streak bonuses.
+import assert from 'node:assert';
+import { addPassPoints, passReward, passState, PASS_TIERS, PASS_POINTS_PER_TIER, featuredMode, weekNumber, weeklyFor, applyWeekly, matchBonuses, seasonView, seasonId } from '../shared/season.js';
+import { applyMatch, emptyStats } from '../shared/progression.js';
+import { ITEMS } from '../shared/shop.js';
+
+console.log('Season');
+const ok = n => console.log('  ✓ ' + n);
+
+// Every milestone reward is a real shop item.
+for (let t = 1; t <= PASS_TIERS; t++) { const r = passReward(t); assert.ok(r.cash > 0); if (r.item) assert.ok(ITEMS[r.item], `tier ${t}: unknown item ${r.item}`); }
+ok('all 30 pass tiers have a reward');
+
+const jan = new Date('2027-01-12T12:00:00Z'), feb = new Date('2027-02-03T12:00:00Z');
+const st = emptyStats();
+let got = addPassPoints(st, PASS_POINTS_PER_TIER * 3 + 10, jan);
+assert.equal(st.pass.tier, 3); assert.equal(got.length, 3);
+assert.ok(st.owned.includes(passReward(3).item)); assert.equal(st.cash, passReward(1).cash + passReward(2).cash);
+// Owning the item already pays cash instead.
+const st2 = emptyStats(); st2.owned = [passReward(3).item];
+addPassPoints(st2, PASS_POINTS_PER_TIER * 3, jan);
+assert.equal(st2.cash, passReward(1).cash + passReward(2).cash + passReward(3).cash);
+// Never past the last tier; a new month starts a new pass.
+addPassPoints(st, PASS_POINTS_PER_TIER * 100, jan); assert.equal(st.pass.tier, PASS_TIERS);
+assert.equal(passState(st, feb).tier, 0); assert.notEqual(seasonId(jan), seasonId(feb));
+ok('pass tiers unlock, pay cash for gear you own, cap at 30 and reset monthly');
+
+// Weekly: same three for everyone, pay once, reset each week.
+const wk = weeklyFor(jan); assert.equal(wk.length, 3); assert.deepEqual(weeklyFor(jan), wk);
+const st3 = emptyStats(), c = wk[0];
+let fin = applyWeekly(st3, { [c.key]: c.goal }, jan); assert.equal(fin.length >= 1, true); const cash = st3.cash;
+fin = applyWeekly(st3, { [c.key]: c.goal }, jan); assert.equal(st3.cash, cash + fin.reduce((a, x) => a + x.cash, 0)); assert.ok(!fin.some(x => x.id === c.id));
+assert.notEqual(weekNumber(jan), weekNumber(new Date(jan.getTime() + 7 * 86400e3)));
+ok('weekly challenges pay once and rotate each week');
+
+// Featured mode and streaks pay more.
+const fm = featuredMode(jan), other = ['1v1', '2v2', '4v4'].find(x => x !== fm);
+assert.equal(matchBonuses({ mode: fm, won: false }, 0, jan).mul, 1.5);
+assert.equal(matchBonuses({ mode: fm, won: false, private: true }, 0, jan).mul, 1);
+assert.equal(matchBonuses({ mode: other, won: true }, 4, jan).mul, 1.3);
+assert.equal(matchBonuses({ mode: other, won: true }, 30, jan).mul, 1.5);
+const line = { painted: 800, splats: 3, deaths: 1, specials: 1, won: true, draw: false, stage: 'docks', main: 'pistol', medals: [] };
+const a = applyMatch(emptyStats(), { ...line, mode: other }, '2027-01-12'), b = applyMatch(emptyStats(), { ...line, mode: fm }, '2027-01-12');
+assert.ok(b.cashGained > a.cashGained); assert.ok(b.passPts > a.passPts); assert.ok(a.stats.pass.pts > 0);
+const v = seasonView(a.stats, jan); assert.equal(v.tiers, 30); assert.equal(v.weekly.length, 3); assert.equal(v.featured, fm);
+ok('featured mode and win streaks pay more; a match feeds the pass and the weekly list');

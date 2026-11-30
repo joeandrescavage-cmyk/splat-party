@@ -7,6 +7,7 @@ import { eventBadgeInfo } from '/shared/events.js';
 import { itemForStage } from '/shared/items.js';
 import { Net, LocalServer, OfflineNet } from './net.js';
 import { CHAPTERS, careerOverview, currentChapter, careerRank } from '/shared/career.js';
+import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER } from '/shared/season.js';
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
 import { Audio } from './audio.js';
 import { Training } from './training.js';
@@ -42,7 +43,18 @@ store.set('sp_guest', S.guestName);
 window.addEventListener('sp-toast', e => toast(e.detail.msg, e.detail.kind));
 
 // ===================================================================== screens
+// Menu music: starts on the first tap or key press (browsers need one), plays on every menu
+// screen, and comes back when a match ends.
+let gestured = false;
+function menuMusic() {
+  if (!gestured || S.game) return;
+  if (audio.playing && audio.style?.name === 'Lobby Party') return;
+  audio.startMusic('menu');
+}
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { if (!gestured) { gestured = true; setTimeout(menuMusic, 50); } }, { passive: true });
+
 function show(id) {
+  setTimeout(menuMusic, 100);
   for (const s of $$('.screen')) s.classList.toggle('hidden', s.id !== id);
   $('#game').classList.add('hidden');
   $('#app').classList.remove('hidden');
@@ -367,6 +379,8 @@ $('#btn-career').onclick = () => { audio.click(); careerMenu(false); };
 net.on('careerPay', m => {
   if (m.profile) { S.user = m.profile; renderTop(); }
   else if (!m.repeat) careerDoneLocal(m.id);
+  for (const r of m.passRewards || []) toast(`Splat Pass tier ${r.tier} unlocked: ${rewardText(r)}`, 'friend');
+  for (const c of m.weeklyDone || []) toast(`Weekly challenge done: ${c.text} (+${c.cash} cash)`, 'friend');
 });
 
 function startLocal(opts) {
@@ -469,6 +483,10 @@ function showResults(endMsg, game, conn) {
     xp = `<div class="xp-box"><h2>+${prog.xpGained} XP ${prog.cashGained ? `<span class="cashgain">+${prog.cashGained} 💰 Splat Cash</span>` : ''} ${prog.levelAfter > prog.levelBefore ? `<span class="newbadge">⬆️ Level ${prog.levelAfter}!</span>` : ''}</h2>
       ${prog.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
       ${(prog.dailyDone || []).map(c => `<div class="line daily-done"><span>✅ Daily: ${esc(c.text)}</span><b>+${c.cash} 💰</b></div>`).join('')}
+      ${(prog.cashBonus || []).map(([k, v]) => `<div class="line daily-done"><span>🔥 ${esc(k)}</span><b>+${v}% 💰</b></div>`).join('')}
+      ${(prog.weeklyDone || []).map(c => `<div class="line daily-done"><span>🏆 Weekly: ${esc(c.text)}</span><b>+${c.cash} 💰</b></div>`).join('')}
+      ${prog.passPts ? `<div class="line pass-line"><span>🎟️ Splat Pass</span><b>+${prog.passPts} pts</b></div>` : ''}
+      ${(prog.passRewards || []).map(r => `<div class="line pass-line"><span>🎁 Pass tier ${r.tier} unlocked</span><b>${rewardText(r)}</b></div>`).join('')}
       ${newB ? `<h2 class="mt">New badges!</h2>${newB}` : ''}</div>`;
     S.user = prog.profile; renderTop();
   } else if (conn === net) {
@@ -812,7 +830,32 @@ $('#btn-help').onclick = () => { audio.click(); helpModal('play'); };
 net.on('welcome', m => { if (m.user) renderVoiceBox(); });
 
 // ===================================================================== daily bonus + challenges
+// ---- Splat Pass, weekly challenges, featured mode
+const rewardText = r => r.item ? `${ITEMS[r.item]?.icon || '🎁'} ${ITEMS[r.item]?.name || 'Gear'}` : `${r.cash} 💰`;
+function renderSeason() {
+  const card = $('#pass-card'); if (!card) return;
+  const si = seasonInfo(), wi = weekInfo(), v = S.user?.season;
+  for (const b of $$('#home .mode')) { const f = b.dataset.mode === wi.featured; b.classList.toggle('featured', f); b.title = f ? 'Featured this week: +50% Splat Cash and pass points' : ''; }
+  const tier = v ? v.tier : 0, pct = v ? Math.round(v.into / v.per * 100) : 0;
+  card.innerHTML = `<div class="lb-label">Splat Pass <small>${si.daysLeft} day${si.daysLeft === 1 ? '' : 's'} left</small></div>
+    <div class="pass-top"><div class="pass-tier"><b>${tier}</b><span>/ ${PASS_TIERS}</span></div>
+      <div class="pass-info"><b>${esc(si.name)}</b><span>${v ? (v.next ? `Next reward: ${rewardText(v.next)}` : 'Pass complete. Legend.') : 'Free rewards every tier. Sign up to start.'}</span></div></div>
+    <div class="pass-bar"><i style="width:${pct}%"></i></div>
+    ${wi.weekend ? '<div class="pass-tag">Double pass points this weekend</div>' : ''}`;
+  card.onclick = () => { audio.click(); if (!S.user && !OFFLINE) return authModal('register'); passModal(); };
+  const w = $('#weekly');
+  if (w) w.innerHTML = v ? `<div class="daily-head wk"><b>Weekly</b><span class="hint">${v.weekDaysLeft} day${v.weekDaysLeft === 1 ? '' : 's'} left</span></div>
+    ${v.weekly.map(c => `<div class="chal ${c.done ? 'done' : ''}"><span>${c.done ? '✅' : '🏆'} ${esc(c.text)}</span><i><u style="width:${Math.round(c.have / c.goal * 100)}%"></u></i><b>${c.done ? 'Done' : `+${c.cash}`}</b></div>`).join('')}` : '';
+}
+function passModal() {
+  const v = S.user?.season, si = seasonInfo(), tier = v ? v.tier : 0;
+  modal(`<h2>Splat Pass: ${esc(si.name)}</h2>
+    <p class="hint">Free for everyone. Play matches and career missions to earn pass points (${PASS_POINTS_PER_TIER} per tier). The featured mode pays +50%, weekends pay double, and weekly challenges give a big boost. A new pass starts every month.</p>
+    <div class="pass-track">${Array.from({ length: PASS_TIERS }, (_, i) => { const r = passReward(i + 1), got = i < tier; return `<div class="pt ${got ? 'got' : ''} ${i === tier ? 'next' : ''} ${r.item ? 'gear' : ''}"><span>${i + 1}</span><b>${rewardText(r)}</b><i>${got ? '✓' : ''}</i></div>`; }).join('')}</div>`);
+}
+
 function renderDaily() {
+  renderSeason();
   const el = $('#daily'); if (!el) return;
   if (OFFLINE) { el.innerHTML = ''; return; }
   const d = S.user?.daily;

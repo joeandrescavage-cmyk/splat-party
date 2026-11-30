@@ -7,6 +7,7 @@ import { emptyStats, levelFromXp, rankForLevel } from '../shared/progression.js'
 import { sanitizeLoadout } from '../shared/config.js';
 import { ITEMS, enforceOwnership } from '../shared/shop.js';
 import { claimBonus, dailyView } from '../shared/daily.js';
+import { seasonView } from '../shared/season.js';
 import { badUsername } from '../shared/wordfilter.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -54,7 +55,7 @@ export function publicProfile(user) {
       splats: s.splats, deaths: s.deaths, streak: s.streak, bestStreak: s.bestStreak,
     },
     awards: s.awards, loadout: user.loadout,
-    cash: s.cash || 0, career: s.career?.done || [], owned: s.owned || [], daily: dailyView(s),
+    cash: s.cash || 0, career: s.career?.done || [], owned: s.owned || [], daily: dailyView(s), season: seasonView(s),
   };
 }
 

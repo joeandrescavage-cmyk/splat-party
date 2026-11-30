@@ -83,7 +83,8 @@ function saveResults(match, res) {
     });
     if (p.conn) p.conn.user = db.userById(user.id);
     out[p.id] = {
-      xpGained: prog.xpGained, cashGained: prog.cashGained, dailyDone: prog.dailyDone.map(c => ({ text: c.text, cash: c.cash })), breakdown: prog.breakdown, levelBefore: prog.levelBefore,
+      xpGained: prog.xpGained, cashGained: prog.cashGained, dailyDone: prog.dailyDone.map(c => ({ text: c.text, cash: c.cash })), weeklyDone: prog.weeklyDone.map(c => ({ text: c.text, cash: c.cash })),
+      passRewards: prog.passRewards, passPts: prog.passPts, cashBonus: prog.cashBonus, breakdown: prog.breakdown, levelBefore: prog.levelBefore,
       levelAfter: prog.levelAfter, newAwards: prog.newAwards, profile: publicProfile(db.userById(user.id)),
     };
   }

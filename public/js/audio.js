@@ -85,6 +85,17 @@ const STYLES = {
     lead: seq('E6 - E6 - D6 - C6 - D6 - - - A5 - - - C6 - C6 - B5 - G5 - B5 - - - E5 - - -'), leadWave: 'sawtooth',
   },
 };
+// Menus: an original K-pop electro-dance party track. Four-on-the-floor kick, off-beat open hats,
+// a galloping synth bass, brass stabs and a bouncy call-and-answer synth hook.
+STYLES.menu = {
+  name: 'Lobby Party', bpm: 128, kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', openHat: true, clap: true, riser: true,
+  bass: [seq('A1 - A1 A1 A1 - A1 A1 A1 - A1 A1 A1 - C2 E2'), seq('F1 - F1 F1 F1 - F1 F1 F1 - F1 F1 F1 - A1 C2'),
+         seq('C2 - C2 C2 C2 - C2 C2 C2 - C2 C2 C2 - E2 G2'), seq('G1 - G1 G1 G1 - G1 G1 G1 - G1 G1 B1 - D2 E2')], bassWave: 'sawtooth', bassVol: 0.2,
+  chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], brass: 'x..x..x...x.x...',
+  lead: seq('E5 - E5 - C5 - A4 - C5 - E5 - G5 - E5 -  F5 - F5 - C5 - A4 - - - C5 - F5 - - -  G5 - E5 - C5 - E5 - G5 - - - C6 - B5 -  B5 - G5 - D5 - G5 - B5 - A5 - G5 - E5 -'),
+  counter: seq('- - - - - - - - - - - - A5 - C6 -  - - - - - - - - - - - - - - - -  - - - - - - - - - - - - E6 - D6 -  - - - - - - - - - - - - - - - -'),
+  leadWave: 'square', leadAlways: true, leadVol: 0.045, gain: 0.85,
+};
 STYLES.default = STYLES.homeroom;
 // Structure levels borrow the existing soundtracks.
 Object.assign(STYLES, { warehouse: STYLES.rollerrink, docks: STYLES.homeroom, mall: STYLES.foodcourt, waterpark: STYLES.strikezone, junkyard: STYLES.foodcourt, pirate: STYLES.arcade, subway: STYLES.rollerrink, splatcity: STYLES.gamingden });
