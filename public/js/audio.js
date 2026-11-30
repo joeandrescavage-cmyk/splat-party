@@ -32,7 +32,7 @@ const STYLES = {
   },
   // Atlanta skate-night trap: booming 808s, rolling hi-hats, royal brass stabs, minor-key bell hook.
   rollerrink: {
-    name: 'ATL Skate-Night Trap', bpm: 76, kick: 'x.....x...x..x..', snare: '........x.......', hat: 'xxxxxxxxxxxxxxxx', clap: true, hatRoll: [6, 7, 14, 15], swing: 0,
+    name: 'ATL Skate-Night Trap', gain: 1.7, bpm: 76, kick: 'x.....x...x..x..', snare: '........x.......', hat: 'xxxxxxxxxxxxxxxx', clap: true, hatRoll: [6, 7, 14, 15], swing: 0,
     bass: [seq('C2 - - - - - C2 - - - D#2 - - C2 - -'), seq('G#1 - - - - - G#1 - - - - - G#1 - A#1 -'),
            seq('F1 - - - - - F1 - - - G#1 - - F1 - -'), seq('G1 - - - - - G1 - - - - - B1 - D2 -')], bass808: true,
     chords: [[60, 63, 67], [56, 60, 63], [53, 56, 60], [55, 59, 62]], brass: 'x.....x.x.......',
@@ -50,7 +50,7 @@ const STYLES = {
   },
   // 8-bit game soundtrack: pulse-wave melody, bleepy arps, crunchy noise drums.
   gamingden: {
-    name: '8-Bit Adventure', gain: 1.9, bpm: 144, kick: 'x...x...x..xx...', snare: '....x.......x.x.', hat: 'x.xxx.xxx.xxx.xx', chip: true,
+    name: 'Arcade Overture', gain: 1.15, bpm: 144, kick: 'x...x...x..xx...', snare: '....x.......x.x.', hat: 'x.xxx.xxx.xxx.xx', chip: true,
     bass: [seq('F2 - F3 - F2 - F3 - F2 - F3 - F2 F3 F2 -'), seq('G2 - G3 - G2 - G3 - G2 - G3 - G2 G3 G2 -'),
            seq('E2 - E3 - E2 - E3 - E2 - E3 - E2 E3 E2 -'), seq('A2 - A3 - A2 - A3 - A2 - A3 - G2 - E2 -')], bassWave: 'triangle', bassVol: 0.24,
     chords: [[65, 69, 72], [67, 71, 74], [64, 67, 71], [69, 72, 76]], chordWave: 'square', arp: true,
@@ -59,7 +59,7 @@ const STYLES = {
   },
   // A symphony of arcade sounds: orchestral swells and timpani under coins, lasers, power-ups and 1-ups.
   arcade: {
-    name: 'Arcade Symphony', gain: 2.0, bpm: 132, kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', chip: true, fx: 'arcade', timpani: true,
+    name: 'Pixel Palace Symphony', gain: 1.15, bpm: 132, kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', chip: true, fx: 'arcade', timpani: true,
     bass: [seq('D2 - - D2 - - D2 - D2 - - D2 - - A1 -'), seq('A#1 - - A#1 - - A#1 - A#1 - - A#1 - - F1 -'),
            seq('C2 - - C2 - - C2 - C2 - - C2 - - G1 -'), seq('A1 - - A1 - - A1 - A1 - - C#2 - - E2 -')], bassWave: 'triangle', bassVol: 0.24,
     chords: [[62, 65, 69, 74], [58, 62, 65, 70], [60, 64, 67, 72], [57, 61, 64, 69]], strings: 'x.......x.......', chordWave: 'square', arp: true,
@@ -130,7 +130,12 @@ export class Audio {
     this.verb = this.ctx.createConvolver(); this.verb.buffer = ir;
     const wet = this.ctx.createGain(); wet.gain.value = 0.3;
     this.sfx.connect(this.verb); this.verb.connect(wet); wet.connect(this.master);
-    const mwet = this.ctx.createGain(); mwet.gain.value = 0.1; this.music.connect(mwet); mwet.connect(this.verb);
+    const hLen = Math.floor(this.ctx.sampleRate * 2.6), hir = this.ctx.createBuffer(2, hLen, this.ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = hir.getChannelData(c); for (let i = 0; i < hLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / hLen, 2.4) * (i < 600 ? i / 600 : 1); }
+    this.hall = this.ctx.createConvolver(); this.hall.buffer = hir;
+    const hallWet = this.ctx.createGain(); hallWet.gain.value = 0.34;
+    const hallTone = this.ctx.createBiquadFilter(); hallTone.type = 'lowpass'; hallTone.frequency.value = 5200;
+    this.music.connect(this.hall); this.hall.connect(hallTone); hallTone.connect(hallWet); hallWet.connect(this.master);
     // Distortion bus for electric guitars.
     this.drive = this.ctx.createWaveShaper();
     const curve = new Float32Array(1024);
@@ -176,6 +181,55 @@ export class Audio {
     s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
   }
 
+  /** One filtered, layered voice: several detuned oscillators through a low-pass with its own envelope. */
+  synth(freq, when, dur, vol, { waves = ['sawtooth', 'sawtooth'], detune = 9, attack = 0.02, release = 0.25, cutoff = 2400, sweep = 0, q = 0.7, vibrato = 0, dest } = {}) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + when;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(sweep ? Math.max(200, cutoff * 0.25) : cutoff, t);
+    if (sweep) f.frequency.exponentialRampToValueAtTime(cutoff, t + sweep);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.setValueAtTime(vol, t + Math.max(attack, dur - release * 0.5));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + release);
+    f.connect(g); g.connect(dest || this.music);
+    let lfo = null, lg = null;
+    if (vibrato) { lfo = c.createOscillator(); lg = c.createGain(); lfo.frequency.value = 5.4; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(freq * vibrato, t + Math.min(0.25, dur * 0.6)); lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + release + 0.05); }
+    waves.forEach((w, i) => {
+      const o = c.createOscillator(); o.type = w; o.frequency.setValueAtTime(freq, t);
+      o.detune.value = (i - (waves.length - 1) / 2) * detune;
+      if (lg) lg.connect(o.frequency);
+      o.connect(f); o.start(t); o.stop(t + dur + release + 0.05);
+    });
+  }
+  /** String section: a slow, wide ensemble holding a chord. */
+  strings(notes, when, dur, vol = 0.02) { for (const n of notes) this.synth(hz(n), when, dur, vol, { waves: ['sawtooth', 'sawtooth', 'sawtooth'], detune: 11, attack: 0.16, release: 0.5, cutoff: 1900 }); }
+  /** Brass: a filter that opens as the note speaks. */
+  brass(notes, when, dur, vol = 0.03) { for (const n of notes) this.synth(hz(n), when, dur, vol, { waves: ['sawtooth', 'square'], detune: 6, attack: 0.03, release: 0.18, cutoff: 3000, sweep: 0.09, q: 1.2 }); }
+  /** Lead: warm, singing, with vibrato that comes in on held notes. */
+  lead(freq, when, dur, vol) { this.synth(freq, when, dur, vol * 1.5, { waves: ['sawtooth', 'sawtooth', 'triangle'], detune: 8, attack: 0.018, release: 0.16, cutoff: 3200, sweep: 0.05, vibrato: 0.006 }); this.synth(freq / 2, when, dur, vol * 0.6, { waves: ['sine'], attack: 0.02, release: 0.14, cutoff: 1500 }); }
+  /** Bass: a round filtered saw sitting on a sine sub. */
+  bass(freq, when, dur, vol) { this.synth(freq, when, dur, vol, { waves: ['sawtooth'], attack: 0.008, release: 0.08, cutoff: 620, sweep: 0.03, q: 1.4 }); this.synth(freq, when, dur, vol * 0.9, { waves: ['sine'], attack: 0.008, release: 0.1, cutoff: 400 }); }
+  /** Cinematic low hit: a deep drum with a long tail. */
+  boom(when, vol = 0.6) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.6);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    o.connect(g); g.connect(this.music); o.start(t); o.stop(t + 1.6);
+    this.hiss(0.5, vol * 0.16, 180, when, this.music, 'lowpass');
+  }
+  /** Taiko-style tom. */
+  taiko(when, pitch = 90, vol = 0.34) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(pitch * 1.6, t); o.frequency.exponentialRampToValueAtTime(pitch, t + 0.09);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    o.connect(g); g.connect(this.music); o.start(t); o.stop(t + 0.4);
+    this.hiss(0.05, vol * 0.25, 900, when, this.music);
+  }
+
   kick(when, soft) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + when;
@@ -209,10 +263,9 @@ export class Audio {
         const when = next - this.ctx.currentTime + swing;
         const od = this.overdriveOn;
         // ---- Drums
-        if (P.kick[beat]) { if (st.chip) this.tone(180, 0.09, 'square', 0.12, when, M, 45); else this.kick(when, st.soft); }
+        if (P.kick[beat]) this.kick(when, st.soft);
         if (P.snare[beat]) {
-          if (st.chip) this.hiss(0.09, 0.2, 2600, when, M, 'highpass');
-          else { this.hiss(st.soft ? 0.1 : 0.15, st.soft ? 0.08 : 0.28, 1800, when, M); if (st.clap) for (let j = 0; j < 3; j++) this.hiss(0.05, 0.16, 1300, when + j * 0.011, M); }
+          { this.tone(190, 0.11, 'triangle', st.soft ? 0.05 : 0.12, when, M, 140); this.hiss(st.soft ? 0.1 : 0.15, st.soft ? 0.08 : 0.28, 1800, when, M); if (st.clap) for (let j = 0; j < 3; j++) this.hiss(0.05, 0.16, 1300, when + j * 0.011, M); }
         }
         if (P.hat[beat] || (od && beat % 2 === 1)) {
           const roll = st.hatRoll?.includes(beat) && bar % 2 === 1 ? 3 : 1;      // trap-style hat rolls
@@ -226,9 +279,18 @@ export class Audio {
         const bl = st.bass[bar % st.bass.length][beat];
         if (bl) {
           if (st.bass808) { this.tone(hz(bl) * 1.5, 0.75, 'sine', 0.34, when, M, hz(bl)); this.tone(hz(bl + 12), 0.2, 'triangle', 0.05, when, M); }
-          else this.tone(hz(bl), six * 1.8, st.bassWave, st.bassVol || (st.soft ? 0.14 : 0.18), when, M);
+          else this.bass(hz(bl), when, six * 1.5, (st.bassVol || (st.soft ? 0.14 : 0.18)) * 1.15);
         }
         const ch = st.chords[bar % st.chords.length];
+        // ---- Cinematic bed: strings hold every chord; a deep hit opens each four-bar phrase,
+        // taiko drums roll into the next one, and low brass swells under the last bar.
+        if (beat === 0) {
+          this.strings(ch.map(n => n + 12), when, six * 15.5, st.soft ? 0.012 : 0.016);
+          this.strings([ch[0] - 12], when, six * 15.5, 0.02);
+          if (bar % 4 === 0) this.boom(when, st.soft ? 0.3 : 0.5);
+          if (bar % 4 === 3) this.brass([ch[0] - 12, ch[0] - 5], when, six * 14, 0.02);
+        }
+        if (bar % 4 === 3 && !st.soft && (beat === 8 || beat === 10 || beat >= 12)) this.taiko(when, beat >= 14 ? 70 : beat >= 12 ? 85 : 105, 0.2 + (beat - 8) * 0.02);
         // ---- Electric guitar: power chords through distortion ('x' rings out, 'm' is a palm-mute chug)
         const g = st.guitar?.[beat];
         if (g && g !== '.') for (const n of ch) this.tone(hz(n), g === 'x' ? six * 2.6 : six * 0.55, 'sawtooth', g === 'x' ? 0.5 : 0.36, when, this.drive);
@@ -236,15 +298,15 @@ export class Audio {
         if (st.strings && st.strings[beat] === 'x') for (const n of ch) { this.tone(hz(n + 12), six * 2.2, 'sawtooth', 0.018, when, M); this.tone(hz(n + 12) * 1.006, six * 2.2, 'sawtooth', 0.014, when, M); }
         if (st.chicka && beat % 2 === 1) this.hiss(0.03, 0.05, beat % 4 === 1 ? 2200 : 3200, when, M);
         // ---- Brass stabs (trap horns)
-        if (st.brass && st.brass[beat] === 'x') for (const n of ch) { this.tone(hz(n), six * 2.4, 'sawtooth', 0.03, when, M, hz(n) * 1.01); this.tone(hz(n - 12), six * 2.4, 'square', 0.014, when, M); }
+        if (st.brass && st.brass[beat] === 'x') { this.brass(ch, when, six * 2.2, 0.03); this.brass([ch[0] - 12], when, six * 2.2, 0.03); }
         // ---- Chords: arpeggio, pad or stabs
-        if (st.arp) { const n = ch[i % ch.length] + 12; this.tone(hz(n), six * 0.9, st.chordWave, 0.022, when, M); }
+        if (st.arp) { const n = ch[i % ch.length] + 12; this.pluck(hz(n), when, 0.05, six * 2.4); }
         else if (st.chordWave && beat % st.chordEvery === 0) for (const n of ch) this.tone(hz(n), st.pad ? six * 15 : st.stabs ? six * 0.9 : six * st.chordEvery * 0.9, st.chordWave, st.pad ? 0.03 : 0.02, when, M);
         // ---- Lead melody (+ optional harmony line)
         const ln = st.lead[i % L];
         if (ln && (st.leadAlways || od || bar % 2 === 0)) {
           if (st.bell) { this.tone(hz(ln), six * 5, 'sine', lv, when, M); this.tone(hz(ln + 12), six * 2.5, 'sine', lv * 0.35, when, M); this.tone(hz(ln + 19), six * 1.2, 'sine', lv * 0.12, when, M); }
-          else this.tone(hz(ln), six * 1.7, st.leadWave, od ? lv * 1.25 : lv, when, M);
+          else { let hold = 1; while (hold < 8 && !st.lead[(i + hold) % L]) hold++; this.lead(hz(ln), when, six * Math.min(6, hold) * 0.92, od ? lv * 1.25 : lv); }
         }
         const cn = st.counter?.[i % st.counter.length];
         if (cn) this.tone(hz(cn), six * (st.bell ? 4 : 3), st.bell ? 'sine' : 'triangle', st.bell ? 0.045 : 0.035, when, M);
