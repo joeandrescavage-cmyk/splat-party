@@ -718,3 +718,14 @@ body {
 .district.locked { opacity: .45; cursor: not-allowed; }
 .district.locked .d-t small { display: none; }
 .district { padding: 6px 10px; }
+
+/* ---- Home: hero stage (your character, big, in the middle) ---- */
+.home-grid { grid-template-columns: 1.15fr 1.25fr 0.9fr; align-items: start; }
+.hero { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.hero #char-preview { width: 100%; max-width: none; height: min(62vh, 560px); background: radial-gradient(ellipse at 50% 78%, rgba(198,255,0,.22), transparent 55%), radial-gradient(ellipse at 50% 40%, rgba(255,47,160,.28), transparent 62%); border: 0; box-shadow: none; border-radius: 0; }
+.hero-plate { margin-top: -34px; width: min(100%, 440px); background: rgba(14,14,24,.82); border: 3px solid #000; box-shadow: 6px 6px 0 #000; border-radius: 22px 12px 20px 10px / 12px 20px 10px 18px; padding: 12px 14px; text-align: center; backdrop-filter: blur(6px); transform: rotate(-.6deg); }
+.hero-plate #loadout-summary { font-size: 14px; line-height: 1.35; margin-bottom: 8px; }
+.hero-plate #loadout-summary > b:first-child { display: block; font-size: 30px; letter-spacing: 1px; text-transform: uppercase; color: var(--lime); text-shadow: 3px 3px 0 #000; line-height: 1; margin-bottom: 4px; }
+.hero-plate .row { justify-content: center; }
+@media (max-width: 1000px) { .home-grid { grid-template-columns: 1fr 1fr; } .hero { grid-column: 1 / -1; grid-row: 1; } .hero #char-preview { height: min(44vh, 380px); } }
+@media (max-width: 640px) { .home-grid { grid-template-columns: 1fr; } .hero #char-preview { height: 300px; } }

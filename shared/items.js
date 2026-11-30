@@ -15,6 +15,8 @@ export const ITEMS = {
   countdown:  { id: 'firework', name: 'Midnight Firework', icon: '🎆', desc: 'Launch a firework that bursts into a huge splash where you aim.', effect: 'firework' },
 };
 
+// The structure levels reuse the same power-ups.
+Object.assign(ITEMS, { warehouse: ITEMS.rollerrink, docks: ITEMS.strikezone, mall: ITEMS.foodcourt, waterpark: ITEMS.homeroom, junkyard: ITEMS.gamingden, pirate: ITEMS.arcade, subway: ITEMS.rollerrink, splatcity: ITEMS.homeroom });
 export const itemForStage = stageId => ITEMS[stageId] || ITEMS.homeroom;
 // Small numeric codes for snapshots.
 export const ITEM_CODES = Object.values(ITEMS).map(i => i.id);

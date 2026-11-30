@@ -86,6 +86,8 @@ const STYLES = {
   },
 };
 STYLES.default = STYLES.homeroom;
+// Structure levels borrow the existing soundtracks.
+Object.assign(STYLES, { warehouse: STYLES.rollerrink, docks: STYLES.homeroom, mall: STYLES.foodcourt, waterpark: STYLES.strikezone, junkyard: STYLES.foodcourt, pirate: STYLES.arcade, subway: STYLES.rollerrink, splatcity: STYLES.gamingden });
 export const MUSIC_STYLES = Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.name]));
 
 export class Audio {

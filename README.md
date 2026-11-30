@@ -120,7 +120,7 @@ Babylon.js (Apache-2.0) and ws (MIT). All characters, stages, music and art in t
 ## Career mode: Splat City
 
 An open-world campaign for 1 or 2 players (co-op: make a party of two and press "Splat City Co-op").
-Eight districts, each its own level with seven missions (56 total); finishing a district unlocks the next
+Nine districts, each its own level with seven missions (63 total); finishing a district unlocks the next
 and rivals get tougher. Roam freely, hunt golden paint cans, climb rooftops. Missions pay Splat Cash and XP
 the moment they are done, so progress is saved even if you leave early. Rules live in `shared/career.js`;
 tests in `test/career.js`.

@@ -10,7 +10,106 @@
 import { activeEvents } from './events.js';
 
 export const STAGES = [
+  // ---- Structure levels: crates, walls, decks and ramps to paint, climb and fight over ----
   {
+    id: 'warehouse', name: 'Paint Warehouse', theme: 'warehouse',
+    blurb: 'Crate stacks, loading decks and long racks. Climb everything.',
+    shapes: [
+      { p: 'platform', r: [0.22, 0.36, 0.13, 0.28], ramps: ['w', 'n'] },
+      { p: 'crateStack', r: [0.46, 0.41, 0.08, 0.18] },
+      { p: 'rack', r: [0.13, 0.08, 0.035, 0.22] }, { p: 'rack', r: [0.13, 0.72, 0.035, 0.20] },
+      { p: 'rack', r: [0.30, 0.0, 0.18, 0.055] },
+      { p: 'crateStack', r: [0.36, 0.80, 0.06, 0.09] }, { p: 'crateStack', r: [0.40, 0.14, 0.05, 0.08] },
+      { p: 'crate', r: [0.42, 0.80, 0.04, 0.06] }, { p: 'crate', r: [0.35, 0.16, 0.04, 0.06] }, { p: 'crate', r: [0.24, 0.20, 0.04, 0.06] },
+      { p: 'crate', r: [0.24, 0.78, 0.04, 0.06] }, { p: 'crate', r: [0.42, 0.30, 0.04, 0.06] },
+      { p: 'lowWall', r: [0.40, 0.62, 0.02, 0.16] }, { p: 'barrel', c: [0.31, 0.72, 0.014] }, { p: 'barrel', c: [0.19, 0.50, 0.014] },
+    ],
+  },
+  {
+    id: 'docks', name: 'Cargo Docks', theme: 'docks',
+    blurb: 'Shipping containers stacked high. Paint a wall and swim to the top.',
+    shapes: [
+      { p: 'containerStack', r: [0.45, 0.36, 0.10, 0.11] },
+      { p: 'container', r: [0.45, 0.50, 0.10, 0.11] },
+      { p: 'container', r: [0.18, 0.12, 0.13, 0.085] }, { p: 'containerStack', r: [0.18, 0.21, 0.13, 0.085] },
+      { p: 'container', r: [0.30, 0.74, 0.045, 0.20] }, { p: 'containerStack', r: [0.16, 0.70, 0.045, 0.20] },
+      { p: 'platform', r: [0.27, 0.40, 0.10, 0.20], ramps: ['w', 's'] },
+      { p: 'container', r: [0.38, 0.0, 0.13, 0.085] },
+      { p: 'crate', r: [0.37, 0.24, 0.04, 0.06] }, { p: 'crate', r: [0.40, 0.70, 0.04, 0.06] }, { p: 'crate', r: [0.24, 0.84, 0.04, 0.06] },
+      { p: 'crateStack', r: [0.41, 0.84, 0.05, 0.08] }, { p: 'bollard', c: [0.12, 0.40, 0.012] }, { p: 'bollard', c: [0.12, 0.60, 0.012] },
+      { p: 'barrel', c: [0.34, 0.33, 0.014] },
+    ],
+  },
+  {
+    id: 'mall', name: 'Mega Mall Atrium', theme: 'mall',
+    blurb: 'Two floors of shopping. Take the escalators or paint the walls.',
+    shapes: [
+      { p: 'platform', r: [0.40, 0.34, 0.20, 0.32], ramps: ['w', 'n'] },
+      { p: 'fountain', c: [0.50, 0.50, 0.035] },
+      { p: 'storefront', r: [0.14, 0.0, 0.16, 0.06] }, { p: 'storefront', r: [0.34, 0.0, 0.14, 0.06] },
+      { p: 'kioskBlock', r: [0.22, 0.24, 0.06, 0.09] }, { p: 'kioskBlock', r: [0.24, 0.70, 0.06, 0.09] },
+      { p: 'planterWall', r: [0.14, 0.34, 0.02, 0.14] }, { p: 'planterWall', r: [0.14, 0.56, 0.02, 0.14] },
+      { p: 'planterWall', r: [0.32, 0.84, 0.12, 0.03] }, { p: 'planterWall', r: [0.34, 0.20, 0.03, 0.10] },
+      { p: 'crate', r: [0.30, 0.50, 0.035, 0.055] }, { p: 'crate', r: [0.44, 0.80, 0.035, 0.055] }, { p: 'crate', r: [0.42, 0.18, 0.035, 0.055] },
+      { p: 'pillar', c: [0.32, 0.36, 0.014] }, { p: 'pillar', c: [0.32, 0.64, 0.014] },
+    ],
+  },
+  {
+    id: 'waterpark', name: 'Splash Zone Water Park', theme: 'waterpark',
+    blurb: 'Closed for the season. Slide towers, pool decks and a lazy river of paint.',
+    shapes: [
+      { p: 'platform', r: [0.42, 0.38, 0.16, 0.24], ramps: ['w'] },
+      { p: 'slideTower', r: [0.47, 0.44, 0.06, 0.12] },
+      { p: 'poolRim', r: [0.18, 0.14, 0.16, 0.025] }, { p: 'poolRim', r: [0.18, 0.30, 0.16, 0.025] }, { p: 'poolRim', r: [0.18, 0.165, 0.016, 0.135] },
+      { p: 'slideTower', r: [0.20, 0.72, 0.07, 0.11] },
+      { p: 'platform', r: [0.30, 0.70, 0.10, 0.16], ramps: ['e'] },
+      { p: 'lifeguard', r: [0.38, 0.18, 0.04, 0.07] }, { p: 'lifeguard', r: [0.14, 0.50, 0.04, 0.07] },
+      { p: 'tubeStack', c: [0.28, 0.46, 0.018] }, { p: 'tubeStack', c: [0.40, 0.84, 0.018] }, { p: 'tubeStack', c: [0.44, 0.24, 0.018] },
+      { p: 'lowWall', r: [0.30, 0.0, 0.14, 0.04] }, { p: 'crate', r: [0.26, 0.58, 0.035, 0.055] },
+    ],
+  },
+  {
+    id: 'junkyard', name: 'Rustbucket Junkyard', theme: 'junkyard',
+    blurb: 'Stacked cars and tire walls. Somebody left the crusher on.',
+    shapes: [
+      { p: 'platform', r: [0.44, 0.40, 0.12, 0.20], ramps: ['n', 's'] },
+      { p: 'carStack', r: [0.20, 0.14, 0.11, 0.10] }, { p: 'carStack', r: [0.28, 0.74, 0.11, 0.10] },
+      { p: 'car', r: [0.34, 0.16, 0.10, 0.09] }, { p: 'car', r: [0.15, 0.76, 0.10, 0.09] }, { p: 'car', r: [0.28, 0.44, 0.045, 0.14] },
+      { p: 'tireWall', r: [0.14, 0.32, 0.02, 0.12] }, { p: 'tireWall', r: [0.14, 0.58, 0.02, 0.12] }, { p: 'tireWall', r: [0.36, 0.30, 0.10, 0.03] },
+      { p: 'tireWall', r: [0.38, 0.66, 0.02, 0.14] },
+      { p: 'scrapPile', c: [0.24, 0.36, 0.022] }, { p: 'scrapPile', c: [0.42, 0.86, 0.022] }, { p: 'barrel', c: [0.20, 0.62, 0.014] }, { p: 'barrel', c: [0.44, 0.14, 0.014] },
+      { p: 'crateStack', r: [0.40, 0.0, 0.08, 0.07] },
+    ],
+  },
+  {
+    id: 'pirate', name: 'Pirate Cove', theme: 'pirate',
+    blurb: 'A beached ship, a stack of loot and nobody watching the deck.',
+    shapes: [
+      { p: 'platform', r: [0.38, 0.36, 0.24, 0.28], ramps: ['w', 's'] },
+      { p: 'mast', c: [0.50, 0.50, 0.016] }, { p: 'mast', c: [0.42, 0.44, 0.012] },
+      { p: 'crateStack', r: [0.20, 0.16, 0.06, 0.09] }, { p: 'crateStack', r: [0.30, 0.80, 0.06, 0.09] },
+      { p: 'chest', r: [0.27, 0.18, 0.04, 0.055] }, { p: 'chest', r: [0.22, 0.82, 0.04, 0.055] }, { p: 'chest', r: [0.47, 0.56, 0.035, 0.05] },
+      { p: 'dockWall', r: [0.14, 0.34, 0.02, 0.32] }, { p: 'dockWall', r: [0.30, 0.26, 0.12, 0.03] },
+      { p: 'barrel', c: [0.24, 0.46, 0.014] }, { p: 'barrel', c: [0.26, 0.56, 0.014] }, { p: 'barrel', c: [0.40, 0.16, 0.014] }, { p: 'barrel', c: [0.44, 0.84, 0.014] },
+      { p: 'cannon', r: [0.34, 0.68, 0.05, 0.05] }, { p: 'crate', r: [0.36, 0.10, 0.04, 0.06] },
+    ],
+  },
+  {
+    id: 'subway', name: 'Midnight Subway', theme: 'subway',
+    blurb: 'Two parked trains, one platform and a lot of blank wall.',
+    shapes: [
+      { p: 'trainCar', r: [0.16, 0.10, 0.30, 0.085] }, { p: 'trainCar', r: [0.20, 0.82, 0.26, 0.085] },
+      { p: 'platform', r: [0.40, 0.38, 0.20, 0.24], ramps: ['w', 'n'] },
+      { p: 'pillar', c: [0.20, 0.34, 0.014] }, { p: 'pillar', c: [0.20, 0.66, 0.014] }, { p: 'pillar', c: [0.34, 0.30, 0.014] }, { p: 'pillar', c: [0.34, 0.70, 0.014] },
+      { p: 'ticketBooth', r: [0.46, 0.44, 0.08, 0.12] },
+      { p: 'turnstile', r: [0.27, 0.38, 0.015, 0.09] }, { p: 'turnstile', r: [0.27, 0.53, 0.015, 0.09] },
+      { p: 'lowWall', r: [0.14, 0.22, 0.02, 0.12] }, { p: 'lowWall', r: [0.14, 0.66, 0.02, 0.12] }, { p: 'crate', r: [0.40, 0.24, 0.04, 0.06] }, { p: 'crate', r: [0.30, 0.60, 0.04, 0.06] },
+      { p: 'crateStack', r: [0.44, 0.70, 0.05, 0.08] },
+    ],
+  },
+
+  {
+    classic: true,
     id: 'homeroom', name: 'Homeroom Havoc', theme: 'school',
     blurb: 'Desks, lockers and a very unattended classroom.',
     shapes: [
@@ -28,6 +127,7 @@ export const STAGES = [
     ],
   },
   {
+    classic: true,
     id: 'strikezone', name: 'Strike Zone Lanes', theme: 'bowling',
     blurb: 'Glow-bowl night. Mind the gutters.',
     shapes: [
@@ -41,6 +141,7 @@ export const STAGES = [
     ],
   },
   {
+    classic: true,
     id: 'rollerrink', name: 'Roller Rink Rumble', theme: 'rink',
     blurb: 'Couples skate is cancelled. Paint skate is ON.',
     shapes: [
@@ -54,6 +155,7 @@ export const STAGES = [
     ],
   },
   {
+    classic: true,
     id: 'foodcourt', name: 'Mega Mall Food Court', theme: 'mall',
     blurb: 'Fries, fountains and phone-case kiosks.',
     shapes: [
@@ -68,6 +170,7 @@ export const STAGES = [
     ],
   },
   {
+    classic: true,
     id: 'gamingden', name: 'Bedroom Gaming Den', theme: 'bedroom',
     blurb: 'You are tiny. The sneakers are not.',
     shapes: [
@@ -83,6 +186,7 @@ export const STAGES = [
     ],
   },
   {
+    classic: true,
     id: 'arcade', name: 'Pixel Palace Arcade', theme: 'arcade',
     blurb: 'Neon carpet, ticket chaos, one broken claw machine.',
     shapes: [
@@ -104,29 +208,31 @@ export const STAGES = [
       { p: 'building', r: [0.07, 0.07, 0.10, 0.15] }, { p: 'building', r: [0.23, 0.05, 0.09, 0.12] }, { p: 'building', r: [0.38, 0.08, 0.08, 0.13] },
       { p: 'building', r: [0.10, 0.32, 0.08, 0.13] }, { p: 'building', r: [0.26, 0.27, 0.10, 0.14] },
       { p: 'building', r: [0.13, 0.66, 0.10, 0.14] }, { p: 'building', r: [0.30, 0.56, 0.08, 0.12] }, { p: 'building', r: [0.40, 0.76, 0.09, 0.13] },
-      { p: 'fountain', c: [0.5, 0.5, 0.05] },
-      { p: 'crate', r: [0.20, 0.50, 0.025, 0.04] }, { p: 'crate', r: [0.36, 0.42, 0.025, 0.04] }, { p: 'crate', r: [0.44, 0.60, 0.025, 0.04] }, { p: 'crate', r: [0.47, 0.30, 0.025, 0.04] },
-      { p: 'bench', r: [0.42, 0.46, 0.04, 0.02] }, { p: 'bench', r: [0.20, 0.22, 0.04, 0.02] },
-      { p: 'planter', c: [0.44, 0.38, 0.016] }, { p: 'planter', c: [0.33, 0.72, 0.016] }, { p: 'planter', c: [0.19, 0.58, 0.016] },
-      { p: 'kiosk', r: [0.35, 0.24, 0.035, 0.05] }, { p: 'table', c: [0.24, 0.46, 0.02] },
+      { p: 'platform', r: [0.44, 0.40, 0.12, 0.20], ramps: ['w', 'n'] },
+      { p: 'fountain', c: [0.5, 0.5, 0.035] },
+      { p: 'platform', r: [0.19, 0.46, 0.07, 0.14], ramps: ['e'] },
+      { p: 'crateStack', r: [0.36, 0.42, 0.03, 0.05] }, { p: 'crateStack', r: [0.44, 0.66, 0.03, 0.05] }, { p: 'container', r: [0.42, 0.24, 0.06, 0.035] },
+      { p: 'crate', r: [0.20, 0.26, 0.025, 0.04] }, { p: 'crate', r: [0.33, 0.50, 0.025, 0.04] }, { p: 'crate', r: [0.47, 0.30, 0.025, 0.04] }, { p: 'crate', r: [0.25, 0.60, 0.025, 0.04] },
+      { p: 'lowWall', r: [0.36, 0.72, 0.05, 0.012] }, { p: 'lowWall', r: [0.20, 0.36, 0.012, 0.06] },
     ],
   },
 
   // ---- Seasonal event stages (only in rotation while their event is active) ----
   {
-    id: 'workshop', name: 'Candy Cane Workshop', theme: 'christmas', event: 'winter',
-    blurb: 'Christmas Eve in the toy workshop. Deck the halls... with paint.',
+    id: 'workshop', name: 'The Elf Workshop', theme: 'christmas', event: 'winter',
+    blurb: 'Christmas Eve on the toy line. Conveyors, present stacks and a very big tree.',
     shapes: [
-      { p: 'xmasTree', c: [0.50, 0.50, 0.075] },
+      { p: 'platform', r: [0.40, 0.36, 0.20, 0.28], ramps: ['w', 's'] },
+      { p: 'xmasTree', c: [0.50, 0.50, 0.05] },
       { p: 'fireplace', r: [0.08, 0.0, 0.14, 0.07] },
       { p: 'sleigh', r: [0.40, 0.05, 0.11, 0.10] },
-      { p: 'conveyor', r: [0.12, 0.30, 0.20, 0.045] },
-      { p: 'presents', r: [0.30, 0.16, 0.06, 0.08] },
-      { p: 'presents', r: [0.22, 0.66, 0.07, 0.08] },
-      { p: 'gingerbread', r: [0.36, 0.78, 0.10, 0.11] },
-      { p: 'snowman', c: [0.20, 0.49, 0.03] },
-      { p: 'candyCane', c: [0.34, 0.47, 0.014] },
-      { p: 'snowRug', r: [0.38, 0.28, 0.24, 0.44], floor: true },
+      { p: 'conveyor', r: [0.14, 0.26, 0.20, 0.045] }, { p: 'conveyor', r: [0.20, 0.72, 0.045, 0.20] },
+      { p: 'presents', r: [0.30, 0.14, 0.06, 0.08] }, { p: 'presents', r: [0.30, 0.80, 0.07, 0.09] }, { p: 'presents', r: [0.14, 0.60, 0.05, 0.08] },
+      { p: 'toyCrate', r: [0.36, 0.26, 0.04, 0.06] }, { p: 'toyCrate', r: [0.28, 0.46, 0.04, 0.06] }, { p: 'toyCrate', r: [0.42, 0.74, 0.04, 0.06] }, { p: 'toyCrate', r: [0.22, 0.38, 0.04, 0.06] },
+      { p: 'crateStack', r: [0.42, 0.84, 0.05, 0.08] },
+      { p: 'gingerbread', r: [0.12, 0.80, 0.07, 0.09] },
+      { p: 'snowman', c: [0.26, 0.60, 0.022] },
+      { p: 'candyCane', c: [0.34, 0.36, 0.012] }, { p: 'candyCane', c: [0.36, 0.66, 0.012] },
     ],
   },
   {
@@ -153,7 +259,7 @@ export const ROTATION_MS = 30 * 60 * 1000;      // two levels are live at a time
  * UTC-aligned) plus any active seasonal event stages.
  */
 export function currentRotation(now = Date.now()) {
-  const regular = STAGES.filter(s => !s.event && !s.career);
+  const regular = STAGES.filter(s => !s.event && !s.career && !s.classic);
   const k = Math.floor(now / ROTATION_MS);
   const n = regular.length;
   const a = k % n;
@@ -191,7 +297,12 @@ export const PROP_HEIGHTS = {
   bed: 4, tvConsole: 2.4, controller: 1.8, sneaker: 3.2, pizzaBox: 0.8, beanbag: 2.6, bricks: 3.2,
   cabinets: 6.6, clawMachine: 7.2, airHockey: 2.3, prizeCounter: 3, ticketPile: 1,
   xmasTree: 12, fireplace: 5.2, sleigh: 3.2, conveyor: 2, presents: 4.5, gingerbread: 4.6, snowman: 7, candyCane: 6,
-  building: 8, crate: 2.4,
+  building: 8, crate: 2.4, toyCrate: 2.4, crateStack: 4.8, rack: 6.2, platform: 2.8, ramp: 2.8, lowWall: 2.6, barrel: 2.4, pillar: 9, bollard: 1.6,
+  container: 5.2, containerStack: 10, storefront: 6.5, kioskBlock: 4.6, planterWall: 2.6,
+  slideTower: 8, poolRim: 1.3, lifeguard: 4.8, tubeStack: 2.4,
+  car: 2.5, carStack: 5, tireWall: 2.6, scrapPile: 3.2,
+  mast: 11, chest: 2.2, dockWall: 2.6, cannon: 2,
+  trainCar: 5.4, ticketBooth: 5.2, turnstile: 2.4,
   countdownSign: 1.2, balloonArch: 6.5, snackTable: 2.7, photoBooth: 6.2, confettiCannon: 4.2, speaker: 6,
 };
 export const BORDER_HEIGHT = 99;   // outer walls: never climbable
@@ -216,11 +327,31 @@ export function buildStage(id, w, h) {
       walls[i] = 1; heights[i] = Math.max(heights[i], curH);
     }
   };
-  const addProp = (p, x, y, bw, bh, floor, round) => {
-    props.push({ p, x, y, w: bw, h: bh, flip: false, floor, round });
+  const OPP = { e: 'w', w: 'e', n: 's', s: 'n' };
+  const addProp = (p, x, y, bw, bh, floor, round, dir) => {
+    props.push({ p, x, y, w: bw, h: bh, flip: false, floor, round, dir });
     const mx = w - x - bw, my = h - y - bh;
     // Skip the mirror copy for props that are centered on the middle.
-    if (Math.abs(mx - x) > 0.5 || Math.abs(my - y) > 0.5) props.push({ p, x: mx, y: my, w: bw, h: bh, flip: true, floor, round });
+    if (Math.abs(mx - x) > 0.5 || Math.abs(my - y) > 0.5) props.push({ p, x: mx, y: my, w: bw, h: bh, flip: true, floor, round, dir: dir ? OPP[dir] : undefined });
+  };
+  // A walk-up ramp (really a flight of shallow steps) against one side of a raised deck.
+  // side: which side of the deck it sits on. You walk up it toward the deck.
+  const RAMP_LEN = 12, RAMP_W = 6;
+  const addRamp = (x0, y0, bw, bh, side, H) => {
+    const horiz = side === 'w' || side === 'e';
+    const rw = Math.min(RAMP_W, horiz ? bh : bw);
+    let rx, ry, rl = RAMP_LEN, dir;
+    if (side === 'w') { rx = x0 - rl; ry = Math.round(y0 + bh / 2 - rw / 2); dir = 'e'; }
+    else if (side === 'e') { rx = x0 + bw; ry = Math.round(y0 + bh / 2 - rw / 2); dir = 'w'; }
+    else if (side === 'n') { rx = Math.round(x0 + bw / 2 - rw / 2); ry = y0 - rl; dir = 's'; }
+    else { rx = Math.round(x0 + bw / 2 - rw / 2); ry = y0 + bh; dir = 'n'; }
+    const pw = horiz ? rl : rw, ph = horiz ? rw : rl;
+    if (rx < 2 || ry < 2 || rx + pw > w - 2 || ry + ph > h - 2) return;
+    addProp('ramp', rx, ry, pw, ph, false, false, dir);
+    for (let y = ry; y < ry + ph; y++) for (let x = rx; x < rx + pw; x++) {
+      const i = dir === 'e' ? x - rx : dir === 'w' ? rx + pw - 1 - x : dir === 's' ? y - ry : ry + ph - 1 - y;
+      curH = H * (i + 1) / rl; set(x, y);
+    }
   };
   // Layouts are fractions of the map. On big maps, props keep a normal size (as on a
   // 120x80 map) while the layout spreads out; extra copies of the stage's own props
@@ -244,14 +375,16 @@ export function buildStage(id, w, h) {
       addProp(s.p, x0, y0, x1 - x0, y1 - y0, !!s.floor, false);
       if (s.floor) continue;
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y);
+      const H = curH;
+      for (const side of s.ramps || []) addRamp(x0, y0, bw, bh, side, H);
     }
   }
   // Big maps: scatter extra copies of the stage's own (smaller) props into open floor.
-  const extra = Math.round(Math.max(0, (w * h) / (REF_W * REF_H) - 1) * stage.shapes.filter(s => !s.floor).length * 1.4);
+  const extra = Math.round(Math.max(0, (w * h) / (REF_W * REF_H) - 1) * stage.shapes.filter(s => !s.floor).length * (stage.classic ? 1.4 : 0.8));
   if (extra > 0) {
     let seed = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const pool = stage.shapes.filter(s => !s.floor && (s.c ? s.c[2] < 0.05 : s.r[2] * s.r[3] < 0.012));
+    const pool = stage.shapes.filter(s => !s.floor && !s.ramps && (s.c ? s.c[2] < 0.05 : s.r[2] * s.r[3] < 0.012));
     const nestL = { x: 6, y: Math.floor(h / 2) };
     const free = (x0, y0, x1, y1, m) => {
       if (x0 - m < 1 || y0 - m < 1 || x1 + m > w - 1 || y1 + m > h - 1) return false;

@@ -5,20 +5,21 @@ import { CELL, TICK_RATE, PLAYER } from './config.js';
 
 export const CAREER_RANKS = [
   { at: 0, name: 'Rookie Tagger' }, { at: 7, name: 'Street Artist' }, { at: 14, name: 'Block Captain' }, { at: 21, name: 'Crew Leader' },
-  { at: 28, name: 'Turf Boss' }, { at: 35, name: 'District Champ' }, { at: 42, name: 'Paint Royalty' }, { at: 56, name: 'City Legend' },
+  { at: 28, name: 'Turf Boss' }, { at: 35, name: 'District Champ' }, { at: 42, name: 'Paint Royalty' }, { at: 49, name: 'Splat Baron' }, { at: 63, name: 'City Legend' },
 ];
 export const careerRank = done => [...CAREER_RANKS].reverse().find(r => done >= r.at).name;
 
-// The campaign: eight districts, each its own level with seven missions.
+// The campaign: nine districts, each its own level with seven missions.
 // Finish every mission in a district to unlock the next one. Rivals get tougher as you go.
 const DISTRICTS = [
   { id: 'downtown', name: 'Downtown', stage: 'splatcity', ease: 2, intro: 'Your crew is new in town. Make your mark.' },
-  { id: 'school', name: 'School District', stage: 'homeroom', ease: 2, intro: 'The Hall Monitors run this school. Not for long.' },
-  { id: 'lanes', name: 'Strike Zone', stage: 'strikezone', ease: 1, intro: 'The Pin Crushers own the lanes.' },
-  { id: 'rink', name: 'Roller Rink', stage: 'rollerrink', ease: 1, intro: 'The Wheel Deal crew skates circles around rookies.' },
-  { id: 'mall', name: 'Mega Mall', stage: 'foodcourt', ease: 1, intro: 'The Food Court Kings never share a table.' },
-  { id: 'den', name: 'The Gaming Den', stage: 'gamingden', ease: 0, intro: 'The Controllers play to win.' },
-  { id: 'arcade', name: 'Arcade Alley', stage: 'arcade', ease: 0, intro: 'High Score crew. Hard mode.' },
+  { id: 'warehouse', name: 'Warehouse Row', stage: 'warehouse', ease: 2, intro: 'The Box Cutters stack their turf high.' },
+  { id: 'docks', name: 'Cargo Docks', stage: 'docks', ease: 1, intro: 'The Tide Runners own every container on the pier.' },
+  { id: 'mall', name: 'Mega Mall', stage: 'mall', ease: 1, intro: 'The Food Court Kings never share a table.' },
+  { id: 'waterpark', name: 'Splash Zone', stage: 'waterpark', ease: 1, intro: 'Closed for the season. The Slide Riders moved in.' },
+  { id: 'junkyard', name: 'The Junkyard', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds fight dirty.' },
+  { id: 'subway', name: 'Midnight Subway', stage: 'subway', ease: 0, intro: 'Last train. The Night Line crew rides it.' },
+  { id: 'pirate', name: 'Pirate Cove', stage: 'pirate', ease: 0, intro: 'Captain Splatbeard wants his loot back.' },
   { id: 'finale', name: 'City Showdown', stage: 'splatcity', ease: -1, intro: 'Every rival boss, one city. Finish this.' },
 ];
 // kind: paint | cans | splats | roofs | speed | specials | plaza | cover

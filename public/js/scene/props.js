@@ -14,6 +14,49 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const WOOD = '#b07a45', WOOD_D = '#7d5230', METAL = '#9aa3ad', DARK = '#2b2b33', WHITE = '#f4f4f0';
 const BRIGHTS = ['#ff3fa4', '#18c2ff', '#ffd23f', '#7bd33f', '#ff7a00', '#9b5de5', '#ff4d6d'];
 
+// ---- Shared pieces for the structure props
+const pickOf = a => a[Math.floor(Math.random() * a.length)];
+const CONT = ['#d1495b', '#2f6fe0', '#2a9d8f', '#f4a261', '#7b5cff', '#e9c46a'];
+const CARS = ['#d1495b', '#2f6fe0', '#f4a261', '#7bdc3c', '#b9c2cf', '#ffd23f'];
+// Per-level colors for decks, ramps and walls.
+const SKIN = {
+  warehouse: { deck: '#f2b632', deckLine: '#d99a1c', deckSide: '#6b7384', edge: '#1d2433', post: '#3d4658', wall: '#b9b2a4', wallCap: '#8f8778' },
+  docks:     { deck: '#c9a36b', deckLine: '#a8844f', deckSide: '#5d6b7a', edge: '#ffd23f', post: '#3d4658', wall: '#9aa3ad', wallCap: '#6f7884' },
+  mall:      { deck: '#fbf7ef', deckLine: '#e2dccf', deckSide: '#cfc8ba', edge: '#18c2ff', post: '#b9b2a4', wall: '#f3efe6', wallCap: '#18c2ff' },
+  waterpark: { deck: '#ffe9b8', deckLine: '#f3d590', deckSide: '#7fd6f2', edge: '#ff5fa2', post: '#f4f7fb', wall: '#bfeaff', wallCap: '#18c2ff' },
+  junkyard:  { deck: '#8f9aa8', deckLine: '#74808f', deckSide: '#5b4636', edge: '#ffb703', post: '#3a3f4c', wall: '#a36a3c', wallCap: '#7a4a26' },
+  pirate:    { deck: '#b98444', deckLine: '#9a6b33', deckSide: '#6e4623', edge: '#ffd23f', post: '#5a3a1e', wall: '#8b5a2b', wallCap: '#5a3a1e' },
+  subway:    { deck: '#d7dbe2', deckLine: '#b9c0ca', deckSide: '#5a6474', edge: '#ffd23f', post: '#3a4252', wall: '#e9eef5', wallCap: '#2f6fe0' },
+  christmas: { deck: '#c8553d', deckLine: '#a63f2b', deckSide: '#7a4e2a', edge: '#ffd23f', post: '#1fa64a', wall: '#f4f7fb', wallCap: '#e3262f' },
+  city:      { deck: '#aeb6c2', deckLine: '#949dab', deckSide: '#6f7b90', edge: '#ffd23f', post: '#4d5565', wall: '#b9b2a4', wallCap: '#8f8778' },
+};
+function crateBox(k, w, d, h, x, y, z, c = '#c4914e') {
+  k.box(c, w, h, d, [x, y + h / 2, z]);
+  const f = '#8a5f2c', t = 0.22;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(f, t, h + 0.04, t, [x + sx * (w / 2 - t / 2 + 0.03), y + h / 2, z + sz * (d / 2 - t / 2 + 0.03)]);
+  for (const yy of [t / 2, h - t / 2]) for (const s of [-1, 1]) { k.box(f, w + 0.06, t, t, [x, y + yy, z + s * (d / 2 - t / 2 + 0.03)]); k.box(f, t, t, d + 0.06, [x + s * (w / 2 - t / 2 + 0.03), y + yy, z]); }
+  for (const s of [-1, 1]) k.box(f, Math.hypot(w, h) * 0.92, t * 0.8, 0.06, [x, y + h / 2, z + s * (d / 2 + 0.02)], [0, 0, s * Math.atan2(h, w)]);
+}
+function containerBox(k, w, d, y, c) {
+  const ax = w >= d, L = Math.max(w, d), W = Math.min(w, d), H = 5.0;
+  k.box(c, w, H, d, [0, y + H / 2, 0]);
+  const n = Math.max(4, Math.round(L / 1.1));
+  for (let i = 0; i < n; i++) { const o = -L / 2 + (L * (i + 0.5)) / n; k.box(c, ax ? (L / n) * 0.45 : w + 0.16, H * 0.86, ax ? d + 0.16 : (L / n) * 0.45, ax ? [o, y + H / 2, 0] : [0, y + H / 2, o]); }
+  const fr = '#1d2433';
+  for (const e of [-1, 1]) for (const s of [-1, 1]) k.box(fr, 0.3, H, 0.3, ax ? [e * (L / 2 - 0.12), y + H / 2, s * (W / 2 - 0.12)] : [s * (W / 2 - 0.12), y + H / 2, e * (L / 2 - 0.12)]);
+  k.box(fr, w + 0.1, 0.24, d + 0.1, [0, y + 0.12, 0]); k.box(c, w + 0.1, 0.2, d + 0.1, [0, y + H - 0.1, 0]);
+  // Doors on one end.
+  k.box('#f4f7fb', ax ? 0.08 : W * 0.5, H * 0.3, ax ? W * 0.5 : 0.08, ax ? [L / 2 + 0.05, y + H * 0.6, 0] : [0, y + H * 0.6, L / 2 + 0.05]);
+}
+function carBody(k, w, d, y, c, tilt = 0) {
+  const ax = w >= d, L = Math.max(w, d), W = Math.min(w, d);
+  const b = (col, l, h, t, o, yy, rot) => k.box(col, ax ? l : t, h, ax ? t : l, ax ? [o, y + yy, 0] : [0, y + yy, o], rot);
+  const r = ax ? [0, 0, tilt] : [tilt, 0, 0];
+  b(c, L, 1.1, W, 0, 0.95, r); b(c, L * 0.52, 0.95, W * 0.88, -L * 0.04, 1.95, r);
+  b('#9fd8ff', L * 0.5, 0.6, W * 0.9, -L * 0.04, 1.95, r); b('#1d2433', L * 1.02, 0.3, W * 0.96, 0, 0.5, r);
+  for (const e of [-1, 1]) { b('#ffe680', 0.12, 0.3, W * 0.7, e * (L / 2), 1.05, r); for (const s of [-1, 1]) k.cyl('#23262e', 0.95, 0.95, 0.35, ax ? [e * L * 0.32, y + 0.48, s * W * 0.5] : [s * W * 0.5, y + 0.48, e * L * 0.32], ax ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2], 10); }
+}
+
 export const PROPS = {
   // =============================== SCHOOL ==================================
   desk(k, w, d) {
@@ -267,16 +310,186 @@ export const PROPS = {
     x.screen(c => { c.fillStyle = '#18c2ff'; c.fillRect(0, 0, 256, 48); c.fillStyle = '#fff'; c.font = 'bold 26px sans-serif'; c.fillText('CASE CRAZE', 40, 34); },
       w * 0.9, 0.5, [0, 5.5, d * 0.56], [0, PI, 0]);
   },
+  // =============================== STRUCTURES ==============================
+  // Things to paint, climb and fight over. Colors follow the level's theme (x.theme).
+  crateStack(k, w, d) {
+    crateBox(k, w, d, 2.4, 0, 0, 0);
+    const tw = Math.max(2, w * 0.62), td = Math.max(2, d * 0.62);
+    crateBox(k, w, d, 2.4, 0, 2.4, 0, '#b98444');
+    void tw; void td;
+  },
+  toyCrate(k, w, d) {
+    const c = ['#e3262f', '#1fa64a', '#2f6fe0', '#ffd23f'][Math.floor(Math.random() * 4)];
+    k.box(c, w, 2.4, d, [0, 1.2, 0]); k.box('#fff', w + 0.06, 2.42, d * 0.16, [0, 1.2, 0]); k.box('#fff', w * 0.16, 2.42, d + 0.06, [0, 1.2, 0]);
+  },
+  rack(k, w, d) {
+    const long = Math.max(w, d), ax = w >= d;
+    for (const y of [0.2, 2.2, 4.2, 6.1]) k.box('#3d4658', w, 0.22, d, [0, y, 0]);
+    const n = Math.max(2, Math.round(long / 5));
+    for (let i = 0; i <= n; i++) { const o = -long / 2 + (long * i) / n; for (const s of [-1, 1]) k.box('#ff7a00', 0.3, 6.2, 0.3, ax ? [o * 0.985, 3.1, s * (d / 2 - 0.15)] : [s * (w / 2 - 0.15), 3.1, o * 0.985]); }
+    const cols = ['#c4914e', '#b98444', '#8fa3b8', '#d9a35b'];
+    for (let lv = 0; lv < 3; lv++) for (let i = 0; i < n; i++) {
+      if ((i * 7 + lv * 3) % 5 === 0) continue;
+      const o = -long / 2 + (long * (i + 0.5)) / n, bw = (long / n) * 0.78, bd = Math.min(w, d) * 0.8;
+      k.box(cols[(i + lv) % 4], ax ? bw : bd, 1.5, ax ? bd : bw, ax ? [o, 0.31 + lv * 2 + 0.75, 0] : [0, 0.31 + lv * 2 + 0.75, o]);
+    }
+  },
+  platform(k, w, d, x) {
+    const T = SKIN[x?.theme] || SKIN.warehouse;
+    k.box(T.deckSide, w, 2.5, d, [0, 1.25, 0]);
+    k.box(T.deck, w + 0.3, 0.32, d + 0.3, [0, 2.64, 0]);
+    // Plank / panel lines and a bright safety edge.
+    const n = Math.max(2, Math.round(w / 3));
+    for (let i = 1; i < n; i++) k.box(T.deckLine, 0.1, 0.34, d + 0.3, [-w / 2 + (w * i) / n, 2.64, 0]);
+    for (const s of [-1, 1]) { k.box(T.edge, w + 0.34, 0.2, 0.3, [0, 2.72, s * (d / 2 + 0.02)]); k.box(T.edge, 0.3, 0.2, d + 0.34, [s * (w / 2 + 0.02), 2.72, 0]); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(T.post, 0.5, 2.6, 0.5, [sx * (w / 2 - 0.2), 1.3, sz * (d / 2 - 0.2)]);
+  },
+  ramp(k, w, d, x) {
+    const T = SKIN[x?.theme] || SKIN.warehouse, dir = x?.dir || 'e', H = 2.8;
+    const horiz = dir === 'e' || dir === 'w', n = Math.round(horiz ? w : d), len = horiz ? w : d;
+    for (let i = 0; i < n; i++) {
+      const hgt = (H * (i + 1)) / n, o = -len / 2 + (i + 0.5) * (len / n);
+      // Local axes are turned half a circle from the map: map +x is local -x, map +y is local +z.
+      const g = dir === 'e' || dir === 's' ? o : -o;
+      const pos = horiz ? [-g, hgt / 2, 0] : [0, hgt / 2, g];
+      k.box(i % 2 ? T.deck : T.deckLine, horiz ? len / n + 0.02 : w, hgt, horiz ? d : len / n + 0.02, pos);
+    }
+    for (const s of [-1, 1]) k.box(T.edge, horiz ? w : 0.22, 0.16, horiz ? 0.22 : d, horiz ? [0, 0.08, s * (d / 2)] : [s * (w / 2), 0.08, 0]);
+  },
+  lowWall(k, w, d, x) {
+    const T = SKIN[x?.theme] || SKIN.warehouse;
+    k.box(T.wall, w, 2.4, d, [0, 1.2, 0]); k.box(T.wallCap, w + 0.25, 0.25, d + 0.25, [0, 2.5, 0]);
+    const long = Math.max(w, d), ax = w >= d;
+    for (let o = -long / 2 + 1.5; o < long / 2 - 0.5; o += 3) k.box(T.wallCap, ax ? 0.12 : w + 0.04, 2.4, ax ? d + 0.04 : 0.12, ax ? [o, 1.2, 0] : [0, 1.2, o]);
+  },
+  barrel(k, w) {
+    const r = w * 0.92, c = ['#2f6fe0', '#e3262f', '#ffb703', '#2a9d8f'][Math.floor(Math.random() * 4)];
+    k.cyl(c, r, r, 2.4, [0, 1.2, 0], null, 14);
+    for (const y of [0.5, 1.2, 1.9]) k.cyl('#1d2433', r * 1.05, r * 1.05, 0.14, [0, y, 0], null, 14);
+    k.cyl('#1d2433', r * 0.9, r * 0.9, 0.06, [0, 2.42, 0], null, 14);
+  },
+  pillar(k, w, d, x) {
+    const T = SKIN[x?.theme] || SKIN.subway;
+    k.cyl(T.wall, w * 0.8, w * 0.8, 9, [0, 4.5, 0], null, 12);
+    k.cyl(T.edge, w * 0.86, w * 0.86, 1.2, [0, 3.2, 0], null, 12);
+    k.cyl(T.wallCap, w, w, 0.5, [0, 0.25, 0], null, 12); k.cyl(T.wallCap, w, w * 0.8, 0.6, [0, 8.7, 0], null, 12);
+  },
+  bollard(k, w) {
+    k.cyl('#2b2f3a', w * 0.7, w * 0.9, 1.3, [0, 0.65, 0], null, 12); k.cyl('#ffd23f', w * 1.0, w * 0.7, 0.35, [0, 1.45, 0], null, 12);
+  },
+  // ---- Docks
+  container(k, w, d) { containerBox(k, w, d, 0, pickOf(CONT)); },
+  containerStack(k, w, d) { containerBox(k, w, d, 0, pickOf(CONT)); containerBox(k, w, d, 5.0, pickOf(CONT)); },
+  // ---- Mall
+  storefront(k, w, d) {
+    const c = pickOf(['#ff5fa2', '#18c2ff', '#ffb703', '#7b5cff', '#2ec4b6']);
+    k.box('#f3efe6', w, 6.5, d, [0, 3.25, 0]); k.box(c, w + 0.2, 1.3, d + 0.2, [0, 5.6, 0]);
+    k.box('#9fd8ff', w * 0.8, 3.2, 0.12, [0, 2.2, d / 2 + 0.03]); k.box('#2b2f3a', w * 0.84, 0.16, 0.16, [0, 3.85, d / 2 + 0.05]);
+    k.box(c, w * 0.9, 0.5, 1.2, [0, 4.5, d / 2 + 0.5], [0.35, 0, 0]);
+  },
+  kioskBlock(k, w, d) {
+    const c = pickOf(['#ff5fa2', '#18c2ff', '#ffb703', '#7b5cff']);
+    k.box('#e9e4da', w, 3.2, d, [0, 1.6, 0]); k.box(c, w + 0.5, 0.5, d + 0.5, [0, 3.45, 0]);
+    k.box('#fff', w * 0.9, 0.9, d * 0.9, [0, 4.15, 0]); k.box(c, w * 0.6, 0.5, d * 0.6, [0, 4.35, 0]);
+    k.box('#2b2f3a', w * 0.7, 1.3, 0.1, [0, 2.2, d / 2 + 0.03]);
+  },
+  planterWall(k, w, d) {
+    k.box('#d8d2c6', w, 1.9, d, [0, 0.95, 0]); k.box('#b9b2a4', w + 0.2, 0.22, d + 0.2, [0, 1.9, 0]);
+    const long = Math.max(w, d), ax = w >= d, n = Math.max(2, Math.round(long / 2.2));
+    for (let i = 0; i < n; i++) { const o = -long / 2 + (long * (i + 0.5)) / n; k.sphere(i % 2 ? '#2ea44f' : '#3fbf63', Math.min(w, d) * 1.05, ax ? [o, 2.1, 0] : [0, 2.1, o], [1, 0.75, 1], 8); }
+  },
+  // ---- Water park
+  slideTower(k, w, d) {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#f4f7fb', 0.5, 8, 0.5, [sx * (w / 2 - 0.3), 4, sz * (d / 2 - 0.3)]);
+    for (const y of [2.6, 5.2, 7.8]) k.box('#18c2ff', w, 0.35, d, [0, y, 0]);
+    k.box('#ffd23f', w + 0.3, 0.3, d + 0.3, [0, 8.05, 0]);
+    k.box('#ff5fa2', w * 0.9, 1.1, 0.25, [0, 6.6, d / 2 - 0.1]); k.box('#ff5fa2', 0.25, 1.1, d * 0.9, [w / 2 - 0.1, 6.6, 0]);
+    // The slide: a tube curling down one side.
+    for (let i = 0; i < 9; i++) { const a = i * 0.7, y = 7.2 - i * 0.8; k.box(i % 2 ? '#ff5fa2' : '#ffb703', w * 0.55, 0.7, d * 0.3, [Math.cos(a) * w * 0.28, y, Math.sin(a) * d * 0.28], [0, -a, 0.25]); }
+  },
+  poolRim(k, w, d) {
+    k.box('#f4f7fb', w, 1.1, d, [0, 0.55, 0]); k.box('#18c2ff', w + 0.2, 0.24, d + 0.2, [0, 1.2, 0]);
+    const long = Math.max(w, d), ax = w >= d;
+    for (let o = -long / 2 + 1; o < long / 2; o += 2) k.box('#0b84c6', ax ? 0.9 : w + 0.22, 0.26, ax ? d + 0.22 : 0.9, ax ? [o, 1.2, 0] : [0, 1.2, o]);
+  },
+  lifeguard(k, w, d) {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#f4f7fb', 0.35, 4.6, 0.35, [sx * (w / 2 - 0.25), 2.3, sz * (d / 2 - 0.25)]);
+    k.box('#e3262f', w, 0.3, d, [0, 3.0, 0]); k.box('#f4f7fb', w, 1.6, 0.25, [0, 3.9, -d / 2 + 0.15]);
+    k.box('#e3262f', w + 0.6, 0.25, d + 0.6, [0, 4.75, 0]); k.box('#fff', w * 0.5, 0.26, d + 0.62, [0, 4.76, 0]);
+    for (const y of [0.9, 1.8]) k.box('#f4f7fb', w * 0.7, 0.2, 0.25, [0, y, d / 2 - 0.2]);
+  },
+  tubeStack(k, w) {
+    const cs = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c'];
+    for (let i = 0; i < 4; i++) k.torus(cs[i], w * 1.5, w * 0.52, [0, 0.3 + i * 0.6, 0], null, 16);
+  },
+  // ---- Junkyard
+  car(k, w, d) { carBody(k, w, d, 0, pickOf(CARS)); },
+  carStack(k, w, d) { carBody(k, w, d, 0, pickOf(CARS)); carBody(k, w, d, 2.5, pickOf(CARS), 0.12); },
+  tireWall(k, w, d) {
+    const long = Math.max(w, d), ax = w >= d, r = Math.min(w, d) * 0.62, n = Math.max(2, Math.round(long / (r * 1.7)));
+    for (let lv = 0; lv < 4; lv++) for (let i = 0; i < n; i++) {
+      const o = -long / 2 + (long * (i + 0.5)) / n + (lv % 2 ? 0 : 0);
+      k.torus(lv % 2 ? '#23262e' : '#2d313b', r * 1.5, r * 0.62, ax ? [o, 0.33 + lv * 0.64, 0] : [0, 0.33 + lv * 0.64, o], null, 12);
+    }
+  },
+  scrapPile(k, w) {
+    const cs = ['#8a5a3a', '#6b7a8f', '#a34a2a', '#4d5565', '#c27c2c'];
+    k.sphere('#5b4636', w * 2, [0, 0.6, 0], [1, 0.75, 1], 10);
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = w * (0.2 + (i % 3) * 0.22); k.box(cs[i % 5], w * 0.7, w * 0.35, w * 0.5, [Math.cos(a) * r, 1.2 + (i % 4) * 0.5, Math.sin(a) * r], [i * 0.7, a, i * 0.4]); }
+    k.cyl('#6b7a8f', 0.2, 0.2, w * 1.6, [0, 2.4, 0], [0.9, 0.4, 0.3], 6);
+  },
+  // ---- Pirate cove
+  mast(k, w) {
+    k.cyl('#7a4e2a', w * 0.7, w * 0.9, 11, [0, 5.5, 0], null, 10);
+    k.cyl('#5a3a1e', w * 1.15, w * 1.15, 0.4, [0, 0.2, 0], null, 10);
+    k.box('#5a3a1e', w * 7, 0.35, 0.35, [0, 9.4, 0]); k.box('#5a3a1e', w * 5.4, 0.3, 0.3, [0, 5.6, 0]);
+    k.box('#f6efe0', w * 6.4, 3.5, 0.12, [0, 7.5, 0.25]); k.box('#e3262f', w * 6.4, 0.5, 0.14, [0, 7.5, 0.27]);
+    k.cyl('#5a3a1e', w * 1.5, w * 1.2, 0.9, [0, 10.4, 0], null, 10);
+    k.box('#1d2433', w * 2.2, 1.2, 0.08, [w * 1.2, 11.4, 0]);
+  },
+  chest(k, w, d) {
+    k.box('#7a4e2a', w, 1.4, d, [0, 0.7, 0]); k.cyl('#8b5a2b', d, d, w, [0, 1.4, 0], [0, 0, Math.PI / 2], 12);
+    for (const sx of [-0.36, 0, 0.36]) k.box('#ffd23f', w * 0.09, 2.15, d + 0.08, [sx * w, 1.05, 0]);
+    k.box('#ffd23f', w * 0.2, 0.5, 0.2, [0, 1.3, d / 2 + 0.05]);
+  },
+  dockWall(k, w, d) {
+    const long = Math.max(w, d), ax = w >= d, n = Math.max(2, Math.round(long / 1.6));
+    for (let i = 0; i < n; i++) { const o = -long / 2 + (long * (i + 0.5)) / n, h = 2.4 + (i % 3) * 0.12; k.cyl(i % 2 ? '#7a4e2a' : '#8b5a2b', Math.min(w, d) * 0.95, Math.min(w, d) * 0.95, h, ax ? [o, h / 2, 0] : [0, h / 2, o], null, 8); }
+    k.box('#d9c9a3', ax ? long : 0.2, 0.2, ax ? 0.2 : long, [0, 1.6, 0]);
+  },
+  cannon(k, w, d) {
+    k.box('#7a4e2a', w * 0.8, 0.8, d * 0.7, [0, 0.6, 0]);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl('#5a3a1e', 0.9, 0.9, 0.3, [sx * w * 0.42, 0.45, sz * d * 0.25], [0, 0, Math.PI / 2], 10);
+    k.cyl('#23262e', 0.8, 1.1, w * 1.1, [0, 1.5, 0.3], [Math.PI / 2 - 0.25, 0, 0], 12); k.cyl('#3a3f4c', 1.0, 1.0, 0.3, [0, 1.75, w * 0.5], [Math.PI / 2 - 0.25, 0, 0], 12);
+  },
+  // ---- Subway
+  trainCar(k, w, d) {
+    const ax = w >= d, L = Math.max(w, d), W = Math.min(w, d);
+    const b = (c, l, h, t, o, y, s) => k.box(c, ax ? l : t, h, ax ? t : l, ax ? [o, y, s] : [s, y, o]);
+    b('#c9d1dc', L, 4.2, W, 0, 3.0, 0); b('#3a4252', L, 0.9, W * 0.92, 0, 0.55, 0);
+    b('#e9eef5', L * 0.98, 0.5, W * 0.9, 0, 5.2, 0);
+    b('#ff7a00', L + 0.04, 0.45, W + 0.06, 0, 2.0, 0); b('#2f6fe0', L + 0.04, 0.3, W + 0.06, 0, 1.45, 0);
+    const n = Math.max(3, Math.round(L / 4.5));
+    for (let i = 0; i < n; i++) { const o = -L / 2 + (L * (i + 0.5)) / n; b(i % 3 === 1 ? '#5a6474' : '#8fd3ff', (L / n) * 0.62, i % 3 === 1 ? 3.0 : 1.5, W + 0.1, o, i % 3 === 1 ? 2.5 : 3.6, 0); }
+    for (const e of [-1, 1]) for (const s of [-1, 1]) for (const q of [0.34, 0.44]) k.cyl('#23262e', 1.0, 1.0, 0.4, ax ? [e * L * q, 0.5, s * W * 0.42] : [s * W * 0.42, 0.5, e * L * q], ax ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2], 10);
+  },
+  ticketBooth(k, w, d) {
+    k.box('#2f6fe0', w, 5, d, [0, 2.5, 0]); k.box('#f4f7fb', w + 0.3, 0.4, d + 0.3, [0, 5.1, 0]);
+    k.box('#9fd8ff', w * 0.8, 1.8, d + 0.06, [0, 3.2, 0]); k.box('#9fd8ff', w + 0.06, 1.8, d * 0.8, [0, 3.2, 0]);
+    k.box('#ffd23f', w + 0.1, 0.4, d + 0.1, [0, 1.9, 0]);
+  },
+  turnstile(k, w, d) {
+    const long = Math.max(w, d), ax = w >= d, n = Math.max(2, Math.round(long / 2.6));
+    for (let i = 0; i <= n; i++) { const o = -long / 2 + (long * i) / n; k.box('#b9c2cf', ax ? 0.6 : Math.max(1, w), 2.4, ax ? Math.max(1, d) : 0.6, ax ? [o * 0.97, 1.2, 0] : [0, 1.2, o * 0.97]); k.box('#e3262f', ax ? 0.62 : Math.max(1, w) + 0.02, 0.3, ax ? Math.max(1, d) + 0.02 : 0.62, ax ? [o * 0.97, 2.1, 0] : [0, 2.1, o * 0.97]); }
+    k.box('#8792a3', ax ? long : 0.25, 0.25, ax ? 0.25 : long, [0, 1.3, 0]);
+  },
   // =============================== SPLAT CITY ==============================
   building(k, w, d) {
     k.box('#8d99ad', w, 8, d, [0, 4, 0]);
     k.box('#6f7b90', w + 0.3, 0.5, d + 0.3, [0, 8, 0]);
     for (let y = 1.6; y < 7.5; y += 2) for (let x = -w / 2 + 1.2; x < w / 2 - 0.6; x += 2) k.box('#bfe3ff', 1.1, 1.1, 0.1, [x, y, d / 2 + 0.03]);
   },
-  crate(k, w, d) {
-    k.box('#c4914e', w, 2.4, d, [0, 1.2, 0]);
-    k.box('#a3743a', w + 0.1, 0.25, d + 0.1, [0, 2.3, 0]); k.box('#a3743a', w + 0.1, 0.25, d + 0.1, [0, 0.15, 0]);
-  },
+  crate(k, w, d) { crateBox(k, w, d, 2.4, 0, 0, 0); },
   planter(k, w) {
     k.cyl('#c97b4a', w, w * 0.8, 1.6, [0, 0.8, 0], null, 16);
     k.cyl('#5a3a1e', w * 0.92, w * 0.92, 0.1, [0, 1.6, 0], null, 16);

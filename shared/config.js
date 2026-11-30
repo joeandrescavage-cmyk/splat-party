@@ -13,9 +13,9 @@ export const GALLONS_PER_CELL = 0.25;     // the janitors measure spilled paint 
 
 export const MODES = {
   // Roughly the same floor per player in every mode (bigger teams, bigger maps).
-  '1v1': { perTeam: 1, w: 80, h: 56 },
-  '2v2': { perTeam: 2, w: 112, h: 78 },
-  '4v4': { perTeam: 4, w: 160, h: 112 },
+  '1v1': { perTeam: 1, w: 92, h: 64 },
+  '2v2': { perTeam: 2, w: 128, h: 88 },
+  '4v4': { perTeam: 4, w: 180, h: 126 },
   // Career: open-world Splat City. 1-2 players plus buddy bots vs a rival crew. Not in matchmaking.
   career: { perTeam: 3, w: 210, h: 150, hidden: true },
 };

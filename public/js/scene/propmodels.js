@@ -24,7 +24,7 @@ const MAP = {
   // New Year's
   speaker: ['furniture', 'speaker'], snackTable: ['furniture', 'tableCloth'],
   // Splat City
-  building: ['city', 'building-a', { stretch: true, variants: ['building-a', 'building-c', 'building-e', 'building-g', 'building-i', 'building-k', 'building-m'] }], crate: ['furniture', 'cardboardBoxClosed', { stretch: true }],
+  building: ['city', 'building-a', { stretch: true, variants: ['building-a', 'building-c', 'building-e', 'building-g', 'building-i', 'building-k', 'building-m'] }],
   // Bowling keeps its code-built lanes and pins, with a couple of machines.
   ballReturn: ['arcade', 'pinball'], shoeCounter: ['market', 'cash-register'],
 };

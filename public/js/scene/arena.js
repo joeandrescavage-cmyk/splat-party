@@ -15,6 +15,12 @@ export const THEMES = {
   bedroom:  { floor: '#6a7fdb', alt: '#5f73cc', wall: '#ffd9a8', trim: '#f72585', sky: '#ffe7c4', light: [1, 0.95, 0.88] },
   arcade:   { floor: '#191233', alt: '#22184a', wall: '#120c26', trim: '#9b5de5', sky: '#07040f', light: [0.8, 0.75, 1] },
   christmas:{ floor: '#8a5a3a', alt: '#7a4e32', wall: '#7a1c1c', trim: '#ffd23f', sky: '#0f1a33', light: [1, 0.92, 0.8] },
+  warehouse:{ floor: '#8d939e', alt: '#828893', wall: '#5f6877', trim: '#f2b632', sky: '#cfe3f5', light: [1, 0.97, 0.92] },
+  docks:    { floor: '#7c8794', alt: '#727d8a', wall: '#3f6c8f', trim: '#ffd23f', sky: '#9fd4ff', light: [1, 0.98, 0.95] },
+  waterpark:{ floor: '#f6e2b3', alt: '#ecd49c', wall: '#37b6e8', trim: '#ff5fa2', sky: '#8fdcff', light: [1, 1, 0.96] },
+  junkyard: { floor: '#a08462', alt: '#937857', wall: '#7a5a3c', trim: '#ffb703', sky: '#ffd9a8', light: [1, 0.93, 0.82] },
+  pirate:   { floor: '#ecd9a4', alt: '#e0cb92', wall: '#2b8aa8', trim: '#ffd23f', sky: '#8fe0ff', light: [1, 0.98, 0.9] },
+  subway:   { floor: '#5b6270', alt: '#535a68', wall: '#e9eef5', trim: '#2f6fe0', sky: '#141824', light: [0.9, 0.92, 1] },
   city:     { floor: '#c4c7cf', alt: '#b3b7c1', wall: '#8d99ad', trim: '#ffd23f', sky: '#a9d8ff', light: [1, 0.98, 0.94] },
   newyear:  { floor: '#2a2340', alt: '#241e38', wall: '#0b0618', trim: '#ffd23f', sky: '#05030c', light: [0.85, 0.85, 1] },
 };
@@ -366,6 +372,7 @@ export function buildArena(scene, info, { colors, quality }) {
     const k = new Kit(scene, node);
     const extras = [];
     const helpers = {
+      theme, dir: p.dir,
       screen(draw, sw, sh, pos, rot, isLive = false, texW = 256, texH = 128) {
         const tex = new B.DynamicTexture('scr', { width: texW, height: texH }, scene, true);
         draw(tex.getContext(), 0); tex.update();

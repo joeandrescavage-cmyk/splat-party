@@ -182,43 +182,77 @@ function refreshHome() {
 
 function renderLoadoutSummary() {
   const l = S.loadout, c = CHARACTERS[l.char];
-  $('#loadout-summary').innerHTML = `<b>${esc(c.name)}</b> · ${esc(c.species)}<br><i>${esc(c.ability)}</i>: ${esc(c.abilityDesc)}<br>
+  $('#loadout-summary').innerHTML = `<b>${esc(c.name)}</b><span class="ab">⭐ ${esc(c.ability)}: ${esc(c.abilityDesc)}</span><br>
     🔫 <b>${esc(MAINS[l.main].name)}</b> · 💣 <b>${esc(SUBS[l.sub].name)}</b> · ✨ <b>${esc(SPECIALS[l.special].name)}</b>`;
 }
 
-// Spinning 3D preview of your character on the home screen.
+// The home screen's hero stage: your character on a paint-splashed podium with two
+// crewmates behind, drifting paint blobs and a slow camera sway.
 let preview = null;
 function startPreview() {
   stopPreview();
   const canvas = $('#char-preview');
   if (!window.BABYLON || !canvas.offsetParent) return;
   try {
-    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, alpha: true });
-    const scene = new BABYLON.Scene(engine);
-    scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
-    const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.3, 15, new BABYLON.Vector3(0, 2.9, 0), scene);
-    cam.fov = 0.6;
-    new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene).intensity = 1.1;
-    new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
+    const B = BABYLON;
+    const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, alpha: true, antialias: true });
+    engine.setHardwareScalingLevel(1 / Math.min(1.5, window.devicePixelRatio || 1));
+    const scene = new B.Scene(engine);
+    scene.clearColor = new B.Color4(0, 0, 0, 0);
+    const cam = new B.ArcRotateCamera('c', -Math.PI / 2, 1.32, 21, new B.Vector3(0, 3.6, 0), scene);
+    cam.fov = 0.62;
+    new B.HemisphericLight('h', new B.Vector3(0.3, 1, -0.5), scene).intensity = 1.05;
+    new B.DirectionalLight('d', new B.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
     const mat = toonMaterial(scene, 'pv');
     const outfit = (S.rotation?.events || [])[0]?.outfit || null;
-    let p = null, t = 0;
+    const TEAM = '#ff2fa0', TEAM2 = '#c6ff00';
+    // Podium: a glossy disc with a big paint splat, plus a glowing ring.
+    const pod = B.MeshBuilder.CreateCylinder('pod', { diameter: 9.5, height: 0.7, tessellation: 48 }, scene);
+    pod.position.y = -0.35;
+    const pt = new B.DynamicTexture('pt', { width: 512, height: 512 }, scene, true), g = pt.getContext();
+    g.fillStyle = '#17172a'; g.fillRect(0, 0, 512, 512);
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 16; i++) { const x = 256 + (rnd() - 0.5) * 380, y = 256 + (rnd() - 0.5) * 380, r = 26 + rnd() * 60; g.fillStyle = i % 3 ? TEAM : TEAM2; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); for (let k = 0; k < 5; k++) { const a = rnd() * 7; g.beginPath(); g.arc(x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2, r * 0.28, 0, 7); g.fill(); } }
+    pt.update();
+    const pm = new B.StandardMaterial('pm', scene); pm.diffuseTexture = pt; pm.emissiveColor = new B.Color3(0.35, 0.35, 0.35); pm.specularPower = 64;
+    pod.material = pm;
+    const glow = B.MeshBuilder.CreateTorus('glow', { diameter: 10.2, thickness: 0.22, tessellation: 64 }, scene);
+    const gm = new B.StandardMaterial('gm', scene); gm.emissiveColor = B.Color3.FromHexString(TEAM2); gm.disableLighting = true; glow.material = gm; glow.position.y = 0.02;
+    // Drifting paint blobs.
+    const blobs = [];
+    for (let i = 0; i < 14; i++) {
+      const m = B.MeshBuilder.CreateSphere('b' + i, { diameter: 0.35 + rnd() * 0.5, segments: 8 }, scene);
+      const bm = new B.StandardMaterial('bm' + i, scene); bm.emissiveColor = B.Color3.FromHexString(i % 2 ? TEAM : TEAM2); bm.disableLighting = true; bm.alpha = 0.9; m.material = bm;
+      blobs.push({ m, a: rnd() * 7, r: 4 + rnd() * 5, y: rnd() * 9, v: 0.5 + rnd() * 0.9 });
+    }
+    let p = null, t = 0; const crew = [];
     const want = { char: S.loadout.char, gear: S.loadout.main };
-    loadCharModels(scene, [want.char], [want.gear]).then(() => {
+    const others = Object.keys(CHARACTERS).filter(c => c !== want.char).sort(() => Math.random() - 0.5).slice(0, 2);
+    loadCharModels(scene, [want.char, ...others], [want.gear, 'soaker', 'tank']).then(() => {
       if (scene.isDisposed) return;
-      p = buildModelPuppet(scene, { char: want.char, teamColor: '#ff2fa0', gear: want.gear, id: 1, material: mat, outfit,
+      p = buildModelPuppet(scene, { char: want.char, teamColor: TEAM, gear: want.gear, id: 1, material: mat, outfit,
         hat: S.loadout.hat, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors });
       p.ring.setEnabled(false);
+      others.forEach((c, i) => {
+        const q = buildModelPuppet(scene, { char: c, teamColor: TEAM, gear: i ? 'tank' : 'soaker', id: 2 + i, material: mat, outfit });
+        q.ring.setEnabled(false); q.root.position.set(i ? 5.4 : -5.4, 0, 3.6); q.root.scaling.setAll(0.82); q.root.rotation.y = Math.PI + (i ? -0.35 : 0.35);
+        q.anim(i ? 'idle' : 'emote-yes'); crew.push(q);
+      });
     }).catch(() => {});
     engine.runRenderLoop(() => {
-      t += engine.getDeltaTime() / 1000;
-      if (p) { p.root.rotation.y = Math.PI + Math.sin(t * 0.6) * 0.8; p.anim(Math.floor(t / 4) % 3 === 1 ? 'holding-right-shoot' : Math.floor(t / 4) % 3 === 2 ? 'emote-yes' : 'idle'); }
+      const dt = engine.getDeltaTime() / 1000; t += dt;
+      if (p) { p.root.rotation.y = Math.PI + Math.sin(t * 0.6) * 0.7; p.anim(Math.floor(t / 4) % 3 === 1 ? 'holding-right-shoot' : Math.floor(t / 4) % 3 === 2 ? 'emote-yes' : 'idle'); }
+      for (const b of blobs) { b.y += b.v * dt; if (b.y > 10) b.y = -0.5; b.m.position.set(Math.cos(b.a + t * 0.2) * b.r, b.y, Math.sin(b.a + t * 0.2) * b.r * 0.6 + 1); }
+      glow.scaling.setAll(1 + Math.sin(t * 2.2) * 0.015);
+      cam.alpha = -Math.PI / 2 + Math.sin(t * 0.35) * 0.12;
       scene.render();
     });
-    preview = { engine, scene };
+    const onResize = () => engine.resize();
+    window.addEventListener('resize', onResize);
+    preview = { engine, scene, onResize };
   } catch { preview = null; }
 }
-function stopPreview() { if (preview) { preview.engine.dispose(); preview = null; } }
+function stopPreview() { if (preview) { window.removeEventListener('resize', preview.onResize); preview.engine.dispose(); preview = null; } }
 
 // ===================================================================== locker
 const owns = id => ownsItem(S.user?.owned || null, id);
@@ -303,7 +337,7 @@ $('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a P
 });
 $('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hint">Plays right in your browser. No waiting, no pressure.</p>
   <form id="pf"><select name="mode"><option>1v1</option><option>2v2</option><option selected>4v4</option></select>
-  <select name="stage">${STAGES.filter(s => !s.career).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button>Start</button></form>`, b => {
+  <select name="stage">${STAGES.filter(s => !s.career).map(s => `<option value="${s.id}">${s.classic ? 'Classic: ' : ''}${esc(s.name)}</option>`).join('')}</select><button>Start</button></form>`, b => {
   b.querySelector('#pf').onsubmit = e => {
     e.preventDefault(); const fd = new FormData(e.target); closeModal();
     startLocal({ mode: fd.get('mode'), stageId: fd.get('stage') });
