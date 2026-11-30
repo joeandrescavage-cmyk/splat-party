@@ -907,3 +907,45 @@ input:focus, select:focus { outline: 2px solid var(--lime); outline-offset: 1px;
 .pass-track .pt.gear { border-color: rgba(255,201,60,.45); background: rgba(255,201,60,.08); }
 .pass-track .pt.got { opacity: .6; } .pass-track .pt.next { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
 .line.pass-line b { color: var(--gold); }
+
+/* =====================================================================
+   FINAL POLISH: in-match controls, shop, small screens.
+   ===================================================================== */
+/* Touch controls stay round glass buttons (the global button style must not square them off). */
+.touch .tbtn { border-radius: 50% !important; background: rgba(13,15,26,.50) !important; color: #fff !important; border: 2px solid rgba(255,255,255,.55) !important; backdrop-filter: blur(4px); }
+.touch .tbtn:hover { transform: none; filter: none; }
+.touch .tbtn.down { background: var(--lime) !important; color: #0b0d12 !important; border-color: transparent !important; transform: scale(.92); }
+.touch .tbtn.fire, .touch .tbtn.fire2 { border-color: var(--lime) !important; }
+.touch .tbtn small { color: inherit; }
+/* Quick chat and leave buttons */
+.qc-open { border-radius: 50% !important; background: rgba(13,15,26,.6) !important; border: 1px solid var(--line2) !important; color: #fff !important; }
+.qc-menu button { background: rgba(13,15,26,.86) !important; color: #fff !important; border: 1px solid var(--line2) !important; text-align: left; }
+.qc-menu button:hover { border-color: var(--lime) !important; }
+/* In-match text: banner and kill feed in the new type */
+.banner, .feed div, .goal-tip, .center-msg.respawn { border-radius: 14px !important; transform: none !important; }
+.feed div { font-family: var(--font); font-weight: 700; }
+/* Career tracker on short screens (phones in landscape): one mission, tucked under the timer */
+@media (max-height: 520px) {
+  .career { top: 8px !important; left: 60px !important; right: auto !important; transform: none !important; width: min(230px, 34vw) !important; padding: 6px 9px !important; }
+  .career .c-ms:not(.big), .career p, .career > small { display: none !important; }
+  .career .c-rank { font-size: 9.5px; margin-bottom: 2px; }
+}
+/* Shop: flat cards, clean tabs */
+.shop-item, .shop-item:nth-child(odd), .shop-item:nth-child(even) { transform: none !important; background: rgba(21,24,39,.78) !important; border: 1px solid var(--line) !important; border-radius: var(--r) !important; box-shadow: none !important; padding: 18px 14px 14px; outline: 0 !important; transition: border-color .12s, transform .12s; }
+.shop-item:hover { transform: translateY(-3px) !important; border-color: var(--line2) !important; }
+.shop-item.have { border-color: rgba(200,255,26,.6) !important; }
+.shop-item b { font-family: var(--font); font-weight: 800; font-size: 16px; }
+.shop-item small { color: var(--mute); opacity: 1; }
+.tabs button, .shop-tabs button { font-family: var(--font) !important; font-weight: 800 !important; background: rgba(255,255,255,.07) !important; color: var(--txt) !important; border: 1px solid var(--line) !important; border-radius: 999px !important; transform: none !important; }
+.tabs button.on, .shop-tabs button.on { background: var(--lime) !important; color: #0b0d12 !important; border-color: transparent !important; transform: none !important; }
+.shop-cash { background: rgba(255,201,60,.14) !important; color: var(--gold) !important; border: 1px solid rgba(255,201,60,.5) !important; box-shadow: none !important; transform: none !important; border-radius: 999px !important; font-family: var(--font) !important; font-weight: 800; }
+/* Results */
+.verdict h1 { font-family: var(--display) !important; font-size: clamp(44px, 8vw, 84px) !important; letter-spacing: 2px; margin: 4px 0 12px !important; }
+.verdict h1.win { color: var(--lime) !important; } .verdict h1.lose { color: var(--pink) !important; }
+.bars { border-radius: 999px !important; overflow: hidden; border: 1px solid var(--line2) !important; box-shadow: none !important; }
+.res-row.me { background: rgba(200,255,26,.10); border-radius: 10px; }
+.newbadge, .cashgain { border-radius: 999px !important; transform: none !important; box-shadow: none !important; }
+/* The first-visit training prompt sits below the top bar and never over a screen title */
+#toasts { top: auto !important; bottom: 18px !important; }
+#toasts { left: 22px !important; transform: none !important; align-items: flex-start !important; }
+@media (max-width: 680px) { #toasts { left: 10px !important; right: 10px; } }

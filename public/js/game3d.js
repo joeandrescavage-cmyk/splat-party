@@ -213,11 +213,28 @@ export class Game {
         return mesh;
       });
     };
-    const sphere = (d, t, sy = 1) => { const m = B.MeshBuilder.CreateSphere('pj', { diameter: d, segments: 8 }, s); m.scaling.y = sy; m.material = this.teamMats[t]; return m; };
-    mk('shot', t => sphere(0.9, t));
-    mk('stream', t => sphere(0.6, t));
-    mk('blob', t => sphere(1.8, t));
-    mk('lob', t => sphere(1.6, t));
+    // Wet paint: bright, glossy, with a hard white highlight so it catches the light.
+    this.wetMats = this.colors.map((c, i) => {
+      const m = new B.StandardMaterial('wet' + i, s), col = B.Color3.FromHexString(c);
+      m.diffuseColor = col; m.emissiveColor = col.scale(0.42); m.specularColor = new B.Color3(1, 1, 1); m.specularPower = 140;
+      return m;
+    });
+    // A gob of paint: a fat head with a tapering tail of droplets behind it (it flies toward +z).
+    const gob = (t, head, len, n) => {
+      const parts = [];
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1), d = head * (1 - f * 0.78);
+        const m = B.MeshBuilder.CreateSphere('pj', { diameter: d, segments: i === 0 ? 10 : 6 }, s);
+        m.position.z = -f * len; m.position.y = Math.sin(i * 2.1) * head * 0.08 * i; m.scaling.z = 1.5 - f * 0.4;
+        parts.push(m);
+      }
+      const m = B.Mesh.MergeMeshes(parts, true, true); m.material = this.wetMats[t]; return m;
+    };
+    mk('shot', t => gob(t, 0.95, 2.6, 5));
+    mk('stream', t => gob(t, 0.62, 3.6, 6));
+    mk('blob', t => gob(t, 1.9, 2.4, 4));
+    mk('lob', t => gob(t, 1.7, 1.6, 3));
+    this.setupSplashFx();
     mk('balloon', t => {
       const k = new Kit(s, null);
       k.sphere(this.colors[t], 1.8, [0, 0.9, 0], [1, 1.15, 1], 10);
@@ -288,6 +305,76 @@ export class Game {
     ps.emitter = new B.Vector3(toX(x), height, toZ(y));
     ps.minEmitPower = 6 * power; ps.maxEmitPower = 14 * power;
     ps.manualEmitCount = Math.round(count * scale);
+  }
+
+  // ------------------------------------------------------------------ paint effects
+  setupSplashFx() {
+    const s = this.scene;
+    // Splash rings: flat discs that pop outward and fade where paint lands.
+    this.rings = []; this.ringN = 0;
+    this.ringMats = this.colors.map((c, i) => { const m = new B.StandardMaterial('ring' + i, s); m.emissiveColor = B.Color3.FromHexString(c); m.disableLighting = true; m.alpha = 0.8; m.backFaceCulling = false; return m; });
+    const n = this.quality === 'low' ? 8 : 20;
+    for (let i = 0; i < n; i++) {
+      const m = B.MeshBuilder.CreateTorus('splashRing' + i, { diameter: 2, thickness: 0.34, tessellation: 20 }, s);
+      m.scaling.y = 0.25; m.isPickable = false; m.setEnabled(false); m.visibility = 0;
+      this.rings.push({ m, t: 1, size: 1 });
+    }
+    // Bubbles: clear little spheres with a bright rim and a highlight, drifting up and popping.
+    const bt = new B.DynamicTexture('bubbleTex', { width: 64, height: 64 }, s, true), c = bt.getContext();
+    c.clearRect(0, 0, 64, 64);
+    const gr = c.createRadialGradient(32, 32, 14, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,0.05)'); gr.addColorStop(0.8, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gr; c.beginPath(); c.arc(32, 32, 30, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2.5; c.beginPath(); c.arc(32, 32, 26, 0, 7); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath(); c.ellipse(22, 20, 7, 4, -0.7, 0, 7); c.fill();
+    c.beginPath(); c.arc(42, 44, 2.5, 0, 7); c.fill();
+    bt.update(); bt.hasAlpha = true;
+    const cap = { low: 40, medium: 120, high: 260, ultra: 400 }[this.quality] || 120;
+    const bp = new B.ParticleSystem('bubbles', cap, s);
+    bp.particleTexture = bt; bp.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+    bp.color1 = new B.Color4(1, 1, 1, 0.95); bp.color2 = new B.Color4(1, 1, 1, 0.7); bp.colorDead = new B.Color4(1, 1, 1, 0);
+    bp.minSize = 0.22; bp.maxSize = 0.7; bp.minLifeTime = 0.6; bp.maxLifeTime = 1.4;
+    bp.gravity = new B.Vector3(0, 2.4, 0); bp.minEmitPower = 0.6; bp.maxEmitPower = 2.6;
+    bp.direction1 = new B.Vector3(-1, 0.6, -1); bp.direction2 = new B.Vector3(1, 2, 1);
+    bp.minEmitBox = new B.Vector3(-0.8, 0, -0.8); bp.maxEmitBox = new B.Vector3(0.8, 0.3, 0.8);
+    bp.emitRate = 0; bp.emitter = new B.Vector3(0, 0, 0); bp.start();
+    this.bubblePs = bp;
+    // Glints: quick four-point sparkles, like sun catching wet paint.
+    const gt = new B.DynamicTexture('glintTex', { width: 64, height: 64 }, s, true), g2 = gt.getContext();
+    g2.clearRect(0, 0, 64, 64); g2.fillStyle = '#fff';
+    g2.beginPath(); g2.moveTo(32, 2); g2.quadraticCurveTo(34, 30, 62, 32); g2.quadraticCurveTo(34, 34, 32, 62); g2.quadraticCurveTo(30, 34, 2, 32); g2.quadraticCurveTo(30, 30, 32, 2); g2.fill();
+    gt.update(); gt.hasAlpha = true;
+    const gp = new B.ParticleSystem('glints', Math.round(cap * 0.6), s);
+    gp.particleTexture = gt; gp.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;   // (additive blending blacked out the whole frame through the bloom pass)
+    gp.color1 = new B.Color4(1, 1, 1, 1); gp.color2 = new B.Color4(1, 1, 0.85, 1); gp.colorDead = new B.Color4(1, 1, 1, 0);
+    gp.minSize = 0.5; gp.maxSize = 1.4; gp.minLifeTime = 0.12; gp.maxLifeTime = 0.3;
+    gp.gravity = new B.Vector3(0, 0, 0); gp.minEmitPower = 0; gp.maxEmitPower = 0.4;
+    gp.direction1 = new B.Vector3(-0.2, 0.2, -0.2); gp.direction2 = new B.Vector3(0.2, 0.6, 0.2);
+    gp.emitRate = 0; gp.emitter = new B.Vector3(0, 0, 0); gp.start();
+    this.glintPs = gp;
+    this.disposers.push(() => { bp.dispose(); gp.dispose(); });
+  }
+  /** Sun glint at a 3D point. */
+  glint(x, y, z) { const g = this.glintPs; if (!g) return; g.emitter = new B.Vector3(x, y, z); g.manualEmitCount = 1; }
+  /** Paint landing: droplets fly up, a ring pops outward, bubbles drift off. x,y in world pixels; h = height. */
+  splash(team, x, y, h = 1.2, size = 1) {
+    const ci = cellIndex(this.world, x, y), ground = ci < 0 ? 0 : Math.min(groundAt(this.world, ci), 20);
+    const top = Math.abs(h - ground) < 2.2 ? ground : h;                   // on the floor/top of something, or against a wall
+    this.burst(team, x, y, Math.round(9 * size), top + 0.3, 0.9 * size);
+    const r = this.rings?.[this.ringN++ % this.rings.length];
+    if (r) { r.t = 0; r.size = size; r.m.material = this.ringMats[team]; r.m.position.set(toX(x), top + 0.12, toZ(y)); r.m.setEnabled(true); }
+    const bp = this.bubblePs;
+    if (bp && this.quality !== 'low') { bp.emitter = new B.Vector3(toX(x), top + 0.2, toZ(y)); bp.manualEmitCount = (bp.manualEmitCount > 0 ? bp.manualEmitCount : 0) + Math.round(1 + size * 1.5); }
+    if (Math.random() < 0.6) this.glint(toX(x), top + 0.8, toZ(y));
+  }
+  stepSplashFx() {
+    const dt = Math.min(0.05, this.engine.getDeltaTime() / 1000);
+    for (const r of this.rings || []) {
+      if (r.t >= 1) continue;
+      r.t = Math.min(1, r.t + dt / 0.38);
+      const e = 1 - (1 - r.t) * (1 - r.t), sc = (0.4 + e * 2.6) * r.size;
+      r.m.scaling.set(sc, 0.25 * (1 - e * 0.7), sc); r.m.visibility = 0.85 * (1 - r.t);
+      if (r.t >= 1) r.m.setEnabled(false);
+    }
   }
 
   // ------------------------------------------------------------------ career (Splat City)
@@ -1005,9 +1092,10 @@ export class Game {
       if (!v) {
         const tpl = this.projTemplates[kind]?.[team];
         if (!tpl) continue;
-        v = tpl.createInstance ? tpl.clone('pj' + id) : tpl.clone();
+        const stream = kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob';
+        v = stream ? tpl.createInstance('pj' + id) : tpl.clone('pj' + id);
         v.setEnabled(true);
-        v.born = now;
+        v.born = now; v.fx = stream ? { team, kind } : null;
         this.projViews.set(id, v);
         if (kind !== 'stream' && kind !== 'shot') this.audio?.fire(kind);
       }
@@ -1015,12 +1103,26 @@ export class Game {
       const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
       const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
       const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 1.5 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
-      v.position.set(toX(px), (hgt || baseY) + pz * U + lift, toZ(py));
+      const nx = toX(px), ny = (hgt || baseY) + pz * U + lift, nz = toZ(py);
+      if (v.fx) {
+        // Point along the flight path, stretch with speed and wobble like liquid.
+        const dx = nx - v.position.x, dy = ny - v.position.y, dz = nz - v.position.z, hl = Math.hypot(dx, dz);
+        if (v.fx.seen && hl > 0.01) { v.rotation.y = Math.atan2(dx, dz); v.rotation.x = -Math.atan2(dy, hl) * 0.8; }
+        const wob = Math.sin(now * 0.03 + id * 1.7) * 0.12;
+        v.scaling.set(1 + wob, 1 - wob, 1 + Math.min(0.6, hl * 0.5));
+        v.fx.seen = true; v.fx.x = px; v.fx.y = py; v.fx.h = ny;
+        if (Math.random() < 0.12) this.glint(nx, ny + 0.3, nz);
+      }
+      v.position.set(nx, ny, nz);
       if (kind === 'bowl') v.rotation.x += 0.2;
       if (kind === 'balloon') v.rotation.y += 0.05;
-      if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.15) this.burst(team, px, py, 1, 1.4, 0.3);
+      if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.3) this.burst(team, px, py, 1, ny - 0.3, 0.25);
     }
-    for (const [id, v] of this.projViews) if (!seen.has(id)) { v.dispose(); this.projViews.delete(id); }
+    for (const [id, v] of this.projViews) if (!seen.has(id)) {
+      if (v.fx?.seen) this.splash(v.fx.team, v.fx.x, v.fx.y, v.fx.h, v.fx.kind === 'blob' || v.fx.kind === 'lob' ? 1.7 : v.fx.kind === 'stream' ? 0.7 : 1);
+      v.dispose(); this.projViews.delete(id);
+    }
+    this.stepSplashFx();
 
     // Gadgets (sprinklers, storms).
     const gseen = new Set();
@@ -1068,7 +1170,7 @@ export class Game {
     }
     // Chase camera: behind & above you, looking the way you aim.
     const aspect = this.engine.getRenderWidth() / this.engine.getRenderHeight();
-    const pull = aspect < 1 ? 1.35 : aspect < 1.4 ? 1.12 : 1;     // portrait phones see a bit more
+    const pull = aspect < 1 ? 1.35 : aspect < 1.4 ? 1.12 : aspect > 1.95 ? 1.2 : 1;     // portrait phones, and very wide short screens, see a bit more
     if (this.camYaw === undefined) this.camYaw = this.yaw ?? 0;
     this.camYaw = lerpAng(this.camYaw, this.yaw ?? 0, 1 - Math.pow(0.000001, dt));
     const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
@@ -1080,11 +1182,12 @@ export class Game {
     cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
     // Backed against a wall: what the camera loses in distance it gains in height, so you never fill the screen.
     const lost = Math.hypot(tx - fx * CAM.dist * pull - cx, tz - fz * CAM.dist * pull - cz);
-    const goalPos = new B.Vector3(cx, CAM.height * pull + camZ + lost * 0.9, cz);
+    const goalPos = new B.Vector3(cx, CAM.height * pull + camZ + Math.min(2.5, lost * 0.3), cz);
     const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
     this.camSnapped = true;
     this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
-    this.camTarget = new B.Vector3(tx + fx * CAM.lookAhead, CAM.lookY + camZ * 0.8, tz + fz * CAM.lookAhead);
+    const ahead = Math.max(3, CAM.lookAhead - lost * 1.1);            // squeezed against a wall: look closer in so you stay in frame
+    this.camTarget = new B.Vector3(tx + fx * ahead, CAM.lookY + camZ * 0.8, tz + fz * ahead);
     this.cam.setTarget(this.camTarget);
     if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, P)); }
     // Light shake on getting splatted.

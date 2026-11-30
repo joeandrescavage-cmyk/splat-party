@@ -290,8 +290,8 @@ export function setupPostFX(scene, camera, quality) {
   p.imageProcessingEnabled = true;
   p.imageProcessing.toneMappingEnabled = true;
   p.imageProcessing.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
-  p.imageProcessing.exposure = 1.15;
-  p.imageProcessing.contrast = 1.12;
+  p.imageProcessing.exposure = 1.0;
+  p.imageProcessing.contrast = 1.26;
   p.imageProcessing.vignetteEnabled = hi;
   p.imageProcessing.vignetteWeight = 1.2;
   p.sharpenEnabled = true;

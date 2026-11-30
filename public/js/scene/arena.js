@@ -22,7 +22,7 @@ export const THEMES = {
   junkyard: { floor: '#a08462', alt: '#937857', wall: '#7a5a3c', trim: '#ffb703', sky: '#ffd9a8', light: [1, 0.93, 0.82] },
   pirate:   { floor: '#ecd9a4', alt: '#e0cb92', wall: '#2b8aa8', trim: '#ffd23f', sky: '#8fe0ff', light: [1, 0.98, 0.9] },
   subway:   { floor: '#5b6270', alt: '#535a68', wall: '#e9eef5', trim: '#2f6fe0', sky: '#141824', light: [0.9, 0.92, 1] },
-  city:     { floor: '#c4c7cf', alt: '#b3b7c1', wall: '#8d99ad', trim: '#ffd23f', sky: '#a9d8ff', light: [1, 0.98, 0.94] },
+  city:     { floor: '#8f96a6', alt: '#828999', wall: '#8d99ad', trim: '#ffd23f', sky: '#a9d8ff', light: [1, 0.98, 0.94] },
   newyear:  { floor: '#2a2340', alt: '#241e38', wall: '#0b0618', trim: '#ffd23f', sky: '#05030c', light: [0.85, 0.85, 1] },
 };
 
