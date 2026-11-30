@@ -30,6 +30,14 @@ export const JUMP = { vel: 0.62, gravity: 0.055, step: 0.7 };
 
 /** Height of the surface at a cell (0 = floor). */
 export function groundAt(world, i) { return world.walls[i] ? (world.heights ? world.heights[i] : 99) : 0; }
+/**
+ * What you'd be standing on at a cell, given how high you are: a bridge deck if you are at or
+ * above it, otherwise whatever is underneath (the floor, or the top of a solid thing).
+ */
+export function standAt(world, i, z) {
+  const g = groundAt(world, i), u = world.upper ? world.upper[i] : 0;
+  return u > g && g < 90 && (z || 0) >= u - 0.7 ? u : g;
+}
 
 function blockedCell(world, p, i) {
   if (world.walls[i]) {
@@ -128,7 +136,7 @@ function stepHorizontal(world, p, input) {
  */
 export function stepVertical(world, p, inp) {
   const i = cellIndex(world, p.x, p.y);
-  const ground = i < 0 ? 0 : groundAt(world, i);
+  const ground = i < 0 ? 0 : standAt(world, i, p.z);
   const grounded = (p.z || 0) <= ground + 0.01 && (p.vz || 0) <= 0;
   if (inp.j && !p.prevJ && grounded && !(p.frog > 0)) p.vz = JUMP.vel;   // you can hop out of a swim too
   p.prevJ = !!inp.j;

@@ -356,6 +356,29 @@ export const PROPS = {
     }
     for (const s of [-1, 1]) k.box(T.edge, horiz ? w : 0.22, 0.16, horiz ? 0.22 : d, horiz ? [0, 0.08, s * (d / 2)] : [s * (w / 2), 0.08, 0]);
   },
+  // A raised walkway on four pillars, with an arch underneath and low rails. You can walk under it.
+  bridge(k, w, d, x) {
+    const T = SKIN[x?.theme] || SKIN.warehouse, H = x?.hgt || 6, ax = w >= d, L = Math.max(w, d), W = Math.min(w, d);
+    const at = (o, y, s2, sz) => (ax ? [o, y, s2] : [s2, y, o]);
+    k.box(T.deckSide, ax ? L : W, 0.5, ax ? W : L, [0, H - 0.5, 0]);
+    k.box(T.deck, ax ? L + 0.2 : W + 0.2, 0.28, ax ? W + 0.2 : L + 0.2, [0, H - 0.12, 0]);
+    const n = Math.max(4, Math.round(L / 3));
+    for (let i = 1; i < n; i++) { const o = -L / 2 + (L * i) / n; k.box(T.deckLine, ax ? 0.1 : W + 0.2, 0.3, ax ? W + 0.2 : 0.1, at(o, H - 0.12, 0)); }
+    // Rails (just for looks: you can step off anywhere) and posts.
+    for (const s2 of [-1, 1]) {
+      k.box(T.edge, ax ? L : 0.18, 0.18, ax ? 0.18 : L, at(0, H + 1.0, s2 * (W / 2 - 0.1)));
+      for (let i = 0; i <= n; i += 2) { const o = -L / 2 + (L * i) / n; k.box(T.post, 0.2, 1.0, 0.2, at(o * 0.98, H + 0.5, s2 * (W / 2 - 0.1))); }
+      // The arch: a curved rib under each edge.
+      const seg = 14;
+      for (let i = 0; i < seg; i++) {
+        const t0 = i / seg, t1 = (i + 1) / seg, o0 = -L / 2 + L * t0, o1 = -L / 2 + L * t1, y0 = (H - 1.1) * Math.sin(Math.PI * t0), y1 = (H - 1.1) * Math.sin(Math.PI * t1);
+        const len = Math.hypot(o1 - o0, y1 - y0), ang = Math.atan2(y1 - y0, o1 - o0);
+        k.box(T.post, ax ? len + 0.1 : 0.5, 0.5, ax ? 0.5 : len + 0.1, at((o0 + o1) / 2, (y0 + y1) / 2 + 0.3, s2 * (W / 2 - 0.3)), ax ? [0, 0, ang] : [-ang, 0, 0]);
+      }
+    }
+    // Four pillars: paint one and swim up.
+    for (const f of [0.3, 0.7]) for (const e of [-1, 1]) k.box(T.wall, 2, H - 0.5, 2, at(-L / 2 + L * f, (H - 0.5) / 2, e * (W / 2 - 1)));
+  },
   lowWall(k, w, d, x) {
     const T = SKIN[x?.theme] || SKIN.warehouse;
     k.box(T.wall, w, 2.4, d, [0, 1.2, 0]); k.box(T.wallCap, w + 0.25, 0.25, d + 0.25, [0, 2.5, 0]);

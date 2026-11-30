@@ -113,3 +113,33 @@ void PLAYER;
   ok('during the respawn countdown you can pick a teammate to land beside (never an enemy, never while alive)');
 }
 function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CELL); }
+// Bridges: a true second layer. You can walk underneath, walk up the ramp onto the deck,
+// cross it, and step off the side.
+{
+  let n = 0;
+  for (const [id, mode] of [['docks', '1v1'], ['docks', '4v4'], ['junkyard', '2v2'], ['splatcity', 'career']]) {
+    const { w, h } = MODES[mode], b = buildStage(id, w, h);
+    const world = { w, h, walls: b.walls, heights: b.heights, upper: b.upper, paint: new Uint8Array(w * h), nest: new Uint8Array(w * h) };
+    for (let i = 0, t = w * h; i < t; i++) assert.ok(Math.abs(b.upper[i] - b.upper[t - 1 - i]) < 1e-6, `${id} ${mode}: bridges are not mirrored`);
+    const br = b.props.find(p => p.p === 'bridge'); assert.ok(br, `${id} ${mode}: no bridge`);
+    const alongX = br.w >= br.h, H = br.hgt;
+    // Underneath: start beside the deck at floor level and walk straight across under it.
+    const cx = (br.x + br.w / 2) * CELL, cy = (br.y + br.h / 2) * CELL;
+    const under = alongX ? mk(cx, (br.y - 3) * CELL) : mk((br.x - 3) * CELL, cy);
+    for (let t = 0; t < 80; t++) stepMovement(world, under, alongX ? { mx: 0, my: 1 } : { mx: 1, my: 0 });
+    assert.ok(under.z === 0 && (alongX ? under.y > (br.y + br.h + 1) * CELL : under.x > (br.x + br.w + 1) * CELL), `${id} ${mode}: could not walk under the bridge`);
+    // On top: up a ramp, then across the deck.
+    const r = b.props.find(p => p.p === 'ramp' && p.h1 === H); assert.ok(r, `${id} ${mode}: bridge has no ramp`);
+    const [dx, dy] = DIR[r.dir], rc = [(r.x + r.w / 2), (r.y + r.h / 2)];
+    const p = mk((rc[0] - dx * (r.w / 2 + 1.5) * Math.abs(dx)) * CELL, (rc[1] - dy * (r.h / 2 + 1.5) * Math.abs(dy)) * CELL);
+    let onDeck = 0;
+    for (let t = 0; t < 400; t++) { stepMovement(world, p, { mx: dx, my: dy }); const ci = Math.floor(p.y / CELL) * w + Math.floor(p.x / CELL); if (b.upper[ci] && !b.walls[ci] && Math.abs(p.z - H) < 0.01) onDeck++; }
+    assert.ok(onDeck > 20, `${id} ${mode}: could not walk up the ramp and along the deck (${onDeck} ticks on it)`);
+    // Off the side: back to the floor.
+    const q = mk(cx, cy); q.z = H;
+    for (let t = 0; t < 120; t++) stepMovement(world, q, alongX ? { mx: 0, my: 1 } : { mx: 1, my: 0 });
+    assert.equal(q.z, 0, `${id} ${mode}: stepping off the bridge did not drop to the floor`);
+    n++;
+  }
+  ok(`${n} bridges: walk under, walk up and across, step off the side`);
+}

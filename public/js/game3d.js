@@ -3,7 +3,7 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, maxHpFor } from '/shared/config.js';
-import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged, groundAt, cellIndex } from '/shared/sim.js';
+import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
@@ -141,7 +141,7 @@ export class Game {
     // The client rebuilds prop placement from the same shared stage definition
     // the server used, so visuals line up exactly with the collision walls.
     const built = buildStage(st.id, this.w, this.h);
-    this.world.heights = built.heights;
+    this.world.heights = built.heights; this.world.upper = built.upper;
     const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, theme: this.init.stage.theme || st.theme };
     this.arena = buildArena(scene, info, { colors: this.colors, quality: this.quality });
     upgradeArena(scene, this.arena, info, { heights: PROP_HEIGHTS, quality: this.quality }).catch(err => console.warn('level models failed', err));
@@ -398,7 +398,7 @@ export class Game {
   glint(x, y, z) { const g = this.glintPs; if (!g) return; g.emitter = new B.Vector3(x, y, z); g.manualEmitCount = 1; }
   /** Paint landing: droplets fly up, a ring pops outward, bubbles drift off. x,y in world pixels; h = height. */
   splash(team, x, y, h = 1.2, size = 1, bubbles = false) {
-    const ci = cellIndex(this.world, x, y), ground = ci < 0 ? 0 : Math.min(groundAt(this.world, ci), 20);
+    const ci = cellIndex(this.world, x, y), ground = ci < 0 ? 0 : Math.min(standAt(this.world, ci, h), 20);
     const top = Math.abs(h - ground) < 2.2 ? ground : h;                   // on the floor/top of something, or against a wall
     this.burst(team, x, y, Math.round(9 * size), top + 0.3, 0.9 * size);
     const r = size < 1.2 && (this.ringSkip = !this.ringSkip) ? null : this.rings?.[this.ringN++ % this.rings.length];   // rapid fire: a ring for every other shot
@@ -891,7 +891,7 @@ export class Game {
       view.shadow.setEnabled(show && form === 0);
       if (!show) { this.setTag(id, null); continue; }
       const pz = id === this.myId && this.me.alive ? this.me.z || 0 : lerp(pa.z || 0, pb.z || 0, f);
-      const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(groundAt(this.world, ci), 20);
+      const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(standAt(this.world, ci, pz), 20);
       view.p.root.position.set(toX(x), pz, toZ(y));
       view.shadow.position.set(toX(x), surf + 0.06, toZ(y));
       view.air = pz > surf + 0.25;

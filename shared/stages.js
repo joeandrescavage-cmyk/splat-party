@@ -30,7 +30,8 @@ export const STAGES = [
     id: 'docks', name: 'Cargo Docks', theme: 'docks',
     blurb: 'Shipping containers stacked high. Paint a wall and swim to the top.',
     shapes: [
-      { p: 'containerStack', r: [0.24, 0.40, 0.13, 0.085] }, { p: 'container', r: [0.24, 0.49, 0.13, 0.085] },
+      { p: 'bridge', r: [0.30, 0.455, 0.40, 0.09], hgt: 6, ramps: ['w'] },
+      { p: 'containerStack', r: [0.20, 0.36, 0.13, 0.085] }, { p: 'container', r: [0.20, 0.56, 0.13, 0.085] },
       { p: 'container', r: [0.42, 0.18, 0.045, 0.20] }, { p: 'containerStack', r: [0.47, 0.18, 0.045, 0.20] },
       { p: 'platform', r: [0.38, 0.62, 0.12, 0.20], ramps: ['w', 'n'] },
       { p: 'platform', r: [0.44, 0.63, 0.055, 0.10], hgt: 8.4 },
@@ -75,6 +76,7 @@ export const STAGES = [
     id: 'junkyard', name: 'Rustbucket Junkyard', theme: 'junkyard',
     blurb: 'Stacked cars and tire walls. Somebody left the crusher on.',
     shapes: [
+      { p: 'bridge', r: [0.455, 0.30, 0.09, 0.40], hgt: 6, ramps: ['n'] },
       { p: 'platform', r: [0.20, 0.58, 0.14, 0.20], ramps: ['e', 'n'] },
       { p: 'carStack', r: [0.22, 0.60, 0.09, 0.09] },
       { p: 'platform', r: [0.40, 0.16, 0.12, 0.18], ramps: ['w'] },
@@ -212,6 +214,7 @@ export const STAGES = [
     id: 'splatcity', name: 'Splat City', theme: 'city', career: true,
     blurb: 'Your city. Your crew. Paint all of it.',
     shapes: [
+      { p: 'bridge', r: [0.25, 0.455, 0.22, 0.09], hgt: 6, ramps: ['w', 'e'] },
       { p: 'building', r: [0.07, 0.07, 0.10, 0.15] }, { p: 'building', r: [0.23, 0.05, 0.09, 0.12] }, { p: 'building', r: [0.38, 0.08, 0.08, 0.13] },
       { p: 'building', r: [0.10, 0.32, 0.08, 0.13] }, { p: 'building', r: [0.26, 0.27, 0.10, 0.14] },
       { p: 'building', r: [0.13, 0.66, 0.10, 0.14] }, { p: 'building', r: [0.30, 0.56, 0.08, 0.12] }, { p: 'building', r: [0.40, 0.76, 0.09, 0.13] },
@@ -319,7 +322,7 @@ export const PROP_HEIGHTS = {
   bed: 4, tvConsole: 2.4, controller: 1.8, sneaker: 3.2, pizzaBox: 0.8, beanbag: 2.6, bricks: 3.2,
   cabinets: 6.6, clawMachine: 7.2, airHockey: 2.3, prizeCounter: 3, ticketPile: 1,
   xmasTree: 12, fireplace: 5.2, sleigh: 3.2, conveyor: 2, presents: 4.5, gingerbread: 4.6, snowman: 7, candyCane: 6,
-  building: 8, crate: 2.4, toyCrate: 2.4, crateStack: 4.8, rack: 6.2, platform: 4.8, ramp: 4.8, lowWall: 2.6, barrel: 2.4, pillar: 9, bollard: 1.6,
+  bridge: 6, building: 8, crate: 2.4, toyCrate: 2.4, crateStack: 4.8, rack: 6.2, platform: 4.8, ramp: 4.8, lowWall: 2.6, barrel: 2.4, pillar: 9, bollard: 1.6,
   container: 5.2, containerStack: 10, storefront: 6.5, kioskBlock: 4.6, planterWall: 2.6,
   slideTower: 8, poolRim: 1.3, lifeguard: 4.8, tubeStack: 2.4,
   car: 2.5, carStack: 5, tireWall: 2.6, scrapPile: 3.2,
@@ -341,6 +344,9 @@ export function buildStage(id, w, h) {
   const stage = stageById(id);
   const walls = new Uint8Array(w * h);
   const heights = new Float32Array(w * h);
+  // Second layer: height of a bridge deck over a cell (0 = none). Bridge cells are open floor
+  // underneath, so one fight can happen on top while another goes on below.
+  const upper = new Float32Array(w * h);
   const props = [];
   let curH = 3;
   // The level's own outline: marked first, so nothing gets built outside it.
@@ -375,10 +381,10 @@ export function buildStage(id, w, h) {
   const reserved = new Uint8Array(w * h);
   const reserve = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) { reserved[y * w + x] = 1; reserved[(h - 1 - y) * w + (w - 1 - x)] = 1; } };
   const blockedArea = (x0, y0, x1, y1, grid) => { for (let y = Math.max(0, Math.floor(y0)); y < Math.min(h, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(w, Math.ceil(x1)); x++) if (grid[y * w + x]) return true; return false; };
-  const addRamp = (x0, y0, bw, bh, side, H, base = 0) => {
+  const addRamp = (x0, y0, bw, bh, side, H, base = 0, len = RAMP_LEN) => {
     const horiz = side === 'w' || side === 'e';
     const rw = Math.min(RAMP_W, horiz ? bh : bw);
-    let rx, ry, rl = RAMP_LEN, dir;
+    let rx, ry, rl = len, dir;
     if (side === 'w') { rx = x0 - rl; ry = Math.round(y0 + bh / 2 - rw / 2); dir = 'e'; }
     else if (side === 'e') { rx = x0 + bw; ry = Math.round(y0 + bh / 2 - rw / 2); dir = 'w'; }
     else if (side === 'n') { rx = Math.round(x0 + bw / 2 - rw / 2); ry = y0 - rl; dir = 's'; }
@@ -420,6 +426,29 @@ export function buildStage(id, w, h) {
       const y0 = s.r[1] <= 0.001 ? 0 : s.r[1] + s.r[3] >= 0.999 ? h - bh : Math.round((s.r[1] + s.r[3] / 2) * h - bh / 2);
       const x1 = x0 + bw, y1 = y0 + bh;
       if (!s.floor && (outside(x0, y0, bw, bh) || blockedArea(x0, y0, x0 + bw, y0 + bh, reserved))) continue;
+      if (s.p === 'bridge') {
+        // A raised walkway: walk or fight underneath it, reach the top by its long ramps or by
+        // painting a support pillar and swimming up.
+        const H = s.hgt || 6;
+        // A bridge across the middle sits exactly on the centre line so its two halves are one piece.
+        let bx0 = x0, by0 = y0, bbw = bw, bbh = bh;
+        if (Math.abs(w - bx0 - bbw - bx0) <= 2) { if ((w - bbw) % 2) bbw++; bx0 = (w - bbw) / 2; }
+        if (Math.abs(h - by0 - bbh - by0) <= 2) { if ((h - bbh) % 2) bbh++; by0 = (h - bbh) / 2; }
+        if (blockedArea(bx0, by0, bx0 + bbw, by0 + bbh, walls)) continue;
+        { const x0 = bx0, y0 = by0, bw = bbw, bh = bbh, x1 = x0 + bw, y1 = y0 + bh;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (const i of [y * w + x, (h - 1 - y) * w + (w - 1 - x)]) upper[i] = H;
+        reserve(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+        addProp('bridge', x0, y0, bw, bh, false, false, undefined, { hgt: H });
+        curH = H;
+        const along = bw >= bh;
+        for (const f of [0.3, 0.7]) for (const e of [0, 1]) {                      // four support pillars (2x2 cells)
+          const px = along ? Math.round(x0 + bw * f) - 1 : (e ? x1 - 2 : x0), py = along ? (e ? y1 - 2 : y0) : Math.round(y0 + bh * f) - 1;
+          for (let y = py; y < py + 2; y++) for (let x = px; x < px + 2; x++) set(x, y);
+        }
+        for (const side of s.ramps || []) addRamp(x0, y0, bw, bh, side, H, 0, 20);
+        }
+        continue;
+      }
       addProp(s.p, x0, y0, x1 - x0, y1 - y0, !!s.floor, false, undefined, s.hgt ? { hgt: s.hgt } : undefined);
       if (s.floor) continue;
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y);
@@ -548,5 +577,5 @@ export function buildStage(id, w, h) {
   };
   if (outline) { merge(i => edge[i] && rim[i], false); merge(i => edge[i] && !rim[i], true); }
   else merge(i => edge[i]);
-  return { w, h, walls, heights, nests, props, edgeBlocks };
+  return { w, h, walls, heights, upper, nests, props, edgeBlocks };
 }

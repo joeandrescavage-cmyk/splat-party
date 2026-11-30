@@ -33,7 +33,7 @@ export class Match {
     const stage = buildStage(stageId, m.w, m.h);
     this.stage = stageById(stageId);
     this.world = {
-      w: stage.w, h: stage.h, walls: stage.walls, heights: stage.heights,
+      w: stage.w, h: stage.h, walls: stage.walls, heights: stage.heights, upper: stage.upper,
       paint: new Uint8Array(stage.w * stage.h),
       nest: buildNestGrid(stage.w, stage.h, stage.nests),
     };
