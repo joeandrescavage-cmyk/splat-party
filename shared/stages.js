@@ -371,6 +371,10 @@ export function buildStage(id, w, h) {
   // A walk-up ramp (really a flight of shallow steps) against one side of a raised deck.
   // side: which side of the deck it sits on. You walk up it toward the deck.
   const RAMP_LEN = 16, RAMP_W = 6;
+  // Ramps and the patch of floor at their foot stay clear: nothing else may be built there.
+  const reserved = new Uint8Array(w * h);
+  const reserve = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) { reserved[y * w + x] = 1; reserved[(h - 1 - y) * w + (w - 1 - x)] = 1; } };
+  const blockedArea = (x0, y0, x1, y1, grid) => { for (let y = Math.max(0, Math.floor(y0)); y < Math.min(h, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(w, Math.ceil(x1)); x++) if (grid[y * w + x]) return true; return false; };
   const addRamp = (x0, y0, bw, bh, side, H, base = 0) => {
     const horiz = side === 'w' || side === 'e';
     const rw = Math.min(RAMP_W, horiz ? bh : bw);
@@ -381,6 +385,14 @@ export function buildStage(id, w, h) {
     else { rx = Math.round(x0 + bw / 2 - rw / 2); ry = y0 + bh; dir = 'n'; }
     const pw = horiz ? rl : rw, ph = horiz ? rw : rl;
     if (rx < 2 || ry < 2 || rx + pw > w - 2 || ry + ph > h - 2 || outside(rx, ry, pw, ph)) return;
+    // The ramp and three cells of run-up at its foot must be open floor.
+    const fx0 = dir === 'e' ? rx - 3 : rx, fx1 = dir === 'w' ? rx + pw + 3 : rx + pw, fy0 = dir === 's' ? ry - 3 : ry, fy1 = dir === 'n' ? ry + ph + 3 : ry + ph;
+    if (blockedArea(fx0, fy0, fx1, fy1, walls)) return;
+    // Not inside the keep-clear circle around a nest (that would saw the bottom steps off).
+    { const nx = 6, ny = Math.floor(h / 2), rr = NEST_RADIUS + 5;
+      const near = (ax, ay) => Math.hypot(Math.max(fx0, Math.min(ax, fx1)) - ax, Math.max(fy0, Math.min(ay, fy1)) - ay) < rr;
+      if (near(nx, ny) || near(w - 1 - nx, h - 1 - ny)) return; }
+    reserve(fx0 - 1, fy0 - 1, fx1 + 1, fy1 + 1);
     addProp('ramp', rx, ry, pw, ph, false, false, dir, { h0: base, h1: H });
     for (let y = ry; y < ry + ph; y++) for (let x = rx; x < rx + pw; x++) {
       const i = dir === 'e' ? x - rx : dir === 'w' ? rx + pw - 1 - x : dir === 's' ? y - ry : ry + ph - 1 - y;
@@ -395,7 +407,7 @@ export function buildStage(id, w, h) {
     curH = s.hgt ?? PROP_HEIGHTS[s.p] ?? 3;
     if (s.c) {
       const cx = s.c[0] * w, cy = s.c[1] * h, r = s.c[2] * Math.min(sw, sh) * 1.4;
-      if (!s.floor && outside(cx - r, cy - r, r * 2, r * 2)) continue;
+      if (!s.floor && (outside(cx - r, cy - r, r * 2, r * 2) || blockedArea(cx - r, cy - r, cx + r, cy + r, reserved))) continue;
       addProp(s.p, cx - r, cy - r, r * 2, r * 2, !!s.floor, true);
       if (s.floor) continue;
       for (let y = Math.floor(cy - r); y <= cy + r; y++)
@@ -407,7 +419,7 @@ export function buildStage(id, w, h) {
       const x0 = s.r[0] <= 0.001 ? 0 : s.r[0] + s.r[2] >= 0.999 ? w - bw : Math.round((s.r[0] + s.r[2] / 2) * w - bw / 2);
       const y0 = s.r[1] <= 0.001 ? 0 : s.r[1] + s.r[3] >= 0.999 ? h - bh : Math.round((s.r[1] + s.r[3] / 2) * h - bh / 2);
       const x1 = x0 + bw, y1 = y0 + bh;
-      if (!s.floor && outside(x0, y0, bw, bh)) continue;
+      if (!s.floor && (outside(x0, y0, bw, bh) || blockedArea(x0, y0, x0 + bw, y0 + bh, reserved))) continue;
       addProp(s.p, x0, y0, x1 - x0, y1 - y0, !!s.floor, false, undefined, s.hgt ? { hgt: s.hgt } : undefined);
       if (s.floor) continue;
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y);
@@ -424,7 +436,7 @@ export function buildStage(id, w, h) {
     const nestL = { x: 6, y: Math.floor(h / 2) };
     const free = (x0, y0, x1, y1, m) => {
       if (x0 - m < 1 || y0 - m < 1 || x1 + m > w - 1 || y1 + m > h - 1) return false;
-      for (let y = y0 - m; y < y1 + m; y++) for (let x = x0 - m; x < x1 + m; x++) if (walls[y * w + x]) return false;
+      for (let y = y0 - m; y < y1 + m; y++) for (let x = x0 - m; x < x1 + m; x++) if (walls[y * w + x] || reserved[y * w + x]) return false;
       for (const p of props) if (p.floor && x1 + m > p.x && x0 - m < p.x + p.w && y1 + m > p.y && y0 - m < p.y + p.h) return false;
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       return Math.hypot(cx - nestL.x, cy - nestL.y) > NEST_RADIUS + 12 && Math.hypot(cx - (w - 1 - nestL.x), cy - (h - 1 - nestL.y)) > NEST_RADIUS + 12;

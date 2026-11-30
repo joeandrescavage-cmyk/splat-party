@@ -320,10 +320,15 @@ export class Game {
   renderCareer() {
     const el = this.hud.querySelector('.career'), c = this.career;
     if (!el || !c) return;
-    const pct = Math.min(100, Math.round(c.have / c.goal * 100));
-    el.innerHTML = `<div class="c-rank">🌆 ${c.district} · ${c.extra ? 'District complete' : `Mission ${c.n}/${c.of}`} · ${c.rank}</div><b>${c.title}</b><p>${c.text}</p>
-      <div class="c-bar"><i style="width:${pct}%"></i><span>${c.have}${c.pct ? '%' : ''} / ${c.goal}${c.pct ? '%' : ''}${c.left != null ? ` · ${c.left}s` : ''}</span></div>
-      <small>Reward: ${c.cash} cash · ${c.xp} XP</small>`;
+    const row = (ms, big) => {
+      const pct = Math.min(100, Math.round(ms.have / ms.goal * 100)), u = ms.pct ? '%' : '';
+      return `<div class="c-ms ${big ? 'big' : ''}"><div class="c-t"><b>${ms.title}</b><span>+${ms.cash}</span></div>${big ? `<p>${ms.text}</p>` : ''}
+        <div class="c-bar"><i style="width:${pct}%"></i><span>${ms.have.toLocaleString('en-US')}${u} / ${ms.goal.toLocaleString('en-US')}${u}${ms.left != null ? ` · ${ms.left}s` : ''}</span></div></div>`;
+    };
+    // Closest to done goes first; the tracker shows three at a time.
+    const list = [...c.missions].sort((a, b) => b.have / b.goal - a.have / a.goal).slice(0, 3);
+    el.innerHTML = `<div class="c-rank">${c.district} · ${c.n}/${c.of} done · ${c.rank}</div>${list.map((ms, i) => row(ms, i === 0)).join('')}
+      ${c.missions.length > 3 ? `<small>+${c.missions.length - 3} more missions live. Do them in any order.</small>` : ''}`;
   }
 
   buildItemView() {

@@ -1,0 +1,74 @@
+// Structure levels: every ramp can be walked up, every deck can be swum up once painted,
+// and you can jump back down. Also checks the two halves of each level mirror exactly.
+import assert from 'node:assert';
+import { buildStage, STAGES, PROP_HEIGHTS } from '../shared/stages.js';
+import { buildNestGrid, stepMovement, collides, ejectFromWalls } from '../shared/sim.js';
+import { MODES, CELL, PLAYER } from '../shared/config.js';
+
+console.log('Structures');
+const ok = n => console.log('  ✓ ' + n);
+const DIR = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] };
+const mk = (x, y, form = 0) => ({ x, y, z: 0, vz: 0, vx: 0, vy: 0, form, team: 0, char: 'kai', frog: 0, main: 'pistol', speedMul: 1 });
+let ramps = 0, decks = 0;
+for (const st of STAGES.filter(s => !s.classic && !s.event || s.id === 'workshop')) {
+  for (const mode of ['1v1', '2v2', '4v4']) {
+    const { w, h } = MODES[mode], b = buildStage(st.id, w, h);
+    const world = { w, h, walls: b.walls, heights: b.heights, paint: new Uint8Array(w * h), nest: buildNestGrid(w, h, b.nests) };
+    for (let i = 0, n = w * h; i < n; i++) assert.ok(b.walls[i] === b.walls[n - 1 - i] && Math.abs(b.heights[i] - b.heights[n - 1 - i]) < 1e-6, `${st.id} ${mode} is not mirrored`);
+    b.nests.forEach((n, t) => { const q = mk((n.x + 0.5) * CELL, (n.y + 0.5) * CELL); q.team = t; assert.ok(!collides(world, q, q.x, q.y), `${st.id} ${mode}: nest is blocked`); });
+    for (const r of b.props.filter(p => p.p === 'ramp')) {
+      const [dx, dy] = DIR[r.dir], cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      // Start just off the low end, standing at the height the ramp starts from.
+      const p = mk((cx - dx * (r.w / 2 + 1.5) * Math.abs(dx)) * CELL, (cy - dy * (r.h / 2 + 1.5) * Math.abs(dy)) * CELL);
+      p.z = r.h0 || 0;
+      if (collides(world, p, p.x, p.y)) continue;            // something else sits at the foot of this ramp
+      let top = 0;
+      for (let t = 0; t < 260; t++) { stepMovement(world, p, { mx: dx, my: dy }); top = Math.max(top, p.z); }
+      assert.ok(top >= r.h1 - 0.01, `${st.id} ${mode}: ramp at ${r.x},${r.y} only reaches ${top.toFixed(2)} of ${r.h1}`);
+      ramps++;
+    }
+    for (const d of b.props.filter(p => p.p === 'platform' && !p.hgt)) {
+      const H = PROP_HEIGHTS.platform, y = (d.y + d.h / 2) * CELL;
+      for (let yy = d.y; yy < d.y + d.h; yy++) for (let xx = d.x; xx < d.x + d.w; xx++) world.paint[yy * w + xx] = 1;
+      const walker = mk((d.x - 2) * CELL, y);
+      if (collides(world, walker, walker.x, walker.y)) continue;
+      for (let t = 0; t < 40; t++) stepMovement(world, walker, { mx: 1, my: 0 });
+      assert.ok(walker.z < 0.01 && walker.x < d.x * CELL, `${st.id} ${mode}: walked straight onto a deck`);
+      for (let t = 0; t < 12; t++) stepMovement(world, walker, { mx: 1, my: 0, j: t === 0 });
+      assert.ok(walker.x < d.x * CELL, `${st.id} ${mode}: jumped onto a deck that should need a swim`);
+      const sw = mk((d.x - 2) * CELL, y, 1);
+      let top = 0;
+      for (let t = 0; t < 60 && sw.z < H - 0.01; t++) { stepMovement(world, sw, { mx: 1, my: 0 }); top = Math.max(top, sw.z); }
+      assert.ok(top >= H - 0.01, `${st.id} ${mode}: could not swim up a painted deck (reached ${top.toFixed(2)})`);
+      const down = Object.values(DIR).some(([ddx, ddy]) => { const q = { ...sw, form: 0 }; ejectFromWalls(world, q); for (let t = 0; t < 200 && q.z > 0; t++) stepMovement(world, q, { mx: ddx, my: ddy }); return q.z === 0; });
+      assert.ok(down, `${st.id} ${mode}: could not get back down from a deck at ${d.x},${d.y} (${d.w}x${d.h}) from ${(sw.x / CELL).toFixed(1)},${(sw.y / CELL).toFixed(1)} z=${sw.z}`);
+      decks++;
+    }
+  }
+}
+assert.ok(ramps > 40 && decks > 20, `too few ramps/decks checked: ${ramps}/${decks}`);
+ok(`every level mirrors exactly and both nests are open`);
+ok(`${ramps} ramps can be walked up`);
+ok(`${decks} decks: too tall to walk or jump onto, swimmable once painted, and you can drop off`);
+// A swimmer can hop.
+{ const b = buildStage('warehouse', 92, 64), world = { w: 92, h: 64, walls: b.walls, heights: b.heights, paint: new Uint8Array(92 * 64).fill(1), nest: new Uint8Array(92 * 64) };
+  const p = mk((b.nests[0].x + 0.5) * CELL, (b.nests[0].y + 0.5) * CELL, 1); stepMovement(world, p, { mx: 0, my: 0, j: true }); stepMovement(world, p, { mx: 0, my: 0, j: true });
+  assert.ok(p.z > 0, 'swim hop did nothing'); ok('you can hop while swimming'); }
+void PLAYER;
+// Shots follow height: you can hit someone on a deck from the floor, and the other way round.
+{
+  const { Match } = await import('../shared/match.js');
+  const lo = { main: 'soaker', sub: 'balloon', special: 'storm', char: 'kai' };
+  const run = (shooterZ, targetZ) => {
+    const m = new Match({ mode: '1v1', stageId: 'homeroom', players: [{ bot: true, name: 'a', loadout: lo }, { bot: true, name: 'b', loadout: lo }] });
+    const [a, b] = m.players; for (const p of m.players) p.brain.think = () => {};
+    m.world.walls.fill(0); m.world.heights.fill(0); m.world.nest.fill(0);
+    a.x = 200; a.y = 200; a.z = shooterZ; b.x = 330; b.y = 200; b.z = targetZ; b.spawnShield = 0;
+    const hp = b.hp;
+    m.spawnShot(a, { ...m.players[0].g, proj: 'shot', speed: 8.5, damage: 30, splash: 1.5 }, 0, 330);
+    for (let t = 0; t < 40; t++) { m.stepProjectiles(); a.z = shooterZ; b.z = targetZ; }
+    return b.hp < hp;
+  };
+  assert.ok(run(0, 0), 'level shot missed'); assert.ok(run(0, 4.8), 'could not hit a player on a deck from the floor'); assert.ok(run(4.8, 0), 'could not hit a player on the floor from a deck');
+  ok('shots hit across heights (floor to deck, deck to floor)');
+}

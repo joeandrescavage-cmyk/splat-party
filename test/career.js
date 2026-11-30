@@ -33,11 +33,11 @@ const p1 = mk('Ann'), p2 = mk('Bo');
 mm.startCareer(p1, [], 5);
 let m = p1.state.match;
 assert.equal(m.mode, 'career'); assert.equal(m.stage.id, 'splatcity'); assert.equal(m.career.ci, 0);
-assert.ok(p1.sent.find(x => x.t === 'start').career.title);
+assert.equal(p1.sent.find(x => x.t === 'start').career.missions.length, 7);
 const me = m.players.find(p => p.conn === p1);
 assert.equal(me.team, 0); assert.equal(m.players.filter(p => p.team === 1 && p.bot).length, 3);
-for (let i = 0; i < 400; i++) { me.painted += 10; m.step(); }
-assert.deepEqual(paid, ['downtown-1']);
+for (let i = 0; i < 600; i++) { me.painted += 20; m.step(); }
+assert.ok(paid.includes('downtown-1'));
 assert.ok(p1.sent.some(x => x.t === 's' && x.ev.some(e => e.e === 'careerDone')));
 assert.ok(m.career.cans.length > 0);
 ok('solo: mission completes and pays, golden cans appear, locked district refused');
@@ -49,7 +49,7 @@ mm.startCareer(p1, first, 1);
 m = p1.state.match;
 assert.equal(m.stage.id, 'warehouse'); assert.equal(m.career.ci, 1);
 assert.equal(p2.state.match, m); assert.deepEqual(m.players.filter(p => !p.bot).map(p => p.team), [0, 0]);
-m.players.find(p => p.conn === p2).painted += 5000; for (let i = 0; i < 150; i++) m.step();
+m.players.find(p => p.conn === p2).painted += 20000; for (let i = 0; i < 150; i++) m.step();
 assert.ok(paid.includes('warehouse-1'));
 ok('co-op: two players share missions on the same crew');
 mm.removeEverywhere(p1); mm.removeEverywhere(p2);

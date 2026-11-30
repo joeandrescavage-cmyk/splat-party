@@ -355,7 +355,7 @@ function careerMenu(coop) {
     <div class="districts">${list.map((c, i) => `<button class="district ${c.open ? '' : 'locked'} ${i === cur ? 'cur' : ''}" data-ch="${i}" ${c.open ? '' : 'disabled'}>
       <span class="d-n">${c.open ? (c.have === c.of ? '✅' : i + 1) : '🔒'}</span><span class="d-t"><b>${esc(c.name)}</b><small>${esc(c.open ? c.intro : 'Finish the district before this one')}</small></span>
       <span class="d-p">${c.have}/${c.of}</span></button>`).join('')}</div>
-    <p class="hint">Open world: roam anywhere, do missions in any order you like, hunt golden cans. Each visit lasts 20 minutes and your progress saves as you go.</p>`, body => {
+    <p class="hint">Open world: every mission in a district is live at once, so roam and do them in any order. Each visit lasts 20 minutes and progress saves as you go.</p>`, body => {
     for (const el of body.querySelectorAll('.district:not(.locked)')) el.onclick = () => {
       const ch = Number(el.dataset.ch); closeModal(); audio.click(); audio.ensure(); saveLoadout();
       if (!OFFLINE && net.connected) return net.send({ t: 'career', done: store.get('sp_career', []), chapter: ch });

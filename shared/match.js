@@ -435,9 +435,21 @@ export class Match {
   }
 
   spawnShot(p, g, ang, range) {
+    // Shots follow the height of what you're aiming at: up at someone on a deck, down from
+    // one. With nobody in line, a shot from up high slopes down to the floor at full range.
+    const h0 = (p.z || 0) + 1.8;
+    let hT = h0 > 3 ? 1.4 : h0, dT = range, best = Infinity;
+    for (const q of this.players) {
+      if (!q.alive || q.team === p.team) continue;
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d > range * 1.05 || d < 12 || d >= best) continue;
+      let da = Math.atan2(q.y - p.y, q.x - p.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > 0.22) continue;
+      best = d; hT = (q.z || 0) + 1.8; dT = d;
+    }
     this.projectiles.push({
       id: this.nextEnt++, k: g.proj, owner: p, team: p.team, g,
-      x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10, h: (p.z || 0) + 1.8,
+      x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10, h: h0, h0, hT, dT: Math.max(20, dT), trav: 10,
       vx: Math.cos(ang) * g.speed, vy: Math.sin(ang) * g.speed, left: range,
     });
   }
@@ -504,6 +516,7 @@ export class Match {
         for (let s = 0; s < sub && alive; s++) {
           pr.x += pr.vx / sub; pr.y += pr.vy / sub;
           pr.left -= g.speed / sub;
+          if (pr.dT) { pr.trav += g.speed / sub; pr.h = Math.max(1, pr.h0 + (pr.hT - pr.h0) * (pr.trav / pr.dT)); }
           const ci = cellIndex(w, pr.x, pr.y);
           // Blocked by enemy bubble shields.
           if (this.hitsEnemyBubble(pr)) { alive = false; break; }

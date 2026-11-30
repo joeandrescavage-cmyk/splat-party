@@ -879,3 +879,13 @@ input:focus, select:focus { outline: 2px solid var(--lime); outline-offset: 1px;
 #toasts { top: 76px !important; bottom: auto !important; }
 
 @media (max-width: 680px) { #toasts { top: auto !important; bottom: 14px !important; } #btn-profile { white-space: nowrap; } }
+
+/* Career tracker: several live missions */
+.career { background: rgba(13,15,26,.78) !important; border: 1px solid var(--line2) !important; border-radius: 14px !important; width: min(270px, 44vw); font-family: var(--font); }
+.career .c-rank { color: var(--lime); letter-spacing: .8px; margin-bottom: 6px; }
+.career .c-ms { margin-bottom: 7px; } .career .c-ms .c-t { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.career .c-ms.big .c-t { font-size: 15px; } .career .c-ms .c-t span { color: var(--gold); font-weight: 800; }
+.career .c-ms p { margin: 1px 0 4px; font-size: 12px; opacity: .85; }
+.career .c-bar { height: 15px; border-radius: 8px; margin: 2px 0 0; } .career .c-bar span { font-size: 11px; line-height: 15px; }
+.career .c-bar i { background: linear-gradient(90deg, var(--lime), #7dff6a); }
+#hud.touch-on .career .c-ms:not(.big) { display: none; }

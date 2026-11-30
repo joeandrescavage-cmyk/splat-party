@@ -105,7 +105,13 @@ function stepHorizontal(world, p, input) {
   const len = Math.hypot(mx, my);
   if (len < 0.01) { p.vx = 0; p.vy = 0; return; }
   if (len > 1) { mx /= len; my /= len; }
-  const speed = moveSpeed(world, p, input.f && p.form === 0);
+  let speed = moveSpeed(world, p, input.f && p.form === 0);
+  // Swimming up a painted wall: you rise along its face first, then carry on over the top
+  // (otherwise a fast swimmer shoots straight across anything narrow and falls off the far side).
+  if (p.form === 1) {
+    const ci = cellIndex(world, p.x, p.y);
+    if (ci >= 0 && world.walls[ci] && world.paint[ci] === p.team + 1 && (p.z || 0) < groundAt(world, ci) - 0.01 && groundAt(world, ci) < 90) speed *= 0.2;
+  }
   let dx = mx * speed, dy = my * speed;
   p.vx = dx; p.vy = dy;
   const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 3);
@@ -128,7 +134,7 @@ export function stepVertical(world, p, inp) {
   p.prevJ = !!inp.j;
   // Swimming up a painted wall: ride up to its top.
   if (p.form === 1 && i >= 0 && world.walls[i] && world.paint[i] === p.team + 1 && ground < 90) {
-    p.z = Math.min(ground, (p.z || 0) + 0.5);
+    p.z = Math.min(ground, (p.z || 0) + 0.6);
     p.vz = 0;
     return;
   }
