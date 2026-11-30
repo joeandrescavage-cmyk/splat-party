@@ -336,7 +336,7 @@ export function buildArena(scene, info, { colors, quality }) {
   const ledgeK = new Kit(scene, root);
   const ledgeTop = shadeHex(T.wall, -0.12), ledgeSide = shadeHex(T.wall, -0.32);
   for (const e of info.edgeBlocks || []) {
-    if (e.y === 0 && e.h === 1 && !SUR?.open) continue;       // the far wall covers the top border row
+    if (e.y === 0 && e.h === 1 && !SUR) continue;             // the far wall covers the top border row
     if (SUR) { drawLedge(ledgeK, e, SUR.ledge, T); continue; }
     const tall = (e.w > 3 && e.h > 3) ? 3.6 : 2.6;             // cut-in areas sit a little higher than the thin border
     ledgeK.box(ledgeSide, e.w, tall, e.h, [e.x + e.w / 2, tall / 2, -(e.y + e.h / 2)]);

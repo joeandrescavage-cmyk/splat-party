@@ -513,13 +513,28 @@ export function buildStage(id, w, h) {
   for (let x = 0; x < w; x++) { edge[x] = 1; edge[(h - 1) * w + x] = 1; }
   for (let y = 0; y < h; y++) { edge[y * w] = 1; edge[y * w + w - 1] = 1; }
   for (const n of nests) for (let y = n.y - NEST_RADIUS - 3; y <= n.y + NEST_RADIUS + 3; y++) for (let x = n.x - NEST_RADIUS - 3; x <= n.x + NEST_RADIUS + 3; x++) if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && !walls[y * w + x]) edge[y * w + x] = 0;
-  const edgeBlocks = [], used = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (!edge[y * w + x] || used[y * w + x]) continue;
-    let x1 = x; while (x1 + 1 < w && edge[y * w + x1 + 1] && !used[y * w + x1 + 1]) x1++;
-    let y1 = y; grow: while (y1 + 1 < h) { for (let xx = x; xx <= x1; xx++) if (!edge[(y1 + 1) * w + xx] || used[(y1 + 1) * w + xx]) break grow; y1++; }
-    for (let yy = y; yy <= y1; yy++) for (let xx = x; xx <= x1; xx++) used[yy * w + xx] = 1;
-    edgeBlocks.push({ x, y, w: x1 - x + 1, h: y1 - y + 1 });
+  // Levels with their own outline: split the border into a thin rim (what you actually bump into)
+  // and the open area behind it (sea, sand or a solid wall), so the rim follows the shape exactly.
+  const rim = new Uint8Array(w * h);
+  if (outline) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!edge[y * w + x]) continue;
+    for (let dy = -1; dy <= 1 && !rim[y * w + x]; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      if (!edge[yy * w + xx] && heights[yy * w + xx] < 90) { rim[y * w + x] = 1; break; }
+    }
   }
+  const edgeBlocks = [], used = new Uint8Array(w * h);
+  const merge = (want, open) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!want(y * w + x) || used[y * w + x]) continue;
+      let x1 = x; while (x1 + 1 < w && want(y * w + x1 + 1) && !used[y * w + x1 + 1]) x1++;
+      let y1 = y; grow: while (y1 + 1 < h) { for (let xx = x; xx <= x1; xx++) if (!want((y1 + 1) * w + xx) || used[(y1 + 1) * w + xx]) break grow; y1++; }
+      for (let yy = y; yy <= y1; yy++) for (let xx = x; xx <= x1; xx++) used[yy * w + xx] = 1;
+      edgeBlocks.push(open === undefined ? { x, y, w: x1 - x + 1, h: y1 - y + 1 } : { x, y, w: x1 - x + 1, h: y1 - y + 1, open });
+    }
+  };
+  if (outline) { merge(i => edge[i] && rim[i], false); merge(i => edge[i] && !rim[i], true); }
+  else merge(i => edge[i]);
   return { w, h, walls, heights, nests, props, edgeBlocks };
 }

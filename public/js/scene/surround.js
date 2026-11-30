@@ -214,10 +214,14 @@ export const SURROUND = {
 
 /** Draw one border block in the level's style. */
 export function drawLedge(k, e, L, T) {
-  const cx = e.x + e.w / 2, cz = -(e.y + e.h / 2), big = e.w > 3 && e.h > 3;
-  // Areas cut out of the level: open water / sand on outdoor levels, a solid tall wall indoors.
-  if (big && L.cut) { k.box(L.cut, e.w, 0.5, e.h, [cx, 0.02, cz]); return; }
-  const tall = big ? (L.cutH || L.h + 1) : L.h;
+  const cx = e.x + e.w / 2, cz = -(e.y + e.h / 2);
+  // Behind the rim: open water / sand / snow on outdoor levels, a solid tall wall indoors.
+  if (e.open) {
+    if (L.cut) k.box(L.cut, e.w, 0.5, e.h, [cx, 0.02, cz]);
+    else { const H = L.cutH || 6; k.box(L.side, e.w, H, e.h, [cx, H / 2, cz]); k.box(L.top, e.w, 0.3, e.h, [cx, H + 0.15, cz]); k.box(L.trim, e.w + 0.1, 0.5, e.h + 0.1, [cx, H - 1.2, cz]); }
+    return;
+  }
+  const tall = L.h;
   k.box(L.side, e.w, tall, e.h, [cx, tall / 2, cz]);
   k.box(L.top, e.w + 0.3, 0.35, e.h + 0.3, [cx, tall + 0.17, cz]);
   k.box(L.trim, e.w + 0.34, 0.16, e.h + 0.34, [cx, tall - 0.3, cz]);
