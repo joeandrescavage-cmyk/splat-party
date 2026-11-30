@@ -716,3 +716,5 @@ body {
 .district .d-p { font-weight: 900; }
 .district.cur { outline: 3px solid #ffd23f; }
 .district.locked { opacity: .45; cursor: not-allowed; }
+.district.locked .d-t small { display: none; }
+.district { padding: 6px 10px; }

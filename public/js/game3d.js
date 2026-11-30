@@ -831,6 +831,7 @@ export class Game {
       else if (moving && speed > 20) p.anim(speed > 105 ? 'sprint' : 'walk', Math.max(0.7, Math.min(1.6, speed / (speed > 105 ? 150 : 80))));
       else if (firing) p.anim('holding-right-shoot', 1.4);
       else p.anim('idle');
+      p.aim?.(firing && !view.air && moving && speed > 20);
     }
     // Walk phase advances with actual ground speed (px/s), so steps match movement.
     const pace = moving ? Math.min(1.6, speed / 90) : 0;
@@ -1059,7 +1060,9 @@ export class Game {
     // Keep the camera inside the room so walls never block the view.
     const m = 1.6;
     cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
-    const goalPos = new B.Vector3(cx, CAM.height * pull + camZ, cz);
+    // Backed against a wall: what the camera loses in distance it gains in height, so you never fill the screen.
+    const lost = Math.hypot(tx - fx * CAM.dist * pull - cx, tz - fz * CAM.dist * pull - cz);
+    const goalPos = new B.Vector3(cx, CAM.height * pull + camZ + lost * 0.9, cz);
     const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
     this.camSnapped = true;
     this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);

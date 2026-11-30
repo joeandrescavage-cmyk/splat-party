@@ -63,6 +63,20 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     else g.speedRatio = speed;
   };
   anim('idle');
+  // Aim while running: legs keep the run cycle, the gun arm holds the aiming pose.
+  const armNode = find('arm-right');
+  const aimPose = (() => {
+    const g = groups['holding-right-shoot'] || groups['holding-right'];
+    const ta = g?.targetedAnimations.find(x => x.target === armNode && x.animation.targetProperty === 'rotationQuaternion');
+    const v = ta?.animation.getKeys()[0]?.value;
+    return v ? v.clone() : null;
+  })();
+  let aimOn = false, aimW = 0;
+  const aimObs = aimPose && armNode ? scene.onAfterAnimationsObservable.add(() => {
+    aimW += ((aimOn ? 1 : 0) - aimW) * Math.min(1, scene.getEngine().getDeltaTime() / 90);
+    if (aimW > 0.02 && armNode.rotationQuaternion) B.Quaternion.SlerpToRef(armNode.rotationQuaternion, aimPose, aimW, armNode.rotationQuaternion);
+  }) : null;
+  const aim = on => { aimOn = !!on; };
 
   // ---- Extras, all in "old puppet" units (the character is ~5.5 tall), parented to bones.
   const attach = (boneName, pos, rot) => {
@@ -112,6 +126,6 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const body = meshes[0] || null;
   const parts = [...meshes, ...extras.filter(Boolean), ring, newtMesh, subMesh].filter(Boolean);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
-  return { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char, anim, groups, model: true, seed: hashStr(id + char),
-    dispose() { for (const g of inst.animationGroups) g.dispose(); root.dispose(false, false); } };
+  return { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char, anim, aim, groups, model: true, seed: hashStr(id + char),
+    dispose() { if (aimObs) scene.onAfterAnimationsObservable.remove(aimObs); for (const g of inst.animationGroups) g.dispose(); root.dispose(false, false); } };
 }
