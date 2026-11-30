@@ -1,6 +1,7 @@
 // Builds a stage's 3D arena: themed floor (detailed canvas texture with baked
 // soft prop shadows), surrounding room walls, props, and paint-coat skins.
 /* global BABYLON */
+import { SURROUND, drawLedge } from './surround.js';
 import { Kit, glossMaterial, gooMaterial } from './materials.js';
 import { PROPS } from './props.js';
 import { buildDecor, floorLighting } from './decor.js';
@@ -291,8 +292,22 @@ export function buildArena(scene, info, { colors, quality }) {
   const outer = B.MeshBuilder.CreateGround('outer', { width: w + 120, height: h + 120 }, scene);
   outer.position.set(w / 2, -0.05, -h / 2);
   const om = new B.StandardMaterial('outerMat', scene);
-  om.diffuseColor = B.Color3.FromHexString(T.alt).scale(0.6); om.specularColor = B.Color3.Black();
-  outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
+  const SUR = SURROUND[theme] || null;
+  const surroundTicks = [];
+  if (SUR?.ground === 'water') {
+    // Animated sea: a tiling wave texture that drifts.
+    const wt = new B.DynamicTexture('seaTex', { width: 256, height: 256 }, scene, true), c = wt.getContext();
+    c.fillStyle = '#1f8fd0'; c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 40; i++) { const y = (i * 37) % 256, x = (i * 91) % 256; c.strokeStyle = i % 3 ? 'rgba(255,255,255,.28)' : 'rgba(10,70,140,.35)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 22, y - 9, x + 44, y); c.stroke(); }
+    wt.update(); wt.uScale = 14; wt.vScale = 14;
+    om.diffuseTexture = wt; om.emissiveColor = new B.Color3(0.12, 0.22, 0.3); om.specularColor = new B.Color3(0.4, 0.4, 0.4);
+    surroundTicks.push(t => { wt.uOffset = t * 0.012; wt.vOffset = Math.sin(t * 0.3) * 0.02; });
+    outer.scaling.set(2.2, 1, 2.2);
+    outer.material = om; outer.parent = root;
+  } else {
+    om.diffuseColor = SUR?.ground ? B.Color3.FromHexString(SUR.ground) : B.Color3.FromHexString(T.alt).scale(0.6); om.specularColor = B.Color3.Black();
+    outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
+  }
 
   // ---- Paint layer (1 texel per cell; R = team A, G = team B)
   const paintData = new Uint8Array(w * h * 4);
@@ -314,22 +329,27 @@ export function buildArena(scene, info, { colors, quality }) {
   wallMat.emissiveColor = new B.Color3(0.15, 0.15, 0.18);
   // Only the far wall stays as a tall "feature wall" (it carries the big decorations).
   // The other three sides are open: low ledges follow the arena's outline, with scenery beyond.
-  {
+  if (!SUR?.open) {
     const m = B.MeshBuilder.CreateBox('roomWall0', { width: w + 2, height: wallH, depth: 1 }, scene);
     m.position.set(w / 2, wallH / 2, 0.5); m.material = wallMat; m.parent = root; m.freezeWorldMatrix();
   }
   const ledgeK = new Kit(scene, root);
   const ledgeTop = shadeHex(T.wall, -0.12), ledgeSide = shadeHex(T.wall, -0.32);
   for (const e of info.edgeBlocks || []) {
-    if (e.y === 0 && e.h === 1) continue;                      // the far wall covers the top border row
+    if (e.y === 0 && e.h === 1 && !SUR?.open) continue;       // the far wall covers the top border row
+    if (SUR) { drawLedge(ledgeK, e, SUR.ledge, T); continue; }
     const tall = (e.w > 3 && e.h > 3) ? 3.6 : 2.6;             // cut-in areas sit a little higher than the thin border
     ledgeK.box(ledgeSide, e.w, tall, e.h, [e.x + e.w / 2, tall / 2, -(e.y + e.h / 2)]);
     ledgeK.box(ledgeTop, e.w + 0.3, 0.35, e.h + 0.3, [e.x + e.w / 2, tall + 0.17, -(e.y + e.h / 2)]);
     ledgeK.box(T.trim, e.w + 0.34, 0.14, e.h + 0.34, [e.x + e.w / 2, tall - 0.25, -(e.y + e.h / 2)]);
   }
   const ledges = ledgeK.merge('ledges', null);
-  // Scenery beyond the ledges: a ring of themed blocks (taller further out) so it feels like a place, not a box.
-  {
+  // Scenery beyond the ledges. Structure levels have their own world out there; the rest get a ring of blocks.
+  if (SUR) {
+    let seed = (w * 7919 + h * 104729) >>> 0 || 1;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    if (quality !== 'low') SUR.build(ledgeK, { w, h, rand, T });
+  } else {
     let seed = (w * 7919 + h * 104729) >>> 0 || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const cols = [shadeHex(T.wall, -0.2), shadeHex(T.wall, -0.4), shadeHex(T.alt, -0.25), shadeHex(T.trim, -0.35)];
@@ -372,7 +392,7 @@ export function buildArena(scene, info, { colors, quality }) {
     const k = new Kit(scene, node);
     const extras = [];
     const helpers = {
-      theme, dir: p.dir,
+      theme, dir: p.dir, hgt: p.hgt, h0: p.h0, h1: p.h1,
       screen(draw, sw, sh, pos, rot, isLive = false, texW = 256, texH = 128) {
         const tex = new B.DynamicTexture('scr', { width: texW, height: texH }, scene, true);
         draw(tex.getContext(), 0); tex.update();
@@ -405,6 +425,7 @@ export function buildArena(scene, info, { colors, quality }) {
   // ---- Set dressing (clutter + wall decorations)
   const decor = buildDecor(scene, info, theme, propMat, { density: quality === 'low' ? 0.5 : 1 });
   for (const f of decor.live) live.push({ tick: f });
+  for (const f of surroundTicks) live.push({ tick: f });
 
   // ---- Lights & sky
   scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(T.sky), 1);
@@ -415,5 +436,5 @@ export function buildArena(scene, info, { colors, quality }) {
   const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
   sun.intensity = 0.55;
 
-  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun, sceneryMesh: scenery };
+  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun, sceneryMesh: scenery, ownSurround: !!SUR };
 }

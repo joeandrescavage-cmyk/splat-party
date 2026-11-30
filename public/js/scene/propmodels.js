@@ -99,7 +99,7 @@ export async function upgradeArena(scene, arena, info, { heights = {}, quality =
   }
 
   // ---- Buildings around the arena (replaces the plain scenery blocks).
-  if (scenery && quality !== 'low') {
+  if (scenery && quality !== 'low' && !arena.ownSurround) {
     jobs.push(Promise.all(BUILDINGS.map(f => load(scene, 'city', f))).then(cts => {
       if (scene.isDisposed) return;
       const { w, h } = info;

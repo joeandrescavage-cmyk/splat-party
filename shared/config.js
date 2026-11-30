@@ -15,9 +15,9 @@ export const MODES = {
   // Roughly the same floor per player in every mode (bigger teams, bigger maps).
   '1v1': { perTeam: 1, w: 92, h: 64 },
   '2v2': { perTeam: 2, w: 128, h: 88 },
-  '4v4': { perTeam: 4, w: 180, h: 126 },
+  '4v4': { perTeam: 4, w: 180, h: 128 },   // keep sizes divisible by 4: bot pathfinding uses 4-cell nodes and must mirror exactly
   // Career: open-world Splat City. 1-2 players plus buddy bots vs a rival crew. Not in matchmaking.
-  career: { perTeam: 3, w: 210, h: 150, hidden: true },
+  career: { perTeam: 3, w: 212, h: 152, hidden: true },
 };
 
 export const PLAYER = {

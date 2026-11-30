@@ -335,20 +335,20 @@ export const PROPS = {
     }
   },
   platform(k, w, d, x) {
-    const T = SKIN[x?.theme] || SKIN.warehouse;
-    k.box(T.deckSide, w, 2.5, d, [0, 1.25, 0]);
-    k.box(T.deck, w + 0.3, 0.32, d + 0.3, [0, 2.64, 0]);
+    const T = SKIN[x?.theme] || SKIN.warehouse, H = x?.hgt || 4.8, up = H - 2.8;
+    k.box(T.deckSide, w, H - 0.3, d, [0, (H - 0.3) / 2, 0]);
+    k.box(T.deck, w + 0.3, 0.32, d + 0.3, [0, 2.64 + up, 0]);
     // Plank / panel lines and a bright safety edge.
     const n = Math.max(2, Math.round(w / 3));
-    for (let i = 1; i < n; i++) k.box(T.deckLine, 0.1, 0.34, d + 0.3, [-w / 2 + (w * i) / n, 2.64, 0]);
-    for (const s of [-1, 1]) { k.box(T.edge, w + 0.34, 0.2, 0.3, [0, 2.72, s * (d / 2 + 0.02)]); k.box(T.edge, 0.3, 0.2, d + 0.34, [s * (w / 2 + 0.02), 2.72, 0]); }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(T.post, 0.5, 2.6, 0.5, [sx * (w / 2 - 0.2), 1.3, sz * (d / 2 - 0.2)]);
+    for (let i = 1; i < n; i++) k.box(T.deckLine, 0.1, 0.34, d + 0.3, [-w / 2 + (w * i) / n, 2.64 + up, 0]);
+    for (const s of [-1, 1]) { k.box(T.edge, w + 0.34, 0.2, 0.3, [0, 2.72 + up, s * (d / 2 + 0.02)]); k.box(T.edge, 0.3, 0.2, d + 0.34, [s * (w / 2 + 0.02), 2.72 + up, 0]); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(T.post, 0.5, H - 0.2, 0.5, [sx * (w / 2 - 0.2), (H - 0.2) / 2, sz * (d / 2 - 0.2)]);
   },
   ramp(k, w, d, x) {
-    const T = SKIN[x?.theme] || SKIN.warehouse, dir = x?.dir || 'e', H = 2.8;
+    const T = SKIN[x?.theme] || SKIN.warehouse, dir = x?.dir || 'e', h0 = x?.h0 || 0, h1 = x?.h1 || 4.8;
     const horiz = dir === 'e' || dir === 'w', n = Math.round(horiz ? w : d), len = horiz ? w : d;
     for (let i = 0; i < n; i++) {
-      const hgt = (H * (i + 1)) / n, o = -len / 2 + (i + 0.5) * (len / n);
+      const hgt = h0 + ((h1 - h0) * (i + 1)) / n, o = -len / 2 + (i + 0.5) * (len / n);
       // Local axes are turned half a circle from the map: map +x is local -x, map +y is local +z.
       const g = dir === 'e' || dir === 's' ? o : -o;
       const pos = horiz ? [-g, hgt / 2, 0] : [0, hgt / 2, g];

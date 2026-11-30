@@ -23,7 +23,7 @@ const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
 // Chase camera (Splatoon-style): behind and above you, facing where you aim.
-const CAM = { dist: 15, height: 9.5, lookAhead: 11 };
+const CAM = { dist: 14.5, height: 7.4, lookAhead: 13, lookY: 2.2 };   // low enough to see the skyline and what towers over you
 const loadSens = () => { try { return Number(localStorage.getItem('sp_sens')) || 1; } catch { return 1; } };
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
@@ -1075,7 +1075,7 @@ export class Game {
     const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
     this.camSnapped = true;
     this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
-    this.camTarget = new B.Vector3(tx + fx * CAM.lookAhead, 0.5 + camZ * 0.6, tz + fz * CAM.lookAhead);
+    this.camTarget = new B.Vector3(tx + fx * CAM.lookAhead, CAM.lookY + camZ * 0.8, tz + fz * CAM.lookAhead);
     this.cam.setTarget(this.camTarget);
     if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, P)); }
     // Light shake on getting splatted.

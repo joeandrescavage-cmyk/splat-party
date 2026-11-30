@@ -45,7 +45,7 @@ let cam;
 if (view === 'game') {
   // Player's-eye view: camera follows your character (Coral, front-left) from behind and above.
   const px = spots[0][0] * w, pz = -spots[0][1] * h;
-  cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(px + 6, 27, pz - 27), scene);
+  cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(px + 6 + Number(q.get('dx') || 0), 27, pz - 27), scene);
   cam.setTarget(new BABYLON.Vector3(px + 6, 0, pz + 4)); cam.fov = 0.85;
 } else if (view === 'side') {
   const px = spots[0][0] * w, pz = -spots[0][1] * h;

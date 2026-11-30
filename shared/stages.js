@@ -15,96 +15,103 @@ export const STAGES = [
     id: 'warehouse', name: 'Paint Warehouse', theme: 'warehouse',
     blurb: 'Crate stacks, loading decks and long racks. Climb everything.',
     shapes: [
-      { p: 'platform', r: [0.22, 0.36, 0.13, 0.28], ramps: ['w', 'n'] },
-      { p: 'crateStack', r: [0.46, 0.41, 0.08, 0.18] },
-      { p: 'rack', r: [0.13, 0.08, 0.035, 0.22] }, { p: 'rack', r: [0.13, 0.72, 0.035, 0.20] },
-      { p: 'rack', r: [0.30, 0.0, 0.18, 0.055] },
-      { p: 'crateStack', r: [0.36, 0.80, 0.06, 0.09] }, { p: 'crateStack', r: [0.40, 0.14, 0.05, 0.08] },
-      { p: 'crate', r: [0.42, 0.80, 0.04, 0.06] }, { p: 'crate', r: [0.35, 0.16, 0.04, 0.06] }, { p: 'crate', r: [0.24, 0.20, 0.04, 0.06] },
-      { p: 'crate', r: [0.24, 0.78, 0.04, 0.06] }, { p: 'crate', r: [0.42, 0.30, 0.04, 0.06] },
-      { p: 'lowWall', r: [0.40, 0.62, 0.02, 0.16] }, { p: 'barrel', c: [0.31, 0.72, 0.014] }, { p: 'barrel', c: [0.19, 0.50, 0.014] },
+      { p: 'platform', r: [0.16, 0.14, 0.16, 0.22], ramps: ['e', 's'] },
+      { p: 'platform', r: [0.17, 0.15, 0.07, 0.11], hgt: 8.4 },
+      { p: 'platform', r: [0.30, 0.66, 0.14, 0.18], ramps: ['w', 'n'] },
+      { p: 'crateStack', r: [0.47, 0.44, 0.06, 0.12] },
+      { p: 'rack', r: [0.38, 0.30, 0.035, 0.22] }, { p: 'rack', r: [0.14, 0.62, 0.035, 0.22] },
+      { p: 'crateStack', r: [0.42, 0.14, 0.06, 0.09] }, { p: 'crateStack', r: [0.24, 0.48, 0.05, 0.08] },
+      { p: 'crate', r: [0.47, 0.20, 0.04, 0.06] }, { p: 'crate', r: [0.29, 0.50, 0.04, 0.06] }, { p: 'crate', r: [0.36, 0.56, 0.04, 0.06] },
+      { p: 'crate', r: [0.22, 0.86, 0.04, 0.06] }, { p: 'crate', r: [0.44, 0.60, 0.04, 0.06] },
+      { p: 'lowWall', r: [0.46, 0.76, 0.02, 0.16] }, { p: 'barrel', c: [0.34, 0.44, 0.014] }, { p: 'barrel', c: [0.19, 0.50, 0.014] },
     ],
   },
   {
     id: 'docks', name: 'Cargo Docks', theme: 'docks',
     blurb: 'Shipping containers stacked high. Paint a wall and swim to the top.',
     shapes: [
-      { p: 'containerStack', r: [0.45, 0.36, 0.10, 0.11] },
-      { p: 'container', r: [0.45, 0.50, 0.10, 0.11] },
-      { p: 'container', r: [0.18, 0.12, 0.13, 0.085] }, { p: 'containerStack', r: [0.18, 0.21, 0.13, 0.085] },
-      { p: 'container', r: [0.30, 0.74, 0.045, 0.20] }, { p: 'containerStack', r: [0.16, 0.70, 0.045, 0.20] },
-      { p: 'platform', r: [0.27, 0.40, 0.10, 0.20], ramps: ['w', 's'] },
-      { p: 'container', r: [0.38, 0.0, 0.13, 0.085] },
-      { p: 'crate', r: [0.37, 0.24, 0.04, 0.06] }, { p: 'crate', r: [0.40, 0.70, 0.04, 0.06] }, { p: 'crate', r: [0.24, 0.84, 0.04, 0.06] },
-      { p: 'crateStack', r: [0.41, 0.84, 0.05, 0.08] }, { p: 'bollard', c: [0.12, 0.40, 0.012] }, { p: 'bollard', c: [0.12, 0.60, 0.012] },
-      { p: 'barrel', c: [0.34, 0.33, 0.014] },
+      { p: 'containerStack', r: [0.24, 0.40, 0.13, 0.085] }, { p: 'container', r: [0.24, 0.49, 0.13, 0.085] },
+      { p: 'container', r: [0.42, 0.18, 0.045, 0.20] }, { p: 'containerStack', r: [0.47, 0.18, 0.045, 0.20] },
+      { p: 'platform', r: [0.38, 0.62, 0.12, 0.20], ramps: ['w', 'n'] },
+      { p: 'platform', r: [0.44, 0.63, 0.055, 0.10], hgt: 8.4 },
+      { p: 'container', r: [0.14, 0.70, 0.045, 0.20] }, { p: 'containerStack', r: [0.19, 0.70, 0.045, 0.20] },
+      { p: 'container', r: [0.12, 0.14, 0.13, 0.085] },
+      { p: 'crate', r: [0.37, 0.44, 0.04, 0.06] }, { p: 'crate', r: [0.30, 0.74, 0.04, 0.06] }, { p: 'crate', r: [0.26, 0.30, 0.04, 0.06] },
+      { p: 'crateStack', r: [0.46, 0.46, 0.05, 0.08] }, { p: 'bollard', c: [0.12, 0.40, 0.012] }, { p: 'bollard', c: [0.12, 0.60, 0.012] },
+      { p: 'barrel', c: [0.34, 0.56, 0.014] },
     ],
   },
   {
     id: 'mall', name: 'Mega Mall Atrium', theme: 'mall',
     blurb: 'Two floors of shopping. Take the escalators or paint the walls.',
     shapes: [
-      { p: 'platform', r: [0.40, 0.34, 0.20, 0.32], ramps: ['w', 'n'] },
-      { p: 'fountain', c: [0.50, 0.50, 0.035] },
-      { p: 'storefront', r: [0.14, 0.0, 0.16, 0.06] }, { p: 'storefront', r: [0.34, 0.0, 0.14, 0.06] },
-      { p: 'kioskBlock', r: [0.22, 0.24, 0.06, 0.09] }, { p: 'kioskBlock', r: [0.24, 0.70, 0.06, 0.09] },
-      { p: 'planterWall', r: [0.14, 0.34, 0.02, 0.14] }, { p: 'planterWall', r: [0.14, 0.56, 0.02, 0.14] },
-      { p: 'planterWall', r: [0.32, 0.84, 0.12, 0.03] }, { p: 'planterWall', r: [0.34, 0.20, 0.03, 0.10] },
-      { p: 'crate', r: [0.30, 0.50, 0.035, 0.055] }, { p: 'crate', r: [0.44, 0.80, 0.035, 0.055] }, { p: 'crate', r: [0.42, 0.18, 0.035, 0.055] },
-      { p: 'pillar', c: [0.32, 0.36, 0.014] }, { p: 'pillar', c: [0.32, 0.64, 0.014] },
+      { p: 'platform', r: [0.28, 0.12, 0.20, 0.22], ramps: ['w', 's'] },
+      { p: 'platform', r: [0.36, 0.13, 0.11, 0.10], hgt: 8.4 },
+      { p: 'platform', r: [0.18, 0.68, 0.12, 0.18], ramps: ['e'] },
+      { p: 'fountain', c: [0.50, 0.50, 0.04] },
+      { p: 'kioskBlock', r: [0.40, 0.44, 0.06, 0.09] }, { p: 'kioskBlock', r: [0.36, 0.76, 0.06, 0.09] },
+      { p: 'planterWall', r: [0.14, 0.34, 0.02, 0.14] }, { p: 'planterWall', r: [0.26, 0.52, 0.10, 0.03] },
+      { p: 'planterWall', r: [0.44, 0.66, 0.03, 0.12] }, { p: 'storefront', r: [0.46, 0.84, 0.10, 0.06] },
+      { p: 'crate', r: [0.30, 0.40, 0.035, 0.055] }, { p: 'crate', r: [0.46, 0.30, 0.035, 0.055] }, { p: 'crate', r: [0.22, 0.56, 0.035, 0.055] },
+      { p: 'pillar', c: [0.22, 0.44, 0.014] }, { p: 'pillar', c: [0.36, 0.62, 0.014] },
     ],
   },
   {
     id: 'waterpark', name: 'Splash Zone Water Park', theme: 'waterpark',
     blurb: 'Closed for the season. Slide towers, pool decks and a lazy river of paint.',
     shapes: [
-      { p: 'platform', r: [0.42, 0.38, 0.16, 0.24], ramps: ['w'] },
-      { p: 'slideTower', r: [0.47, 0.44, 0.06, 0.12] },
-      { p: 'poolRim', r: [0.18, 0.14, 0.16, 0.025] }, { p: 'poolRim', r: [0.18, 0.30, 0.16, 0.025] }, { p: 'poolRim', r: [0.18, 0.165, 0.016, 0.135] },
-      { p: 'slideTower', r: [0.20, 0.72, 0.07, 0.11] },
-      { p: 'platform', r: [0.30, 0.70, 0.10, 0.16], ramps: ['e'] },
-      { p: 'lifeguard', r: [0.38, 0.18, 0.04, 0.07] }, { p: 'lifeguard', r: [0.14, 0.50, 0.04, 0.07] },
-      { p: 'tubeStack', c: [0.28, 0.46, 0.018] }, { p: 'tubeStack', c: [0.40, 0.84, 0.018] }, { p: 'tubeStack', c: [0.44, 0.24, 0.018] },
-      { p: 'lowWall', r: [0.30, 0.0, 0.14, 0.04] }, { p: 'crate', r: [0.26, 0.58, 0.035, 0.055] },
+      { p: 'platform', r: [0.30, 0.62, 0.16, 0.20], ramps: ['w', 'n'] },
+      { p: 'slideTower', r: [0.36, 0.68, 0.06, 0.10] },
+      { p: 'platform', r: [0.38, 0.20, 0.12, 0.16], ramps: ['s'] },
+      { p: 'platform', r: [0.40, 0.21, 0.06, 0.08], hgt: 8.4 },
+      { p: 'poolRim', r: [0.18, 0.28, 0.14, 0.025] }, { p: 'poolRim', r: [0.18, 0.44, 0.14, 0.025] }, { p: 'poolRim', r: [0.18, 0.305, 0.016, 0.135] },
+      { p: 'slideTower', r: [0.47, 0.45, 0.06, 0.10] },
+      { p: 'lifeguard', r: [0.26, 0.20, 0.04, 0.07] }, { p: 'lifeguard', r: [0.20, 0.60, 0.04, 0.07] },
+      { p: 'tubeStack', c: [0.28, 0.50, 0.018] }, { p: 'tubeStack', c: [0.44, 0.56, 0.018] }, { p: 'tubeStack', c: [0.34, 0.40, 0.018] },
+      { p: 'crate', r: [0.26, 0.36, 0.035, 0.055] },
     ],
   },
   {
     id: 'junkyard', name: 'Rustbucket Junkyard', theme: 'junkyard',
     blurb: 'Stacked cars and tire walls. Somebody left the crusher on.',
     shapes: [
-      { p: 'platform', r: [0.44, 0.40, 0.12, 0.20], ramps: ['n', 's'] },
-      { p: 'carStack', r: [0.20, 0.14, 0.11, 0.10] }, { p: 'carStack', r: [0.28, 0.74, 0.11, 0.10] },
-      { p: 'car', r: [0.34, 0.16, 0.10, 0.09] }, { p: 'car', r: [0.15, 0.76, 0.10, 0.09] }, { p: 'car', r: [0.28, 0.44, 0.045, 0.14] },
-      { p: 'tireWall', r: [0.14, 0.32, 0.02, 0.12] }, { p: 'tireWall', r: [0.14, 0.58, 0.02, 0.12] }, { p: 'tireWall', r: [0.36, 0.30, 0.10, 0.03] },
-      { p: 'tireWall', r: [0.38, 0.66, 0.02, 0.14] },
-      { p: 'scrapPile', c: [0.24, 0.36, 0.022] }, { p: 'scrapPile', c: [0.42, 0.86, 0.022] }, { p: 'barrel', c: [0.20, 0.62, 0.014] }, { p: 'barrel', c: [0.44, 0.14, 0.014] },
-      { p: 'crateStack', r: [0.40, 0.0, 0.08, 0.07] },
+      { p: 'platform', r: [0.20, 0.58, 0.14, 0.20], ramps: ['e', 'n'] },
+      { p: 'carStack', r: [0.22, 0.60, 0.09, 0.09] },
+      { p: 'platform', r: [0.40, 0.16, 0.12, 0.18], ramps: ['w'] },
+      { p: 'platform', r: [0.44, 0.17, 0.07, 0.09], hgt: 8.4 },
+      { p: 'carStack', r: [0.20, 0.24, 0.11, 0.10] }, { p: 'carStack', r: [0.44, 0.70, 0.045, 0.16] },
+      { p: 'car', r: [0.32, 0.26, 0.045, 0.14] }, { p: 'car', r: [0.38, 0.52, 0.10, 0.09] }, { p: 'car', r: [0.47, 0.44, 0.045, 0.12] },
+      { p: 'tireWall', r: [0.14, 0.42, 0.02, 0.12] }, { p: 'tireWall', r: [0.30, 0.44, 0.10, 0.03] }, { p: 'tireWall', r: [0.36, 0.72, 0.02, 0.14] },
+      { p: 'scrapPile', c: [0.26, 0.42, 0.022] }, { p: 'scrapPile', c: [0.42, 0.40, 0.022] }, { p: 'barrel', c: [0.20, 0.50, 0.014] }, { p: 'barrel', c: [0.34, 0.62, 0.014] },
     ],
   },
   {
     id: 'pirate', name: 'Pirate Cove', theme: 'pirate',
     blurb: 'A beached ship, a stack of loot and nobody watching the deck.',
     shapes: [
-      { p: 'platform', r: [0.38, 0.36, 0.24, 0.28], ramps: ['w', 's'] },
-      { p: 'mast', c: [0.50, 0.50, 0.016] }, { p: 'mast', c: [0.42, 0.44, 0.012] },
-      { p: 'crateStack', r: [0.20, 0.16, 0.06, 0.09] }, { p: 'crateStack', r: [0.30, 0.80, 0.06, 0.09] },
-      { p: 'chest', r: [0.27, 0.18, 0.04, 0.055] }, { p: 'chest', r: [0.22, 0.82, 0.04, 0.055] }, { p: 'chest', r: [0.47, 0.56, 0.035, 0.05] },
-      { p: 'dockWall', r: [0.14, 0.34, 0.02, 0.32] }, { p: 'dockWall', r: [0.30, 0.26, 0.12, 0.03] },
-      { p: 'barrel', c: [0.24, 0.46, 0.014] }, { p: 'barrel', c: [0.26, 0.56, 0.014] }, { p: 'barrel', c: [0.40, 0.16, 0.014] }, { p: 'barrel', c: [0.44, 0.84, 0.014] },
-      { p: 'cannon', r: [0.34, 0.68, 0.05, 0.05] }, { p: 'crate', r: [0.36, 0.10, 0.04, 0.06] },
+      { p: 'platform', r: [0.30, 0.30, 0.24, 0.20], ramps: ['w', 's'] },
+      { p: 'platform', r: [0.44, 0.31, 0.09, 0.12], hgt: 8.4 },
+      { p: 'mast', c: [0.36, 0.40, 0.016], solo: true },
+      { p: 'platform', r: [0.22, 0.66, 0.10, 0.14], ramps: ['e'] },
+      { p: 'crateStack', r: [0.24, 0.68, 0.05, 0.08] }, { p: 'crateStack', r: [0.44, 0.62, 0.06, 0.09] },
+      { p: 'chest', r: [0.47, 0.50, 0.04, 0.055] }, { p: 'chest', r: [0.24, 0.52, 0.04, 0.055] }, { p: 'chest', r: [0.38, 0.72, 0.035, 0.05] },
+      { p: 'dockWall', r: [0.16, 0.40, 0.02, 0.20] }, { p: 'dockWall', r: [0.34, 0.58, 0.12, 0.03] },
+      { p: 'barrel', c: [0.24, 0.46, 0.014] }, { p: 'barrel', c: [0.30, 0.56, 0.014] }, { p: 'barrel', c: [0.42, 0.74, 0.014] },
+      { p: 'cannon', r: [0.20, 0.30, 0.05, 0.05] }, { p: 'crate', r: [0.40, 0.56, 0.04, 0.06] },
     ],
   },
   {
     id: 'subway', name: 'Midnight Subway', theme: 'subway',
     blurb: 'Two parked trains, one platform and a lot of blank wall.',
     shapes: [
-      { p: 'trainCar', r: [0.16, 0.10, 0.30, 0.085] }, { p: 'trainCar', r: [0.20, 0.82, 0.26, 0.085] },
-      { p: 'platform', r: [0.40, 0.38, 0.20, 0.24], ramps: ['w', 'n'] },
-      { p: 'pillar', c: [0.20, 0.34, 0.014] }, { p: 'pillar', c: [0.20, 0.66, 0.014] }, { p: 'pillar', c: [0.34, 0.30, 0.014] }, { p: 'pillar', c: [0.34, 0.70, 0.014] },
-      { p: 'ticketBooth', r: [0.46, 0.44, 0.08, 0.12] },
-      { p: 'turnstile', r: [0.27, 0.38, 0.015, 0.09] }, { p: 'turnstile', r: [0.27, 0.53, 0.015, 0.09] },
-      { p: 'lowWall', r: [0.14, 0.22, 0.02, 0.12] }, { p: 'lowWall', r: [0.14, 0.66, 0.02, 0.12] }, { p: 'crate', r: [0.40, 0.24, 0.04, 0.06] }, { p: 'crate', r: [0.30, 0.60, 0.04, 0.06] },
-      { p: 'crateStack', r: [0.44, 0.70, 0.05, 0.08] },
+      { p: 'trainCar', r: [0.14, 0.24, 0.30, 0.085] }, { p: 'trainCar', r: [0.22, 0.70, 0.26, 0.085] },
+      { p: 'platform', r: [0.30, 0.38, 0.16, 0.20], ramps: ['w', 's'] },
+      { p: 'platform', r: [0.31, 0.39, 0.08, 0.10], hgt: 8.4 },
+      { p: 'pillar', c: [0.20, 0.44, 0.014] }, { p: 'pillar', c: [0.20, 0.58, 0.014] }, { p: 'pillar', c: [0.48, 0.36, 0.014] },
+      { p: 'ticketBooth', r: [0.46, 0.46, 0.08, 0.10] },
+      { p: 'turnstile', r: [0.25, 0.44, 0.015, 0.12] },
+      { p: 'lowWall', r: [0.40, 0.62, 0.10, 0.025] }, { p: 'crate', r: [0.42, 0.54, 0.04, 0.06] }, { p: 'crate', r: [0.26, 0.60, 0.04, 0.06] },
+      { p: 'crateStack', r: [0.16, 0.50, 0.04, 0.07] },
     ],
   },
 
@@ -252,6 +259,21 @@ export const STAGES = [
   },
 ];
 
+// Each level's outline, as a test on map fractions (0..1). Everything outside is border.
+// The test is applied together with its half-turn mirror so both teams get the same shape.
+const blob = (nx, ny, k = 1, wob = 0, lobes = 5) => { const dx = (nx - 0.5) / 0.5, dy = (ny - 0.5) / 0.5, a = Math.atan2(dy, dx); return Math.hypot(dx, dy) < k * (1 + wob * Math.sin(a * lobes)); };
+const OUTLINES = {
+  warehouse: (x, y) => !(y < 0.24 && x > 0.52 && x < 0.70) && !(x < 0.13 && y < 0.24) && !(x < 0.07 && y > 0.78),
+  docks:     (x, y) => !(y < 0.34 && Math.abs(x - 0.33) < 0.045) && !(y < 0.28 && Math.abs(x - 0.72) < 0.045) && !(x < 0.08 && y < 0.2),
+  mall:      (x, y) => Math.abs(x - 0.5) / 0.5 + Math.abs(y - 0.5) / 0.5 < 1.52,
+  waterpark: (x, y) => blob(x, y, 1.0, 0, 1) || (Math.abs(y - 0.5) < 0.2 && x < 0.2),
+  junkyard:  (x, y) => x + (1 - y) * 0.22 > 0.12 && !(y < 0.16 && x > 0.2 && x < 0.34) && !(y < 0.3 && x > 0.6 && x < 0.66),
+  pirate:    (x, y) => blob(x, y, 0.97, 0.07, 6) || (Math.abs(y - 0.5) < 0.2 && x < 0.2),
+  subway:    (x, y) => !(y < 0.2 && x < 0.3) && !(y < 0.12 && x > 0.42 && x < 0.58),
+  workshop:  (x, y) => Math.abs((x - 0.5) / 0.5) ** 3.2 + Math.abs((y - 0.5) / 0.5) ** 3.2 < 1,
+  splatcity: (x, y) => !(x < 0.14 && y < 0.2) && !(y < 0.14 && x > 0.44 && x < 0.56),
+};
+
 export const ROTATION_MS = 30 * 60 * 1000;      // two levels are live at a time; the pair changes every 30 minutes
 
 /**
@@ -297,7 +319,7 @@ export const PROP_HEIGHTS = {
   bed: 4, tvConsole: 2.4, controller: 1.8, sneaker: 3.2, pizzaBox: 0.8, beanbag: 2.6, bricks: 3.2,
   cabinets: 6.6, clawMachine: 7.2, airHockey: 2.3, prizeCounter: 3, ticketPile: 1,
   xmasTree: 12, fireplace: 5.2, sleigh: 3.2, conveyor: 2, presents: 4.5, gingerbread: 4.6, snowman: 7, candyCane: 6,
-  building: 8, crate: 2.4, toyCrate: 2.4, crateStack: 4.8, rack: 6.2, platform: 2.8, ramp: 2.8, lowWall: 2.6, barrel: 2.4, pillar: 9, bollard: 1.6,
+  building: 8, crate: 2.4, toyCrate: 2.4, crateStack: 4.8, rack: 6.2, platform: 4.8, ramp: 4.8, lowWall: 2.6, barrel: 2.4, pillar: 9, bollard: 1.6,
   container: 5.2, containerStack: 10, storefront: 6.5, kioskBlock: 4.6, planterWall: 2.6,
   slideTower: 8, poolRim: 1.3, lifeguard: 4.8, tubeStack: 2.4,
   car: 2.5, carStack: 5, tireWall: 2.6, scrapPile: 3.2,
@@ -321,23 +343,35 @@ export function buildStage(id, w, h) {
   const heights = new Float32Array(w * h);
   const props = [];
   let curH = 3;
+  // The level's own outline: marked first, so nothing gets built outside it.
+  const outline = OUTLINES[id];
+  const edge = new Uint8Array(w * h);
+  if (outline) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const nx = (x + 0.5) / w, ny = (y + 0.5) / h;
+      if (!(outline(nx, ny) && outline(1 - nx, 1 - ny))) { edge[y * w + x] = 1; walls[y * w + x] = 1; heights[y * w + x] = BORDER_HEIGHT; }
+    }
+  }
+  const outside = (x0, y0, bw, bh) => { for (const [x, y] of [[x0, y0], [x0 + bw - 1, y0], [x0, y0 + bh - 1], [x0 + bw - 1, y0 + bh - 1]]) { const xi = Math.max(0, Math.min(w - 1, Math.round(x))), yi = Math.max(0, Math.min(h - 1, Math.round(y))); if (edge[yi * w + xi]) return true; } return false; };
   const set = (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
     for (const i of [y * w + x, (h - 1 - y) * w + (w - 1 - x)]) {   // 180° mirror
+      if (heights[i] >= 90) continue;      // never build over the border
       walls[i] = 1; heights[i] = Math.max(heights[i], curH);
     }
   };
   const OPP = { e: 'w', w: 'e', n: 's', s: 'n' };
-  const addProp = (p, x, y, bw, bh, floor, round, dir) => {
-    props.push({ p, x, y, w: bw, h: bh, flip: false, floor, round, dir });
+  const addProp = (p, x, y, bw, bh, floor, round, dir, extra) => {
+    props.push({ p, x, y, w: bw, h: bh, flip: false, floor, round, dir, ...extra });
     const mx = w - x - bw, my = h - y - bh;
     // Skip the mirror copy for props that are centered on the middle.
-    if (Math.abs(mx - x) > 0.5 || Math.abs(my - y) > 0.5) props.push({ p, x: mx, y: my, w: bw, h: bh, flip: true, floor, round, dir: dir ? OPP[dir] : undefined });
+    if (Math.abs(mx - x) > 0.5 || Math.abs(my - y) > 0.5) props.push({ p, x: mx, y: my, w: bw, h: bh, flip: true, floor, round, dir: dir ? OPP[dir] : undefined, ...extra });
   };
+  // Decks are too tall to jump onto: paint a side and swim up, or take the ramp. Jump off anywhere.
   // A walk-up ramp (really a flight of shallow steps) against one side of a raised deck.
   // side: which side of the deck it sits on. You walk up it toward the deck.
-  const RAMP_LEN = 12, RAMP_W = 6;
-  const addRamp = (x0, y0, bw, bh, side, H) => {
+  const RAMP_LEN = 16, RAMP_W = 6;
+  const addRamp = (x0, y0, bw, bh, side, H, base = 0) => {
     const horiz = side === 'w' || side === 'e';
     const rw = Math.min(RAMP_W, horiz ? bh : bw);
     let rx, ry, rl = RAMP_LEN, dir;
@@ -346,11 +380,11 @@ export function buildStage(id, w, h) {
     else if (side === 'n') { rx = Math.round(x0 + bw / 2 - rw / 2); ry = y0 - rl; dir = 's'; }
     else { rx = Math.round(x0 + bw / 2 - rw / 2); ry = y0 + bh; dir = 'n'; }
     const pw = horiz ? rl : rw, ph = horiz ? rw : rl;
-    if (rx < 2 || ry < 2 || rx + pw > w - 2 || ry + ph > h - 2) return;
-    addProp('ramp', rx, ry, pw, ph, false, false, dir);
+    if (rx < 2 || ry < 2 || rx + pw > w - 2 || ry + ph > h - 2 || outside(rx, ry, pw, ph)) return;
+    addProp('ramp', rx, ry, pw, ph, false, false, dir, { h0: base, h1: H });
     for (let y = ry; y < ry + ph; y++) for (let x = rx; x < rx + pw; x++) {
       const i = dir === 'e' ? x - rx : dir === 'w' ? rx + pw - 1 - x : dir === 's' ? y - ry : ry + ph - 1 - y;
-      curH = H * (i + 1) / rl; set(x, y);
+      curH = base + (H - base) * (i + 1) / rl; set(x, y);
     }
   };
   // Layouts are fractions of the map. On big maps, props keep a normal size (as on a
@@ -358,9 +392,10 @@ export function buildStage(id, w, h) {
   // then fill the new open floor (below).
   const sw = Math.max(90, Math.min(w, REF_W)), sh = Math.max(62, Math.min(h, REF_H));   // small maps: props shrink only a little
   for (const s of stage.shapes) {
-    curH = PROP_HEIGHTS[s.p] ?? 3;
+    curH = s.hgt ?? PROP_HEIGHTS[s.p] ?? 3;
     if (s.c) {
       const cx = s.c[0] * w, cy = s.c[1] * h, r = s.c[2] * Math.min(sw, sh) * 1.4;
+      if (!s.floor && outside(cx - r, cy - r, r * 2, r * 2)) continue;
       addProp(s.p, cx - r, cy - r, r * 2, r * 2, !!s.floor, true);
       if (s.floor) continue;
       for (let y = Math.floor(cy - r); y <= cy + r; y++)
@@ -372,11 +407,12 @@ export function buildStage(id, w, h) {
       const x0 = s.r[0] <= 0.001 ? 0 : s.r[0] + s.r[2] >= 0.999 ? w - bw : Math.round((s.r[0] + s.r[2] / 2) * w - bw / 2);
       const y0 = s.r[1] <= 0.001 ? 0 : s.r[1] + s.r[3] >= 0.999 ? h - bh : Math.round((s.r[1] + s.r[3] / 2) * h - bh / 2);
       const x1 = x0 + bw, y1 = y0 + bh;
-      addProp(s.p, x0, y0, x1 - x0, y1 - y0, !!s.floor, false);
+      if (!s.floor && outside(x0, y0, bw, bh)) continue;
+      addProp(s.p, x0, y0, x1 - x0, y1 - y0, !!s.floor, false, undefined, s.hgt ? { hgt: s.hgt } : undefined);
       if (s.floor) continue;
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y);
       const H = curH;
-      for (const side of s.ramps || []) addRamp(x0, y0, bw, bh, side, H);
+      for (const side of s.ramps || []) addRamp(x0, y0, bw, bh, side, H, s.base || 0);
     }
   }
   // Big maps: scatter extra copies of the stage's own (smaller) props into open floor.
@@ -384,7 +420,7 @@ export function buildStage(id, w, h) {
   if (extra > 0) {
     let seed = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const pool = stage.shapes.filter(s => !s.floor && !s.ramps && (s.c ? s.c[2] < 0.05 : s.r[2] * s.r[3] < 0.012));
+    const pool = stage.shapes.filter(s => !s.floor && !s.ramps && !s.solo && !s.hgt && (s.c ? s.c[2] < 0.05 : s.r[2] * s.r[3] < 0.012));
     const nestL = { x: 6, y: Math.floor(h / 2) };
     const free = (x0, y0, x1, y1, m) => {
       if (x0 - m < 1 || y0 - m < 1 || x1 + m > w - 1 || y1 + m > h - 1) return false;
@@ -415,8 +451,7 @@ export function buildStage(id, w, h) {
 
   // ---- Natural outline: cut the corners and push a few alcoves in from the edges so the
   // arena isn't a plain rectangle. Everything is mirrored (180°) so both teams get the same shape.
-  const edge = new Uint8Array(w * h);
-  {
+  if (!outline) {
     let seed = [...id].reduce((a2, c) => (a2 * 131 + c.charCodeAt(0)) >>> 0, 17) || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const clear = (x0, y0, x1, y1) => { for (let y = Math.max(1, y0); y < Math.min(h - 1, y1); y++) for (let x = Math.max(1, x0); x < Math.min(w - 1, x1); x++) if (walls[y * w + x]) return false; return true; };
