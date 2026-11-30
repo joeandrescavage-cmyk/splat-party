@@ -13,6 +13,7 @@ export const CATALOG = [
   { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Paint Brush', icon: '🖌️', desc: 'Fast flicks and quick trails.' },
   { id: 'main:soaker', cat: 'weapons', price: 1200, name: 'Pump Soaker', icon: '💦', desc: 'Big, wet blobs of paint.' },
   { id: 'main:tank',   cat: 'weapons', price: 1500, name: 'Tank Blaster', icon: '🛢️', desc: 'Long steady stream from a backpack tank.' },
+  { id: 'main:bubbler', cat: 'weapons', price: 1400, name: 'Bubble Blaster', icon: '🫧', desc: 'Slow, drifting paint bubbles that pop into wide splashes.' },
   { id: 'main:bucket', cat: 'weapons', price: 1800, name: 'Paint Bucket', icon: '🪣', desc: 'Lob huge splashes over walls.' },
   // Abilities (sub weapons and specials)
   { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'Paint Beetle', icon: '🪲', desc: 'A wind-up beetle that paints a path and pops.' },

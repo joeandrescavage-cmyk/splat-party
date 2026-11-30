@@ -5,7 +5,7 @@ export const SNAPSHOT_EVERY = 2;          // send a snapshot every N ticks (15 H
 export const CELL = 8;                    // world pixels per paint cell
 export const MATCH_SECONDS = 180;
 export const FINAL_MINUTE = 60;
-export const CAREER_SECONDS = 5 * 60;       // one career visit
+export const CAREER_SECONDS = 20 * 60;      // one career visit
 export const COUNTDOWN_SECONDS = 5;        // 5, 4, 3, 2, 1, GO! before every match
 export const RESPAWN_TICKS = 5 * TICK_RATE;   // five-second countdown: pick a teammate on the map to land beside, or drop somewhere safe
 export const JUDGE_SECONDS = 5;           // janitor judging animation before results
@@ -76,6 +76,11 @@ export const MAINS = {
     name: 'Paint Brush', desc: 'Dash while painting a thin trail. Quick short flicks.',
     kind: 'roller', cooldown: 6, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
     speed: 9, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
+  },
+  bubbler: {
+    name: 'Bubble Blaster', desc: 'Blows big, slow paint bubbles that drift and pop into wide splashes.',
+    kind: 'shot', cooldown: 8, cost: 2.6, speed: 4.4, range: 210, spread: 0.3,
+    damage: 24, splash: 2.6, moveMul: 1, proj: 'bubble',
   },
   bucket: {
     name: 'Slosh Bucket', desc: 'Throw big splashes over walls to where you aim.',

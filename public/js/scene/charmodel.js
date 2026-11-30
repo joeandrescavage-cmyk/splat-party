@@ -13,7 +13,7 @@ export const CHAR_MODELS = {
   sage: 'male-d', atlas: 'male-b', luna: 'female-c', mika: 'female-f', finn: 'male-a', cole: 'male-c', jax: 'female-d',
 };
 // Which blaster model each gun uses (roller and brush are built in code).
-const BLASTERS = { pistol: 'a', soaker: 'k', tank: 'o', bucket: 'q' };
+const BLASTERS = { pistol: 'a', soaker: 'k', tank: 'o', bucket: 'q', bubbler: 'c' };
 const SCALE = 8.2;                                   // model units -> game units (characters ~5.5 tall)
 const BASE = new URL('../../models/', import.meta.url).href;
 

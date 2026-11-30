@@ -607,7 +607,7 @@ export class Match {
     const keep = [];
     for (const pr of this.projectiles) {
       let alive = true;
-      if (pr.k === 'shot' || pr.k === 'blob' || pr.k === 'stream') {
+      if (pr.k === 'shot' || pr.k === 'blob' || pr.k === 'stream' || pr.k === 'bubble') {
         const g = pr.g;
         const sub = 2;
         for (let s = 0; s < sub && alive; s++) {

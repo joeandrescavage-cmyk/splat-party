@@ -231,8 +231,22 @@ export class Game {
       }
       const m = B.Mesh.MergeMeshes(parts, true, true); m.material = this.wetMats[t]; return m;
     };
-    mk('shot', t => gob(t, 0.95, 2.6, 5));
-    mk('stream', t => gob(t, 0.62, 3.6, 6));
+    // Water-gun shots: a long, thin jet of paint. Fired fast, they join up into one stream.
+    const jet = (t, r, len) => {
+      const body = B.MeshBuilder.CreateCapsule('pj', { radius: r, height: len, tessellation: 8, subdivisions: 2 }, s);
+      body.rotation.x = Math.PI / 2; body.position.z = -len / 2 + r * 2;
+      const head = B.MeshBuilder.CreateSphere('pj', { diameter: r * 3.1, segments: 8 }, s);
+      const m = B.Mesh.MergeMeshes([body, head], true, true); m.material = this.wetMats[t]; return m;
+    };
+    mk('shot', t => jet(t, 0.26, 4.4));
+    mk('stream', t => jet(t, 0.2, 4.0));
+    // Bubble Blaster: a big, clear, team-tinted bubble.
+    this.bubbleMats = this.colors.map((c, i) => {
+      const m = new B.StandardMaterial('bubbleMat' + i, s), col = B.Color3.FromHexString(c);
+      m.diffuseColor = col; m.emissiveColor = col.scale(0.55); m.specularColor = new B.Color3(1, 1, 1); m.specularPower = 220; m.alpha = 0.5; m.backFaceCulling = false;
+      return m;
+    });
+    mk('bubble', t => { const m = B.MeshBuilder.CreateSphere('pj', { diameter: 1.9, segments: 12 }, s); m.material = this.bubbleMats[t]; return m; });
     mk('blob', t => gob(t, 1.9, 2.4, 4));
     mk('lob', t => gob(t, 1.7, 1.6, 3));
     this.setupSplashFx();
@@ -383,14 +397,14 @@ export class Game {
   /** Sun glint at a 3D point. */
   glint(x, y, z) { const g = this.glintPs; if (!g) return; g.emitter = new B.Vector3(x, y, z); g.manualEmitCount = 1; }
   /** Paint landing: droplets fly up, a ring pops outward, bubbles drift off. x,y in world pixels; h = height. */
-  splash(team, x, y, h = 1.2, size = 1) {
+  splash(team, x, y, h = 1.2, size = 1, bubbles = false) {
     const ci = cellIndex(this.world, x, y), ground = ci < 0 ? 0 : Math.min(groundAt(this.world, ci), 20);
     const top = Math.abs(h - ground) < 2.2 ? ground : h;                   // on the floor/top of something, or against a wall
     this.burst(team, x, y, Math.round(9 * size), top + 0.3, 0.9 * size);
-    const r = this.rings?.[this.ringN++ % this.rings.length];
+    const r = size < 1.2 && (this.ringSkip = !this.ringSkip) ? null : this.rings?.[this.ringN++ % this.rings.length];   // rapid fire: a ring for every other shot
     if (r) { r.t = 0; r.size = size; r.m.material = this.ringMats[team]; r.m.position.set(toX(x), top + 0.12, toZ(y)); r.m.setEnabled(true); }
     const bp = this.bubblePs;
-    if (bp && this.quality !== 'low') { bp.emitter = new B.Vector3(toX(x), top + 0.2, toZ(y)); bp.manualEmitCount = (bp.manualEmitCount > 0 ? bp.manualEmitCount : 0) + Math.round(1 + size * 1.5); }
+    if (bp && bubbles && this.quality !== 'low') { bp.emitter = new B.Vector3(toX(x), top + 0.2, toZ(y)); bp.manualEmitCount = (bp.manualEmitCount > 0 ? bp.manualEmitCount : 0) + Math.round(3 + size * 3); }
     if (Math.random() < 0.6) this.glint(toX(x), top + 0.8, toZ(y));
   }
   stepSplashFx() {
@@ -1154,7 +1168,7 @@ export class Game {
       if (!v) {
         const tpl = this.projTemplates[kind]?.[team];
         if (!tpl) continue;
-        const stream = kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob';
+        const stream = kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob' || kind === 'bubble';
         v = stream ? tpl.createInstance('pj' + id) : tpl.clone('pj' + id);
         v.setEnabled(true);
         v.born = now; v.fx = stream ? { team, kind } : null;
@@ -1163,15 +1177,15 @@ export class Game {
       }
       const q = prevMap.get(id) || p;
       const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
-      const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
+      const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, bubble: 2.1, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
       const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 1.5 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
-      const nx = toX(px), ny = (hgt || baseY) + pz * U + lift, nz = toZ(py);
+      const nx = toX(px), ny = (hgt || baseY) + pz * U + lift + (kind === 'bubble' ? Math.sin(now * 0.006 + id) * 0.35 : 0), nz = toZ(py);
       if (v.fx) {
         // Point along the flight path, stretch with speed and wobble like liquid.
         const dx = nx - v.position.x, dy = ny - v.position.y, dz = nz - v.position.z, hl = Math.hypot(dx, dz);
-        if (v.fx.seen && hl > 0.01) { v.rotation.y = Math.atan2(dx, dz); v.rotation.x = -Math.atan2(dy, hl) * 0.8; }
-        const wob = Math.sin(now * 0.03 + id * 1.7) * 0.12;
-        v.scaling.set(1 + wob, 1 - wob, 1 + Math.min(0.6, hl * 0.5));
+        if (v.fx.seen && hl > 0.01) { v.rotation.y = Math.atan2(dx, dz); v.rotation.x = Math.max(-0.45, Math.min(0.45, -Math.atan2(dy, hl) * 0.8)); }
+        if (kind === 'bubble') { const wb = Math.sin(now * 0.012 + id * 1.3) * 0.1; v.scaling.set(1 + wb, 1 - wb, 1 + wb * 0.5); }
+        else { const wob = kind === 'shot' || kind === 'stream' ? 0 : Math.sin(now * 0.03 + id * 1.7) * 0.12; v.scaling.set(1 + wob, 1 - wob, 1 + Math.min(0.6, hl * 0.5)); }
         v.fx.seen = true; v.fx.x = px; v.fx.y = py; v.fx.h = ny;
         if (Math.random() < 0.12) this.glint(nx, ny + 0.3, nz);
       }
@@ -1181,7 +1195,7 @@ export class Game {
       if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.3) this.burst(team, px, py, 1, ny - 0.3, 0.25);
     }
     for (const [id, v] of this.projViews) if (!seen.has(id)) {
-      if (v.fx?.seen) this.splash(v.fx.team, v.fx.x, v.fx.y, v.fx.h, v.fx.kind === 'blob' || v.fx.kind === 'lob' ? 1.7 : v.fx.kind === 'stream' ? 0.7 : 1);
+      if (v.fx?.seen) this.splash(v.fx.team, v.fx.x, v.fx.y, v.fx.h, v.fx.kind === 'blob' || v.fx.kind === 'lob' ? 1.7 : v.fx.kind === 'bubble' ? 1.4 : v.fx.kind === 'stream' ? 0.7 : 1, v.fx.kind === 'bubble');
       v.dispose(); this.projViews.delete(id);
     }
     this.stepSplashFx();
