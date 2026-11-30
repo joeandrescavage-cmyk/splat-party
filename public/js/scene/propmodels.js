@@ -75,13 +75,23 @@ export async function upgradeArena(scene, arena, info, { heights = {}, quality =
         // Stretch a little so tiles meet and the model reaches the collision height.
         const fx = opt.tile ? step / (sx * s) : 1, fy = Math.max(0.8, Math.min(1.5, H / (sy * s)));
         if (opt.tile && !alongX) { wrap.rotation.y = Math.PI / 2; wrap.position.z = off; } else wrap.position.x = opt.tile ? off : 0;
-        if (opt.stretch) wrap.scaling.set(w / sx, H / sy, d / sz); else wrap.scaling.set(s * fx, s * fy, s);
+        if (opt.tile) wrap.scaling.set(s * fx, s * fy, s);                        // rows of shelves/lockers keep their own depth
+        else wrap.scaling.set(w / sx, Math.max(0.8, Math.min(1.6, H / (sy * s))) * s, d / sz);   // everything else: full footprint
         // Sit on the floor, centered on the footprint.
         wrap.position.y = -mn.y * wrap.scaling.y;
         if (!opt.tile) { wrap.position.x = -((mn.x + mx.x) / 2) * wrap.scaling.x; wrap.position.z = -((mn.z + mx.z) / 2) * wrap.scaling.z; }
         made.push(...r.getChildMeshes(false));
       }
       if (!made.length) { holder.dispose(); return; }
+      // Models with open shapes (L-shaped buildings, a sleigh with runners, a pile of presents) get a
+      // solid plinth underneath, so nothing that blocks you is ever empty-looking at ground level.
+      {
+        const base = pm.round ? B.MeshBuilder.CreateCylinder('plinth_' + type, { diameter: w * 0.98, height: Math.min(H * 0.34, 2.6), tessellation: 16 }, scene)
+          : B.MeshBuilder.CreateBox('plinth_' + type, { width: w * 0.98, height: Math.min(H * 0.34, 2.6), depth: d * 0.98 }, scene);
+        base.parent = holder; base.position.y = Math.min(H * 0.34, 2.6) / 2;
+        const bm = scene.getMaterialByName('plinthMat') || (() => { const m = new B.StandardMaterial('plinthMat', scene); m.diffuseColor = new B.Color3(0.24, 0.26, 0.33); m.specularColor = B.Color3.Black(); return m; })();
+        base.material = bm; made.push(base);
+      }
       // Paint coat: same shapes, drawn with the paint material so painted sides show.
       const skins = [];
       if (arena.gooMats?.[1]) for (const m of made) {

@@ -386,7 +386,7 @@ export const PROPS = {
     for (let o = -long / 2 + 1.5; o < long / 2 - 0.5; o += 3) k.box(T.wallCap, ax ? 0.12 : w + 0.04, 2.4, ax ? d + 0.04 : 0.12, ax ? [o, 1.2, 0] : [0, 1.2, o]);
   },
   barrel(k, w) {
-    const r = w * 0.92, c = ['#2f6fe0', '#e3262f', '#ffb703', '#2a9d8f'][Math.floor(Math.random() * 4)];
+    const r = w * 1.04, c = ['#2f6fe0', '#e3262f', '#ffb703', '#2a9d8f'][Math.floor(Math.random() * 4)];   // as wide as what blocks you
     k.cyl(c, r, r, 2.4, [0, 1.2, 0], null, 14);
     for (const y of [0.5, 1.2, 1.9]) k.cyl('#1d2433', r * 1.05, r * 1.05, 0.14, [0, y, 0], null, 14);
     k.cyl('#1d2433', r * 0.9, r * 0.9, 0.06, [0, 2.42, 0], null, 14);
@@ -447,7 +447,9 @@ export const PROPS = {
   },
   tubeStack(k, w) {
     const cs = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c'];
-    for (let i = 0; i < 4; i++) k.torus(cs[i], w * 1.5, w * 0.52, [0, 0.3 + i * 0.6, 0], null, 16);
+    // Sized to exactly what blocks you, with a post through the middle so there's no empty-looking hole.
+    for (let i = 0; i < 4; i++) k.torus(cs[i], w * 0.7, w * 0.34, [0, 0.3 + i * 0.6, 0], null, 16);
+    k.cyl('#f4f7fb', w * 0.5, w * 0.5, 2.4, [0, 1.2, 0], null, 10); k.sphere('#ff5fa2', w * 0.55, [0, 2.45, 0], [1, 0.5, 1], 8);
   },
   // ---- Junkyard
   car(k, w, d) { carBody(k, w, d, 0, pickOf(CARS)); },
@@ -458,11 +460,12 @@ export const PROPS = {
       const o = -long / 2 + (long * (i + 0.5)) / n + (lv % 2 ? 0 : 0);
       k.torus(lv % 2 ? '#23262e' : '#2d313b', r * 1.5, r * 0.62, ax ? [o, 0.33 + lv * 0.64, 0] : [0, 0.33 + lv * 0.64, o], null, 12);
     }
+    k.box('#1b1e25', w * 0.96, 2.5, d * 0.96, [0, 1.25, 0]);                     // solid core: no gaps between or through the tires
   },
   scrapPile(k, w) {
     const cs = ['#8a5a3a', '#6b7a8f', '#a34a2a', '#4d5565', '#c27c2c'];
-    k.sphere('#5b4636', w * 2, [0, 0.6, 0], [1, 0.75, 1], 10);
-    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = w * (0.2 + (i % 3) * 0.22); k.box(cs[i % 5], w * 0.7, w * 0.35, w * 0.5, [Math.cos(a) * r, 1.2 + (i % 4) * 0.5, Math.sin(a) * r], [i * 0.7, a, i * 0.4]); }
+    k.cyl('#5b4636', w * 0.86, w * 1.02, 1.6, [0, 0.8, 0], null, 12); k.sphere('#5b4636', w * 0.98, [0, 1.6, 0], [1, 0.9, 1], 10);   // as wide as what blocks you
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = w * (0.08 + (i % 3) * 0.1); k.box(cs[i % 5], w * 0.7, w * 0.35, w * 0.5, [Math.cos(a) * r, 1.2 + (i % 4) * 0.5, Math.sin(a) * r], [i * 0.7, a, i * 0.4]); }
     k.cyl('#6b7a8f', 0.2, 0.2, w * 1.6, [0, 2.4, 0], [0.9, 0.4, 0.3], 6);
   },
   // ---- Pirate cove
@@ -485,7 +488,8 @@ export const PROPS = {
     k.box('#d9c9a3', ax ? long : 0.2, 0.2, ax ? 0.2 : long, [0, 1.6, 0]);
   },
   cannon(k, w, d) {
-    k.box('#7a4e2a', w * 0.8, 0.8, d * 0.7, [0, 0.6, 0]);
+    k.box('#8b5a2b', w, 0.5, d, [0, 0.25, 0]); k.box('#6e4623', w * 0.96, 0.12, d * 0.96, [0, 0.56, 0]);   // gun deck: the whole space it blocks
+    k.box('#7a4e2a', w * 0.8, 0.8, d * 0.7, [0, 0.9, 0]);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl('#5a3a1e', 0.9, 0.9, 0.3, [sx * w * 0.42, 0.45, sz * d * 0.25], [0, 0, Math.PI / 2], 10);
     k.cyl('#23262e', 0.8, 1.1, w * 1.1, [0, 1.5, 0.3], [Math.PI / 2 - 0.25, 0, 0], 12); k.cyl('#3a3f4c', 1.0, 1.0, 0.3, [0, 1.75, w * 0.5], [Math.PI / 2 - 0.25, 0, 0], 12);
   },

@@ -233,6 +233,7 @@ export function drawLedge(k, e, L, T) {
   if (L.tilesV) { k.box(L.tilesV, e.w + 0.36, 0.5, e.h + 0.36, [cx, tall * 0.5, cz]); along(1.6, (x, z) => k.box('#b9c0ca', ax ? 0.08 : e.w + 0.3, tall, ax ? e.h + 0.3 : 0.08, [x, tall / 2, z])); }
   if (L.fence) along(1.5, (x, z, o) => { const hgt = 2.6 + ((Math.abs(Math.round(o * 7 + cx)) % 5) * 0.35); k.box(L.fence[Math.abs(Math.round(o + cx + cz)) % L.fence.length], ax ? 1.4 : Math.min(e.w, 0.5), hgt, ax ? Math.min(e.h, 0.5) : 1.4, [x, tall + hgt / 2, z]); });
   if (L.glass) { along(4, (x, z) => k.box('#b9b2a4', 0.3, 1.7, 0.3, [x, tall + 0.85, z])); k.box('#9fd8ff', ax ? e.w : 0.12, 1.3, ax ? 0.12 : e.h, [cx, tall + 0.85, cz]); k.box('#b9b2a4', ax ? e.w : 0.3, 0.2, ax ? 0.3 : e.h, [cx, tall + 1.7, cz]); }
-  if (L.round) along(3, (x, z, o) => k.sphere(L.top, 2.6 + (Math.abs(Math.round(o * 3)) % 3) * 0.5, [x, tall, z], [1.2, 0.55, 1.2], 6));
+  // Soft mounds along the rim, kept inside the rim itself so they never spill onto floor you can walk on.
+  if (L.round) { const rw = Math.min(e.w, e.h); along(Math.max(1.6, rw), (x, z, o) => k.sphere(L.top, Math.min(rw + 0.5, 2.4) + (Math.abs(Math.round(o * 3)) % 3) * 0.12, [x, tall, z], [1, 0.6, 1], 6)); }
   void T;
 }

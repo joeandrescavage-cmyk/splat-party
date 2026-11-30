@@ -419,7 +419,7 @@ export function buildArena(scene, info, { colors, quality }) {
       mesh.outlineColor = new B.Color3(0.1, 0.07, 0.14);
     }
     const bb = mesh.getHierarchyBoundingVectors(true);
-    propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1, type: p.p, w: p.w, d: p.h });
+    propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1, type: p.p, w: p.w, d: p.h, round: !!p.round });
   }
 
   // ---- Set dressing (clutter + wall decorations)
