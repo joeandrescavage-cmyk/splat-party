@@ -13,7 +13,7 @@ import { buildArena } from './scene/arena.js';
 import { buildFrog } from './scene/puppet3d.js';
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
-import { drawJudges } from './janitors.js';
+import { judgesHTML, sway, reveal } from './judges.js';
 import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
 import { TouchControls } from './touch.js';
 
@@ -122,6 +122,8 @@ export class Game {
     this.left = m.duration - m.tick;
     this.state = m.cd > 0 ? 'countdown' : 'play';
     this.cdLeft = m.cd || 0;
+    // The countdown doubles as a flyover of the level, ending behind your character on GO.
+    this.fly = this.cdLeft > 45 ? { start: performance.now(), dur: this.cdLeft / TICK_RATE * 1000 } : null;
     this.havePos = false;
     this.renderOffset = { x: 0, y: 0 };
     this.item = null;
@@ -609,7 +611,7 @@ export class Game {
         break;
       }
       case 'chapterDone': setTimeout(() => { this.banner(`DISTRICT COMPLETE: ${e.name}!`, 'final'); this.toast(e.next ? `${e.next} is now unlocked! Keep roaming for street jobs, or leave and head there.` : 'You finished the whole career. You are a City Legend!'); this.audio?.fanfare(true); }, 2600); break;
-      case 'freeze': this.audio?.whistle(); this.judgeGallons = e.gal || null; break;
+      case 'freeze': this.audio?.whistle(); this.judgeGallons = e.gal || null; this.judgeResult = e.pct ? { pct: e.pct, win: e.win } : null; break;
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
       case 'qc': {
         const p = info(e.p);
@@ -1236,7 +1238,7 @@ export class Game {
   updateCamera(dt) {
     const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
     if (!this.havePos || this.overview) {
-      // Whole-arena view (before spawning and while the Janitor Judges measure).
+      // Whole-arena view (before spawning and while the judges decide).
       const goalPos = new B.Vector3(this.w / 2, Math.max(this.w, this.h) * 0.75, -this.h / 2 - this.h * 0.62);
       const k = this.overview ? 1 - Math.pow(0.05, dt) : 1;
       this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
@@ -1274,6 +1276,23 @@ export class Game {
       this.camClear = lerp(this.camClear ?? 1, ok, ok < (this.camClear ?? 1) ? Math.min(1, dt * 14) : Math.min(1, dt * 3));
       const c = this.camClear;
       if (c < 0.995) { goalPos.x = tx + (goalPos.x - tx) * c; goalPos.z = tz + (goalPos.z - tz) * c; goalPos.y += (1 - c) * 5.5; }
+    }
+    if (this.state === 'countdown' && this.fly) {
+      const u = Math.min(1, (performance.now() - this.fly.start) / this.fly.dur);
+      if (u < 1) {
+        // Start high over the far side, sweep across the middle, then swoop down behind you.
+        const W = this.w, H = this.h, ease = t => t * t * (3 - 2 * t);
+        const far = new B.Vector3(W - tx + (tx < W / 2 ? 18 : -18), W * 0.2, -H - tz - H * 0.25);
+        const mid = new B.Vector3(W / 2, Math.max(W, H) * 0.42, -H / 2 - H * 0.5);
+        const centre = new B.Vector3(W / 2, 0, -H / 2);
+        const chaseT = new B.Vector3(tx + fx * CAM.lookAhead, CAM.lookY + camZ * 0.8, tz + fz * CAM.lookAhead);
+        let pos, tgt;
+        if (u < 0.5) { const t = ease(u / 0.5); pos = B.Vector3.Lerp(far, mid, t); tgt = centre; }
+        else { const t = ease((u - 0.5) / 0.5); pos = B.Vector3.Lerp(mid, goalPos, t); tgt = B.Vector3.Lerp(centre, chaseT, t); }
+        this.cam.position = pos; this.camTarget = tgt; this.cam.setTarget(tgt); this.camSnapped = true;
+        return;
+      }
+      this.fly = null;
     }
     const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
     this.camSnapped = true;
@@ -1460,7 +1479,7 @@ export class Game {
           this.mapCtx.beginPath(); this.mapCtx.arc(p.x / CELL, p.y / CELL, id === this.dropTo ? 6 : 4.6, 0, 7); this.mapCtx.stroke(); } }
       if (this.cans) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.strokeStyle = '#000'; this.mapCtx.lineWidth = 0.6; for (const c of this.cans.values()) { this.mapCtx.beginPath(); this.mapCtx.arc(c.x / CELL, c.y / CELL, 2.2, 0, 7); this.mapCtx.fill(); this.mapCtx.stroke(); } }
     }
-    if (this.judging) this.drawJanitors(dt);
+    if (this.judging) this.stepJudging(dt);
   }
 
   banner(text, kind) {
@@ -1526,7 +1545,16 @@ export class Game {
     this.hudEls.center.className = 'center-msg judge';
     this.hudEls.center.textContent = "TIME'S UP!";
     this.audio?.stopMusic();
-    setTimeout(() => { if (this.hudEls) this.hudEls.center.textContent = 'The Janitors are measuring the mess...'; }, 1400);
+    // Bring on the judges: two dogs with a flag each, and a bar that can't make up its mind.
+    setTimeout(() => {
+      if (!this.hudEls || this.state !== 'judging') return;
+      this.hudEls.center.textContent = '';
+      const el = document.createElement('div');
+      el.className = 'judge suspense';
+      el.innerHTML = `<div class="jd-title">And the winner is...</div>` + judgesHTML(this.colors[this.myTeam], this.colors[1 - this.myTeam]);
+      this.hud.appendChild(el); this.judgeEl = el; this.judging.start = performance.now(); this.judging.shown = true;
+      this.audio?.drumroll?.(2.7);
+    }, 1200);
     // Pull the camera up for a view of the whole arena.
     this.havePos = true;
     this.camSnapped = true;
@@ -1534,14 +1562,18 @@ export class Game {
     try { document.exitPointerLock?.(); } catch {}
   }
 
-  drawJanitors(dt) {
-    const c = this.hudEls.owls;
-    const W = c.clientWidth, H = c.clientHeight;
-    if (c.width !== W) { c.width = W; c.height = H; }
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, W, H);
-    this.judging.t += dt;
-    drawJudges(ctx, W, H, this.judging.t, { colors: this.colors, gallons: this.judgeGallons });
+  stepJudging(dt) {
+    const j = this.judging, el = this.judgeEl;
+    if (!j.shown || !el || j.done) return;
+    j.t = (performance.now() - j.start) / 1000;                 // real time, so a slow device still gets the verdict
+    if (j.t < 2.8 || !this.judgeResult) { sway(el, j.t); return; }
+    // The verdict: the bar slams over, the winner's flag goes up.
+    j.done = true;
+    const { pct, win } = this.judgeResult, me = this.myTeam;
+    reveal(el, pct[me], pct[1 - me], win === -1 ? 'tie' : win === me ? 'l' : 'r');
+    el.querySelector('.jd-title').textContent = win === -1 ? "It's a tie!" : win === me ? 'Your team wins!' : 'The other team wins!';
+    this.audio?.verdict?.();
+    pad.rumble(260, 0.9, 0.6);
   }
 
   finish(endMsg) {
@@ -1559,6 +1591,7 @@ export class Game {
     this.engine.stopRenderLoop();
     this.scene.dispose();
     this.engine.dispose();
+    this.judgeEl = null;
     this.hud.innerHTML = '';
     this.hudEls = null;
     this.audio?.stopMusic();

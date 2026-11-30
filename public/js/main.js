@@ -9,6 +9,7 @@ import { Net, LocalServer, OfflineNet } from './net.js';
 import { CHAPTERS, careerOverview, currentChapter, careerRank } from '/shared/career.js';
 import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER } from '/shared/season.js';
 import { pad, startMenuNav } from './gamepad.js';
+import { judgesHTML, reveal } from './judges.js';
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
 import { Audio } from './audio.js';
 import { Training } from './training.js';
@@ -501,9 +502,9 @@ function showResults(endMsg, game, conn) {
   const isLocal = conn !== net;
   $('#results-body').innerHTML = `
     <div class="verdict">
-      <p class="hint">🧹 The Janitor Judges have measured the mess...</p>
+      <div class="judge still" id="res-judges">${judgesHTML(colors[myTeam], colors[1 - myTeam])}</div>
       <h1 class="${won ? 'win' : 'lose'}">${draw ? "IT'S A TIE!" : won ? 'VICTORY!' : (res.percent[1 - myTeam] - res.percent[myTeam] < 8 ? 'SO CLOSE!' : 'SPLATTED!')}</h1>
-      <div class="bars"><div style="background:${colors[myTeam]}" id="bar-a">${res.percent[myTeam]}%</div><div style="background:${colors[1 - myTeam]}" id="bar-b">${res.percent[1 - myTeam]}%</div></div>
+      <span id="bar-a" hidden></span><span id="bar-b" hidden></span>
       ${res.gallons ? `<p class="gallons"><b style="color:${colors[myTeam]}">${res.gallons[myTeam]} gal</b> vs <b style="color:${colors[1 - myTeam]}">${res.gallons[1 - myTeam]} gal</b> of paint spilled</p>` : ''}
       <p class="hint">${esc(res.stageName)} · ${esc(res.mode)}</p>
     </div>
@@ -514,6 +515,7 @@ function showResults(endMsg, game, conn) {
       <button id="res-home" class="big secondary">🏠 Home</button>
     </div>`;
   show('results');
+  reveal($('#res-judges'), res.percent[myTeam], res.percent[1 - myTeam], draw ? 'tie' : won ? 'l' : 'r', true);
   requestAnimationFrame(() => setTimeout(() => {
     $('#bar-a').style.flexGrow = Math.max(0.1, res.percent[myTeam]);
     $('#bar-b').style.flexGrow = Math.max(0.1, res.percent[1 - myTeam]);
@@ -780,7 +782,7 @@ function updateMic() {
 // ===================================================================== help: how to play, controls, voice chat
 const HELP = {
   play: ['How to play', `
-    <p><b>Paint war!</b> Two teams, three minutes. Cover more of the floor in your team's paint than the other team. When time's up, the Janitor Judges measure the mess.</p>
+    <p><b>Paint war!</b> Two teams, three minutes. Cover more of the floor in your team's paint than the other team. When time's up, the dog judges call it: the winning team's flag goes up.</p>
     <ul>
       <li><b>Shoot paint</b> at the floor to claim turf, and at enemies to splat them. They respawn in a few seconds.</li>
       <li><b>Swim</b> in your own paint: you move fast, hide, and refill your paint tank.</li>

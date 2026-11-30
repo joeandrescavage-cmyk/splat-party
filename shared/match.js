@@ -411,7 +411,7 @@ export class Match {
       this.state = 'judging';
       this.judgeEnd = this.tick + JUDGE_SECONDS * TICK_RATE;
       this.result = this.score();
-      this.events.push({ e: 'freeze', gal: this.result.gallons });
+      this.events.push({ e: 'freeze', gal: this.result.gallons, pct: this.result.percent, win: this.result.winner });
     }
     if (this.tick % SNAPSHOT_EVERY === 0) this.broadcastSnapshot();
   }

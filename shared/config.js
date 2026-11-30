@@ -8,8 +8,8 @@ export const FINAL_MINUTE = 60;
 export const CAREER_SECONDS = 20 * 60;      // one career visit
 export const COUNTDOWN_SECONDS = 5;        // 5, 4, 3, 2, 1, GO! before every match
 export const RESPAWN_TICKS = 5 * TICK_RATE;   // five-second countdown: pick a teammate on the map to land beside, or drop somewhere safe
-export const JUDGE_SECONDS = 5;           // janitor judging animation before results
-export const GALLONS_PER_CELL = 0.25;     // the janitors measure spilled paint in gallons
+export const JUDGE_SECONDS = 6;           // the dog judges: about three seconds of suspense, then the verdict
+export const GALLONS_PER_CELL = 0.25;     // spilled paint is reported in gallons
 
 export const MODES = {
   // Roughly the same floor per player in every mode (bigger teams, bigger maps).

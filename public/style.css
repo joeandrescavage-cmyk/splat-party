@@ -959,3 +959,43 @@ input:focus, select:focus { outline: 2px solid var(--lime); outline-offset: 1px;
 body.pad-on .touch { display: none !important; }                   /* a controller is in use: hide the on-screen buttons */
 body.pad-on #hud .special b { font-size: 0; } body.pad-on #hud .special b::after { content: 'Y'; font-size: 18px; }
 body.pad-on .goal-tip::after { content: '  ·  RT shoot · LT swim · A jump · B dash'; opacity: .8; }
+
+/* ---- The judges: two dogs, two flags, one bar ---- */
+.judge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); width: min(680px, 92vw); text-align: center; pointer-events: none; z-index: 5; }
+.judge.still { position: relative; left: auto; top: auto; transform: none; margin: 0 auto 6px; width: min(640px, 100%); }
+.jd-title { font-family: var(--display); font-size: clamp(26px, 5vw, 44px); letter-spacing: 1px; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.55), 0 0 30px rgba(0,0,0,.5); margin-bottom: 4px; }
+.jd-dogs { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 6%; margin-bottom: -10px; }
+.jd-seat { width: 34%; } .jd-seat.r { width: 25%; }
+.jd-dog { width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+.jd-head { transform-origin: 110px 140px; transition: transform .25s cubic-bezier(.3,1.8,.5,1); }
+.jd-flag { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.3,2,.5,1); }
+.jd-lab .jd-flag { transform: rotate(52deg); } .jd-pup .jd-flag { transform: rotate(-52deg); }
+.jd-tail { transform-box: fill-box; animation: jdWag .28s ease-in-out infinite alternate; }
+.jd-lab .jd-tail { transform-origin: 0% 100%; } .jd-pup .jd-tail { transform-origin: 100% 100%; }
+@keyframes jdWag { from { transform: rotate(-9deg); } to { transform: rotate(11deg); } }
+/* thinking: heads follow the bar back and forth */
+.judge.suspense .jd-head { animation: jdLook 1.1s ease-in-out infinite alternate; }
+.judge.suspense .jd-pup .jd-head { animation-duration: .8s; animation-delay: -.3s; }
+@keyframes jdLook { from { transform: rotate(-9deg) translateX(-5px); } to { transform: rotate(9deg) translateX(5px); } }
+.judge.suspense .jd-lab .jd-flag { animation: jdTwitchL .5s ease-in-out infinite alternate; } .judge.suspense .jd-pup .jd-flag { animation: jdTwitchR .43s ease-in-out infinite alternate; }
+@keyframes jdTwitchL { from { transform: rotate(52deg); } to { transform: rotate(40deg); } }
+@keyframes jdTwitchR { from { transform: rotate(-52deg); } to { transform: rotate(-40deg); } }
+/* verdict: both look at the winner, whose flag flies */
+.judge.win-l .jd-head { transform: rotate(-15deg) translateX(-8px); } .judge.win-r .jd-head { transform: rotate(15deg) translateX(8px); }
+.judge.win-l .jd-lab .jd-flag, .judge.win-r .jd-pup .jd-flag, .judge.tie .jd-flag { animation: jdWave .34s ease-in-out infinite alternate; }
+@keyframes jdWave { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.judge.win-l .jd-pup .jd-flag { transform: rotate(-78deg); } .judge.win-r .jd-lab .jd-flag { transform: rotate(78deg); }
+.judge.win-l .jd-seat.l, .judge.win-r .jd-seat.r { animation: jdHop .42s ease-out 2; }
+@keyframes jdHop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-18px); } }
+.judge.win-l .jd-pup .jd-tail, .judge.win-r .jd-lab .jd-tail { animation-duration: .9s; }
+/* the bar */
+.jd-bar { position: relative; display: flex; height: 34px; border-radius: 999px; overflow: hidden; border: 3px solid #0b0d12; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #0b0d12; }
+.jd-bar i { flex: 0 0 50%; display: block; min-width: 0; }
+.judge.reveal .jd-bar i { transition: flex-basis .2s cubic-bezier(.2,2.4,.4,1); }
+.judge.reveal:not(.still) .jd-bar { animation: jdSlam .4s ease-out; }
+@keyframes jdSlam { 0% { transform: scale(1); } 25% { transform: scale(1.06, 1.3) rotate(-1.2deg); } 50% { transform: scale(.99, .9) rotate(.9deg); } 100% { transform: scale(1); } }
+.jd-mid { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: rgba(255,255,255,.85); }
+.jd-pct { display: flex; justify-content: space-between; padding: 6px 10px 0; font-family: var(--display); font-size: clamp(22px, 4vw, 34px); color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.6); min-height: 1.3em; }
+.judge.suspense .jd-pct { visibility: hidden; }
+@media (max-height: 460px) { .judge:not(.still) { width: min(460px, 70vw); } .jd-title { font-size: 22px; } }
+@media (prefers-reduced-motion: reduce) { .jd-head, .jd-flag, .jd-tail, .jd-seat, .jd-bar { animation: none !important; } }

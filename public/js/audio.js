@@ -337,6 +337,18 @@ export class Audio {
     schedule();
   }
 
+  /** Suspense: a snare roll that speeds up. */
+  drumroll(dur = 2.7) {
+    this.ensure(); if (!this.ctx) return;
+    let t = 0, gap = 0.11;
+    while (t < dur) { this.hiss(0.05, 0.1 + (t / dur) * 0.16, 2200, t, this.sfx); this.tone(180, 0.05, 'triangle', 0.05 + (t / dur) * 0.06, t, this.sfx, 150); t += gap; gap = Math.max(0.035, gap * 0.965); }
+  }
+  /** The verdict: a big hit, a cymbal, and two happy barks. */
+  verdict() {
+    this.ensure(); if (!this.ctx) return;
+    this.tone(70, 0.9, 'sine', 0.5, 0, this.sfx, 34); this.hiss(1.1, 0.22, 6500, 0, this.sfx, 'highpass');
+    for (const [w, f] of [[0.28, 420], [0.52, 470]]) { this.tone(f, 0.11, 'sawtooth', 0.16, w, this.sfx, f * 0.55); this.tone(f * 0.5, 0.12, 'square', 0.08, w, this.sfx, f * 0.3); this.hiss(0.07, 0.1, 1400, w, this.sfx); }
+  }
   overdrive(on) { this.overdriveOn = on; }
   stopMusic() { this.playing = false; clearTimeout(this.timer); }
 
