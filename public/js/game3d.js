@@ -765,7 +765,10 @@ export class Game {
       const t = this.time + id;
       view.jaw = lerp(view.jaw || 0, (mine ? this.isFiring() : pb.firing) ? 0.5 + 0.25 * Math.sin(t * 28) : 0, Math.min(1, dt * 14));
       view.p.jawPivot.rotation.x = view.jaw;
-      this.animateBody(view, info, imp, moving, mine ? this.isFiring() : !!pb.firing, dt, t, Math.hypot(x - (view.px ?? x), y - (view.py ?? y)) / Math.max(dt, 1e-3));
+      this.animateBody(view, info, imp, moving, mine ? this.isFiring() : !!pb.firing, dt, t, view.spd || 0);
+      // Ground speed measured over a short window: positions arrive in ticks, so frame-to-frame speed flickers.
+      view.sAcc = (view.sAcc || 0) + Math.min(60, Math.hypot(x - (view.px ?? x), y - (view.py ?? y))); view.tAcc = (view.tAcc || 0) + dt;
+      if (view.tAcc >= 0.13) { view.spd = lerp(view.spd || 0, view.sAcc / view.tAcc, 0.7); view.sAcc = 0; view.tAcc = 0; }
       view.px = x; view.py = y;
       if (form === 1 && !submerged) view.p.newtNode.rotation.z = Math.sin(t * 16) * (moving ? 0.15 : 0.03);
       // Enemy submerged-but-close shimmer: show only the eyes subtly.
@@ -828,10 +831,16 @@ export class Game {
     if (p.anim) {
       const zv = view.zv || 0;
       if (view.air) p.anim(zv >= 0 ? 'jump' : 'fall', 1, false);
-      else if (moving && speed > 20) p.anim(speed > 105 ? 'sprint' : 'walk', Math.max(0.7, Math.min(1.6, speed / (speed > 105 ? 150 : 80))));
-      else if (firing) p.anim('holding-right-shoot', 1.4);
-      else p.anim('idle');
-      p.aim?.(firing && !view.air && moving && speed > 20);
+      else {
+        // Gait from smoothed ground speed, with a little slack so it never flickers between cycles.
+        const g = view.gait || 0;
+        view.gait = speed > (g === 2 ? 58 : 70) ? 2 : speed > (g ? 10 : 20) ? 1 : 0;
+        if (view.gait === 2) p.anim('sprint', Math.max(0.85, Math.min(1.7, speed / 92)));
+        else if (view.gait === 1) p.anim('walk', Math.max(0.8, Math.min(1.8, speed / 48)));
+        else if (firing) p.anim('holding-right-shoot', 1.4);
+        else p.anim('idle');
+      }
+      p.aim?.(firing && !view.air && view.gait > 0);
     }
     // Walk phase advances with actual ground speed (px/s), so steps match movement.
     const pace = moving ? Math.min(1.6, speed / 90) : 0;
