@@ -324,12 +324,12 @@ export const PROPS = {
   },
   rack(k, w, d) {
     const long = Math.max(w, d), ax = w >= d;
+    k.box('#2b3242', w * 0.94, 6.0, d * 0.94, [0, 3.0, 0]);          // solid back board: this is a wall of shelving, not a frame you can walk through
     for (const y of [0.2, 2.2, 4.2, 6.1]) k.box('#3d4658', w, 0.22, d, [0, y, 0]);
     const n = Math.max(2, Math.round(long / 5));
     for (let i = 0; i <= n; i++) { const o = -long / 2 + (long * i) / n; for (const s of [-1, 1]) k.box('#ff7a00', 0.3, 6.2, 0.3, ax ? [o * 0.985, 3.1, s * (d / 2 - 0.15)] : [s * (w / 2 - 0.15), 3.1, o * 0.985]); }
     const cols = ['#c4914e', '#b98444', '#8fa3b8', '#d9a35b'];
     for (let lv = 0; lv < 3; lv++) for (let i = 0; i < n; i++) {
-      if ((i * 7 + lv * 3) % 5 === 0) continue;
       const o = -long / 2 + (long * (i + 0.5)) / n, bw = (long / n) * 0.78, bd = Math.min(w, d) * 0.8;
       k.box(cols[(i + lv) % 4], ax ? bw : bd, 1.5, ax ? bd : bw, ax ? [o, 0.31 + lv * 2 + 0.75, 0] : [0, 0.31 + lv * 2 + 0.75, o]);
     }
@@ -401,6 +401,8 @@ export const PROPS = {
   // ---- Water park
   slideTower(k, w, d) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#f4f7fb', 0.5, 8, 0.5, [sx * (w / 2 - 0.3), 4, sz * (d / 2 - 0.3)]);
+    k.box('#bfeaff', w * 0.9, 7.8, d * 0.9, [0, 3.9, 0]);              // solid core
+    for (let y = 1.3; y < 7.8; y += 1.3) k.box('#7fd6f2', w * 0.92, 0.12, d * 0.92, [0, y, 0]);
     for (const y of [2.6, 5.2, 7.8]) k.box('#18c2ff', w, 0.35, d, [0, y, 0]);
     k.box('#ffd23f', w + 0.3, 0.3, d + 0.3, [0, 8.05, 0]);
     k.box('#ff5fa2', w * 0.9, 1.1, 0.25, [0, 6.6, d / 2 - 0.1]); k.box('#ff5fa2', 0.25, 1.1, d * 0.9, [w / 2 - 0.1, 6.6, 0]);
@@ -414,6 +416,8 @@ export const PROPS = {
   },
   lifeguard(k, w, d) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#f4f7fb', 0.35, 4.6, 0.35, [sx * (w / 2 - 0.25), 2.3, sz * (d / 2 - 0.25)]);
+    k.box('#e9eef5', w * 0.9, 3.0, d * 0.9, [0, 1.5, 0]);              // boarded-in base
+    for (let y = 0.6; y < 3; y += 0.6) k.box('#cfd8e3', w * 0.92, 0.08, d * 0.92, [0, y, 0]);
     k.box('#e3262f', w, 0.3, d, [0, 3.0, 0]); k.box('#f4f7fb', w, 1.6, 0.25, [0, 3.9, -d / 2 + 0.15]);
     k.box('#e3262f', w + 0.6, 0.25, d + 0.6, [0, 4.75, 0]); k.box('#fff', w * 0.5, 0.26, d + 0.62, [0, 4.76, 0]);
     for (const y of [0.9, 1.8]) k.box('#f4f7fb', w * 0.7, 0.2, 0.25, [0, y, d / 2 - 0.2]);
@@ -482,6 +486,7 @@ export const PROPS = {
     const long = Math.max(w, d), ax = w >= d, n = Math.max(2, Math.round(long / 2.6));
     for (let i = 0; i <= n; i++) { const o = -long / 2 + (long * i) / n; k.box('#b9c2cf', ax ? 0.6 : Math.max(1, w), 2.4, ax ? Math.max(1, d) : 0.6, ax ? [o * 0.97, 1.2, 0] : [0, 1.2, o * 0.97]); k.box('#e3262f', ax ? 0.62 : Math.max(1, w) + 0.02, 0.3, ax ? Math.max(1, d) + 0.02 : 0.62, ax ? [o * 0.97, 2.1, 0] : [0, 2.1, o * 0.97]); }
     k.box('#8792a3', ax ? long : 0.25, 0.25, ax ? 0.25 : long, [0, 1.3, 0]);
+    k.box('#5a6474', ax ? long : Math.max(1, w) * 0.8, 2.2, ax ? Math.max(1, d) * 0.8 : long, [0, 1.1, 0]);   // solid barrier between the posts
   },
   // =============================== SPLAT CITY ==============================
   building(k, w, d) {

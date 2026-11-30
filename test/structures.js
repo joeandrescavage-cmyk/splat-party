@@ -73,3 +73,18 @@ void PLAYER;
   assert.ok(run(0, 0), 'level shot missed'); assert.ok(run(0, 4.8), 'could not hit a player on a deck from the floor'); assert.ok(run(4.8, 0), 'could not hit a player on the floor from a deck');
   ok('shots hit across heights (floor to deck, deck to floor)');
 }
+// Nothing blocks you without being drawn, and no level loses big chunks of floor.
+{
+  let n = 0;
+  for (const st of STAGES) for (const [mode, { w, h }] of Object.entries(MODES)) {
+    const b = buildStage(st.id, w, h), drawn = new Uint8Array(w * h);
+    for (const e of b.edgeBlocks) for (let y = e.y; y < e.y + e.h; y++) for (let x = e.x; x < e.x + e.w; x++) drawn[y * w + x] = 1;
+    for (const p of b.props) { if (p.floor) continue; for (let y = Math.floor(p.y); y < Math.ceil(p.y + p.h); y++) for (let x = Math.floor(p.x); x < Math.ceil(p.x + p.w); x++) if (x >= 0 && y >= 0 && x < w && y < h) drawn[y * w + x] = 1; }
+    let ghost = 0, floor = 0;
+    for (let i = 0; i < w * h; i++) { if (b.walls[i] && !drawn[i]) ghost++; if (!b.walls[i]) floor++; }
+    assert.equal(ghost, 0, `${st.id} ${mode}: ${ghost} cells block movement with nothing drawn there`);
+    assert.ok(floor / (w * h) > 0.5, `${st.id} ${mode}: only ${(floor / (w * h) * 100).toFixed(0)}% of the level is open floor`);
+    n++;
+  }
+  ok(`no invisible walls and plenty of open floor on all ${n} level/size combinations`);
+}

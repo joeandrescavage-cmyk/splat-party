@@ -128,7 +128,7 @@ export class BotBrain {
     if (!p.alive) { this.path = []; this.target = null; return; }
     // Rubber band: when a bot team is running away with it against real players, its bots take
     // breathers (stand still, don't shoot) for part of every three seconds. See Match.stepHandicap.
-    if (this.handicap > 0 && (m.tick + p.id * 17) % 90 < this.handicap * 21) return;
+    if (this.handicap > 0 && (m.tick + p.id * 17) % 90 < this.handicap * 17) return;
 
     const g = MAINS[p.main];
     // Ink management.

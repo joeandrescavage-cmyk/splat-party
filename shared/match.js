@@ -95,7 +95,7 @@ export class Match {
     this.rookieMatch = people.length > 0 && people.every(pl => pl.rookie);
     if (this.rookieMatch) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
     // A duel against a bot is one-on-one with nowhere to hide: that bot plays gentler still.
-    if (m.perTeam === 1) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
+    if (m.perTeam === 1) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) p.brain.easier();
     this.revealed = new Set();
     this.cans = []; this.nextCan = 1; this.canTimer = 6 * TICK_RATE;
     // Career (Splat City): missions, golden cans, a gentle rival crew.
@@ -121,7 +121,7 @@ export class Match {
     for (const t of [0, 1]) {
       if (humans[t] > 0 || !humans[1 - t]) continue;                       // only teams made entirely of bots, facing people
       const lead = share[t] - share[1 - t];
-      const h = lead > 20 ? 4 : lead > 13 ? 3 : lead > 7 ? 2 : lead > 2 ? 1 : 0;
+      const h = lead > 30 ? 4 : lead > 22 ? 3 : lead > 14 ? 2 : lead > 7 ? 1 : 0;
       for (const p of teams[t]) if (p.brain) p.brain.handicap = h;
     }
   }
