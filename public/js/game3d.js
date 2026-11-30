@@ -48,6 +48,7 @@ const fmtTime = ticks => { const s = Math.ceil(ticks / TICK_RATE); return `${Mat
 
 export function detectQuality() {
   try { const q = localStorage.getItem('sp_quality'); if (q && q !== 'auto') return q; } catch {}
+  if (/Xbox/i.test(navigator.userAgent)) return 'low';
   const mobile = /Android|iPhone|iPad|Mobile|CrOS/i.test(navigator.userAgent);
   const cores = navigator.hardwareConcurrency || 4;
   if (!mobile && strongGPU()) return 'ultra';
@@ -144,7 +145,11 @@ export class Game {
     // the server used, so visuals line up exactly with the collision walls.
     const built = buildStage(st.id, this.w, this.h);
     this.world.heights = built.heights; this.world.upper = built.upper;
-    const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, theme: this.init.stage.theme || st.theme };
+    const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, edgeBlocks: built.edgeBlocks, theme: this.init.stage.theme || st.theme };
+    // If this browser is running an older copy of the game than the server, what we draw won't match
+    // what blocks you. Say so, so the page can reload itself.
+    { let diff = 0; const a = this.world.walls, b2 = built.walls; for (let i = 0; i < a.length; i++) if (!!a[i] !== !!b2[i]) diff++;
+      if (diff > 0) { console.warn('level mismatch with server:', diff, 'cells'); window.dispatchEvent(new CustomEvent('sp-stale')); } }
     this.arena = buildArena(scene, info, { colors: this.colors, quality: this.quality });
     upgradeArena(scene, this.arena, info, { heights: PROP_HEIGHTS, quality: this.quality }).catch(err => console.warn('level models failed', err));
     // Seed paint from the initial state.
@@ -1282,7 +1287,7 @@ export class Game {
       if (u < 1) {
         // Start high over the far side, sweep across the middle, then swoop down behind you.
         const W = this.w, H = this.h, ease = t => t * t * (3 - 2 * t);
-        const far = new B.Vector3(W - tx + (tx < W / 2 ? 18 : -18), W * 0.2, -H - tz - H * 0.25);
+        const far = new B.Vector3(W - tx + (tx < W / 2 ? 24 : -24), Math.max(W, H) * 0.3, -H - tz - H * 0.3);
         const mid = new B.Vector3(W / 2, Math.max(W, H) * 0.42, -H / 2 - H * 0.5);
         const centre = new B.Vector3(W / 2, 0, -H / 2);
         const chaseT = new B.Vector3(tx + fx * CAM.lookAhead, CAM.lookY + camZ * 0.8, tz + fz * CAM.lookAhead);

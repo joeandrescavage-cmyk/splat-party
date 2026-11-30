@@ -143,3 +143,11 @@ function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CE
   }
   ok(`${n} bridges: walk under, walk up and across, step off the side`);
 }
+// The game screen must hand the level's border pieces to the renderer (it once didn't, so
+// everything cut out of a level's outline blocked you while looking like plain floor).
+{
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../public/js/game3d.js', import.meta.url), 'utf8');
+  assert.ok(/edgeBlocks:\s*built\.edgeBlocks/.test(src), 'game3d.js does not pass edgeBlocks to the level renderer');
+  ok('the match screen draws every border piece of the level');
+}

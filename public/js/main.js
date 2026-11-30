@@ -728,7 +728,25 @@ function renderVoiceBox() {
 }
 
 // ===================================================================== boot
+// Stay on the same version as the server: reload once if it has been updated under us.
+const MY_BUILD = document.querySelector('meta[name="sp-build"]')?.content || '';
+function refreshIfStale(serverBuild) {
+  if (!MY_BUILD || !serverBuild || serverBuild === MY_BUILD) return false;
+  let tried = ''; try { tried = sessionStorage.getItem('sp_reloaded') || ''; } catch { /* private mode */ }
+  if (tried === serverBuild) return false;                       // already tried for this version: don't loop
+  try { sessionStorage.setItem('sp_reloaded', serverBuild); } catch { /* ignore */ }
+  toast('Splat Party was updated. Loading the new version...', 'friend');
+  setTimeout(() => location.reload(), S.game ? 4000 : 900);
+  return true;
+}
+window.addEventListener('sp-stale', () => {
+  let done = false; try { done = !!sessionStorage.getItem('sp_stale'); sessionStorage.setItem('sp_stale', '1'); } catch { /* ignore */ }
+  if (done) return;                                              // only once per tab
+  toast('This tab is on an old version of the game. Reloading...', 'error'); setTimeout(() => location.reload(), 2500);
+});
+
 net.on('welcome', async m => {
+  if (refreshIfStale(m.build)) return;
   S.rotation = m.rotation;
   S.ice = m.ice;
   if (m.user && !S.user) await refreshMe();

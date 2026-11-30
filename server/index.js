@@ -1,5 +1,6 @@
 // Splat Party game server: static file hosting + WebSocket game protocol.
 import http from 'node:http';
+import fsSync from 'node:fs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { readFile, stat } from 'node:fs/promises';
@@ -53,6 +54,14 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 const fileCache = new Map();
+// A fingerprint of the game code. The page carries it; if the server's differs (it was updated
+// while a tab stayed open), the game reloads itself rather than run old code against new maps.
+const BUILD = (() => {
+  const h = crypto.createHash('sha1');
+  const walk = dir => { for (const f of fsSync.readdirSync(dir, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) { const p = path.join(dir, f.name); if (f.isDirectory()) { if (f.name !== 'models' && f.name !== 'vendor') walk(p); } else if (/\.(js|css|html)$/.test(f.name)) h.update(f.name).update(fsSync.readFileSync(p)); } };
+  try { walk(path.join(ROOT, 'shared')); walk(path.join(ROOT, 'public')); } catch (err) { log.warn?.('build fingerprint failed', err); }
+  return h.digest('base64url').slice(0, 12);
+})();
 
 const db = openDb(DATA_DIR);
 const backups = env('BACKUPS', '1') === '0' ? null : startBackups({ db, dataDir: DATA_DIR, log, keepDays: Number(env('BACKUP_KEEP_DAYS', 14)) });
@@ -151,7 +160,8 @@ const server = http.createServer(async (req, res) => {
     if (!entry) {
       const st = await stat(file);
       if (!st.isFile()) throw new Error('not a file');
-      const body = await readFile(file);
+      let body = await readFile(file);
+      if (rel === 'index.html' && route.prefix === '/') body = Buffer.from(String(body).replace('</head>', `  <meta name="sp-build" content="${BUILD}">\n</head>`));
       const type = MIME[path.extname(file)] || 'application/octet-stream';
       entry = { body, type, etag: '"' + crypto.createHash('sha1').update(body).digest('base64url').slice(0, 20) + '"' };
       // Pre-compress text assets once (brotli + gzip) and keep them in memory.
@@ -213,7 +223,7 @@ wss.on('connection', (ws, req) => {
   };
 
   client.send({
-    t: 'welcome', rotation: currentRotation(), now: Date.now(), tickRate: TICK_RATE, user: publicProfile(user),
+    t: 'welcome', build: BUILD, rotation: currentRotation(), now: Date.now(), tickRate: TICK_RATE, user: publicProfile(user),
     ice: ICE_SERVERS,
   });
   social.onConnect(client);

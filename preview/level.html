@@ -41,6 +41,30 @@ chars.forEach((c, i) => {
   p.anim(i % 2 ? 'holding-right-shoot' : 'sprint');
 });
 await upgraded;
+// ---- Audit (?audit=1): look straight down at every cell and compare what is drawn with what blocks you.
+if (q.get('audit')) {
+  for (const m of scene.meshes) if (/^(body|jawm|ring|tank|gear|bulb|hat|newt|sub|pj|canI|canB)/.test(m.name) || m.name.includes('_')) { /* characters stay */ }
+  const skip = new Set([arena.ground]);
+  for (const m of scene.meshes) if (m.name === 'paintPlane' || m.name === 'outer' || m.name === 'ground') skip.add(m);
+  const chars = new Set(); scene.transformNodes.filter(n => n.name.startsWith('pup')).forEach(n => n.getChildMeshes(false).forEach(m => chars.add(m)));
+  for (const m of scene.meshes) m.computeWorldMatrix(true);
+  const pred = m => !skip.has(m) && !chars.has(m) && m.isEnabled() && m.isVisible && m.getTotalVertices() > 0;
+  const ghost = [], phantom = [];
+  const down = new BABYLON.Vector3(0, -1, 0);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, wall = info.walls[i], hg = info.heights[i], up = info.upper ? info.upper[i] : 0;
+    if (wall && hg >= 90) continue;
+    const pick = scene.pickWithRay(new BABYLON.Ray(new BABYLON.Vector3(x + 0.5, 70, -(y + 0.5)), down, 80), pred, false);
+    const top = pick && pick.hit ? pick.pickedPoint.y : 0;
+    if (wall && top < 0.3) ghost.push([x, y, +hg.toFixed(1)]);
+    else if (!wall && !up && top > 1.3) phantom.push([x, y, +top.toFixed(1), pick.pickedMesh.name]);
+  }
+  const near = (list) => { const out = []; for (const c of list) { if (!out.some(o => Math.abs(o[0] - c[0]) < 6 && Math.abs(o[1] - c[1]) < 6)) out.push(c); } return out; };
+  const typeAt = c => { const p = info.props.find(p => !p.floor && c[0] >= Math.floor(p.x) && c[0] < Math.ceil(p.x + p.w) && c[1] >= Math.floor(p.y) && c[1] < Math.ceil(p.y + p.h)); return p ? p.p : 'none'; };
+  const tally = {}; for (const c of ghost) { const t = typeAt(c); tally[t] = (tally[t] || 0) + 1; }
+  const ptally = {}; for (const c of phantom) { const t = c[3].replace(/[0-9]+$/, ''); ptally[t] = (ptally[t] || 0) + 1; }
+  window.info = { stage: id, size: w + 'x' + h, ghostCells: ghost.length, ghostByProp: tally, ghostSpots: near(ghost).slice(0, 12), phantomCells: phantom.length, phantomByMesh: ptally, phantomSpots: near(phantom).slice(0, 8) };
+}
 let cam;
 if (view === 'game') {
   // Player's-eye view: camera follows your character (Coral, front-left) from behind and above.
