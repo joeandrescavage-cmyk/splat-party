@@ -953,3 +953,9 @@ input:focus, select:focus { outline: 2px solid var(--lime); outline-offset: 1px;
 /* Respawn: the map opens up so you can pick a teammate to land beside */
 .minimap.pick { border-color: var(--lime) !important; box-shadow: 0 0 0 4px rgba(200,255,26,.25), 0 20px 60px rgba(0,0,0,.6) !important; }
 .minimap.big.pick { width: min(56vw, 560px); bottom: 46%; }
+
+/* ---- Controller ---- */
+.pad-focus { outline: 3px solid var(--lime) !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(200,255,26,.25) !important; transform: translateY(-2px) scale(1.02); z-index: 3; position: relative; }
+body.pad-on .touch { display: none !important; }                   /* a controller is in use: hide the on-screen buttons */
+body.pad-on #hud .special b { font-size: 0; } body.pad-on #hud .special b::after { content: 'Y'; font-size: 18px; }
+body.pad-on .goal-tip::after { content: '  ·  RT shoot · LT swim · A jump · B dash'; opacity: .8; }

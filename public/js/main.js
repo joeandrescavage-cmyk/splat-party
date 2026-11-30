@@ -8,6 +8,7 @@ import { itemForStage } from '/shared/items.js';
 import { Net, LocalServer, OfflineNet } from './net.js';
 import { CHAPTERS, careerOverview, currentChapter, careerRank } from '/shared/career.js';
 import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER } from '/shared/season.js';
+import { pad, startMenuNav } from './gamepad.js';
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
 import { Audio } from './audio.js';
 import { Training } from './training.js';
@@ -52,6 +53,11 @@ function menuMusic() {
   audio.startMusic('menu');
 }
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { if (!gestured) { gestured = true; setTimeout(menuMusic, 50); } }, { passive: true });
+
+// Controller: d-pad / left stick moves between buttons, A presses, B goes back.
+startMenuNav({ inMenu: () => !S.game, onBack: () => { if (!$('#home').classList.contains('hidden')) return; show('home'); } });
+window.addEventListener('sp-pad', () => { gestured = true; audio.ensure(); menuMusic(); toast('Controller connected. D-pad to move, A to select, B to go back.', 'friend'); });
+window.addEventListener('gamepadconnected', () => { /* the first button press announces it */ });
 
 function show(id) {
   setTimeout(menuMusic, 100);
@@ -788,8 +794,10 @@ const HELP = {
     <p>Click the game to aim with the mouse. <kbd>W A S D</kbd> move · <kbd>Left-click</kbd> shoot · <kbd>Space</kbd> jump · hold <kbd>Shift</kbd> swim · <kbd>F</kbd> dash · <kbd>Q</kbd> or right-click sub · <kbd>E</kbd> special · <kbd>M</kbd> big map · hold <kbd>V</kbd> talk · <kbd>1</kbd>–<kbd>6</kbd> quick chat to your team.</p>
     <h3>Phone or tablet</h3>
     <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps, hold <b>SWIM</b> to swim, <b>DASH</b> for a burst of speed. <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Tap 💬 for quick chat to your team. Turn your phone sideways and tap for full screen.</p>
-    <h3>Gamepad</h3>
-    <p>Left stick move · right stick aim · RT shoot · A jump · LT swim · B dash · RB sub · Y special.</p>
+    <h3>Controller</h3>
+    <p>Works with Xbox, PlayStation and most Bluetooth controllers on PC, phone or console. Pair it, then press any button.</p>
+    <p><b>Left stick</b> move · <b>right stick</b> aim · <b>RT</b> shoot · <b>LT</b> hold to swim · <b>A</b> jump · <b>B</b> or <b>LB</b> dash · <b>RB</b> sub · <b>Y</b> special · <b>D-pad</b> quick chat · <b>View</b> map · <b>Menu</b> leave.</p>
+    <p>In menus: <b>D-pad</b> or left stick moves, <b>A</b> selects, <b>B</b> goes back. While waiting to respawn, <b>D-pad left/right</b> picks a teammate to land beside.</p>
     <p class="hint">You can change keys in Settings ⚙️.</p>`],
   voice: ['Voice chat', `
     <p>Talk with <b>friends in your party</b> while you play. It's push-to-talk: nobody hears you unless you hold the button.</p>

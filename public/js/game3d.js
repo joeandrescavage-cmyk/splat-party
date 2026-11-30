@@ -8,6 +8,7 @@ import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
 import { Kit, glossMaterial, toonMaterial, blobTexture, setupPostFX } from './scene/materials.js';
+import { pad } from './gamepad.js';
 import { buildArena } from './scene/arena.js';
 import { buildFrog } from './scene/puppet3d.js';
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
@@ -558,7 +559,7 @@ export class Game {
         if (v) this.feed(k ? `${k.name} splatted ${v.name}` : `${v.name} got splatted`, e.t);
         if (k && e.k === this.myId) { setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.banner(`SPLATTED ${v ? v.name : ''}!`, 'good'); }
         if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'paint'})` : '';
-        if (e.v === this.myId) this.flash('splatted');
+        if (e.v === this.myId) { this.flash('splatted'); pad.rumble(420, 1, 0.8); }
         break;
       }
       case 'boom': this.burst(e.t, e.x, e.y, 30, 1, 1.2); this.audio?.boom(); break;
@@ -609,7 +610,7 @@ export class Game {
       }
       case 'hit':
         if (e.k === this.myId) { this.audio?.hit(); this.hitMarker(false); }
-        else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); }
+        else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); pad.rumble(90, 0.5, 0.3); }
         break;
     }
   }
@@ -716,18 +717,32 @@ export class Game {
       if (t.sub) this.edge.sb = true;
       if (t.special) this.edge.sp = true;
     }
-    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
+    // ---- Controller: left stick moves, right stick aims, RT shoots, LT swims, A jumps, B/LB dashes,
+    // RB sub, Y/X special, d-pad quick chat, View opens the map, Menu leaves.
+    const gp = pad.read();
+    this.padFire = false;
     if (gp) {
-      const dz = v => (Math.abs(v) < 0.18 ? 0 : v);
-      if (dz(gp.axes[0]) || dz(gp.axes[1])) { side = dz(gp.axes[0]); fwd = -dz(gp.axes[1]); }
-      this.yaw += dz(gp.axes[2]) * 3 * step;
-      if (dz(gp.axes[3])) this.aimDist = Math.max(50, Math.min(300, this.aimDist - dz(gp.axes[3]) * 200 * step));
-      fire = fire || gp.buttons[7]?.pressed;
-      newt = newt || gp.buttons[6]?.pressed;
-      jump = jump || gp.buttons[0]?.pressed;
-      dash = dash || gp.buttons[1]?.pressed || gp.buttons[4]?.pressed;
-      if (gp.buttons[5]?.pressed && !this.gpSb) this.edge.sb = true; this.gpSb = gp.buttons[5]?.pressed;
-      if (gp.buttons[3]?.pressed && !this.gpSp) this.edge.sp = true; this.gpSp = gp.buttons[3]?.pressed;
+      if (gp.lx || gp.ly) { side = gp.lx; fwd = -gp.ly; }
+      // Aim: fine control near the centre of the stick, fast turns at the edge.
+      const sens = this.padSens ?? 1;
+      this.yaw += gp.rx * (0.9 + Math.abs(gp.rx) * 3.3) * sens * step;
+      if (gp.ry) this.aimDist = Math.max(50, Math.min(300, this.aimDist - gp.ry * 220 * step));
+      if (gp.held[7]) { fire = true; this.padFire = true; if (Math.abs(gp.rx) < 0.35) this.yaw = this.aimAssist(this.yaw); }
+      newt = newt || gp.held[6];
+      jump = jump || gp.held[0];
+      dash = dash || gp.held[1] || gp.held[4];
+      if (gp.hit[5]) this.edge.sb = true;
+      if (gp.hit[3] || gp.hit[2]) this.edge.sp = true;
+      if (pad.active) this.usingMouse = false;
+      if (gp.hit[8]) this.hudEls.map.classList.toggle('big');
+      if (gp.hit[9]) document.querySelector('#quit')?.click();
+      if (this.me.alive) { for (const [btn, i] of [[12, 0], [15, 1], [13, 2], [14, 3]]) if (gp.hit[btn]) this.net.send({ t: 'qc', i }); }
+      else if (this.hasMates && (gp.hit[14] || gp.hit[15] || gp.hit[0])) {
+        // Waiting to respawn: d-pad left/right (or A) steps through teammates to land beside.
+        const last = this.snaps[this.snaps.length - 1], mates = [];
+        if (last) for (const [id, p] of last.players) if (id !== this.myId && this.infos.get(id).team === this.myTeam && p.life > 0) mates.push(id);
+        if (mates.length) { const at = mates.indexOf(this.dropTo); this.dropTo = mates[(at + (gp.hit[14] ? mates.length - 1 : 1) + mates.length) % mates.length]; this.net.send({ t: 'tp', id: this.dropTo }); this.audio?.blip?.(); }
+      }
     }
     this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
     // Convert to world directions (server coords: x right, y down).
@@ -1070,7 +1085,7 @@ export class Game {
   isFiring() {
     if (!this.me.alive || this.me.form !== 0) return false;
     const t = this.touch.peek();
-    return this.mouse.down || this.keys.has(this.binds.fire2) || (t.active && t.firing);
+    return this.mouse.down || this.keys.has(this.binds.fire2) || (t.active && t.firing) || !!this.padFire;
   }
 
   makePuppetView(id, info) {
@@ -1390,7 +1405,7 @@ export class Game {
     if (!this.me.alive && this.state === 'play') {
       e.center.className = 'center-msg respawn';
       const pick = this.dropTo ? this.infos.get(this.dropTo)?.name : null;
-      e.center.textContent = `${this.killer ? `Splatted by ${this.killer}!` : 'Splatted!'} Dropping in ${this.me.respawn || ''}... ${this.hasMates ? (pick ? `Landing beside ${pick}.` : 'Tap a teammate on the map to land beside them.') : ''}`;
+      e.center.textContent = `${this.killer ? `Splatted by ${this.killer}!` : 'Splatted!'} Dropping in ${this.me.respawn || ''}... ${this.hasMates ? (pick ? `Landing beside ${pick}.` : (pad.active ? 'D-pad left/right picks a teammate to land beside.' : 'Tap a teammate on the map to land beside them.')) : ''}`;
       if (this.hasMates) this.hudEls.map.classList.add('big', 'pick');
       this.wasDead = true;
     } else if (this.wasDead) { this.wasDead = false; e.center.textContent = ''; e.center.className = 'center-msg'; }
