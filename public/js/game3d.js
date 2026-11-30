@@ -182,6 +182,7 @@ export class Game {
     this.projViews = new Map();
     this.gadgetViews = new Map();
     this.buildItemView();
+    if (this.init.career) this.setupCareer();
     // Aim line for touch players: shows exactly where you're aiming.
     const al = B.MeshBuilder.CreateGround('aimLine', { width: 0.45, height: 18 }, scene);
     al.bakeTransformIntoVertices(B.Matrix.Translation(0, 0, 9.5));
@@ -286,6 +287,43 @@ export class Game {
     ps.emitter = new B.Vector3(toX(x), height, toZ(y));
     ps.minEmitPower = 6 * power; ps.maxEmitPower = 14 * power;
     ps.manualEmitCount = Math.round(count * scale);
+  }
+
+  // ------------------------------------------------------------------ career (Splat City)
+  setupCareer() {
+    const s = this.scene;
+    this.cans = new Map(); this.career = this.init.career;
+    const k = new Kit(s, null);
+    k.cyl('#ffd23f', 1.5, 1.5, 2.0, [0, 0, 0], null, 14); k.cyl('#fff3a0', 1.6, 1.6, 0.2, [0, 1.0, 0], null, 14); k.cyl('#c99a00', 1.6, 1.6, 0.2, [0, -1.0, 0], null, 14);
+    k.box('#ff2fa0', 1.1, 0.9, 0.1, [0, 0, 0.76]);
+    this.canSrc = k.merge('canSrc', this.charMat); this.canSrc.setEnabled(false);
+    this.canBeam = B.MeshBuilder.CreateCylinder('canBeam', { diameterTop: 0.3, diameterBottom: 1.6, height: 22, tessellation: 10 }, s);
+    const bm = new B.StandardMaterial('canBeamMat', s); bm.emissiveColor = B.Color3.FromHexString('#ffe680'); bm.alpha = 0.22; bm.disableLighting = true;
+    this.canBeam.material = bm; this.canBeam.isPickable = false; this.canBeam.setEnabled(false);
+    for (const [id, x, y] of this.career.cans || []) this.addCan(id, x, y);
+    let t = 0;
+    const obs = s.onBeforeRenderObservable.add(() => {
+      t += s.getEngine().getDeltaTime() / 1000;
+      for (const c of this.cans.values()) { c.node.rotation.y = t * 1.8 + c.id; c.node.position.y = 2.2 + Math.sin(t * 2.4 + c.id) * 0.35; }
+    });
+    this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
+    this.renderCareer();
+    setTimeout(() => { if (this.hudEls) this.toast(`${this.career.district} (district ${this.career.ci + 1} of ${this.career.districts}): ${this.career.intro}`); }, 3500);
+  }
+  addCan(id, x, y) {
+    if (!this.cans || this.cans.has(id)) return;
+    const node = new B.TransformNode('can' + id, this.scene); node.position.set(x * U, 2.2, -y * U);
+    const m = this.canSrc.createInstance('canI' + id); m.parent = node; m.isPickable = false;
+    const b = this.canBeam.createInstance('canB' + id); b.parent = node; b.position.y = 10; b.isPickable = false;
+    this.cans.set(id, { id, x, y, node });
+  }
+  renderCareer() {
+    const el = this.hud.querySelector('.career'), c = this.career;
+    if (!el || !c) return;
+    const pct = Math.min(100, Math.round(c.have / c.goal * 100));
+    el.innerHTML = `<div class="c-rank">🌆 ${c.district} · ${c.extra ? 'District complete' : `Mission ${c.n}/${c.of}`} · ${c.rank}</div><b>${c.title}</b><p>${c.text}</p>
+      <div class="c-bar"><i style="width:${pct}%"></i><span>${c.have}${c.pct ? '%' : ''} / ${c.goal}${c.pct ? '%' : ''}${c.left != null ? ` · ${c.left}s` : ''}</span></div>
+      <small>Reward: ${c.cash} cash · ${c.xp} XP</small>`;
   }
 
   buildItemView() {
@@ -410,6 +448,18 @@ export class Game {
         if (e.v === this.myId) { this.toast(this.init.item.desc); this.audio?.sparkle(); }
         break;
       }
+      case 'career': this.career = e; this.renderCareer(); break;
+      case 'can': this.addCan(e.id, e.x, e.y); break;
+      case 'canGot': {
+        const c = this.cans?.get(e.id);
+        if (c) { this.burst(this.myTeam, c.x, c.y, 40, 1.5, 1.4); c.node.dispose(false, false); this.cans.delete(e.id); }
+        const p = info(e.p); if (p) this.feed(`${p.id === this.myId ? 'You' : p.name} found a golden can!`, p.team);
+        if (e.p === this.myId) this.audio?.sparkle();
+        break;
+      }
+      case 'careerDone': this.banner(`MISSION COMPLETE! ${e.title}  +${e.cash} cash`, 'good'); this.audio?.fanfare(true); break;
+      case 'careerMsg': this.toast(e.msg); break;
+      case 'chapterDone': setTimeout(() => { this.banner(`DISTRICT COMPLETE: ${e.name}!`, 'final'); this.toast(e.next ? `${e.next} is now unlocked! Keep roaming for street jobs, or leave and head there.` : 'You finished the whole career. You are a City Legend!'); this.audio?.fanfare(true); }, 2600); break;
       case 'freeze': this.audio?.whistle(); this.judgeGallons = e.gal || null; break;
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
       case 'qc': {
@@ -1064,7 +1114,8 @@ export class Game {
         <div class="timer">3:00</div>
         <div class="team-dot" style="background:${this.colors[1 - this.myTeam]}"></div>
       </div>
-      <div class="goal-tip">Paint war! Cover the most turf to win.</div>
+      <div class="goal-tip">${this.init.career ? 'Splat City: roam free. Do the mission, hunt golden cans, or just paint!' : 'Paint war! Cover the most turf to win.'}</div>
+      ${this.init.career ? '<div class="career"></div>' : ''}
       <div class="tags"></div>
       <div class="feed"></div>
       <div class="banner"></div>
@@ -1168,6 +1219,7 @@ export class Game {
       this.mapCtx.strokeStyle = '#fff'; this.mapCtx.lineWidth = 1.5;
       this.mapCtx.beginPath(); this.mapCtx.moveTo(mex, mey); this.mapCtx.lineTo(mex + Math.cos(ya) * 8, mey + Math.sin(ya) * 8); this.mapCtx.stroke();
       if (this.item) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.fillRect(this.item[0] / CELL - 2, this.item[1] / CELL - 2, 4, 4); }
+      if (this.cans) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.strokeStyle = '#000'; this.mapCtx.lineWidth = 0.6; for (const c of this.cans.values()) { this.mapCtx.beginPath(); this.mapCtx.arc(c.x / CELL, c.y / CELL, 2.2, 0, 7); this.mapCtx.fill(); this.mapCtx.stroke(); } }
     }
     if (this.judging) this.drawJanitors(dt);
   }

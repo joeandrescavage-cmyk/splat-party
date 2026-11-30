@@ -23,6 +23,8 @@ const MAP = {
   presents: ['holiday', 'present-a-cube'], sleigh: ['holiday', 'sled'],
   // New Year's
   speaker: ['furniture', 'speaker'], snackTable: ['furniture', 'tableCloth'],
+  // Splat City
+  building: ['city', 'building-a', { stretch: true, variants: ['building-a', 'building-c', 'building-e', 'building-g', 'building-i', 'building-k', 'building-m'] }], crate: ['furniture', 'cardboardBoxClosed', { stretch: true }],
   // Bowling keeps its code-built lanes and pins, with a couple of machines.
   ballReturn: ['arcade', 'pinball'], shoeCounter: ['market', 'cash-register'],
 };
@@ -49,7 +51,9 @@ export async function upgradeArena(scene, arena, info, { heights = {}, quality =
   for (const pm of arena.propMeshes) {
     const type = pm.type, map = MAP[type];
     if (!map || pm.upgraded) continue;
-    jobs.push(load(scene, map[0], map[1]).then(ct => {
+    const vs = map[2]?.variants, np = pm.node.position;
+    const file = vs ? vs[Math.abs(Math.round(np.x * 3 + np.z * 7)) % vs.length] : map[1];
+    jobs.push(load(scene, map[0], file).then(ct => {
       if (scene.isDisposed || !pm.node || pm.node.isDisposed()) return;
       const opt = map[2] || {}, node = pm.node, w = pm.w, d = pm.d, H = heights[type] || 3;
       const holder = new B.TransformNode('pmh', scene); holder.parent = node;
@@ -71,10 +75,10 @@ export async function upgradeArena(scene, arena, info, { heights = {}, quality =
         // Stretch a little so tiles meet and the model reaches the collision height.
         const fx = opt.tile ? step / (sx * s) : 1, fy = Math.max(0.8, Math.min(1.5, H / (sy * s)));
         if (opt.tile && !alongX) { wrap.rotation.y = Math.PI / 2; wrap.position.z = off; } else wrap.position.x = opt.tile ? off : 0;
-        wrap.scaling.set(s * fx, s * fy, s);
+        if (opt.stretch) wrap.scaling.set(w / sx, H / sy, d / sz); else wrap.scaling.set(s * fx, s * fy, s);
         // Sit on the floor, centered on the footprint.
-        wrap.position.y = -mn.y * s * fy;
-        if (!opt.tile) { wrap.position.x = -((mn.x + mx.x) / 2) * s; wrap.position.z = -((mn.z + mx.z) / 2) * s; }
+        wrap.position.y = -mn.y * wrap.scaling.y;
+        if (!opt.tile) { wrap.position.x = -((mn.x + mx.x) / 2) * wrap.scaling.x; wrap.position.z = -((mn.z + mx.z) / 2) * wrap.scaling.z; }
         made.push(...r.getChildMeshes(false));
       }
       if (!made.length) { holder.dispose(); return; }

@@ -6,7 +6,8 @@
 //   even while it is mid-match and wait; everyone returns to the party when
 //   the match ends. The leader can queue the whole party into public
 //   matchmaking (party members always share a team) or start a private match.
-import { MODES, COUNTDOWN_SECONDS } from '../shared/config.js';
+import { MODES, COUNTDOWN_SECONDS, CAREER_SECONDS } from '../shared/config.js';
+import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/career.js';
 import { pickStage } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
 
@@ -21,7 +22,8 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const displayName = c => (c.user ? c.user.username : c.name);
 
 export class Matchmaker {
-  constructor({ botFillSeconds = 30, matchSeconds, countdownSeconds, maxMatches = 500, log = console, onResult, onStatus }) {
+  constructor({ botFillSeconds = 30, matchSeconds, countdownSeconds, maxMatches = 500, log = console, onResult, onStatus, onCareerReward, careerDone }) {
+    this.onCareerReward = onCareerReward; this.careerDone = careerDone;
     this.botFillMs = botFillSeconds * 1000;
     this.matchSeconds = matchSeconds;
     this.countdownSeconds = countdownSeconds;
@@ -43,7 +45,7 @@ export class Matchmaker {
 
   // ------------------------------------------------------------ public queue
   enqueue(client, mode) {
-    if (!MODES[mode]) return client.send({ t: 'error', msg: 'Unknown mode' });
+    if (!MODES[mode] || MODES[mode].hidden) return client.send({ t: 'error', msg: 'Unknown mode' });
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     this.removeEverywhere(client);
     this.addGroup(mode, [client], null);
@@ -53,7 +55,7 @@ export class Matchmaker {
   queueParty(client, mode) {
     const lobby = this.lobbyOf(client);
     if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
-    if (!MODES[mode]) return;
+    if (!MODES[mode] || MODES[mode].hidden) return;
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     if (lobby.members.length > MODES[mode].perTeam)
       return client.send({ t: 'error', msg: `Your party is too big for ${mode}. Try a bigger mode or a private match.` });
@@ -141,7 +143,7 @@ export class Matchmaker {
 
   // ------------------------------------------------------------ parties
   createLobby(client, mode) {
-    if (!MODES[mode]) mode = '4v4';
+    if (!MODES[mode] || MODES[mode].hidden) mode = '4v4';
     this.removeEverywhere(client);
     let code;
     do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (this.lobbies.has(code));
@@ -171,7 +173,7 @@ export class Matchmaker {
 
   setLobbyMode(client, mode) {
     const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client || !MODES[mode] || lobby.match || lobby.queued) return;
+    if (!lobby || lobby.host !== client || !MODES[mode] || MODES[mode].hidden || lobby.match || lobby.queued) return;
     lobby.mode = mode;
     this.broadcastLobby(lobby);
   }
@@ -191,6 +193,23 @@ export class Matchmaker {
       teams = [a, b];
     }
     this.startMatch(lobby.mode, teams, [lobby], true);
+  }
+
+  /** Career mode: Splat City. Solo, or co-op with a party of two. */
+  startCareer(client, guestDone, chapter) {
+    if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
+    const lobby = this.lobbyOf(client);
+    let crew = [client];
+    if (lobby) {
+      if (lobby.host !== client || lobby.match || lobby.queued) return;
+      if (lobby.members.length > 2) return client.send({ t: 'error', msg: 'Splat City is for 1 or 2 players. Start a private match for bigger parties.' });
+      crew = lobby.members.slice();
+    } else this.removeEverywhere(client);
+    const ids = new Set(MISSIONS.map(m => m.id));
+    const done = client.user ? (this.careerDone?.(client) || []) : (Array.isArray(guestDone) ? guestDone.filter(x => ids.has(x)).slice(0, 20) : []);
+    let ch = Number.isInteger(chapter) ? chapter : currentChapter(done);
+    if (!CHAPTERS[ch] || !chapterUnlocked(done, ch)) ch = currentChapter(done);
+    this.startMatch('career', [crew, []], lobby ? [lobby] : [], true, { stageId: CHAPTERS[ch].stage, seconds: CAREER_SECONDS, countdown: 3, career: { done, chapter: ch } });
   }
 
   lobbyView(lobby) {
@@ -223,7 +242,7 @@ export class Matchmaker {
   }
 
   // ------------------------------------------------------------ matches
-  startMatch(mode, teams, parties, isPrivate) {
+  startMatch(mode, teams, parties, isPrivate, extra = {}) {
     const humans = [...teams[0], ...teams[1]];
     if (this.matches.size >= this.maxMatches) {
       for (const c of humans) {
@@ -249,10 +268,12 @@ export class Matchmaker {
       slots.push(c ? { conn: c, name: displayName(c), loadout: c.loadout, rookie: !!c.rookie } : botSlot());
     }
 
-    const stageId = pickStage();
-    const match = new Match({
-      mode, stageId, players: slots, seconds: this.matchSeconds, isPrivate, countdown: this.countdownSeconds ?? COUNTDOWN_SECONDS,
-      onEnd: m => this.endMatch(m), onResult: this.onResult,
+    const stageId = extra.stageId || pickStage();
+    let match;
+    match = new Match({
+      mode, stageId, players: slots, seconds: extra.seconds || this.matchSeconds, isPrivate, countdown: extra.countdown ?? this.countdownSeconds ?? COUNTDOWN_SECONDS,
+      onEnd: m => this.endMatch(m), onResult: extra.career ? null : this.onResult,
+      career: extra.career ? { ...extra.career, onReward: (ms, repeat) => this.onCareerReward?.(match, ms, repeat) } : null,
     });
     match.parties = parties;
     this.matches.add(match);
@@ -361,7 +382,7 @@ export class Matchmaker {
     return {
       matches: this.matches.size,
       playersInMatches: humans,
-      queued: Object.fromEntries(Object.keys(this.queues).map(k => [k, this.queuedCount(k)])),
+      queued: Object.fromEntries(Object.keys(this.queues).filter(k => !MODES[k].hidden).map(k => [k, this.queuedCount(k)])),
       parties: this.lobbies.size,
     };
   }

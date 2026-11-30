@@ -14,7 +14,7 @@ import { openDb } from './db.js';
 import { startBackups } from './backup.js';
 import { createAuth, publicProfile } from './auth.js';
 import { createSocial } from './social.js';
-import { applyMatch } from '../shared/progression.js';
+import { applyMatch, applyCareer } from '../shared/progression.js';
 import { setEventTimezone } from '../shared/events.js';
 setEventTimezone(process.env.EVENT_TIMEZONE);
 
@@ -94,6 +94,19 @@ let social = null;
 const mm = new Matchmaker({
   botFillSeconds: BOT_FILL_SECONDS, matchSeconds: MATCH_SECONDS, countdownSeconds: env('COUNTDOWN_SECONDS', undefined) !== undefined ? Number(env('COUNTDOWN_SECONDS')) : undefined, maxMatches: MAX_MATCHES, log,
   onResult: saveResults, onStatus: c => social?.onStatus(c),
+  careerDone: c => db.userById(c.user.id)?.stats.career?.done || [],
+  // Career missions pay out the moment they're finished, to every signed-in crew member.
+  onCareerReward: (match, ms, repeat) => {
+    for (const p of match.players) {
+      if (!p.conn || p.team !== 0) continue;
+      if (!p.userId) { p.conn.send({ t: 'careerPay', id: ms.id, repeat, guest: true }); continue; }
+      const user = db.userById(p.userId); if (!user) continue;
+      const pay = applyCareer(user.stats, ms, repeat);
+      db.saveStats(user.id, user.stats);
+      p.conn.user = db.userById(user.id);
+      p.conn.send({ t: 'careerPay', id: ms.id, repeat, ...pay, profile: publicProfile(p.conn.user) });
+    }
+  },
 });
 social = createSocial({ db, mm, log });
 mm.canShareParty = social.canShareParty;
@@ -221,6 +234,7 @@ wss.on('connection', (ws, req) => {
         client.rookie = client.user ? (db.userById(client.user.id)?.stats.matches || 0) < 3 : msg.rookie === true;   // first matches get gentler bots
         break;
       case 'qc': mm.quickChat(client, msg.i); break;
+      case 'career': mm.startCareer(client, msg.done, msg.chapter); break;
       case '__unused':
         break;
       case 'queue': mm.enqueue(client, String(msg.mode)); break;

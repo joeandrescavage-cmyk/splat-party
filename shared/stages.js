@@ -96,6 +96,22 @@ export const STAGES = [
     ],
   },
 
+  // ---- Career mode: the open world (never in the match rotation) ----
+  {
+    id: 'splatcity', name: 'Splat City', theme: 'city', career: true,
+    blurb: 'Your city. Your crew. Paint all of it.',
+    shapes: [
+      { p: 'building', r: [0.07, 0.07, 0.10, 0.15] }, { p: 'building', r: [0.23, 0.05, 0.09, 0.12] }, { p: 'building', r: [0.38, 0.08, 0.08, 0.13] },
+      { p: 'building', r: [0.10, 0.32, 0.08, 0.13] }, { p: 'building', r: [0.26, 0.27, 0.10, 0.14] },
+      { p: 'building', r: [0.13, 0.66, 0.10, 0.14] }, { p: 'building', r: [0.30, 0.56, 0.08, 0.12] }, { p: 'building', r: [0.40, 0.76, 0.09, 0.13] },
+      { p: 'fountain', c: [0.5, 0.5, 0.05] },
+      { p: 'crate', r: [0.20, 0.50, 0.025, 0.04] }, { p: 'crate', r: [0.36, 0.42, 0.025, 0.04] }, { p: 'crate', r: [0.44, 0.60, 0.025, 0.04] }, { p: 'crate', r: [0.47, 0.30, 0.025, 0.04] },
+      { p: 'bench', r: [0.42, 0.46, 0.04, 0.02] }, { p: 'bench', r: [0.20, 0.22, 0.04, 0.02] },
+      { p: 'planter', c: [0.44, 0.38, 0.016] }, { p: 'planter', c: [0.33, 0.72, 0.016] }, { p: 'planter', c: [0.19, 0.58, 0.016] },
+      { p: 'kiosk', r: [0.35, 0.24, 0.035, 0.05] }, { p: 'table', c: [0.24, 0.46, 0.02] },
+    ],
+  },
+
   // ---- Seasonal event stages (only in rotation while their event is active) ----
   {
     id: 'workshop', name: 'Candy Cane Workshop', theme: 'christmas', event: 'winter',
@@ -137,7 +153,7 @@ export const ROTATION_MS = 2 * 60 * 60 * 1000;
  * UTC-aligned) plus any active seasonal event stages.
  */
 export function currentRotation(now = Date.now()) {
-  const regular = STAGES.filter(s => !s.event);
+  const regular = STAGES.filter(s => !s.event && !s.career);
   const k = Math.floor(now / ROTATION_MS);
   const n = regular.length;
   const a = k % n;
@@ -175,6 +191,7 @@ export const PROP_HEIGHTS = {
   bed: 4, tvConsole: 2.4, controller: 1.8, sneaker: 3.2, pizzaBox: 0.8, beanbag: 2.6, bricks: 3.2,
   cabinets: 6.6, clawMachine: 7.2, airHockey: 2.3, prizeCounter: 3, ticketPile: 1,
   xmasTree: 12, fireplace: 5.2, sleigh: 3.2, conveyor: 2, presents: 4.5, gingerbread: 4.6, snowman: 7, candyCane: 6,
+  building: 8, crate: 2.4,
   countdownSign: 1.2, balloonArch: 6.5, snackTable: 2.7, photoBooth: 6.2, confettiCannon: 4.2, speaker: 6,
 };
 export const BORDER_HEIGHT = 99;   // outer walls: never climbable

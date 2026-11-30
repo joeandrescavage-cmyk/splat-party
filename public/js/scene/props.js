@@ -267,6 +267,16 @@ export const PROPS = {
     x.screen(c => { c.fillStyle = '#18c2ff'; c.fillRect(0, 0, 256, 48); c.fillStyle = '#fff'; c.font = 'bold 26px sans-serif'; c.fillText('CASE CRAZE', 40, 34); },
       w * 0.9, 0.5, [0, 5.5, d * 0.56], [0, PI, 0]);
   },
+  // =============================== SPLAT CITY ==============================
+  building(k, w, d) {
+    k.box('#8d99ad', w, 8, d, [0, 4, 0]);
+    k.box('#6f7b90', w + 0.3, 0.5, d + 0.3, [0, 8, 0]);
+    for (let y = 1.6; y < 7.5; y += 2) for (let x = -w / 2 + 1.2; x < w / 2 - 0.6; x += 2) k.box('#bfe3ff', 1.1, 1.1, 0.1, [x, y, d / 2 + 0.03]);
+  },
+  crate(k, w, d) {
+    k.box('#c4914e', w, 2.4, d, [0, 1.2, 0]);
+    k.box('#a3743a', w + 0.1, 0.25, d + 0.1, [0, 2.3, 0]); k.box('#a3743a', w + 0.1, 0.25, d + 0.1, [0, 0.15, 0]);
+  },
   planter(k, w) {
     k.cyl('#c97b4a', w, w * 0.8, 1.6, [0, 0.8, 0], null, 16);
     k.cyl('#5a3a1e', w * 0.92, w * 0.92, 0.1, [0, 1.6, 0], null, 16);

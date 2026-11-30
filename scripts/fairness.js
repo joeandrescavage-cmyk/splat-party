@@ -7,7 +7,7 @@ const N = Number(process.argv[2] || 12);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const loadout = () => ({ main: pick(['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket']), sub: pick(['balloon', 'beetle', 'sprinkler']), special: pick(['storm', 'bubble', 'frog']), char: 'kai' });
 let totalA = 0, totalB = 0;
-for (const st of STAGES) {
+for (const st of STAGES.filter(s => !s.career)) {
   let a = 0, b = 0, pa = 0, pb = 0;
   for (let i = 0; i < N; i++) {
     const m = new Match({ mode: '4v4', stageId: st.id, players: Array.from({ length: 8 }, (_, k) => ({ bot: true, name: 'b' + k, loadout: loadout() })) });

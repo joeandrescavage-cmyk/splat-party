@@ -15,6 +15,7 @@ export const THEMES = {
   bedroom:  { floor: '#6a7fdb', alt: '#5f73cc', wall: '#ffd9a8', trim: '#f72585', sky: '#ffe7c4', light: [1, 0.95, 0.88] },
   arcade:   { floor: '#191233', alt: '#22184a', wall: '#120c26', trim: '#9b5de5', sky: '#07040f', light: [0.8, 0.75, 1] },
   christmas:{ floor: '#8a5a3a', alt: '#7a4e32', wall: '#7a1c1c', trim: '#ffd23f', sky: '#0f1a33', light: [1, 0.92, 0.8] },
+  city:     { floor: '#c4c7cf', alt: '#b3b7c1', wall: '#8d99ad', trim: '#ffd23f', sky: '#a9d8ff', light: [1, 0.98, 0.94] },
   newyear:  { floor: '#2a2340', alt: '#241e38', wall: '#0b0618', trim: '#ffd23f', sky: '#05030c', light: [0.85, 0.85, 1] },
 };
 

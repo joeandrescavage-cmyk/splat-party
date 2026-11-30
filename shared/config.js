@@ -5,6 +5,7 @@ export const SNAPSHOT_EVERY = 2;          // send a snapshot every N ticks (15 H
 export const CELL = 8;                    // world pixels per paint cell
 export const MATCH_SECONDS = 180;
 export const FINAL_MINUTE = 60;
+export const CAREER_SECONDS = 20 * 60;      // one Splat City session
 export const COUNTDOWN_SECONDS = 5;        // 5, 4, 3, 2, 1, GO! before every match
 export const RESPAWN_TICKS = 4 * TICK_RATE;
 export const JUDGE_SECONDS = 5;           // janitor judging animation before results
@@ -15,6 +16,8 @@ export const MODES = {
   '1v1': { perTeam: 1, w: 80, h: 56 },
   '2v2': { perTeam: 2, w: 112, h: 78 },
   '4v4': { perTeam: 4, w: 160, h: 112 },
+  // Career: open-world Splat City. 1-2 players plus buddy bots vs a rival crew. Not in matchmaking.
+  career: { perTeam: 3, w: 210, h: 150, hidden: true },
 };
 
 export const PLAYER = {

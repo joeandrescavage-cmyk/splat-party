@@ -1,11 +1,12 @@
 // Menus, accounts, friends, parties, results: everything outside the match.
 /* global BABYLON */
-import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, DEFAULT_LOADOUT, sanitizeLoadout } from '/shared/config.js';
+import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS } from '/shared/config.js';
 import { STAGES, stageById, currentRotation } from '/shared/stages.js';
 import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel } from '/shared/progression.js';
 import { eventBadgeInfo } from '/shared/events.js';
 import { itemForStage } from '/shared/items.js';
 import { Net, LocalServer, OfflineNet } from './net.js';
+import { CHAPTERS, careerOverview, currentChapter, careerRank } from '/shared/career.js';
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
 import { Audio } from './audio.js';
 import { Training } from './training.js';
@@ -302,13 +303,37 @@ $('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a P
 });
 $('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hint">Plays right in your browser. No waiting, no pressure.</p>
   <form id="pf"><select name="mode"><option>1v1</option><option>2v2</option><option selected>4v4</option></select>
-  <select name="stage">${STAGES.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button>Start</button></form>`, b => {
+  <select name="stage">${STAGES.filter(s => !s.career).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button>Start</button></form>`, b => {
   b.querySelector('#pf').onsubmit = e => {
     e.preventDefault(); const fd = new FormData(e.target); closeModal();
     startLocal({ mode: fd.get('mode'), stageId: fd.get('stage') });
   };
 });
 $('#btn-train').onclick = () => { audio.click(); audio.ensure(); startTraining(); };
+
+// Career mode: Splat City. Online it runs on the server (saves rewards, allows co-op); offline it runs in the browser.
+const careerDoneLocal = id => { const d = store.get('sp_career', []); if (!d.includes(id)) { d.push(id); store.set('sp_career', d); } };
+const careerDone = () => (S.user ? S.user.career || [] : store.get('sp_career', []));
+function careerMenu(coop) {
+  const done = careerDone(), list = careerOverview(done), cur = currentChapter(done), total = list.reduce((a, c) => a + c.have, 0), all = list.reduce((a, c) => a + c.of, 0);
+  modal(`<h2>🌆 Splat City ${coop ? 'Co-op' : 'Career'}</h2>
+    <p class="hint"><b>${careerRank(total)}</b> · ${total} of ${all} missions done. Finish every mission in a district to unlock the next. ${S.user ? '' : 'Guests keep progress on this device only; make a free account to earn Splat Cash.'}</p>
+    <div class="districts">${list.map((c, i) => `<button class="district ${c.open ? '' : 'locked'} ${i === cur ? 'cur' : ''}" data-ch="${i}" ${c.open ? '' : 'disabled'}>
+      <span class="d-n">${c.open ? (c.have === c.of ? '✅' : i + 1) : '🔒'}</span><span class="d-t"><b>${esc(c.name)}</b><small>${esc(c.open ? c.intro : 'Finish the district before this one')}</small></span>
+      <span class="d-p">${c.have}/${c.of}</span></button>`).join('')}</div>
+    <p class="hint">Open world: roam anywhere, do missions in any order you like, hunt golden cans. Each visit lasts 20 minutes and your progress saves as you go.</p>`, body => {
+    for (const el of body.querySelectorAll('.district:not(.locked)')) el.onclick = () => {
+      const ch = Number(el.dataset.ch); closeModal(); audio.click(); audio.ensure(); saveLoadout();
+      if (!OFFLINE && net.connected) return net.send({ t: 'career', done: store.get('sp_career', []), chapter: ch });
+      startLocal({ mode: 'career', stageId: CHAPTERS[ch].stage, seconds: CAREER_SECONDS, career: { done, chapter: ch, onReward: (ms, repeat) => { if (!repeat) careerDoneLocal(ms.id); } } });
+    };
+  });
+}
+$('#btn-career').onclick = () => { audio.click(); careerMenu(false); };
+net.on('careerPay', m => {
+  if (m.profile) { S.user = m.profile; renderTop(); }
+  else if (!m.repeat) careerDoneLocal(m.id);
+});
 
 function startLocal(opts) {
   audio.ensure();
@@ -472,6 +497,8 @@ function showParty() {
   $('#party-start').onclick = () => net.send({ t: 'start' });
   $('#party-versus').onclick = () => net.send({ t: 'start', versus: true });
   $('#party-versus').hidden = p.players.length < 2;
+  $('#party-career').onclick = () => careerMenu(true);
+  $('#party-career').hidden = p.players.length > 2;
   renderVoiceBox();
 }
 $('#party-leave').onclick = () => { net.send({ t: 'leave' }); S.party = null; S.voice?.setParty(null); show('home'); };
@@ -671,7 +698,7 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
 
 // ===================================================================== full screen on phones
 setAutoFullscreen(store.get('sp_fs', true));
-autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play, #party-versus');
+autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play, #party-versus, #btn-career, #party-career');
 
 // ===================================================================== in-match push-to-talk button (phones and PCs)
 function updateMic() {

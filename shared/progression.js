@@ -16,6 +16,17 @@ export const XP_RULES = { participation: 100, perTP: 0.25, perSplat: 50, win: 30
 export function xpForLevel(level) {           // total XP needed to reach `level`
   return Math.round(250 * (level - 1) * (level + 2) / 2);
 }
+/** Pay out a career mission. A story mission pays in full once; repeats pay a quarter. */
+export function applyCareer(stats, mission, repeat) {
+  const s = stats;
+  s.career ||= { done: [] };
+  const again = repeat || s.career.done.includes(mission.id);
+  if (!again) s.career.done.push(mission.id);
+  const cash = again && !repeat ? Math.round(mission.cash / 4) : mission.cash, xp = again && !repeat ? Math.round(mission.xp / 4) : mission.xp;
+  s.cash = (s.cash || 0) + cash; s.xp = (s.xp || 0) + xp; s.level = levelFromXp(s.xp);
+  return { cash, xp };
+}
+
 export function levelFromXp(xp) {
   let l = 1;
   while (xp >= xpForLevel(l + 1) && l < 99) l++;

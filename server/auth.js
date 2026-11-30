@@ -54,7 +54,7 @@ export function publicProfile(user) {
       splats: s.splats, deaths: s.deaths, streak: s.streak, bestStreak: s.bestStreak,
     },
     awards: s.awards, loadout: user.loadout,
-    cash: s.cash || 0, owned: s.owned || [], daily: dailyView(s),
+    cash: s.cash || 0, career: s.career?.done || [], owned: s.owned || [], daily: dailyView(s),
   };
 }
 

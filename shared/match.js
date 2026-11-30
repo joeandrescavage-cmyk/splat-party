@@ -1,4 +1,5 @@
 // Authoritative match simulation. One Match instance = one arena.
+import { CareerDirector } from './career.js';
 import {
   TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS, GALLONS_PER_CELL,
   MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, maxHpFor, inkMaxFor,
@@ -25,7 +26,7 @@ export class Match {
   /**
    * @param {object} opts { mode, stageId, players: [{conn|null, name, loadout, bot}] , onEnd }
    */
-  constructor({ mode, stageId, players, onEnd, onResult, seconds, isPrivate, countdown = 0 }) {
+  constructor({ mode, stageId, players, onEnd, onResult, seconds, isPrivate, countdown = 0, career = null }) {
     this.id = nextMatchId++;
     this.mode = mode;
     const m = MODES[mode];
@@ -94,6 +95,12 @@ export class Match {
     this.rookieMatch = people.length > 0 && people.every(pl => pl.rookie);
     if (this.rookieMatch) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
     this.revealed = new Set();
+    // Career (Splat City): missions, golden cans, a gentle rival crew.
+    if (career) {
+      this.career = new CareerDirector(this, career);
+      // Early districts have gentle rivals; the last ones don't hold back.
+      for (const p of this.players) if (p.bot && p.team === 1) for (let i = 0; i < this.career.chapter.ease; i++) p.brain.easier();
+    }
   }
 
   centerFloor() {
@@ -301,6 +308,7 @@ export class Match {
     }
     this.stepProjectiles();
     this.stepGadgets();
+    this.career?.step();
 
     if (this.tick >= this.duration) {
       this.state = 'judging';
@@ -666,6 +674,7 @@ export class Match {
       nests: this.nests,
       colors: this.colors,
       duration: this.duration, tick: this.tick, cd: this.cdLeft,
+      career: this.career ? this.career.view() : undefined,
       you: forPlayer.id,
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,

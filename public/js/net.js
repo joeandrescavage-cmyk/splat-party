@@ -67,9 +67,9 @@ export class OfflineNet {
  * so the game screen doesn't know the difference.
  */
 export class LocalServer {
-  constructor({ mode = '1v1', stageId, loadout, name, seconds, passiveBots = false, bots = true }) {
+  constructor({ mode = '1v1', stageId, loadout, name, seconds, passiveBots = false, bots = true, career = null }) {
     this.handlers = new Map();
-    const per = { '1v1': 1, '2v2': 2, '4v4': 4 }[mode];
+    const per = { '1v1': 1, '2v2': 2, '4v4': 4, career: 3 }[mode];
     const manual = !!window.SPLAT_MANUAL_CLOCK;   // trailer recording: the recorder steps the match
     const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : setTimeout(() => this.emit(m.t, m), 0)) };
     const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -84,7 +84,7 @@ export class LocalServer {
         outfit: Math.random() < 0.3 ? pick(['midnight', 'snow', 'camo', 'neon', 'sunset']) : null,
       } });
     }
-    this.match = new Match({ mode, stageId, players, seconds, countdown: passiveBots ? 0 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });
+    this.match = new Match({ mode, stageId, players, seconds, career, countdown: passiveBots ? 0 : career ? 3 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });
     if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = { mx: 0, my: 0, a: p.a, f: false, n: false, sb: false, sp: false }; };
     this.timer = null;
     if (manual) window.__splatLocal = this;
