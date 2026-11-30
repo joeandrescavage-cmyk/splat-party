@@ -146,10 +146,10 @@ export const STAGES = [
   },
 ];
 
-export const ROTATION_MS = 2 * 60 * 60 * 1000;
+export const ROTATION_MS = 30 * 60 * 1000;      // two levels are live at a time; the pair changes every 30 minutes
 
 /**
- * Stages currently in rotation: two regular stages (change every two hours,
+ * Stages currently in rotation: two regular stages (change every 30 minutes,
  * UTC-aligned) plus any active seasonal event stages.
  */
 export function currentRotation(now = Date.now()) {
