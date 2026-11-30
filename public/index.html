@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:ital,wght@0,500;0,700;0,800;0,900;1,900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&family=Rubik:ital,wght@0,500;0,700;0,800;0,900;1,900&display=swap">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -41,43 +41,45 @@
     <main id="screens">
       <!-- HOME -->
       <section id="home" class="screen">
-        <div id="event-banner" class="event" hidden></div>
-        <div class="home-grid">
-          <div class="card play">
-            <h2>Jump In!</h2>
-            <p class="goal">💥 PAINT WAR! <b>Grab the most turf. Splat the rest.</b></p>
-            <div id="daily" class="daily"></div>
-            <div class="modes">
-              <button class="big mode" data-mode="1v1">1 v 1<small>Duel</small></button>
-              <button class="big mode" data-mode="2v2">2 v 2<small>Duos</small></button>
-              <button class="big mode" data-mode="4v4">4 v 4<small>Squads</small></button>
-            </div>
-            <div class="row">
-              <button id="btn-party" class="secondary">🎉 Squad Up</button>
-              <button id="btn-joincode" class="secondary">🔑 Got a Code?</button>
-            </div>
-            <div class="row">
-              <button id="btn-train" class="secondary">🏝️ Training Island</button>
-              <button id="btn-practice" class="secondary">🤖 Warm Up vs Bots</button>
-            </div>
-            <button id="btn-career" class="career-btn">🌆 SPLAT CITY <small>Career mode · open world · missions · solo or 2-player co-op</small></button>
-          </div>
-          <div class="hero" id="locker-mini">
-            <canvas id="char-preview"></canvas>
-            <div class="hero-plate">
-              <div id="loadout-summary"></div>
-              <div class="row">
-                <button id="btn-locker" class="secondary">🎒 Switch It Up</button>
-                <button id="btn-shop" class="secondary">🛒 Splat Shop</button>
+        <div class="lobby">
+          <canvas id="char-preview"></canvas>
+          <div class="lb-left">
+            <div id="event-banner" class="event" hidden></div>
+            <div class="lb-panel">
+              <div class="lb-label">Play online</div>
+              <div class="lb-modes">
+                <button class="lb-mode mode m1" data-mode="1v1"><b>1v1</b><span>Duel</span></button>
+                <button class="lb-mode mode m2" data-mode="2v2"><b>2v2</b><span>Duos</span></button>
+                <button class="lb-mode mode m3" data-mode="4v4"><b>4v4</b><span>Squads</span></button>
+              </div>
+              <button id="btn-career" class="lb-career"><span class="lc-k">Career</span><b>Splat City</b><span class="lc-s">Open world · 9 districts · solo or 2-player co-op</span></button>
+              <div class="lb-grid">
+                <button id="btn-party" class="lb-tile"><i>🎉</i><b>Squad Up</b><span>Play with friends</span></button>
+                <button id="btn-joincode" class="lb-tile"><i>🔑</i><b>Join Code</b><span>Enter a party code</span></button>
+                <button id="btn-train" class="lb-tile"><i>🏝️</i><b>Training</b><span>Learn in 3 minutes</span></button>
+                <button id="btn-practice" class="lb-tile"><i>🤖</i><b>Warm Up</b><span>Practice vs bots</span></button>
               </div>
             </div>
           </div>
-          <div class="card rotation">
-            <h2>Now Playing</h2>
-            <div id="rotation-list"></div>
-            <small id="rotation-timer"></small>
-            <h2 class="mt">Top Splatters</h2>
-            <ol id="leaderboard"></ol>
+          <div class="lb-hero" id="locker-mini">
+            <div class="lb-plate">
+              <div id="loadout-summary"></div>
+              <div class="lb-plate-btns">
+                <button id="btn-locker" class="lb-btn">Locker</button>
+                <button id="btn-shop" class="lb-btn alt">Splat Shop</button>
+              </div>
+            </div>
+          </div>
+          <div class="lb-right">
+            <div class="lb-panel"><div class="lb-label">Daily</div><div id="daily" class="daily"></div></div>
+            <div class="lb-panel">
+              <div class="lb-label">Live levels <small id="rotation-timer"></small></div>
+              <div id="rotation-list"></div>
+            </div>
+            <div class="lb-panel">
+              <div class="lb-label">Top splatters</div>
+              <ol id="leaderboard"></ol>
+            </div>
           </div>
         </div>
         <p class="legal-links"><a href="/privacy" target="_blank">Privacy</a> · <a href="/terms" target="_blank">Terms</a> · <a href="mailto:support@splatparty.io">Contact</a></p>

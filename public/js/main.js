@@ -182,8 +182,8 @@ function refreshHome() {
 
 function renderLoadoutSummary() {
   const l = S.loadout, c = CHARACTERS[l.char];
-  $('#loadout-summary').innerHTML = `<b>${esc(c.name)}</b><span class="ab">⭐ ${esc(c.ability)}: ${esc(c.abilityDesc)}</span><br>
-    🔫 <b>${esc(MAINS[l.main].name)}</b> · 💣 <b>${esc(SUBS[l.sub].name)}</b> · ✨ <b>${esc(SPECIALS[l.special].name)}</b>`;
+  $('#loadout-summary').innerHTML = `<div class="ls-name">${esc(c.name)}</div><div class="ls-ab"><b>${esc(c.ability)}</b> ${esc(c.abilityDesc)}</div>
+    <div class="ls-gear"><span>${esc(MAINS[l.main].name)}</span><span>${esc(SUBS[l.sub].name)}</span><span>${esc(SPECIALS[l.special].name)}</span></div>`;
 }
 
 // The home screen's hero stage: your character on a paint-splashed podium with two
@@ -199,8 +199,8 @@ function startPreview() {
     engine.setHardwareScalingLevel(1 / Math.min(1.5, window.devicePixelRatio || 1));
     const scene = new B.Scene(engine);
     scene.clearColor = new B.Color4(0, 0, 0, 0);
-    const cam = new B.ArcRotateCamera('c', -Math.PI / 2, 1.32, 21, new B.Vector3(0, 3.6, 0), scene);
-    cam.fov = 0.62;
+    const cam = new B.ArcRotateCamera('c', -Math.PI / 2, 1.38, 29, new B.Vector3(0, 2.2, 0), scene);
+    cam.fov = 0.6;
     new B.HemisphericLight('h', new B.Vector3(0.3, 1, -0.5), scene).intensity = 1.05;
     new B.DirectionalLight('d', new B.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
     const mat = toonMaterial(scene, 'pv');
@@ -330,7 +330,7 @@ $('#locker-shop').onclick = () => { audio.click(); renderShop(); show('shop'); }
 $('#btn-locker').onclick = () => { audio.click(); renderLocker(); show('locker'); };
 
 // ===================================================================== play
-for (const b of $$('.modes .mode')) b.onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); audio.ensure(); saveLoadout(); net.send({ t: 'queue', mode: b.dataset.mode }); showQueue(b.dataset.mode); };
+for (const b of $$('#home .mode')) b.onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); audio.ensure(); saveLoadout(); net.send({ t: 'queue', mode: b.dataset.mode }); showQueue(b.dataset.mode); };
 $('#btn-party').onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); saveLoadout(); net.send({ t: 'create', mode: '4v4' }); };
 $('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Party code" maxlength="8" style="text-transform:uppercase" required><button>Join</button></form>`, b => {
   b.querySelector('#jf').onsubmit = e => { e.preventDefault(); saveLoadout(); net.send({ t: 'join', code: new FormData(e.target).get('c') }); closeModal(); };
@@ -732,7 +732,7 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
 
 // ===================================================================== full screen on phones
 setAutoFullscreen(store.get('sp_fs', true));
-autoFullscreenOn('.modes .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play, #party-versus, #btn-career, #party-career');
+autoFullscreenOn('#home .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play, #party-versus, #btn-career, #party-career');
 
 // ===================================================================== in-match push-to-talk button (phones and PCs)
 function updateMic() {

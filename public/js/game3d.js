@@ -23,7 +23,7 @@ const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
 // Chase camera (Splatoon-style): behind and above you, facing where you aim.
-const CAM = { dist: 14.5, height: 7.4, lookAhead: 13, lookY: 2.2 };   // low enough to see the skyline and what towers over you
+const CAM = { dist: 15.5, height: 9.6, lookAhead: 18, lookY: 3.0 };   // over the shoulder: you see the paint ahead and what towers over you
 const loadSens = () => { try { return Number(localStorage.getItem('sp_sens')) || 1; } catch { return 1; } };
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
