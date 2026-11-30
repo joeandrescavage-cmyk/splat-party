@@ -294,7 +294,7 @@ export function setupPostFX(scene, camera, quality) {
   p.imageProcessing.contrast = 1.12;
   p.imageProcessing.vignetteEnabled = hi;
   p.imageProcessing.vignetteWeight = 1.2;
-  p.sharpenEnabled = hi;
-  if (p.sharpenEnabled) p.sharpen.edgeAmount = 0.25;
+  p.sharpenEnabled = true;
+  p.sharpen.edgeAmount = hi ? 0.32 : 0.22;
   return p;
 }

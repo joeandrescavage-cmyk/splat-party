@@ -129,7 +129,7 @@ export class Game {
   setupScene() {
     const engine = new B.Engine(this.canvas, true, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false);
     this.engine = engine;
-    this.dpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.5, low: 1 }[this.quality] || 1);
+    this.dpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.75, low: 1 }[this.quality] || 1);
     engine.setHardwareScalingLevel(1 / this.dpr);
     const scene = new B.Scene(engine);
     this.scene = scene;
@@ -182,6 +182,7 @@ export class Game {
     this.projViews = new Map();
     this.gadgetViews = new Map();
     this.buildItemView();
+    this.setupCans();
     if (this.init.career) this.setupCareer();
     // Aim line for touch players: shows exactly where you're aiming.
     const al = B.MeshBuilder.CreateGround('aimLine', { width: 0.45, height: 18 }, scene);
@@ -290,9 +291,9 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ career (Splat City)
-  setupCareer() {
+  setupCans() {
     const s = this.scene;
-    this.cans = new Map(); this.career = this.init.career;
+    this.cans = new Map();
     const k = new Kit(s, null);
     k.cyl('#ffd23f', 1.5, 1.5, 2.0, [0, 0, 0], null, 14); k.cyl('#fff3a0', 1.6, 1.6, 0.2, [0, 1.0, 0], null, 14); k.cyl('#c99a00', 1.6, 1.6, 0.2, [0, -1.0, 0], null, 14);
     k.box('#ff2fa0', 1.1, 0.9, 0.1, [0, 0, 0.76]);
@@ -300,13 +301,16 @@ export class Game {
     this.canBeam = B.MeshBuilder.CreateCylinder('canBeam', { diameterTop: 0.3, diameterBottom: 1.6, height: 22, tessellation: 10 }, s);
     const bm = new B.StandardMaterial('canBeamMat', s); bm.emissiveColor = B.Color3.FromHexString('#ffe680'); bm.alpha = 0.22; bm.disableLighting = true;
     this.canBeam.material = bm; this.canBeam.isPickable = false; this.canBeam.setEnabled(false);
-    for (const [id, x, y] of this.career.cans || []) this.addCan(id, x, y);
+    for (const [id, x, y] of this.init.career?.cans || this.init.cans || []) this.addCan(id, x, y);
     let t = 0;
     const obs = s.onBeforeRenderObservable.add(() => {
       t += s.getEngine().getDeltaTime() / 1000;
       for (const c of this.cans.values()) { c.node.rotation.y = t * 1.8 + c.id; c.node.position.y = 2.2 + Math.sin(t * 2.4 + c.id) * 0.35; }
     });
     this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
+  }
+  setupCareer() {
+    this.career = this.init.career;
     this.renderCareer();
     setTimeout(() => { if (this.hudEls) this.toast(`${this.career.district} (district ${this.career.ci + 1} of ${this.career.districts}): ${this.career.intro}`); }, 3500);
   }
@@ -855,7 +859,7 @@ export class Game {
     // Body: bob on each step, lean into the run, waddle side to side, breathe when idle.
     const breath = Math.sin(t * 2.4) * 0.03 * (1 - a);
     const pm = p.anim ? 0 : 1;          // modelled characters already bob and sway in their animations
-    p.tilt.position.y += Math.abs(s) * 0.26 * a * pm + (footless ? Math.sin(t * 3) * 0.15 : 0);
+    p.tilt.position.y += Math.abs(s) * 0.26 * a * (p.anim ? 0.5 : 1) + (footless ? Math.sin(t * 3) * 0.15 : 0);   // a springy bob on every step
     const clamp = (v, m) => Math.max(-m, Math.min(m, v));
     // Lean into the run, back when braking or backpedaling; bank into turns and sidesteps.
     const fwdLean = clamp((view.fwd || 0) / 140, 1) * 0.2 + clamp((view.accel || 0) / 900, 1) * 0.1;
@@ -881,7 +885,7 @@ export class Game {
     view.land = Math.max(0, (view.land || 0) - dt * 5);
     const puff = 1;
     view.puff = lerp(view.puff || 1, puff, Math.min(1, dt * 10));
-    const sq = 1 - view.land * 0.2 + view.stretch * 0.12;
+    const sq = 1 - view.land * 0.28 + view.stretch * 0.17;
     p.tilt.scaling.set(view.puff * (1 + (1 - sq) * 0.6), view.puff * (1 + breath - Math.abs(s) * 0.04 * a) * sq, view.puff * (1 + (1 - sq) * 0.6));
     // ---- Limbs: every joint eases toward a target pose, so motion stays loose and springy.
     const ease = (m, ax, target, rate = 14) => { if (m) m.rotation[ax] = lerp(m.rotation[ax], target, Math.min(1, dt * rate)); };
@@ -1113,7 +1117,7 @@ export class Game {
     if (this.ultra?.on && fps < 45) { this.ultra.dispose(); this.quality = 'high'; return; }
     // Slow frames: shed extras first (post effects, then outlines). Only then lower the resolution,
     // gently and never below a floor, so the game stays sharp instead of going pixelated.
-    const maxDpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.5, low: 1 }[this.quality] || 1);
+    const maxDpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.75, low: 1 }[this.quality] || 1);
     const floor = Math.min(maxDpr, this.quality === 'low' ? 0.85 : 1);
     if (fps < 40) {
       if (this.fx && !this.fxLean) { this.fxLean = true; this.fx.bloomEnabled = false; this.fx.sharpenEnabled = false; this.fx.samples = 1; this.fx.fxaaEnabled = true; }

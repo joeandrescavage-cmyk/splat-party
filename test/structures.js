@@ -29,13 +29,14 @@ for (const st of STAGES.filter(s => !s.classic && !s.event || s.id === 'workshop
     }
     for (const d of b.props.filter(p => p.p === 'platform' && !p.hgt)) {
       const H = PROP_HEIGHTS.platform, y = (d.y + d.h / 2) * CELL;
-      for (let yy = d.y; yy < d.y + d.h; yy++) for (let xx = d.x; xx < d.x + d.w; xx++) world.paint[yy * w + xx] = 1;
+      world.paint.fill(0);
       const walker = mk((d.x - 2) * CELL, y);
       if (collides(world, walker, walker.x, walker.y)) continue;
       for (let t = 0; t < 40; t++) stepMovement(world, walker, { mx: 1, my: 0 });
       assert.ok(walker.z < 0.01 && walker.x < d.x * CELL, `${st.id} ${mode}: walked straight onto a deck`);
       for (let t = 0; t < 12; t++) stepMovement(world, walker, { mx: 1, my: 0, j: t === 0 });
       assert.ok(walker.x < d.x * CELL, `${st.id} ${mode}: jumped onto a deck that should need a swim`);
+      world.paint.fill(1);                                   // everything painted in your color
       const sw = mk((d.x - 2) * CELL, y, 1);
       let top = 0;
       for (let t = 0; t < 60 && sw.z < H - 0.01; t++) { stepMovement(world, sw, { mx: 1, my: 0 }); top = Math.max(top, sw.z); }

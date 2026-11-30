@@ -97,6 +97,7 @@ export class Match {
     // A duel against a bot is one-on-one with nowhere to hide: that bot plays gentler still.
     if (m.perTeam === 1) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
     this.revealed = new Set();
+    this.cans = []; this.nextCan = 1; this.canTimer = 6 * TICK_RATE;
     // Career (Splat City): missions, golden cans, a gentle rival crew.
     if (career) {
       this.career = new CareerDirector(this, career);
@@ -122,6 +123,33 @@ export class Match {
       const lead = share[t] - share[1 - t];
       const h = lead > 20 ? 4 : lead > 13 ? 3 : lead > 7 ? 2 : lead > 2 ? 1 : 0;
       for (const p of teams[t]) if (p.brain) p.brain.handicap = h;
+    }
+  }
+
+  stepCans() {
+    const w = this.world;
+    if (--this.canTimer <= 0 && this.cans.length < 6) {
+      this.canTimer = 9 * TICK_RATE;
+      for (let i = 0; i < 60; i++) {
+        const x = 8 + Math.floor(Math.random() * (w.w / 2 - 10)), y = 6 + Math.floor(Math.random() * (w.h - 12)), c = y * w.w + x;
+        if (w.walls[c] || w.walls[c + 1] || w.walls[c - 1] || w.walls[c + w.w] || w.walls[c - w.w] || w.nest[c]) continue;
+        if (Math.hypot(x - this.nests[0].x, y - this.nests[0].y) < 18) continue;
+        for (const [cx, cy] of [[x, y], [w.w - 1 - x, w.h - 1 - y]]) {
+          const can = { id: this.nextCan++, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+          this.cans.push(can); this.events.push({ e: 'can', id: can.id, x: Math.round(can.x), y: Math.round(can.y) });
+        }
+        break;
+      }
+    }
+    for (const p of this.players) {
+      if (!p.alive) continue;
+      for (let i = this.cans.length - 1; i >= 0; i--) {
+        const c = this.cans[i];
+        if (Math.hypot(p.x - c.x, p.y - c.y) > 16 + PLAYER.radius) continue;
+        this.cans.splice(i, 1);
+        p.ink = p.inkMax; p.charge = Math.min(PLAYER.specialCells, p.charge + PLAYER.specialCells * 0.08);
+        this.events.push({ e: 'canGot', id: c.id, p: p.id });
+      }
     }
   }
 
@@ -332,6 +360,7 @@ export class Match {
     this.stepGadgets();
     this.career?.step();
     if (this.tick % 60 === 0) this.stepHandicap();
+    if (!this.career) this.stepCans();
 
     if (this.tick >= this.duration) {
       this.state = 'judging';
@@ -711,6 +740,7 @@ export class Match {
       colors: this.colors,
       duration: this.duration, tick: this.tick, cd: this.cdLeft,
       career: this.career ? this.career.view() : undefined,
+      cans: this.career ? undefined : this.cans.map(c => [c.id, Math.round(c.x), Math.round(c.y)]),
       you: forPlayer.id,
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,
