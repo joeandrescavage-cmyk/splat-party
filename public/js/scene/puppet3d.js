@@ -45,7 +45,8 @@ const LOOKS = {
 };
 
 // Main color per character (Locker swatches & swim-form accent).
-export const CHAR_COLORS = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.hair]));
+// Swatch color per character in the Locker (matches each model's outfit).
+export const CHAR_COLORS = { kai: '#3fae6a', rook: '#8a86b8', nova: '#f2c14e', juno: '#f4f4f6', zuri: '#9b6bff', dex: '#f0c070', sage: '#2b2b33', atlas: '#e8643c', luna: '#4f8ef0', mika: '#e8743c', finn: '#3fae6a', cole: '#4f7fe0', jax: '#7f86a8' };
 
 // Body layout (world units inside the character).
 // Bodies are built at full size, then squashed to an 11-13-year-old build (BODY_S);
@@ -282,7 +283,7 @@ function hair(k, L, R) {
 }
 
 /** Hats from the Splat Shop (head space; the head is about 1.1 units in radius). */
-function shopHat(k, hat, team) {
+export function shopHat(k, hat, team) {
   const dome = (color, y, sx, sy, sz, tilt = -0.12, slice = 0.5) => {
     const m = B.MeshBuilder.CreateSphere('hat', { diameter: 2.5, segments: 12, slice }, k.scene);
     m.position.set(0, y, -0.05); m.scaling.set(sx, sy, sz); m.rotation.x = tilt;
@@ -750,6 +751,52 @@ function partyGlasses(k, eyes) {
   }
 }
 
+/** Swim form (a glowing paint critter in the team color) and the submerged "just eyes" form. */
+export function buildSwimForm(scene, root, { teamColor, id, material, outfit, char }) {
+  const L = LOOKS[char] || LOOKS.kai;
+  // Swim form: a glowing axolotl in the team color with the teen's hair color on its head.
+  const newtNode = new B.TransformNode('newt' + id, scene); newtNode.parent = root;
+  const kn = new Kit(scene, newtNode);
+  kn.sphere(teamColor, 2.2, [0, 0.55, 0.1], [0.85, 0.42, 1.25], 12);                     // body
+  kn.sphere(teamColor, 1.7, [0, 0.7, 1.25], [1.05, 0.6, 0.85], 12);                      // wide axolotl head
+  kn.sphere(shade(teamColor, 0.4), 1.2, [0, 0.4, 0.4], [0.7, 0.25, 1.2], 8);             // glowing belly
+  kn.sphere(L.hair, 0.8, [0, 1.05, 1.1], [1, 0.35, 0.8], 8);                              // hair-color spot
+  kn.sphere(teamColor, 1.4, [0, 0.55, -1.35], [0.25, 0.55, 1.4], 8);                      // tail fin
+  for (const [x, zz] of [[-0.75, 0.75], [0.75, 0.75], [-0.7, -0.6], [0.7, -0.6]]) kn.sphere(shade(teamColor, -0.15), 0.42, [x, 0.22, zz], [1, 0.5, 1.2], 6);
+  gills(kn, L.axo, teamColor, 0.5, [0, 0.85, 1.05]);
+  for (const s of [-1, 1]) { kn.sphere('#111', 0.24, [s * 0.5, 0.95, 1.8], null, 6); kn.sphere('#fff', 0.08, [s * 0.47, 1.0, 1.9], null, 4); }
+  kn.torus(MOUTH, 0.55, 0.06, [0, 0.6, 2.0], [PI / 2 - 0.4, 0, 0], 10);                // happy smile
+  if (outfit === 'santa') { kn.cyl('#d7192b', 0, 0.75, 0.85, [0, 1.45, 1.2], [-0.3, 0, 0], 10); kn.sphere('#fff', 0.28, [0, 1.85, 1.0], null, 6); }
+  if (outfit === 'party') { kn.cyl('#ffd23f', 0, 0.75, 0.95, [0, 1.5, 1.2], [-0.3, 0, 0], 10); kn.sphere('#ff3fa4', 0.28, [0, 1.95, 1.05], null, 6); }
+  const newtMesh = kn.merge('newtm' + id, material);
+  newtNode.setEnabled(false);
+
+  // Submerged: just the eyes and gill tips poking out of the ink.
+  const subNode = new B.TransformNode('sub' + id, scene); subNode.parent = root;
+  const ks = new Kit(scene, subNode);
+  for (const s of [-1, 1]) { ks.sphere('#111', 0.3, [s * 0.35, 0.15, 0.3], null, 6); ks.sphere('#fff', 0.1, [s * 0.32, 0.22, 0.42], null, 4); ks.sphere(shade(teamColor, 0.45), 0.25, [s * 0.75, 0.12, -0.1], null, 6); }
+  const subMesh = ks.merge('subm' + id, material);
+  subNode.setEnabled(false);
+
+  return { newtNode, newtMesh, subNode, subMesh };
+}
+
+/** Holiday hats in head space (used by the model characters). */
+export function holidayHat(kh, outfit) {
+  const hy = 1.0;
+  if (outfit === 'santa') {
+    const R = '#d7192b', W = '#ffffff';
+    kh.cyl(R, 0.9, 1.95, 1.2, [0, hy + 0.5, -0.1], [-0.15, 0, 0], 14);
+    kh.cyl(R, 0.12, 0.9, 1.0, [0, hy + 1.3, -0.5], [-1.0, 0, 0], 12);
+    kh.torus(W, 2.0, 0.4, [0, hy, -0.1], [-0.15, 0, 0], 18);
+    kh.sphere(W, 0.6, [0, hy + 1.45, -1.05], null, 8);
+  } else if (outfit === 'party') {
+    const G = '#ffd23f', P = '#7b5cff';
+    for (let i = 0; i < 4; i++) { const d0 = 1.5 * (1 - i / 4), d1 = 1.5 * (1 - (i + 1) / 4); kh.cyl(i % 2 ? P : G, d1, d0, 0.5, [0.3, hy + 0.15 + i * 0.5, 0.1], [0, 0, -0.25], 14); }
+    kh.sphere('#ff3fa4', 0.5, [0.8, hy + 2.05, 0.1], null, 8);
+  }
+}
+
 /** Build a character. Returns nodes to animate. */
 export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit, style, axo = false, hat, recolor }) {
   let L = LOOKS[char] || LOOKS.kai;
@@ -826,29 +873,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
     tail: limbMesh(rig.tail, 'tail', [0, 3.0, -0.3]), head: headMesh,
   };
 
-  // Swim form: a glowing axolotl in the team color with the teen's hair color on its head.
-  const newtNode = new B.TransformNode('newt' + id, scene); newtNode.parent = root;
-  const kn = new Kit(scene, newtNode);
-  kn.sphere(teamColor, 2.2, [0, 0.55, 0.1], [0.85, 0.42, 1.25], 12);                     // body
-  kn.sphere(teamColor, 1.7, [0, 0.7, 1.25], [1.05, 0.6, 0.85], 12);                      // wide axolotl head
-  kn.sphere(shade(teamColor, 0.4), 1.2, [0, 0.4, 0.4], [0.7, 0.25, 1.2], 8);             // glowing belly
-  kn.sphere(L.hair, 0.8, [0, 1.05, 1.1], [1, 0.35, 0.8], 8);                              // hair-color spot
-  kn.sphere(teamColor, 1.4, [0, 0.55, -1.35], [0.25, 0.55, 1.4], 8);                      // tail fin
-  for (const [x, zz] of [[-0.75, 0.75], [0.75, 0.75], [-0.7, -0.6], [0.7, -0.6]]) kn.sphere(shade(teamColor, -0.15), 0.42, [x, 0.22, zz], [1, 0.5, 1.2], 6);
-  gills(kn, L.axo, teamColor, 0.5, [0, 0.85, 1.05]);
-  for (const s of [-1, 1]) { kn.sphere('#111', 0.24, [s * 0.5, 0.95, 1.8], null, 6); kn.sphere('#fff', 0.08, [s * 0.47, 1.0, 1.9], null, 4); }
-  kn.torus(MOUTH, 0.55, 0.06, [0, 0.6, 2.0], [PI / 2 - 0.4, 0, 0], 10);                // happy smile
-  if (outfit === 'santa') { kn.cyl('#d7192b', 0, 0.75, 0.85, [0, 1.45, 1.2], [-0.3, 0, 0], 10); kn.sphere('#fff', 0.28, [0, 1.85, 1.0], null, 6); }
-  if (outfit === 'party') { kn.cyl('#ffd23f', 0, 0.75, 0.95, [0, 1.5, 1.2], [-0.3, 0, 0], 10); kn.sphere('#ff3fa4', 0.28, [0, 1.95, 1.05], null, 6); }
-  const newtMesh = kn.merge('newtm' + id, material);
-  newtNode.setEnabled(false);
-
-  // Submerged: just the eyes and gill tips poking out of the ink.
-  const subNode = new B.TransformNode('sub' + id, scene); subNode.parent = root;
-  const ks = new Kit(scene, subNode);
-  for (const s of [-1, 1]) { ks.sphere('#111', 0.3, [s * 0.35, 0.15, 0.3], null, 6); ks.sphere('#fff', 0.1, [s * 0.32, 0.22, 0.42], null, 4); ks.sphere(shade(teamColor, 0.45), 0.25, [s * 0.75, 0.12, -0.1], null, 6); }
-  const subMesh = ks.merge('subm' + id, material);
-  subNode.setEnabled(false);
+  const { newtNode, newtMesh, subNode, subMesh } = buildSwimForm(scene, root, { teamColor, id, material, outfit, char });
 
   Kit.detail = prevDetail; Kit.lod = prevLod;
   return { root, tilt, body, jawPivot, jawMesh, newtNode, newtMesh, subNode, subMesh, limbs, char, seed: hashStr(id + char) };

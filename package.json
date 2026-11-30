@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "babylonjs": "^7.54.3",
+    "babylonjs-loaders": "^7.54.3",
     "ws": "^8.18.0"
   }
 }

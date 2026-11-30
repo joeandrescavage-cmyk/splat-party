@@ -8,7 +8,8 @@ import { stageById, buildStage } from '/shared/stages.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
 import { Kit, glossMaterial, toonMaterial, blobTexture, setupPostFX } from './scene/materials.js';
 import { buildArena } from './scene/arena.js';
-import { buildPuppet, buildFrog } from './scene/puppet3d.js';
+import { buildFrog } from './scene/puppet3d.js';
+import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
 import { drawJudges } from './janitors.js';
 import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
@@ -147,6 +148,9 @@ export class Game {
     this.paintDirty = true;
 
     this.charMat = toonMaterial(scene, 'charMat');
+    // Character and blaster models load in the background (ready well before the countdown ends).
+    this.modelsReady = false;
+    loadCharModels(scene, this.init.players.map(p => p.char), this.init.players.map(p => p.main)).then(() => { this.modelsReady = true; }).catch(err => console.error('models failed to load', err));
 
     // Camera.
     const cam = new B.UniversalCamera('cam', new B.Vector3(this.w / 2, 27, -this.h / 2 - 27), scene);
@@ -637,7 +641,7 @@ export class Game {
     this.nameTags ||= new Map();
     for (const [id, info] of this.infos) {
       let view = this.puppets.get(id);
-      if (!view) view = this.makePuppetView(id, info);
+      if (!view) { if (!this.modelsReady) continue; view = this.makePuppetView(id, info); }
       const pb = b.players.get(id), pa = a.players.get(id) || pb;
       if (!pb) continue;
       let x, y, ang, form = pb.form, alive = pb.life > 0, hidden = pb.hidden;
@@ -767,7 +771,15 @@ export class Game {
   /** Walk cycle, arm swing, recoil, breathing and waddle: puppets feel alive instead of sliding. */
   animateBody(view, info, imp, moving, firing, dt, t, speed) {
     const p = view.p, L = p.limbs, k = Math.min(1, dt * 12);
-    const footless = !L.footL;                       // octopus, jelly, hermit crab, manatee
+    const footless = false;
+    // Modelled characters: pick the right skeletal animation for what the player is doing.
+    if (p.anim) {
+      const zv = view.zv || 0;
+      if (view.air) p.anim(zv >= 0 ? 'jump' : 'fall', 1, false);
+      else if (moving && speed > 20) p.anim(speed > 105 ? 'sprint' : 'walk', Math.max(0.7, Math.min(1.6, speed / (speed > 105 ? 150 : 80))));
+      else if (firing) p.anim('holding-right-shoot', 1.4);
+      else p.anim('idle');
+    }
     // Walk phase advances with actual ground speed (px/s), so steps match movement.
     const pace = moving ? Math.min(1.6, speed / 90) : 0;
     view.walk = (view.walk || 0) + dt * 13 * pace;
@@ -775,7 +787,8 @@ export class Game {
     const s = Math.sin(view.walk), a = view.pace;
     // Body: bob on each step, lean into the run, waddle side to side, breathe when idle.
     const breath = Math.sin(t * 2.4) * 0.03 * (1 - a);
-    p.tilt.position.y += Math.abs(s) * 0.26 * a + (footless ? Math.sin(t * 3) * 0.15 : 0);
+    const pm = p.anim ? 0 : 1;          // modelled characters already bob and sway in their animations
+    p.tilt.position.y += Math.abs(s) * 0.26 * a * pm + (footless ? Math.sin(t * 3) * 0.15 : 0);
     const clamp = (v, m) => Math.max(-m, Math.min(m, v));
     // Lean into the run, back when braking or backpedaling; bank into turns and sidesteps.
     const fwdLean = clamp((view.fwd || 0) / 140, 1) * 0.2 + clamp((view.accel || 0) / 900, 1) * 0.1;
@@ -784,8 +797,8 @@ export class Game {
     view.bank = lerp(view.bank || 0, sideLean, k);
     // Weight shift when idle; waddle + hip sway when walking.
     const idleSway = (1 - a) * Math.sin(t * 0.9 + view.p.seed) * 0.035;
-    p.tilt.rotation.z = s * 0.07 * a + view.bank + idleSway + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
-    p.tilt.rotation.y = Math.cos(view.walk) * (0.12 + 0.08 * Math.min(1, pace / 1.2)) * a;   // shoulders twist against the hips
+    p.tilt.rotation.z = s * 0.07 * a * pm + view.bank + idleSway * pm + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
+    p.tilt.rotation.y = Math.cos(view.walk) * (0.12 + 0.08 * Math.min(1, pace / 1.2)) * a * pm;   // shoulders twist against the hips
     // Head stays steadier than the body and glances around when idle.
     if (L.head) {
       L.head.rotation.x = -p.tilt.rotation.x * 0.6 + Math.sin(view.walk * 2) * 0.03 * a;
@@ -856,16 +869,16 @@ export class Game {
   }
 
   makePuppetView(id, info) {
-    const p = buildPuppet(this.scene, {
+    const p = buildModelPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
       hat: info.hat, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors,
     });
-    const parts = [p.body, p.jawMesh, p.newtMesh, p.subMesh, ...Object.values(p.limbs)].filter(Boolean);
+    const parts = p.parts;
     // Characters are always drawn (no off-screen culling guesses = no flicker).
     for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
     p.parts = parts;
     // Outlines cost a second draw of each piece: every piece on strong devices, just body and head otherwise.
-    const outlined = this.quality === 'low' ? [] : (this.quality === 'high' || this.quality === 'ultra') ? parts : [p.body, p.limbs.head].filter(Boolean);
+    const outlined = [];      // the modelled characters read clearly without outlines
     if (!this.outlinesOff) for (const m of outlined) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
     if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);

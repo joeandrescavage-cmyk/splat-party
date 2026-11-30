@@ -1,7 +1,7 @@
 // Animated title screen: a squad of characters charging at the camera, firing
 // paint, with the logo and a big PLAY button. Shown once when the game opens.
 /* global BABYLON */
-import { buildPuppet } from './scene/puppet3d.js';
+import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { toonMaterial, Kit } from './scene/materials.js';
 
 const SQUAD = [
@@ -56,12 +56,17 @@ export function showTitle({ onPlay, hat } = {}) {
     const gm = new B.StandardMaterial('gm', scene); gm.diffuseTexture = gt; gm.specularColor = new B.Color3(0.25, 0.25, 0.25); gm.emissiveColor = new B.Color3(0.25, 0.25, 0.25);
     ground.material = gm; ground.position.z = 14;
 
-    const squad = SQUAD.map((q, i) => {
-      const p = buildPuppet(scene, { char: q.char, teamColor: COLORS[q.team], gear: q.gear, id: 'T' + i, material: mat, hat: i === 0 ? hat : undefined });
-      p.root.position.set(q.x, 0, q.z); p.root.scaling.setAll(q.s); p.root.rotation.y = Math.PI + (q.x ? -Math.sign(q.x) * 0.18 : 0);
-      for (const m of [p.body, p.jawMesh, ...Object.values(p.limbs)]) if (m) { m.renderOutline = true; m.outlineWidth = 0.04; m.outlineColor = new B.Color3(0, 0, 0); }
-      return { p, q, ph: i * 1.3 };
-    });
+    new B.DirectionalLight('d', new B.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
+    let squad = [];
+    loadCharModels(scene, SQUAD.map(q => q.char), SQUAD.map(q => q.gear)).then(() => {
+      if (closed) return;
+      squad = SQUAD.map((q, i) => {
+        const p = buildModelPuppet(scene, { char: q.char, teamColor: COLORS[q.team], gear: q.gear, id: 'T' + i, material: mat, hat: i === 0 ? hat : undefined });
+        p.root.position.set(q.x, 0, q.z); p.root.scaling.setAll(q.s); p.root.rotation.y = Math.PI + (q.x ? -Math.sign(q.x) * 0.18 : 0);
+        p.ring.setEnabled(false); p.anim('sprint', 1.15);
+        return { p, q, ph: i * 1.3 };
+      });
+    }).catch(err => console.warn('title models unavailable', err));
     Kit.detail = prevDetail;
 
     // Paint shots flying toward (and past) the camera.
@@ -73,6 +78,7 @@ export function showTitle({ onPlay, hat } = {}) {
     }
     let next = 0, t = 0, shotT = 0;
     const fire = () => {
+      if (!squad.length) return;
       const s = squad[Math.floor(Math.random() * squad.length)], sh = shots[next++ % shots.length];
       sh.m.material = shotMats[s.q.team];
       sh.m.position.set(s.q.x + 0.7 * s.q.s, 3.1 * s.q.s, s.q.z - 1.2);
@@ -83,19 +89,7 @@ export function showTitle({ onPlay, hat } = {}) {
     const frame = () => {
       if (closed) return;
       const dt = Math.min(0.05, engine.getDeltaTime() / 1000); t += dt;
-      for (const { p, ph } of squad) {
-        const w = t * 9 + ph, s = Math.sin(w), c = Math.cos(w), L = p.limbs;
-        p.tilt.position.y = Math.abs(s) * 0.3; p.tilt.rotation.x = 0.2; p.tilt.rotation.z = s * 0.06; p.tilt.rotation.y = c * 0.16;
-        if (L.footL) { L.footL.rotation.x = s * 0.95; L.footL.position.y = Math.max(0, -s) * 0.3; }
-        if (L.footR) { L.footR.rotation.x = -s * 0.95; L.footR.position.y = Math.max(0, s) * 0.3; }
-        if (L.shinL) L.shinL.rotation.x = 0.22 + 1.3 * Math.max(0, -c);
-        if (L.shinR) L.shinR.rotation.x = 0.22 + 1.3 * Math.max(0, c);
-        if (L.armL) L.armL.rotation.x = -s * 0.9;
-        if (L.foreL) L.foreL.rotation.x = -1.1 - 0.3 * s;
-        if (L.armR) L.armR.rotation.x = -0.25 - 0.12 * Math.abs(Math.sin(t * 20 + ph));
-        if (L.head) L.head.rotation.x = -0.1 + Math.sin(w * 2) * 0.03;
-        p.jawPivot.rotation.x = 0.25 + 0.2 * Math.abs(Math.sin(t * 6 + ph));
-      }
+      for (const { p, ph } of squad) { p.tilt.rotation.x = 0.12; p.tilt.position.y = 0; void ph; }
       shotT -= dt; if (shotT <= 0) { fire(); shotT = 0.09 + Math.random() * 0.12; }
       for (const sh of shots) {
         if (sh.life <= 0) continue;

@@ -47,6 +47,7 @@ const headKeep = head.split('\n').filter(l => /<title>|fonts\.googleapis|style\.
   .replace('href="/style.css"', 'href="style.css"');
 const bodyOut = body
   .replace(/<script src="\/vendor\/babylon\/babylon\.js[^"]*"><\/script>/, '<script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script>\n  <script>window.SPLAT_OFFLINE = true;</script>')
+  .replace(/<script src="\/vendor\/babylon-loaders\/[^"]*"><\/script>/, '<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@7.54.3/babylonjs.loaders.min.js"></script>')
   .replace('src="/js/main.js"', 'src="js/main.js"');
 emit('index.html', `${headKeep}\n${bodyOut}`);
 writeFileSync(path.join(OUT, 'files.json'), JSON.stringify(out, null, 0));

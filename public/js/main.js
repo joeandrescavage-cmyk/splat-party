@@ -10,7 +10,8 @@ import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game
 import { Audio } from './audio.js';
 import { Training } from './training.js';
 import { Voice } from './voice.js';
-import { buildPuppet, CHAR_COLORS } from './scene/puppet3d.js';
+import { CHAR_COLORS } from './scene/puppet3d.js';
+import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { glossMaterial, toonMaterial } from './scene/materials.js';
 import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES } from '/shared/shop.js';
 import { showTitle } from './title.js';
@@ -194,20 +195,23 @@ function startPreview() {
     const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, alpha: true });
     const scene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
-    const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.3, 15, new BABYLON.Vector3(0, 3.5, 0), scene);
+    const cam = new BABYLON.ArcRotateCamera('c', -Math.PI / 2, 1.3, 15, new BABYLON.Vector3(0, 2.9, 0), scene);
     cam.fov = 0.6;
-    new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene).intensity = 1.0;
+    new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene).intensity = 1.1;
+    new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
     const mat = toonMaterial(scene, 'pv');
     const outfit = (S.rotation?.events || [])[0]?.outfit || null;
-    const p = buildPuppet(scene, { char: S.loadout.char, teamColor: '#ff3fa4', gear: S.loadout.main, id: 1, material: mat, outfit,
-      hat: S.loadout.hat, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors });
-    for (const m of [p.body, p.jawMesh, ...Object.values(p.limbs)].filter(Boolean)) { m.renderOutline = true; m.outlineWidth = 0.03; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
-    let t = 0;
+    let p = null, t = 0;
+    const want = { char: S.loadout.char, gear: S.loadout.main };
+    loadCharModels(scene, [want.char], [want.gear]).then(() => {
+      if (scene.isDisposed) return;
+      p = buildModelPuppet(scene, { char: want.char, teamColor: '#ff2fa0', gear: want.gear, id: 1, material: mat, outfit,
+        hat: S.loadout.hat, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors });
+      p.ring.setEnabled(false);
+    }).catch(() => {});
     engine.runRenderLoop(() => {
       t += engine.getDeltaTime() / 1000;
-      p.root.rotation.y = Math.PI + Math.sin(t * 0.8) * 0.7;
-      p.jawPivot.rotation.x = Math.max(0, Math.sin(t * 3)) * 0.5;
-      p.tilt.position.y = Math.abs(Math.sin(t * 3)) * 0.2;
+      if (p) { p.root.rotation.y = Math.PI + Math.sin(t * 0.6) * 0.8; p.anim(Math.floor(t / 4) % 3 === 1 ? 'holding-right-shoot' : Math.floor(t / 4) % 3 === 2 ? 'emote-yes' : 'idle'); }
       scene.render();
     });
     preview = { engine, scene };
