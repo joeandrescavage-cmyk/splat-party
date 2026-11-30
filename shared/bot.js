@@ -126,6 +126,9 @@ export class BotBrain {
     const inp = { mx: 0, my: 0, a: p.a, d: 120, f: false, n: false, sb: false, sp: false, seq: 0 };
     p.input = inp;
     if (!p.alive) { this.path = []; this.target = null; return; }
+    // Rubber band: when a bot team is running away with it against real players, its bots take
+    // breathers (stand still, don't shoot) for part of every three seconds. See Match.stepHandicap.
+    if (this.handicap > 0 && (m.tick + p.id * 17) % 90 < this.handicap * 21) return;
 
     const g = MAINS[p.main];
     // Ink management.
@@ -191,7 +194,7 @@ export class BotBrain {
     if (enemy) {
       const lead = Math.random() < 0.5 ? 4 : 0;
       const ex = enemy.x + enemy.vx * lead, ey = enemy.y + enemy.vy * lead;
-      inp.a = Math.atan2(ey - p.y, ex - p.x) + (Math.random() - 0.5) * this.aimErr * 2;
+      inp.a = Math.atan2(ey - p.y, ex - p.x) + (Math.random() - 0.5) * (this.aimErr + (this.handicap || 0) * 0.12) * 2;
       inp.d = Math.hypot(ex - p.x, ey - p.y);
       inp.f = (m.tick + p.id * 7) % 45 < this.fireDuty;
       if (g.kind === 'roller') { inp.mx = Math.cos(inp.a); inp.my = Math.sin(inp.a); }

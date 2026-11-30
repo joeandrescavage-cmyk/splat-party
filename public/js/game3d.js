@@ -127,7 +127,7 @@ export class Game {
   }
 
   setupScene() {
-    const engine = new B.Engine(this.canvas, this.quality === 'high' || this.quality === 'ultra', { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false);
+    const engine = new B.Engine(this.canvas, true, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false);
     this.engine = engine;
     this.dpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.5, low: 1 }[this.quality] || 1);
     engine.setHardwareScalingLevel(1 / this.dpr);
@@ -1116,7 +1116,7 @@ export class Game {
     const maxDpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.5, low: 1 }[this.quality] || 1);
     const floor = Math.min(maxDpr, this.quality === 'low' ? 0.85 : 1);
     if (fps < 40) {
-      if (this.fx) { this.fx.dispose(); this.fx = null; }
+      if (this.fx && !this.fxLean) { this.fxLean = true; this.fx.bloomEnabled = false; this.fx.sharpenEnabled = false; this.fx.samples = 1; this.fx.fxaaEnabled = true; }
       else if (!this.outlinesOff) { this.outlinesOff = true; for (const v of this.puppets.values()) for (const m of v.p.parts) m.renderOutline = false; }
       else if (this.dpr > floor) { this.dpr = Math.max(floor, this.dpr * 0.88); this.engine.setHardwareScalingLevel(1 / this.dpr); }
     } else if (fps > 56 && this.dpr < maxDpr) { this.dpr = Math.min(maxDpr, this.dpr * 1.1); this.engine.setHardwareScalingLevel(1 / this.dpr); }

@@ -218,13 +218,13 @@ export function drawLedge(k, e, L, T) {
   // Behind the rim: open water / sand / snow on outdoor levels, a solid tall wall indoors.
   if (e.open) {
     if (L.cut) k.box(L.cut, e.w, 0.5, e.h, [cx, 0.02, cz]);
-    else { const H = L.cutH || 6; k.box(L.side, e.w, H, e.h, [cx, H / 2, cz]); k.box(L.top, e.w, 0.3, e.h, [cx, H + 0.15, cz]); k.box(L.trim, e.w + 0.1, 0.5, e.h + 0.1, [cx, H - 1.2, cz]); }
+    else { const H = L.cutH || 6; k.box(L.side, e.w, H, e.h, [cx, H / 2, cz]); k.box(L.top, e.w, 0.3, e.h, [cx, H + 0.15, cz]); }
     return;
   }
   const tall = L.h;
   k.box(L.side, e.w, tall, e.h, [cx, tall / 2, cz]);
-  k.box(L.top, e.w + 0.3, 0.35, e.h + 0.3, [cx, tall + 0.17, cz]);
-  k.box(L.trim, e.w + 0.34, 0.16, e.h + 0.34, [cx, tall - 0.3, cz]);
+  k.box(L.top, e.w, 0.35, e.h, [cx, tall + 0.17, cz]);
+  k.box(L.trim, e.w, 0.16, e.h, [cx, tall - 0.3, cz]);
   const long = Math.max(e.w, e.h), ax = e.w >= e.h;
   const along = (step, fn) => { for (let o = -long / 2 + step / 2; o < long / 2; o += step) fn(ax ? cx + o : cx, ax ? cz : cz + o, o); };
   if (L.post) along(6, (x, z) => { k.cyl(L.post, 0.9, 1.1, 1.6, [x, tall + 0.9, z], null, 8); k.cyl('#ffd23f', 1.2, 0.9, 0.3, [x, tall + 1.8, z], null, 8); });

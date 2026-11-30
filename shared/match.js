@@ -94,12 +94,34 @@ export class Match {
     const people = players.filter(pl => !pl.bot);
     this.rookieMatch = people.length > 0 && people.every(pl => pl.rookie);
     if (this.rookieMatch) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
+    // A duel against a bot is one-on-one with nowhere to hide: that bot plays gentler still.
+    if (m.perTeam === 1) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
     this.revealed = new Set();
     // Career (Splat City): missions, golden cans, a gentle rival crew.
     if (career) {
       this.career = new CareerDirector(this, career);
       // Early districts have gentle rivals; the last ones don't hold back.
       for (const p of this.players) if (p.bot && p.team === 1) for (let i = 0; i < this.career.chapter.ease; i++) p.brain.easier();
+    }
+  }
+
+  /**
+   * Keeps bot-only teams from steamrolling real players: the further ahead they are on turf,
+   * the more breathers their bots take (handicap 0-4). They play normally when it's close or
+   * when they're behind, so a good player still gets a real fight.
+   */
+  stepHandicap() {
+    const teams = [0, 1].map(t => this.players.filter(p => p.team === t));
+    const humans = teams.map(ps => ps.filter(p => !p.bot).length);
+    if (!humans[0] && !humans[1]) return;
+    const w = this.world; let a = 0, b = 0, total = 0;
+    for (let i = 0; i < w.paint.length; i++) { if (w.walls[i]) continue; total++; if (w.paint[i] === 1) a++; else if (w.paint[i] === 2) b++; }
+    const share = [a / total * 100, b / total * 100];
+    for (const t of [0, 1]) {
+      if (humans[t] > 0 || !humans[1 - t]) continue;                       // only teams made entirely of bots, facing people
+      const lead = share[t] - share[1 - t];
+      const h = lead > 20 ? 4 : lead > 13 ? 3 : lead > 7 ? 2 : lead > 2 ? 1 : 0;
+      for (const p of teams[t]) if (p.brain) p.brain.handicap = h;
     }
   }
 
@@ -309,6 +331,7 @@ export class Match {
     this.stepProjectiles();
     this.stepGadgets();
     this.career?.step();
+    if (this.tick % 60 === 0) this.stepHandicap();
 
     if (this.tick >= this.duration) {
       this.state = 'judging';
