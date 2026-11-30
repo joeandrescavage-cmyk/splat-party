@@ -1,12 +1,13 @@
 <!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000}canvas{width:100%;height:100%;display:block}</style></head>
 <body><canvas id="c"></canvas>
-<script src="../node_modules/babylonjs/babylon.js"></script>
+<script src="../node_modules/babylonjs/babylon.js"></script><script src="../node_modules/babylonjs-loaders/babylonjs.loaders.min.js"></script>
 <script type="module">
-import { buildStage, stageById } from '../shared/stages.js';
+import { buildStage, stageById, PROP_HEIGHTS } from '../shared/stages.js';
+import { upgradeArena } from '../public/js/scene/propmodels.js';
 import { buildArena } from '../public/js/scene/arena.js';
 import { glossMaterial, toonMaterial, setupPostFX, Kit } from '../public/js/scene/materials.js';
 import { Ultra } from '../public/js/scene/ultra.js';
-import { buildPuppet } from '../public/js/scene/puppet3d.js';
+import { loadCharModels, buildModelPuppet } from '../public/js/scene/charmodel.js';
 const q = new URLSearchParams(location.search);
 const id = q.get('stage') || 'homeroom';
 const view = q.get('view') || 'over';
@@ -19,6 +20,7 @@ const colors = id === 'workshop' ? ['#e3262f', '#1fa64a'] : id === 'countdown' ?
 const QL = q.get('q') || 'high';
 Kit.detail = QL === 'ultra' ? 2.4 : 1.8;
 const arena = buildArena(scene, info, { colors, quality: QL });
+const upgraded = upgradeArena(scene, arena, info, { heights: PROP_HEIGHTS, quality: QL });
 // Fake some paint: blobs near each nest, a few battle splats in the middle.
 const { w, h } = info;
 const blob = (cx, cy, r, team) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue; const i = (y * w + x) * 4; arena.paintData[i] = team === 0 ? 255 : 0; arena.paintData[i + 1] = team === 1 ? 255 : 0; } };
@@ -30,12 +32,15 @@ const mat = toonMaterial(scene, 'pm');
 const outfit = id === 'workshop' ? 'santa' : id === 'countdown' ? 'party' : null;
 const chars = ['kai', 'rook', 'nova', 'dex', 'zuri', 'luna'];
 const spots = [[0.3, 0.42], [0.36, 0.6], [0.24, 0.52], [0.7, 0.55], [0.64, 0.4], [0.76, 0.46]];
+const gearsL = ['pistol','roller','soaker','tank','brush','bucket'];
+await loadCharModels(scene, chars, gearsL);
 chars.forEach((c, i) => {
-  const p = buildPuppet(scene, { char: c, teamColor: colors[i < 3 ? 0 : 1], gear: ['pistol','roller','soaker','tank','brush','bucket'][i], id: i + 1, material: mat, outfit });
+  const p = buildModelPuppet(scene, { char: c, teamColor: colors[i < 3 ? 0 : 1], gear: gearsL[i], id: i + 1, material: mat, outfit });
   p.root.position.set(spots[i][0] * w, 0, -spots[i][1] * h);
   p.root.rotation.y = i < 3 ? Math.PI / 2 - 0.3 : -Math.PI / 2 + 0.3;
-  if (q.get('outline') !== '0') for (const m of [p.body, p.jawMesh]) { m.renderOutline = true; m.outlineWidth = 0.04; m.outlineColor = new BABYLON.Color3(0.08, 0.05, 0.12); }
+  p.anim(i % 2 ? 'holding-right-shoot' : 'sprint');
 });
+await upgraded;
 let cam;
 if (view === 'game') {
   // Player's-eye view: camera follows your character (Coral, front-left) from behind and above.
@@ -59,5 +64,5 @@ if (QL === 'ultra') {
 }
 for (const l of arena.live) { if (l.tick) l.tick(); else { l.draw(l.tex.getContext(), 0.2); l.tex.update(); } }
 scene.render(); scene.render();
-setTimeout(() => { scene.render(); window.done = true; }, 400);
+engine.runRenderLoop(() => scene.render()); setTimeout(() => { window.done = true; }, 1500);
 </script></body></html>

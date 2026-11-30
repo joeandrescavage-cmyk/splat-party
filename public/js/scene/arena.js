@@ -391,7 +391,7 @@ export function buildArena(scene, info, { colors, quality }) {
       mesh.outlineColor = new B.Color3(0.1, 0.07, 0.14);
     }
     const bb = mesh.getHierarchyBoundingVectors(true);
-    propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1 });
+    propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1, type: p.p, w: p.w, d: p.h });
   }
 
   // ---- Set dressing (clutter + wall decorations)
@@ -407,5 +407,5 @@ export function buildArena(scene, info, { colors, quality }) {
   const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
   sun.intensity = 0.55;
 
-  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun };
+  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun, sceneryMesh: scenery };
 }

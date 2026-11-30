@@ -4,7 +4,8 @@
 /* global BABYLON */
 import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, maxHpFor } from '/shared/config.js';
 import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged, groundAt, cellIndex } from '/shared/sim.js';
-import { stageById, buildStage } from '/shared/stages.js';
+import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
+import { upgradeArena } from './scene/propmodels.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
 import { Kit, glossMaterial, toonMaterial, blobTexture, setupPostFX } from './scene/materials.js';
 import { buildArena } from './scene/arena.js';
@@ -142,6 +143,7 @@ export class Game {
     this.world.heights = built.heights;
     const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, theme: this.init.stage.theme || st.theme };
     this.arena = buildArena(scene, info, { colors: this.colors, quality: this.quality });
+    upgradeArena(scene, this.arena, info, { heights: PROP_HEIGHTS, quality: this.quality }).catch(err => console.warn('level models failed', err));
     // Seed paint from the initial state.
     this.paintData = this.arena.paintData;
     for (let i = 0; i < this.world.paint.length; i++) this.setPaintTexel(i, this.world.paint[i]);
