@@ -9,7 +9,8 @@ import { Net, LocalServer, OfflineNet } from './net.js';
 import { CHAPTERS, careerOverview, currentChapter, careerRank } from '/shared/career.js';
 import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER } from '/shared/season.js';
 import { pad, startMenuNav } from './gamepad.js';
-import { judgesHTML, reveal } from './judges.js';
+import { judgesHTML, reveal, mount3d } from './judges.js';
+let resJudgesOff = null;
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
 import { Audio } from './audio.js';
 import { Training } from './training.js';
@@ -61,6 +62,7 @@ window.addEventListener('sp-pad', () => { gestured = true; audio.ensure(); menuM
 window.addEventListener('gamepadconnected', () => { /* the first button press announces it */ });
 
 function show(id) {
+  if (id !== 'results' && resJudgesOff) { resJudgesOff(); resJudgesOff = null; }
   setTimeout(menuMusic, 100);
   for (const s of $$('.screen')) s.classList.toggle('hidden', s.id !== id);
   $('#game').classList.add('hidden');
@@ -515,6 +517,7 @@ function showResults(endMsg, game, conn) {
       <button id="res-home" class="big secondary">🏠 Home</button>
     </div>`;
   show('results');
+  resJudgesOff?.(); resJudgesOff = mount3d($('#res-judges'), colors[myTeam], colors[1 - myTeam]);
   reveal($('#res-judges'), res.percent[myTeam], res.percent[1 - myTeam], draw ? 'tie' : won ? 'l' : 'r', true);
   requestAnimationFrame(() => setTimeout(() => {
     $('#bar-a').style.flexGrow = Math.max(0.1, res.percent[myTeam]);

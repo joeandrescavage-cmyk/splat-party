@@ -999,3 +999,9 @@ body.pad-on .goal-tip::after { content: '  ·  RT shoot · LT swim · A jump · 
 .judge.suspense .jd-pct { visibility: hidden; }
 @media (max-height: 460px) { .judge:not(.still) { width: min(460px, 70vw); } .jd-title { font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { .jd-head, .jd-flag, .jd-tail, .jd-seat, .jd-bar { animation: none !important; } }
+
+/* 3D judges: a small see-through stage above the bar; the drawn dogs are the fallback */
+.jd-stage { display: none; height: clamp(150px, 26vh, 230px); margin-bottom: -14px; }
+.jd-stage canvas { width: 100%; height: 100%; display: block; }
+.judge.has3d .jd-stage { display: block; } .judge.has3d .jd-dogs { display: none; }
+@media (max-height: 460px) { .jd-stage { height: 120px; } }

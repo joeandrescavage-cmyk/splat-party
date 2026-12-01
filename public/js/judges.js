@@ -48,9 +48,20 @@ const pup = `
   </g>
 </svg>`;
 
+import { mountJudges } from './judges3d.js';
+
+/** Bring the 3D dogs to life on a panel made with judgesHTML(). Returns a function that removes them. */
+export function mount3d(el, left, right) {
+  const canvas = el.querySelector('.jd-3d'); if (!canvas || !window.BABYLON) return () => {};
+  const j = mountJudges(canvas, [left, right], { onReady: () => el.classList.add('has3d') });
+  el._j3d = j;
+  if (el._verdict) j.set(el._verdict);
+  return () => { j.dispose(); el._j3d = null; };
+}
+
 /** The whole judging panel. left/right are the two teams' colors, in the order the bar shows them. */
 export function judgesHTML(left, right) {
-  return `<div class="jd-dogs"><div class="jd-seat l" style="--flag:${left}">${lab}</div><div class="jd-seat r" style="--flag:${right}">${pup}</div></div>
+  return `<div class="jd-stage"><canvas class="jd-3d"></canvas></div><div class="jd-dogs"><div class="jd-seat l" style="--flag:${left}">${lab}</div><div class="jd-seat r" style="--flag:${right}">${pup}</div></div>
     <div class="jd-bar"><i class="a" style="background:${left}"></i><i class="b" style="background:${right}"></i><span class="jd-mid"></span></div>
     <div class="jd-pct"><b class="a"></b><b class="b"></b></div>`;
 }
@@ -67,6 +78,7 @@ export function reveal(el, pctLeft, pctRight, winner, instant = false) {
   const total = Math.max(1, pctLeft + pctRight);
   el.classList.remove('suspense'); el.classList.add('reveal', winner === 'l' ? 'win-l' : winner === 'r' ? 'win-r' : 'tie');
   if (instant) el.classList.add('still');
+  el._verdict = winner; el._j3d?.set(winner);
   el.querySelector('.jd-bar .a').style.flexBasis = (pctLeft / total * 100) + '%';
   el.querySelector('.jd-bar .b').style.flexBasis = (pctRight / total * 100) + '%';
   el.querySelector('.jd-pct .a').textContent = pctLeft + '%';

@@ -13,7 +13,7 @@ import { buildArena } from './scene/arena.js';
 import { buildFrog } from './scene/puppet3d.js';
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
-import { judgesHTML, sway, reveal } from './judges.js';
+import { judgesHTML, sway, reveal, mount3d } from './judges.js';
 import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
 import { TouchControls } from './touch.js';
 
@@ -1559,7 +1559,7 @@ export class Game {
       const el = document.createElement('div');
       el.className = 'judge suspense';
       el.innerHTML = `<div class="jd-title">And the winner is...</div>` + judgesHTML(this.colors[this.myTeam], this.colors[1 - this.myTeam]);
-      this.hud.appendChild(el); this.judgeEl = el; this.judging.start = performance.now(); this.judging.shown = true;
+      this.hud.appendChild(el); this.judgeEl = el; this.judge3dOff = mount3d(el, this.colors[this.myTeam], this.colors[1 - this.myTeam]); this.judging.start = performance.now(); this.judging.shown = true;
       this.audio?.drumroll?.(2.7);
     }, 1200);
     // Pull the camera up for a view of the whole arena.
@@ -1598,6 +1598,7 @@ export class Game {
     this.engine.stopRenderLoop();
     this.scene.dispose();
     this.engine.dispose();
+    try { this.judge3dOff?.(); } catch { /* ignore */ } this.judge3dOff = null;
     this.judgeEl = null;
     this.hud.innerHTML = '';
     this.hudEls = null;
