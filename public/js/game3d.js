@@ -1317,8 +1317,10 @@ export class Game {
   fadeOccluders(dt) {
     const px = toX(this.me.x), pz = toZ(this.me.y);
     for (const pm of this.arena.propMeshes) {
-      const behind = this.state === 'play' && pm.max.y > 4 && segmentHitsBox(this.cam.position.x, this.cam.position.z, px, pz, pm.min, pm.max);
+      const walkOn = pm.type === 'ramp' || pm.type === 'platform' || pm.type === 'bridge';     // things you stand on never fade
+      const behind = this.state === 'play' && !walkOn && pm.max.y > 4 && segmentHitsBox(this.cam.position.x, this.cam.position.z, px, pz, pm.min, pm.max);
       pm.fade = lerp(pm.fade, behind ? 0.5 : 1, Math.min(1, dt * 8));
+      if (pm.fade > 0.99) pm.fade = 1;                              // fully solid again (a hair under 1 would keep it in the see-through pass)
       pm.mesh.visibility = pm.fade;
       pm.skin.visibility = pm.fade;
       for (const e of pm.extras) e.visibility = pm.fade;

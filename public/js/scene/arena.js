@@ -319,7 +319,7 @@ export function buildArena(scene, info, { colors, quality }) {
   paintPlane.material = gooFloor;
   paintPlane.parent = root;
   paintPlane.freezeWorldMatrix();
-  const gooSkin = gooMaterial(scene, paintTex, w, h, colors, { name: 'gooSkin', inflate: 0.05, sampleIn: 0.5 });
+  const gooSkin = gooMaterial(scene, paintTex, w, h, colors, { name: 'gooSkin', inflate: 0.11, sampleIn: 0.56 });   // must sit outside the outline shell (0.07), or the outline's depth hides the paint
 
   // ---- Room walls (just outside the playable border)
   const wallH = 11.5;
@@ -411,6 +411,9 @@ export function buildArena(scene, info, { colors, quality }) {
     const skin = mesh.clone('skin_' + p.p);
     skin.material = gooSkin;
     skin.parent = node;
+    // The paint coat must always be drawn after the object it coats. (Merged objects can be treated
+    // as see-through because of their vertex colors, and then drew over their own paint.)
+    mesh.hasVertexAlpha = false; mesh.alphaIndex = 0; skin.alphaIndex = 1;
     mesh.computeWorldMatrix(true);
     skin.computeWorldMatrix(true);
     if (quality !== 'low') {

@@ -123,7 +123,8 @@ void main() {
   float b = smoothstep(0.36, 0.5, p.g);
   float cover = max(a, b);
   // On props, paint only coats the sides (the climbable walls), not the tops.
-  cover *= mix(1.0, smoothstep(0.35, 0.65, 1.0 - abs(vNormal.y)), sidesOnly);
+  // On objects: paint shows on the sides and on top surfaces you can stand on, just not underneath.
+  cover *= mix(1.0, max(smoothstep(0.35, 0.65, 1.0 - abs(vNormal.y)), step(0.5, vNormal.y)), sidesOnly);
   if (cover < 0.02) discard;
   vec3 base = p.r >= p.g ? colA : colB;
 
@@ -160,7 +161,10 @@ export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0
   m.setFloat('opacity', 0.97);
   m.setFloat('sidesOnly', inflate > 0 ? 1 : 0);
   m.setFloat('time', 0);
-  m.backFaceCulling = true;
+  // The coat on objects is drawn two-sided: with one-sided drawing only its far side survived, hidden
+  // behind the object itself, so painted crates, decks and stairs looked unpainted.
+  m.backFaceCulling = !(inflate > 0);
+  if (inflate > 0) { m.zOffset = -6; m.zOffsetUnits = -6; }        // pulled toward the camera so it always wins against the object and its outline
   m.onBindObservable.add(() => {
     const cam = scene.activeCamera;
     if (cam) m.getEffect().setVector3('cameraPos', cam.globalPosition);

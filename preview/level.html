@@ -27,6 +27,7 @@ const blob = (cx, cy, r, team) => { for (let y = Math.floor(cy - r); y <= cy + r
 let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
 for (let i = 0; i < 70; i++) { const t = i % 2; const cx = t === 0 ? rnd() * w * 0.55 : w - rnd() * w * 0.55; blob(cx, 4 + rnd() * (h - 8), 1.5 + rnd() * 4, t); }
 if (q.get('nopaint') === '1') arena.paintData.fill(0);
+if (q.get('fill')) for (let i = 0; i < w * h; i++) { arena.paintData[i * 4] = 255; arena.paintData[i * 4 + 1] = 0; }   // everything painted by one team
 arena.paintTex.update(arena.paintData);
 const mat = toonMaterial(scene, 'pm');
 const outfit = id === 'workshop' ? 'santa' : id === 'countdown' ? 'party' : null;
@@ -88,5 +89,8 @@ if (QL === 'ultra') {
 }
 for (const l of arena.live) { if (l.tick) l.tick(); else { l.draw(l.tex.getContext(), 0.2); l.tex.update(); } }
 scene.render(); scene.render();
+if (q.get('dbg') === '2') { const rm = new BABYLON.StandardMaterial('dbgRed', scene); rm.emissiveColor = new BABYLON.Color3(1, 0, 0); rm.disableLighting = true; for (const pm of arena.propMeshes) pm.skin.material = rm; scene.render(); }
+if (q.get('dbg') === '3') { arena.gooMats[1].setFloat('sidesOnly', 0); arena.gooMats[1].setFloat('sampleIn', 0); scene.render(); }
+if (q.get('dbg')) { const pm = arena.propMeshes.find(p => p.type === 'crate'); const sk = pm.skin; window.info = { type: pm.type, skin: sk.name, en: sk.isEnabled(), vis: sk.visibility, mat: sk.material?.name, ready: sk.material?.isReady(sk), verts: sk.getTotalVertices(), sides: sk.material?._floats?.sidesOnly, order: sk.alphaIndex, pos: [pm.node.position.x, pm.node.position.z], err: sk.material?.getEffect()?.getCompilationError?.() || null, upgraded: !!pm.upgraded }; }
 engine.runRenderLoop(() => scene.render()); setTimeout(() => { window.done = true; }, 1500);
 </script></body></html>
