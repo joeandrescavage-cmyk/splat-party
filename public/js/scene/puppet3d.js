@@ -754,27 +754,41 @@ function partyGlasses(k, eyes) {
 /** Swim form (a glowing paint critter in the team color) and the submerged "just eyes" form. */
 export function buildSwimForm(scene, root, { teamColor, id, material, outfit, char }) {
   const L = LOOKS[char] || LOOKS.kai;
-  // Swim form: a glowing axolotl in the team color with the teen's hair color on its head.
+  // Swim form: a cuttlefish in the team color. Long mantle with a rippled fin skirt and zebra
+  // bands, big side eyes with the wavy cuttlefish pupil, and a bunch of arms out front.
   const newtNode = new B.TransformNode('newt' + id, scene); newtNode.parent = root;
   const kn = new Kit(scene, newtNode);
-  kn.sphere(teamColor, 2.2, [0, 0.55, 0.1], [0.85, 0.42, 1.25], 12);                     // body
-  kn.sphere(teamColor, 1.7, [0, 0.7, 1.25], [1.05, 0.6, 0.85], 12);                      // wide axolotl head
-  kn.sphere(shade(teamColor, 0.4), 1.2, [0, 0.4, 0.4], [0.7, 0.25, 1.2], 8);             // glowing belly
-  kn.sphere(L.hair, 0.8, [0, 1.05, 1.1], [1, 0.35, 0.8], 8);                              // hair-color spot
-  kn.sphere(teamColor, 1.4, [0, 0.55, -1.35], [0.25, 0.55, 1.4], 8);                      // tail fin
-  for (const [x, zz] of [[-0.75, 0.75], [0.75, 0.75], [-0.7, -0.6], [0.7, -0.6]]) kn.sphere(shade(teamColor, -0.15), 0.42, [x, 0.22, zz], [1, 0.5, 1.2], 6);
-  gills(kn, L.axo, teamColor, 0.5, [0, 0.85, 1.05]);
-  for (const s of [-1, 1]) { kn.sphere('#111', 0.24, [s * 0.5, 0.95, 1.8], null, 6); kn.sphere('#fff', 0.08, [s * 0.47, 1.0, 1.9], null, 4); }
-  kn.torus(MOUTH, 0.55, 0.06, [0, 0.6, 2.0], [PI / 2 - 0.4, 0, 0], 10);                // happy smile
-  if (outfit === 'santa') { kn.cyl('#d7192b', 0, 0.75, 0.85, [0, 1.45, 1.2], [-0.3, 0, 0], 10); kn.sphere('#fff', 0.28, [0, 1.85, 1.0], null, 6); }
-  if (outfit === 'party') { kn.cyl('#ffd23f', 0, 0.75, 0.95, [0, 1.5, 1.2], [-0.3, 0, 0], 10); kn.sphere('#ff3fa4', 0.28, [0, 1.95, 1.05], null, 6); }
+  const light = shade(teamColor, 0.38), dark = shade(teamColor, -0.28);
+  kn.sphere(teamColor, 2.3, [0, 0.62, -0.25], [0.82, 0.46, 1.42], 14);                    // mantle
+  kn.sphere(light, 2.3, [0, 0.42, -0.25], [1.12, 0.1, 1.5], 14);                          // fin skirt all the way round
+  for (let i = 0; i < 7; i++) { const z = -1.65 + i * 0.48; for (const sx of [-1, 1]) kn.sphere(light, 0.5, [sx * (1.18 - Math.abs(i - 3) * 0.1), 0.42 + (i % 2 ? 0.07 : -0.05), z], [1, 0.3, 0.9], 6); }   // ripples along the skirt
+  for (let i = 0; i < 4; i++) { const dz = -0.85 + i * 0.48, k = Math.sqrt(1 - (dz / 1.63) ** 2); kn.sphere(dark, 2.42, [0, 0.62, -0.25 + dz], [0.83 * k, 0.47 * k, 0.07], 12); }   // zebra bands wrapped round the mantle
+  kn.sphere(light, 1.3, [0, 0.36, -0.2], [0.7, 0.2, 1.3], 8);                             // pale belly
+  kn.sphere(L.hair, 0.8, [0, 1.02, 0.35], [0.9, 0.3, 0.8], 8);                            // your character's hair color, as a crest
+  kn.sphere(teamColor, 1.5, [0, 0.62, 1.15], [0.98, 0.62, 0.8], 12);                      // head
+  for (const sx of [-1, 1]) {                                                             // big eyes on the sides
+    kn.sphere('#fff7d6', 0.62, [sx * 0.66, 0.78, 1.3], [0.7, 1, 1], 10);
+    kn.sphere('#14141d', 0.44, [sx * 0.78, 0.78, 1.34], [0.5, 0.42, 1], 8);               // wide, flat pupil
+    for (const d of [-0.13, 0.13]) kn.sphere('#14141d', 0.2, [sx * 0.8, 0.9, 1.34 + d], [0.5, 0.8, 0.6], 6);   // ...with the cuttlefish "W" bumps
+    kn.sphere('#fff', 0.1, [sx * 0.86, 0.86, 1.48], null, 4);
+  }
+  for (let i = 0; i < 8; i++) {                                                           // eight short arms, fanned out front
+    const a = (i / 7 - 0.5) * 1.5, len = 0.95 + (i % 2) * 0.2;
+    kn.cyl(i % 2 ? teamColor : light, 0.06, 0.3, len, [Math.sin(a) * 0.42, 0.5 - Math.abs(a) * 0.12, 1.85 + Math.cos(a) * 0.35], [PI / 2 + 0.25 + Math.abs(a) * 0.2, 0, -a * 0.55], 6);
+  }
+  for (const sx of [-1, 1]) { kn.cyl(light, 0.1, 0.14, 1.9, [sx * 0.2, 0.42, 2.5], [PI / 2 + 0.12, 0, sx * -0.12], 6); kn.sphere(light, 0.34, [sx * 0.3, 0.3, 3.4], [0.8, 0.5, 1.5], 6); }   // two long feeding tentacles with clubs
+  if (outfit === 'santa') { kn.cyl('#d7192b', 0, 0.75, 0.85, [0, 1.45, 1.1], [-0.3, 0, 0], 10); kn.sphere('#fff', 0.28, [0, 1.85, 0.9], null, 6); }
+  if (outfit === 'party') { kn.cyl('#ffd23f', 0, 0.75, 0.95, [0, 1.5, 1.1], [-0.3, 0, 0], 10); kn.sphere('#ff3fa4', 0.28, [0, 1.95, 0.95], null, 6); }
   const newtMesh = kn.merge('newtm' + id, material);
   newtNode.setEnabled(false);
 
-  // Submerged: just the eyes and gill tips poking out of the ink.
+  // Submerged: just the cuttlefish's eyes and the tips of two arms poking out of the paint.
   const subNode = new B.TransformNode('sub' + id, scene); subNode.parent = root;
   const ks = new Kit(scene, subNode);
-  for (const s of [-1, 1]) { ks.sphere('#111', 0.3, [s * 0.35, 0.15, 0.3], null, 6); ks.sphere('#fff', 0.1, [s * 0.32, 0.22, 0.42], null, 4); ks.sphere(shade(teamColor, 0.45), 0.25, [s * 0.75, 0.12, -0.1], null, 6); }
+  for (const sx of [-1, 1]) {
+    ks.sphere('#fff7d6', 0.42, [sx * 0.42, 0.14, 0.3], [0.8, 1, 1], 8); ks.sphere('#14141d', 0.3, [sx * 0.5, 0.16, 0.34], [0.5, 0.42, 1], 6); ks.sphere('#fff', 0.08, [sx * 0.55, 0.22, 0.44], null, 4);
+    ks.cyl(shade(teamColor, 0.38), 0.05, 0.2, 0.5, [sx * 0.22, 0.14, 1.0], [0.5, 0, sx * -0.3], 6);
+  }
   const subMesh = ks.merge('subm' + id, material);
   subNode.setEnabled(false);
 

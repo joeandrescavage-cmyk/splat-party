@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#20243a}canvas{width:100%;height:100%;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script src="../node_modules/babylonjs/babylon.js"></script>
+<script type="module">
+import { buildSwimForm } from '../public/js/scene/puppet3d.js';
+import { toonMaterial, Kit } from '../public/js/scene/materials.js';
+const engine = new BABYLON.Engine(document.getElementById('c'), true, { preserveDrawingBuffer: true });
+const scene = new BABYLON.Scene(engine); scene.clearColor = new BABYLON.Color4(0.13, 0.14, 0.23, 1);
+Kit.detail = 2;
+const mat = toonMaterial(scene, 'm');
+new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.5), scene);
+const views = [[-4.2, 0.9, '#ff2e88', 'kai'], [0, -2.2, '#c8ff1a', 'nova'], [4.2, 2.4, '#2fd4ff', 'rook']];
+views.forEach(([x, yaw, col, ch], i) => { const root = new BABYLON.TransformNode('r' + i, scene); root.position.x = x; root.rotation.y = yaw; const f = buildSwimForm(scene, root, { teamColor: col, id: i, material: mat, char: ch }); f.newtNode.setEnabled(true); });
+const cam = new BABYLON.FreeCamera('c', new BABYLON.Vector3(0, 4.6, -9.5), scene); cam.setTarget(new BABYLON.Vector3(0, 0.6, 0)); cam.fov = 0.7;
+scene.render(); engine.runRenderLoop(() => scene.render()); setTimeout(() => { window.done = true; }, 800);
+</script></body></html>

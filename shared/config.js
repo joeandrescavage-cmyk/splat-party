@@ -104,7 +104,7 @@ export const SPECIALS = {
 };
 
 // Playable characters: cartoon toy-figure kids in streetwear. In ink they morph
-// into a glowing paint critter to swim and refill. Each has one small passive ability.
+// into a paint cuttlefish to swim and refill. Each has one small passive ability.
 export const CHARACTERS = {
   kai:   { name: 'Kai', species: 'Black hair, green tee, shorts', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
   rook:  { name: 'Rook', species: 'Eyepatch, grey beard, old-school cool', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },
