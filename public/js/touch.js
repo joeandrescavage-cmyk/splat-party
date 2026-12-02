@@ -122,7 +122,7 @@ export class TouchControls {
   setSpecialReady(ready) { this.el.querySelector('.spc').classList.toggle('ready', !!ready); }
 
   /** Read without consuming one-shot presses. */
-  peek() { return { active: this.active, firing: !!this.fireTouch }; }
+  peek() { return { active: this.active, firing: !!this.fireTouch, aiming: !!this.look || !!this.fireTouch }; }
 
   state() {
     const out = {

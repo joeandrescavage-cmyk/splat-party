@@ -147,7 +147,7 @@ export class Matchmaker {
     this.removeEverywhere(client);
     let code;
     do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (this.lobbies.has(code));
-    const lobby = { code, mode, host: client, members: [client], match: null, queued: null, waitFor: new Set(), created: Date.now() };
+    const lobby = { code, mode, host: client, members: [client], match: null, queued: null, waitFor: new Set(), created: Date.now(), seconds: 180, bots: true };
     this.lobbies.set(code, lobby);
     this.setState(client, { where: 'lobby', code });
     this.broadcastLobby(lobby);
@@ -178,6 +178,15 @@ export class Matchmaker {
     this.broadcastLobby(lobby);
   }
 
+  /** Party leader's options for private matches: match length (2, 3 or 5 minutes) and bots on/off. */
+  setLobbyOptions(client, { seconds, bots } = {}) {
+    const lobby = this.lobbyOf(client);
+    if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
+    if ([120, 180, 300].includes(seconds)) lobby.seconds = seconds;
+    if (typeof bots === 'boolean') lobby.bots = bots;
+    this.broadcastLobby(lobby);
+  }
+
   /** Private match with just the party (+ bots). */
   startLobby(client, versus = false) {
     const lobby = this.lobbyOf(client);
@@ -192,7 +201,9 @@ export class Matchmaker {
       lobby.members.forEach((m, i) => (i % 2 ? b : a).push(m));          // or split evenly
       teams = [a, b];
     }
-    this.startMatch(lobby.mode, teams, [lobby], true);
+    if (!lobby.bots && (!teams[0].length || !teams[1].length))
+      return client.send({ t: 'error', msg: 'With bots off, you need friends on both teams: pick Versus, or turn bots on.' });
+    this.startMatch(lobby.mode, teams, [lobby], true, { seconds: lobby.seconds, noBots: !lobby.bots });
   }
 
   /** Career mode: Splat City. Solo, or co-op with a party of two. */
@@ -215,7 +226,7 @@ export class Matchmaker {
   lobbyView(lobby) {
     const m = lobby.match;
     return {
-      t: 'lobby', code: lobby.code, mode: lobby.mode, queued: lobby.queued,
+      t: 'lobby', code: lobby.code, mode: lobby.mode, queued: lobby.queued, seconds: lobby.seconds || 180, bots: lobby.bots !== false,
       inMatch: m ? { stage: m.stage.name, mode: m.mode, secondsLeft: Math.ceil(Math.max(0, m.duration - m.tick) / 30) } : null,
       players: lobby.members.map(c => ({
         name: displayName(c), host: c === lobby.host, char: c.loadout?.char, account: !!c.user,
@@ -265,7 +276,8 @@ export class Matchmaker {
     const slots = [];
     for (const t of [0, 1]) for (let i = 0; i < per; i++) {
       const c = teams[t][i];
-      slots.push(c ? { conn: c, name: displayName(c), loadout: c.loadout, rookie: !!c.rookie } : botSlot());
+      if (!c && extra.noBots) continue;                      // bots off: only the real players
+      slots.push(c ? { conn: c, name: displayName(c), loadout: c.loadout, rookie: !!c.rookie, team: t } : { ...botSlot(), team: t });
     }
 
     const stageId = extra.stageId || pickStage();

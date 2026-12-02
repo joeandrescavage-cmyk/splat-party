@@ -75,7 +75,7 @@ export class Match {
     for (let i = 0; i < this.world.nest.length; i++) if (this.world.nest[i]) this.world.paint[i] = this.world.nest[i];
 
     this.players = players.map((pl, idx) => {
-      const team = idx < m.perTeam ? 0 : 1;
+      const team = pl.team ?? (idx < m.perTeam ? 0 : 1);       // private no-bot matches say which team
       const p = {
         id: idx + 1, name: pl.name, team, bot: !!pl.bot, conn: pl.conn || null,
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
@@ -833,7 +833,7 @@ export class Match {
       events: this.events.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
-        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, main: p.main,
+        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, main: p.main, char: p.char, hat: p.hat, outfit: p.outfit,
         medals: Object.keys(medals).filter(k => medals[k].includes(p.id)),
       })),
     };

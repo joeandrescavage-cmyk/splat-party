@@ -255,6 +255,7 @@ wss.on('connection', (ws, req) => {
       case 'join': mm.joinLobby(client, msg.code); break;
       case 'mode': mm.setLobbyMode(client, String(msg.mode)); break;
       case 'start': mm.startLobby(client, msg.versus === true); break;
+      case 'lobbyOpt': mm.setLobbyOptions(client, { seconds: Number(msg.seconds) || undefined, bots: typeof msg.bots === 'boolean' ? msg.bots : undefined }); break;
       case 'ping': client.send({ t: 'pong', c: msg.c }); break;
       default: social.handle(client, msg);
     }

@@ -2,6 +2,7 @@
 // character, interpolation for everyone else, input (keyboard/mouse/touch),
 // effects, and the in-match HUD.
 /* global BABYLON */
+import { NEST_RADIUS } from '/shared/stages.js';
 import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, maxHpFor } from '/shared/config.js';
 import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
@@ -196,6 +197,8 @@ export class Game {
     this.buildItemView();
     this.setupCans();
     this.setupInteractives();
+    this.setupLandmarks();
+    try { this.autoFire = JSON.parse(localStorage.getItem('sp_autofire')) === true; } catch { this.autoFire = false; }
     if (this.init.career) this.setupCareer();
     // Aim line for touch players: shows exactly where you're aiming.
     const al = B.MeshBuilder.CreateGround('aimLine', { width: 0.45, height: 18 }, scene);
@@ -466,6 +469,34 @@ export class Game {
       r.m.scaling.set(sc, 0.25 * (1 - e * 0.7), sc); r.m.visibility = 0.85 * (1 - r.t);
       if (r.t >= 1) r.m.setEnabled(false);
     }
+  }
+
+  // ------------------------------------------------------------------ team landmarks
+  /** Each base gets its team's color: a glowing ring round the nest and two tall waving flags behind it. */
+  setupLandmarks() {
+    const s = this.scene, flags = [];
+    (this.init.nests || []).forEach((n, t) => {
+      const col = B.Color3.FromHexString(this.colors[t]);
+      const gm = new B.StandardMaterial('baseGlow' + t, s); gm.emissiveColor = col; gm.disableLighting = true; gm.alpha = 0.75;
+      const ring = B.MeshBuilder.CreateTorus('baseRing' + t, { diameter: (NEST_RADIUS + 0.6) * 2, thickness: 0.32, tessellation: 40 }, s);
+      ring.material = gm; ring.scaling.y = 0.25; ring.position.set(n.x + 0.5, 0.08, -(n.y + 0.5)); ring.isPickable = false;
+      const fm = new B.StandardMaterial('baseFlag' + t, s); fm.diffuseColor = col; fm.emissiveColor = col.scale(0.5); fm.backFaceCulling = false; fm.specularColor = B.Color3.Black();
+      const pm = new B.StandardMaterial('basePole' + t, s); pm.diffuseColor = new B.Color3(0.85, 0.87, 0.92);
+      const bx = t === 0 ? 1.2 : this.w - 1.2, side = t === 0 ? 1 : -1;
+      for (const dy of [-9, 9]) {
+        const pole = B.MeshBuilder.CreateCylinder('basePoleM', { diameter: 0.35, height: 12, tessellation: 8 }, s);
+        pole.material = pm; pole.position.set(bx, 6, -(n.y + 0.5 + dy)); pole.isPickable = false;
+        const flag = B.MeshBuilder.CreatePlane('baseFlagM', { width: 4.2, height: 2.6, subdivisions: 1 }, s);
+        flag.material = fm; flag.position.set(bx + side * 2.1, 10.4, -(n.y + 0.5 + dy)); flag.rotation.y = Math.PI / 2; flag.isPickable = false;
+        flags.push({ flag, ph: dy + t * 3, side, x0: bx });
+      }
+    });
+    let tm = 0;
+    const obs = s.onBeforeRenderObservable.add(() => {
+      tm += s.getEngine().getDeltaTime() / 1000;
+      for (const f of flags) { f.flag.rotation.y = Math.PI / 2 + Math.sin(tm * 2.2 + f.ph) * 0.22; f.flag.rotation.x = Math.sin(tm * 3.1 + f.ph) * 0.05; }
+    });
+    this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
   }
 
   // ------------------------------------------------------------------ interactive things
@@ -804,6 +835,7 @@ export class Game {
         if (!p || p.team !== this.myTeam) break;                     // team callouts only
         const text = QUICK_CHAT[e.i]; if (!text) break;
         this.feed(`${p.id === this.myId ? 'You' : p.name}: ${text}`, p.team);
+        const pv = this.puppets.get(p.id); if (pv) pv.cheerUntil = performance.now() + 1400;   // a little cheer
         const tag = this.nameTags?.get(p.id);
         if (tag) { let bub = tag.querySelector('.bubble'); if (!bub) { bub = document.createElement('span'); bub.className = 'bubble'; tag.prepend(bub); }
           bub.textContent = text; bub.classList.remove('show'); void bub.offsetWidth; bub.classList.add('show'); }
@@ -915,8 +947,10 @@ export class Game {
       if (!t.aiming && t.sinceLook > 800 && (fwd || side) && fwd > -0.3) this.yaw += Math.atan2(side, Math.max(0.01, fwd)) * 0.04;
       if (t.firing) this.yaw = this.aimAssist(this.yaw);
       dist = 160;
-      fire = fire || t.firing;
+      fire = fire || t.firing || (this.autoFire && t.aiming);          // auto-fire: aiming shoots
       newt = newt || t.swim;
+      // Auto-fire also makes swimming effortless: not aiming and moving over your own paint = swim.
+      if (this.autoFire && !t.aiming && !t.firing && (fwd || side) && paintUnder(this.world, this.me) === this.me.team + 1) newt = true;
       dash = dash || t.dash;
       jump = jump || t.jump;
       if (t.sub) this.edge.sb = true;
@@ -1199,6 +1233,7 @@ export class Game {
     if (p.anim) {
       const zv = view.zv || 0;
       if (view.air) p.anim(zv >= 0 ? 'jump' : 'fall', 1, false);
+      else if ((view.cheerUntil || 0) > performance.now() && (view.gait || 0) === 0 && !firing) p.anim('emote-yes', 1.25);
       else {
         // Gait from smoothed ground speed, with a little slack so it never flickers between cycles.
         const g = view.gait || 0;
@@ -1295,7 +1330,7 @@ export class Game {
   isFiring() {
     if (!this.me.alive || this.me.form !== 0) return false;
     const t = this.touch.peek();
-    return this.mouse.down || this.keys.has(this.binds.fire2) || (t.active && t.firing) || !!this.padFire;
+    return this.mouse.down || this.keys.has(this.binds.fire2) || (t.active && (t.firing || (this.autoFire && t.aiming))) || !!this.padFire;
   }
 
   makePuppetView(id, info) {

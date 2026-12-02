@@ -2,7 +2,8 @@
 /* global BABYLON */
 import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS } from '/shared/config.js';
 import { STAGES, stageById, currentRotation } from '/shared/stages.js';
-import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel } from '/shared/progression.js';
+import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel, applyMatch, emptyStats } from '/shared/progression.js';
+import { mountPodium } from './podium3d.js';
 import { eventBadgeInfo } from '/shared/events.js';
 import { itemForStage } from '/shared/items.js';
 import { Net, LocalServer, OfflineNet } from './net.js';
@@ -62,6 +63,7 @@ window.addEventListener('sp-pad', () => { gestured = true; audio.ensure(); menuM
 window.addEventListener('gamepadconnected', () => { /* the first button press announces it */ });
 
 function show(id) {
+  if (id !== 'results') { clearInterval(S.resTimer); S.resTimer = null; S.podiumOff?.(); S.podiumOff = null; }
   if (id !== 'results' && resJudgesOff) { resJudgesOff(); resJudgesOff = null; }
   setTimeout(menuMusic, 100);
   for (const s of $$('.screen')) s.classList.toggle('hidden', s.id !== id);
@@ -115,7 +117,8 @@ async function refreshMe() {
 
 function renderTop() {
   $('#me-name').textContent = displayName();
-  $('#me-level').textContent = S.user ? `Lv ${S.user.level}` : '';
+  const guest = S.user ? null : store.get('sp_guest', null);
+  $('#me-level').textContent = S.user ? `Lv ${S.user.level}` : guest ? `Lv ${guest.level}` : '';
   $('#btn-cash').hidden = !S.user;
   if (S.user) $('#me-cash').textContent = (S.user.cash || 0).toLocaleString();
   $('#btn-friends').hidden = !S.user;
@@ -505,10 +508,27 @@ function showResults(endMsg, game, conn) {
       ${(prog.passRewards || []).map(r => `<div class="line pass-line"><span>🎁 Pass tier ${r.tier} unlocked</span><b>${rewardText(r)}</b></div>`).join('')}
       ${newB ? `<h2 class="mt">New badges!</h2>${newB}` : ''}</div>`;
     S.user = prog.profile; renderTop();
-  } else if (conn === net) {
-    xp = `<div class="xp-box"><p>Playing as a guest, so this match's XP wasn't saved.</p><button id="res-signup">Create a free account</button></div>`;
+  } else if (!S.user && res.mode !== 'career') {
+    // Guests: progress is saved on this device.
+    const line = res.players.find(p => p.id === you);
+    if (line) {
+      const g = applyMatch(store.get('sp_guest', null) || emptyStats(), { painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials, won, draw,
+        mode: res.mode, stage: res.stage, main: line.main, private: conn !== net, medals: line.medals, events: [] });
+      store.set('sp_guest', g.stats); renderTop();
+      xp = `<div class="xp-box"><h2>+${g.xpGained} XP ${g.levelAfter > g.levelBefore ? `<span class="newbadge">⬆️ Level ${g.levelAfter}!</span>` : ''}</h2>
+        ${g.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
+        <p class="hint">Saved on this device · Level ${g.levelAfter}. <button id="res-signup" class="small">Make a free account</button> to keep it on every device and earn Splat Cash.</p></div>`;
+    }
   }
   const isLocal = conn !== net;
+  // Podium: the top three by turf plus splats (a splat counts like 150 turf).
+  const score = p => p.painted + p.splats * 150;
+  const ranked = res.players.slice().sort((a, b) => score(b) - score(a)).slice(0, 3);
+  const mostTurf = Math.max(...res.players.map(p => p.painted)), mostSplats = Math.max(...res.players.map(p => p.splats));
+  const badges = (p, i) => [i === 0 ? 'MVP' : '', mostTurf > 0 && p.painted === mostTurf ? 'Turf Master' : '', mostSplats > 0 && p.splats === mostSplats ? 'Splat Leader' : ''].filter(Boolean);
+  const podium = ranked.length ? `<div class="podium"><canvas id="res-podium"></canvas><div class="pod-names">${[1, 0, 2].map(i => ranked[i] ? `<div class="pod-card p${i + 1} ${ranked[i].id === you ? 'me' : ''}">
+      <span class="pod-dot" style="background:${colors[ranked[i].team]}"></span><b>${esc(ranked[i].name)}</b>${badges(ranked[i], i).map(t => `<em>${t}</em>`).join('')}</div>` : '<div class="pod-card"></div>').join('')}</div></div>` : '';
+  const auto = res.mode !== 'career';
   $('#results-body').innerHTML = `
     <div class="verdict">
       <div class="judge still" id="res-judges">${judgesHTML(colors[myTeam], colors[1 - myTeam])}</div>
@@ -517,13 +537,26 @@ function showResults(endMsg, game, conn) {
       ${res.gallons ? `<p class="gallons"><b style="color:${colors[myTeam]}">${res.gallons[myTeam]} gal</b> vs <b style="color:${colors[1 - myTeam]}">${res.gallons[1 - myTeam]} gal</b> of paint spilled</p>` : ''}
       <p class="hint">${esc(res.stageName)} · ${esc(res.mode)}</p>
     </div>
+    ${podium}
     <div class="res-players">${teamBlock(myTeam)}${teamBlock(1 - myTeam)}</div>
     ${xp}
     <div class="row" style="justify-content:center;margin-top:16px">
       ${S.party ? '<button id="res-party" class="big">🎉 Back to Party</button>' : `<button id="res-again" class="big">${res.mode === 'career' ? '🌆 Next Visit' : '▶ Play Again'}</button>`}
       <button id="res-home" class="big secondary">🏠 Home</button>
-    </div>`;
+    </div>
+    ${auto ? `<div class="next-cd" id="res-cd">${S.party ? 'Back to your party' : 'Next match'} in <b>10</b> <button class="small ghost" id="res-stay">Stay here</button></div>` : ''}`;
   show('results');
+  if (ranked.length && detectQuality() !== 'low') S.podiumOff = mountPodium($('#res-podium'), ranked.map(p => ({ char: p.char || 'kai', hat: p.hat, outfit: p.outfit, main: p.main, color: colors[p.team] })));
+  if (auto) {
+    let left = 10;
+    S.resTimer = setInterval(() => {
+      left--; const b = $('#res-cd b'); if (b) b.textContent = left;
+      if (left > 0) return;
+      clearInterval(S.resTimer); S.resTimer = null;
+      if (S.party) showParty(); else $('#res-again')?.click();
+    }, 1000);
+    $('#res-stay').onclick = () => { clearInterval(S.resTimer); S.resTimer = null; $('#res-cd')?.remove(); };
+  }
   resJudgesOff?.(); resJudgesOff = mount3d($('#res-judges'), colors[myTeam], colors[1 - myTeam]);
   reveal($('#res-judges'), res.percent[myTeam], res.percent[1 - myTeam], draw ? 'tie' : won ? 'l' : 'r', true);
   requestAnimationFrame(() => setTimeout(() => {
@@ -536,8 +569,11 @@ function showResults(endMsg, game, conn) {
   $('#res-home').onclick = () => { if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
   $('#res-party')?.addEventListener('click', showParty);
   $('#res-again')?.addEventListener('click', () => {
+    clearInterval(S.resTimer); S.resTimer = null;
     if (res.mode === 'career') { show('home'); careerMenu(false); return; }
-    if (isLocal) startLocal({ mode: res.mode, stageId: res.stage });
+    // Practice moves on to the next level in the rotation.
+    const order = STAGES.filter(st => !st.classic && !st.career && !st.event), at = order.findIndex(st => st.id === res.stage);
+    if (isLocal) startLocal({ mode: res.mode, stageId: (order[(at + 1) % order.length] || order[0]).id });
     else { net.send({ t: 'queue', mode: res.mode }); showQueue(res.mode); }
   });
 }
@@ -561,12 +597,14 @@ function showParty() {
     ${S.user && pl.account && pl.name !== S.user.username ? `<br><button class="small ghost blockp" data-name="${esc(pl.name)}">🚫 Block</button>` : ''}</div>`).join('');
   for (const b of $$('#party-members .blockp')) b.onclick = () => confirmBlock(b.dataset.name);
   $('#party-status').textContent = p.inMatch ? `Your party is in a ${p.inMatch.mode} match on ${p.inMatch.stage} (${p.inMatch.secondsLeft}s left). You'll play together next round!`
-    : p.queued ? `Searching for a ${p.queued} match...` : p.isHost ? 'Pick a mode and start!' : 'Waiting for the party leader to start...';
+    : p.queued ? `Searching for a ${p.queued} match...` : (p.isHost ? 'Pick a mode and start!' : 'Waiting for the party leader to start...') + ` Private matches: ${Math.round((p.seconds || 180) / 60)} min, bots ${p.bots === false ? 'off' : 'on'}.`;
   $('#party-host-controls').classList.toggle('hidden', !p.isHost || !!p.inMatch);
-  for (const b of $$('.mode-pick')) { b.classList.toggle('on', b.dataset.mode === p.mode); b.onclick = () => net.send({ t: 'mode', mode: b.dataset.mode }); }
+  for (const b of $$('.mode-pick[data-mode]')) { b.classList.toggle('on', b.dataset.mode === p.mode); b.onclick = () => net.send({ t: 'mode', mode: b.dataset.mode }); }
   $('#party-queue').onclick = () => { net.send({ t: 'queueParty', mode: p.mode }); showQueue(p.mode); };
   $('#party-start').onclick = () => net.send({ t: 'start' });
   $('#party-versus').onclick = () => net.send({ t: 'start', versus: true });
+  for (const b of $$('#opt-len button')) { b.classList.toggle('on', Number(b.dataset.s) === (p.seconds || 180)); b.onclick = () => net.send({ t: 'lobbyOpt', seconds: Number(b.dataset.s) }); }
+  for (const b of $$('#opt-bots button')) { b.classList.toggle('on', (b.dataset.b === '1') === (p.bots !== false)); b.onclick = () => net.send({ t: 'lobbyOpt', bots: b.dataset.b === '1' }); }
   $('#party-versus').hidden = p.players.length < 2;
   $('#party-career').onclick = () => careerMenu(true);
   $('#party-career').hidden = p.players.length > 2;
@@ -706,6 +744,7 @@ $('#btn-settings').onclick = () => {
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
     <label>Mouse sensitivity <input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${store.get('sp_sens', 1)}"></label>
     <label>Controller sensitivity <input type="range" id="st-padsens" min="0.4" max="2.2" step="0.1" value="${loadPadSens()}"></label>
+    ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', false) ? 'checked' : ''}> Auto-fire: aiming shoots by itself, and you swim on your own paint when you're not aiming</label>` : ''}
     ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-fs" ${store.get('sp_fs', true) ? 'checked' : ''}> Full screen when a match starts${canFullscreen() ? '' : ' (on iPhone: Share → Add to Home Screen)'}</label>` : ''}
     <h3>Graphics</h3>
     <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
@@ -725,6 +764,8 @@ $('#btn-settings').onclick = () => {
       store.set('sp_padsens', Number(b.querySelector('#st-padsens').value));
       if (S.game) S.game.padSens = Number(b.querySelector('#st-padsens').value);
       store.set('sp_sens', Number(b.querySelector('#st-sens').value));
+      const af = b.querySelector('#st-af');
+      if (af) { store.set('sp_autofire', af.checked); if (S.game) S.game.autoFire = af.checked; }
       const fs = b.querySelector('#st-fs');
       if (fs) { store.set('sp_fs', fs.checked); setAutoFullscreen(fs.checked); }
       closeModal(); toast('Settings saved');

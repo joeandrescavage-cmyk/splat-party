@@ -1029,3 +1029,20 @@ body.q-low .lb-panel, body.q-low .card, body.q-low .modal-box, body.q-low #topba
 #hud .hud-top { background: rgba(14,18,28,.55); border: 1px solid rgba(255,255,255,.14); border-radius: 22px; padding: 4px 16px 8px; backdrop-filter: blur(10px) saturate(140%); }
 .timer, .jd-pct, .c-bar span, .pass-tier b, .range-val, .feed { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { #modal.drawer .modal-box { animation: none; } }
+
+/* ---- Results: podium of the top three, and the next-match countdown ---- */
+.podium { position: relative; max-width: 640px; margin: 4px auto 14px; }
+.podium canvas { display: block; width: 100%; height: clamp(170px, 30vh, 260px); }
+.pod-names { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 8px; margin-top: -6px; }
+.pod-card { text-align: center; padding: 8px 6px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); min-height: 1em; }
+.pod-card:empty { background: none; border: 0; }
+.pod-card b { display: block; font-size: 15px; } .pod-card.p1 b { font-size: 17px; }
+.pod-card.me { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
+.pod-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-bottom: 2px; }
+.pod-card em { display: inline-block; margin: 3px 2px 0; padding: 2px 8px; border-radius: 999px; background: rgba(255,201,60,.16); color: #ffc93c; font-style: normal; font-size: 11px; font-weight: 800; }
+.next-cd { text-align: center; margin: 12px 0 4px; font-weight: 700; color: var(--mute); }
+.next-cd b { color: var(--lime); font-variant-numeric: tabular-nums; font-size: 18px; }
+/* ---- Party options ---- */
+.party-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.party-opts .seg { display: inline-flex; gap: 4px; }
+.party-opts .mode-pick { padding: 6px 12px; font-size: 14px; }
