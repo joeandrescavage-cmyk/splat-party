@@ -1,4 +1,4 @@
-// Structure levels: every ramp can be walked up, every deck can be swum up once painted,
+// Structure levels: every ramp can be walked up, every deck can be climbed (hold Jump),
 // and you can jump back down. Also checks the two halves of each level mirror exactly.
 import assert from 'node:assert';
 import { buildStage, STAGES, PROP_HEIGHTS } from '../shared/stages.js';
@@ -35,12 +35,12 @@ for (const st of STAGES.filter(s => !s.classic && !s.event || s.id === 'workshop
       for (let t = 0; t < 40; t++) stepMovement(world, walker, { mx: 1, my: 0 });
       assert.ok(walker.z < 0.01 && walker.x < d.x * CELL, `${st.id} ${mode}: walked straight onto a deck`);
       for (let t = 0; t < 12; t++) stepMovement(world, walker, { mx: 1, my: 0, j: t === 0 });
-      assert.ok(walker.x < d.x * CELL, `${st.id} ${mode}: jumped onto a deck that should need a swim`);
-      world.paint.fill(1);                                   // everything painted in your color
-      const sw = mk((d.x - 2) * CELL, y, 1);
+      assert.ok(walker.x < d.x * CELL, `${st.id} ${mode}: jumped onto a deck that should need a climb`);
+      const sw = mk((d.x - 2) * CELL, y);
       let top = 0;
-      for (let t = 0; t < 60 && sw.z < H - 0.01; t++) { stepMovement(world, sw, { mx: 1, my: 0 }); top = Math.max(top, sw.z); }
-      assert.ok(top >= H - 0.01, `${st.id} ${mode}: could not swim up a painted deck (reached ${top.toFixed(2)})`);
+      for (let t = 0; t < 60 && sw.z < H - 0.01; t++) { stepMovement(world, sw, { mx: 1, my: 0, j: true }); top = Math.max(top, sw.z); }
+      assert.ok(top >= H - 0.01, `${st.id} ${mode}: could not climb a deck (reached ${top.toFixed(2)})`);
+      for (let t = 0; t < 6; t++) stepMovement(world, sw, { mx: 1, my: 0 });
       const down = Object.values(DIR).some(([ddx, ddy]) => { const q = { ...sw, form: 0 }; ejectFromWalls(world, q); for (let t = 0; t < 200 && q.z > 0; t++) stepMovement(world, q, { mx: ddx, my: ddy }); return q.z === 0; });
       assert.ok(down, `${st.id} ${mode}: could not get back down from a deck at ${d.x},${d.y} (${d.w}x${d.h}) from ${(sw.x / CELL).toFixed(1)},${(sw.y / CELL).toFixed(1)} z=${sw.z}`);
       decks++;
@@ -50,11 +50,11 @@ for (const st of STAGES.filter(s => !s.classic && !s.event || s.id === 'workshop
 assert.ok(ramps > 40 && decks > 20, `too few ramps/decks checked: ${ramps}/${decks}`);
 ok(`every level mirrors exactly and both nests are open`);
 ok(`${ramps} ramps can be walked up`);
-ok(`${decks} decks: too tall to walk or jump onto, swimmable once painted, and you can drop off`);
-// A swimmer can hop.
+ok(`${decks} decks: too tall to walk or jump onto, climbable, and you can drop off`);
+// A sprinter can hop.
 { const b = buildStage('warehouse', 92, 64), world = { w: 92, h: 64, walls: b.walls, heights: b.heights, paint: new Uint8Array(92 * 64).fill(1), nest: new Uint8Array(92 * 64) };
   const p = mk((b.nests[0].x + 0.5) * CELL, (b.nests[0].y + 0.5) * CELL, 1); stepMovement(world, p, { mx: 0, my: 0, j: true }); stepMovement(world, p, { mx: 0, my: 0, j: true });
-  assert.ok(p.z > 0, 'swim hop did nothing'); ok('you can hop while swimming'); }
+  assert.ok(p.z > 0, 'sprint hop did nothing'); ok('you can hop while sprinting'); }
 void PLAYER;
 // Shots follow height: you can hit someone on a deck from the floor, and the other way round.
 {
@@ -161,21 +161,21 @@ function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CE
   { const m = mk('warehouse'), pad = m.world.pads[0], p = pl({ x: pad.x, y: pad.y });
     let top = 0; for (let t = 0; t < 50; t++) { stepMovement(m.world, p, { mx: 0, my: 0, a: 0 }); top = Math.max(top, p.z); }
     assert.ok(top > 6.5, `bounce pad only reached ${top.toFixed(1)}`); }
-  // Strip: swimming on it is faster.
+  // Strip: running along it is faster.
   { const m = mk('warehouse'), w = m.world; w.paint.fill(1);
     let i = -1; for (let k = 0; k < w.strip.length; k++) { if (!w.strip[k] || w.walls[k]) continue; const x = (k % w.w + 0.5) * CELL, y = (Math.floor(k / w.w) + 0.5) * CELL; if (!collides(w, pl({ x, y, form: 1 }), x, y) && !collides(w, pl({ x, y, form: 1 }), x + 30, y)) { i = k; break; } }
-    const sx = (i % w.w + 0.5) * CELL, sy = (Math.floor(i / w.w) + 0.5) * CELL, run = () => { const p = pl({ x: sx, y: sy, form: 1 }); for (let t = 0; t < 3; t++) stepMovement(w, p, { mx: 1, my: 0 }); return p.x - sx; };
+    const sx = (i % w.w + 0.5) * CELL, sy = (Math.floor(i / w.w) + 0.5) * CELL, run = () => { const p = pl({ x: sx, y: sy, form: 0 }); for (let t = 0; t < 3; t++) stepMovement(w, p, { mx: 1, my: 0 }); return p.x - sx; };
     const fast = run(), save = w.strip; w.strip = new Uint8Array(save.length); const slow = run(); w.strip = save;
     assert.ok(fast > slow * 1.4, `speed strip: ${fast.toFixed(1)} vs ${slow.toFixed(1)}`); }
   // Belt: standing still, it carries you along.
   { const m = mk('warehouse'), w = m.world; let i = -1; for (let k = 0; k < w.belt.length; k++) { if (w.belt[k] !== 1) continue; const x = (k % w.w + 0.5) * CELL, y = (Math.floor(k / w.w) + 0.5) * CELL; if (!collides(w, pl({ x, y }), x, y) && !collides(w, pl({ x, y }), x + 40, y)) { i = k; break; } }
     const p = pl({ x: (i % w.w + 0.5) * CELL, y: (Math.floor(i / w.w) + 0.5) * CELL }), x0 = p.x;
     for (let t = 0; t < 30; t++) stepMovement(w, p, { mx: 0, my: 0 }); assert.ok(p.x - x0 > 20, 'conveyor belt did not carry a player'); }
-  // Grate: a walker stands on it, a swimmer drops through.
+  // Grate: everyone stands on it (sprinting too).
   { const m = mk('docks'), w = m.world, i = w.grate.findIndex(v => v), at = { x: (i % w.w + 0.5) * CELL, y: (Math.floor(i / w.w) + 0.5) * CELL, z: 6 };
-    const walker = pl({ ...at }), swimmer = pl({ ...at, form: 1 });
-    for (let t = 0; t < 60; t++) { stepMovement(w, walker, { mx: 0, my: 0 }); stepMovement(w, swimmer, { mx: 0, my: 0 }); }
-    assert.ok(walker.z === 6 && swimmer.z === 0, `grate: walker ${walker.z}, swimmer ${swimmer.z}`); }
+    const walker = pl({ ...at }), sprinter = pl({ ...at, form: 1 });
+    for (let t = 0; t < 60; t++) { stepMovement(w, walker, { mx: 0, my: 0 }); stepMovement(w, sprinter, { mx: 0, my: 0 }); }
+    assert.ok(walker.z === 6 && sprinter.z === 6, `grate: walker ${walker.z}, sprinter ${sprinter.z}`); }
   // Barrel: bursts into the last hitter's paint and comes back after 25 seconds.
   { const m = mk('warehouse'), o = m.objs.find(x => x.t === 'barrel'), s = m.players[0];
     for (let n = 0; n < 10 && o.hp > 0; n++) m.hitObj(o.x, o.y, 1.8, 30, s, s.team);

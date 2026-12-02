@@ -145,13 +145,14 @@ void main() {
   float spec = pow(max(dot(n, H), 0.0), 42.0) * 0.65;
   float rim = pow(1.0 - max(dot(n, V), 0.0), 2.5) * 0.28;
   float swell = sin(vWorld.x * 1.7 + vWorld.z * 1.3 + time * 1.9) * 0.03 * cover;
-  vec3 col = base * (diff + swell) + vec3(spec + rim);
+  float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
+  vec3 col = base * (diff + swell) + vec3(spec + rim) + vec3(0.75, 0.88, 1.0) * fres * 0.35;
   // Darker rim at the puddle edge.
   col *= mix(0.7, 1.0, smoothstep(0.0, 0.6, cover));
-  gl_FragColor = vec4(col, cover * opacity);
+  gl_FragColor = vec4(col, cover * min(1.0, opacity + spec * 0.8 + fres * 0.25));
 }`;
 
-export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0, sampleIn = 0, name = 'goo' } = {}) {
+export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0, sampleIn = 0, name = 'goo', opacity = 0.97 } = {}) {
   const m = new B.ShaderMaterial(name, scene, { vertex: 'goo', fragment: 'goo' }, {
     attributes: ['position', 'normal'],
     uniforms: ['world', 'viewProjection', 'inflate', 'gridSize', 'colA', 'colB', 'cameraPos', 'time', 'sampleIn', 'opacity', 'sidesOnly'],
@@ -164,7 +165,7 @@ export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0
   m.setColor3('colB', hexColor3(colors[1]));
   m.setFloat('inflate', inflate);
   m.setFloat('sampleIn', sampleIn);
-  m.setFloat('opacity', 0.97);
+  m.setFloat('opacity', opacity);
   m.setFloat('sidesOnly', inflate > 0 ? 1 : 0);
   m.setFloat('time', 0);
   // One-sided on objects too: this halves the paint coat's pixel work. (The coat once looked missing on

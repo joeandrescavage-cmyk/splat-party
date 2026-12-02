@@ -1,6 +1,7 @@
-// Movement & paint helpers shared by the authoritative server and the
+// Movement & water helpers shared by the authoritative server and the
 // client's local prediction, so both compute identical movement.
-import { CELL, PLAYER, MAINS, ABILITY } from './config.js';
+// Movement states (p.form): 0 = on foot, 1 = sprinting, 2 = belly sliding.
+import { CELL, PLAYER, MAINS, ABILITY, LIQUIDS } from './config.js';
 import { NEST_RADIUS } from './stages.js';
 
 /** Build the nest ownership grid: 0 = none, 1 = team 0 nest, 2 = team 1 nest. */
@@ -29,7 +30,7 @@ export function paintUnder(world, p) {
 export const JUMP = { vel: 0.62, gravity: 0.055, step: 0.7 };
 // Bounce pads throw you high enough to reach a deck or a bridge, and forward the way you're heading.
 export const PAD = { vz: 1.08, push: 3.4, cd: 20 };
-export const STRIP_MUL = 1.55;     // swimming on a speed strip
+export const STRIP_MUL = 1.5;      // slick water strips: everyone runs (and slides) faster along them
 export const BELT = 1.15;          // conveyor push, pixels per tick (walking is 2.9)
 
 /** Height of the surface at a cell (0 = floor). */
@@ -40,7 +41,6 @@ export function groundAt(world, i) { return world.walls[i] ? (world.heights ? wo
  */
 export function standAt(world, i, z, form = 0) {
   const g = groundAt(world, i), u = world.upper ? world.upper[i] : 0;
-  if (form === 1 && world.grate && world.grate[i]) return g;       // swimmers slip through a grate
   return u > g && g < 90 && (z || 0) >= u - 0.7 ? u : g;
 }
 
@@ -48,9 +48,7 @@ function blockedCell(world, p, i) {
   if (world.walls[i]) {
     const top = world.heights ? world.heights[i] : 99;
     if (top >= 90) return true;                                      // outer walls
-    // Swim form suction-climbs walls coated in your team's paint.
-    if (p.form === 1 && world.paint[i] === p.team + 1) return false;
-    // Otherwise you can only move onto a surface you're already level with
+    // You can only move onto a surface you're already level with
     // (walking on top of things, or landing on them from a jump).
     return top > (p.z || 0) + JUMP.step;
   }
@@ -75,36 +73,45 @@ export function collides(world, p, x, y) {
   return false;
 }
 
-/** Is the player a submerged newt (hidden, fast, refilling)? */
-export function isSubmerged(world, p) {
-  return p.form === 1 && paintUnder(world, p) === p.team + 1;
-}
+/** Nobody hides under the water any more (kept for older callers). */
+export function isSubmerged() { return false; }
+/** Is the ground under the player wet? */
+export const wetUnder = (world, p) => paintUnder(world, p) !== 0;
 
 export function moveSpeed(world, p, firing) {
-  return baseSpeed(world, p, firing) * (p.speedMul || 1) * (p.slowed ? 0.45 : 1) * (p.dashT > 0 ? PLAYER.dashMul : 1);
+  const slide = p.dashT > 0 ? 1 + (PLAYER.slideMul - 1) * Math.min(1, p.dashT / 12) : 1;
+  return baseSpeed(world, p, firing) * (p.speedMul || 1) * (p.slowed ? 0.45 : 1) * slide;
 }
 
-/** Dash: press to get a 1-second speed burst, then a cooldown. Shared by server & prediction. */
-export function stepDash(p, inp) {
-  if (inp.ds && !p.prevDs && (p.dashCd || 0) <= 0 && p.frog <= 0) {
-    p.dashT = PLAYER.dashTicks; p.dashCd = Math.round(PLAYER.dashCooldown * (ABILITY.dashCdMul[p.char] || 1));
+/**
+ * Sprint and belly slide (shared by server & prediction). Hold Sprint while moving to run
+ * faster (no shooting while you sprint). Press Slide while moving to dive into a belly slide:
+ * a burst that glides further on wet ground. Sets p.form: 0 on foot, 1 sprint, 2 slide.
+ */
+export function stepMoveState(world, p, inp) {
+  const ml = Math.hypot(inp.mx || 0, inp.my || 0), moving = ml > 0.2;
+  if (inp.ds && !p.prevDs && (p.dashCd || 0) <= 0 && !(p.frog > 0) && moving) {
+    p.dashT = wetUnder(world, p) ? Math.round(PLAYER.slideWetTicks * (LIQUIDS[world.liquid]?.slide || 1)) : PLAYER.slideTicks;
+    p.dashCd = Math.round(PLAYER.slideCooldown * (ABILITY.dashCdMul[p.char] || 1));
+    p.slx = inp.mx / ml; p.sly = inp.my / ml; p.slideHalf = 0;
   }
   p.prevDs = !!inp.ds;
-  if (p.dashT > 0) p.dashT--;
+  if (p.dashT > 0) {
+    // Wet ground: the slide runs down at half speed.
+    if (wetUnder(world, p)) { p.slideHalf = (p.slideHalf || 0) ^ 1; if (!p.slideHalf) p.dashT--; }
+    else p.dashT--;
+  }
   if (p.dashCd > 0) p.dashCd--;
+  p.form = p.dashT > 0 ? 2 : inp.n && moving && !inp.f && !(p.frog > 0) ? 1 : 0;
 }
+export const stepDash = (p, inp, world) => stepMoveState(world, p, inp);
 
 function baseSpeed(world, p, firing) {
-  const under = paintUnder(world, p);
-  const own = under === p.team + 1, enemy = under !== 0 && !own;
   if (p.frog > 0) return 3.6;
-  if (p.form === 1 && world.strip) { const i = cellIndex(world, p.x, p.y); if (i >= 0 && world.strip[i]) return PLAYER.newtSwim * (ABILITY.swimMul[p.char] || 1) * (p.perkFx?.swimMul || 1) * STRIP_MUL; }
-  if (p.form === 1) {
-    if (own) return PLAYER.newtSwim * (ABILITY.swimMul[p.char] || 1) * (p.perkFx?.swimMul || 1);
-    return enemy ? (ABILITY.enemyPaintSpeed[p.char] ?? PLAYER.enemyPaintNewt) : PLAYER.newtDry;
-  }
-  let s = enemy ? (ABILITY.enemyPaintSpeed[p.char] ?? PLAYER.enemyPaintImp) : PLAYER.impSpeed;
-  if (firing) s *= MAINS[p.main]?.moveMul ?? 1;
+  let s = PLAYER.impSpeed * (ABILITY.swimMul[p.char] || 1) * (p.perkFx?.swimMul || 1);
+  if (p.form === 1) s *= PLAYER.sprintMul;
+  if (world.strip) { const i = cellIndex(world, p.x, p.y); if (i >= 0 && world.strip[i]) s *= STRIP_MUL; }
+  if (firing && p.form !== 2) s *= MAINS[p.main]?.moveMul ?? 1;
   return s;
 }
 
@@ -126,19 +133,17 @@ function stepHorizontal(world, p, input) {
     if (Math.abs(p.kx) + Math.abs(p.ky) < 0.05) { p.kx = 0; p.ky = 0; }
   }
   if (world.belt && ci0 >= 0 && world.belt[ci0] && (p.z || 0) < 0.35) { const c = world.belt[ci0]; ex += c === 1 ? BELT : c === 2 ? -BELT : 0; ey += c === 3 ? BELT : c === 4 ? -BELT : 0; }
-  if (len < 0.01) {
+  // Belly slide: you keep going the way you dove, steering only a little.
+  if (p.dashT > 0 && p.slx !== undefined) {
+    const k = len > 0.01 ? 0.18 : 0;
+    mx = p.slx * (1 - k) + (len > 0.01 ? mx / len : 0) * k; my = p.sly * (1 - k) + (len > 0.01 ? my / len : 0) * k;
+  } else if (len < 0.01) {
     p.vx = 0; p.vy = 0;
     if (ex || ey) slide(world, p, ex, ey);
     return;
   }
-  if (len > 1) { mx /= len; my /= len; }
-  let speed = moveSpeed(world, p, input.f && p.form === 0);
-  // Swimming up a painted wall: you rise along its face first, then carry on over the top
-  // (otherwise a fast swimmer shoots straight across anything narrow and falls off the far side).
-  if (p.form === 1) {
-    const ci = cellIndex(world, p.x, p.y);
-    if (ci >= 0 && world.walls[ci] && world.paint[ci] === p.team + 1 && (p.z || 0) < groundAt(world, ci) - 0.01 && groundAt(world, ci) < 90) speed *= 0.2;
-  }
+  const l2 = Math.hypot(mx, my); if (l2 > 1) { mx /= l2; my /= l2; }
+  const speed = moveSpeed(world, p, input.f && p.form !== 1);
   let dx = mx * speed, dy = my * speed;
   p.vx = dx; p.vy = dy;
   slide(world, p, dx + ex, dy + ey);
@@ -164,6 +169,7 @@ export function stepVertical(world, p, inp) {
   const grounded = (p.z || 0) <= ground + 0.01 && (p.vz || 0) <= 0;
   if (inp.j && !p.prevJ && grounded && !(p.frog > 0)) p.vz = JUMP.vel;   // you can hop out of a swim too
   p.prevJ = !!inp.j;
+  p.jHold = inp.j ? (p.jHold || 0) + 1 : 0;
   // Bounce pads: step on one at floor level and you're launched up and forward.
   if (p.padCd > 0) p.padCd--;
   else if (world.pads && grounded && (p.z || 0) < 0.3 && !(p.frog > 0)) {
@@ -175,11 +181,24 @@ export function stepVertical(world, p, inp) {
       break;
     }
   }
-  // Swimming up a painted wall: ride up to its top.
-  if (p.form === 1 && i >= 0 && world.walls[i] && world.paint[i] === p.team + 1 && ground < 90) {
-    p.z = Math.min(ground, (p.z || 0) + 0.6);
-    p.vz = 0;
-    return;
+  // Climbing: keep holding Jump while pushing into a wall and you clamber up it, then step onto
+  // the top. (A quick tap is just a jump.)
+  p.climb = 0;
+  const ml = Math.hypot(inp.mx || 0, inp.my || 0);
+  if (p.jHold > 5 && ml > 0.3 && !(p.frog > 0) && !(p.dashT > 0)) {
+    // Feel ahead (straight on and to both sides) for the wall you're pushing against.
+    const ux = inp.mx / ml, uy = inp.my / ml, r = PLAYER.radius + 4;
+    let top = -1;
+    for (const side of [0, -0.75, 0.75]) {
+      const ai = cellIndex(world, p.x + ux * r - uy * side * PLAYER.radius, p.y + uy * r + ux * side * PLAYER.radius);
+      if (ai < 0) { top = 99; break; }
+      if (world.walls[ai]) top = Math.max(top, groundAt(world, ai));
+    }
+    if (top > 0 && top < 90 && top > (p.z || 0) + 0.01 && top > JUMP.step) {
+      p.z = Math.min(top, (p.z || 0) + PLAYER.climbRate);
+      p.vz = 0; p.climb = 1;
+      return;
+    }
   }
   p.vz = (p.vz || 0) - JUMP.gravity;
   p.z = (p.z || 0) + p.vz;

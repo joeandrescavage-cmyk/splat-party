@@ -27,8 +27,8 @@ export class TouchControls {
       <button class="tbtn fire" aria-label="Fire"><span>🔫</span><small>FIRE</small></button>
       <button class="tbtn fire2" aria-label="Fire"><span>🔫</span></button>
       <button class="tbtn jmp" aria-label="Jump"><span>⤴️</span><small>JUMP</small></button>
-      <button class="tbtn dsh" aria-label="Dash"><span>💨</span><small>DASH</small></button>
-      <button class="tbtn swim" aria-label="Swim"><span>🫧</span><small>SWIM</small></button>
+      <button class="tbtn dsh" aria-label="Slide"><span>🛝</span><small>SLIDE</small></button>
+      <button class="tbtn swim" aria-label="Sprint"><span>🏃</span><small>SPRINT</small></button>
       <button class="tbtn sub" aria-label="Sub"><span>💣</span><small>SUB</small></button>
       <button class="tbtn spc" aria-label="Special"><span>✨</span><small>SPECIAL</small></button>`;
     parent.appendChild(this.el);

@@ -1,4 +1,4 @@
-// Jumping onto low objects, walking off them, and climbing painted walls.
+// Jumping onto low objects, walking off them, and climbing walls.
 // Run: node test/heights.js
 import { Match } from '../shared/match.js';
 import { CELL } from '../shared/config.js';
@@ -44,12 +44,11 @@ ok(L >= 0, 'found lockers to test with');
 const lx = L % w.w, ly = Math.floor(L / w.w);
 me.x = (lx + 0.5) * CELL; me.y = (ly + 3.5) * CELL; me.z = 0;
 run(30, () => ({ mx: 0, my: -1, n: true }));
-ok(me.z === 0 && !w.walls[cellOf(me)], 'unpainted lockers cannot be climbed');
-m.paint((lx + 0.5) * CELL, (ly - 1) * CELL, 4, me.team);   // paint the lockers our color
-run(40, () => ({ mx: 0, my: -1, n: true }));
-ok(w.walls[cellOf(me)] && me.z > 6, `swam up the painted lockers (height ${me.z.toFixed(2)})`);
-run(10, () => ({ mx: 0, my: 0, n: false }));
-ok(Math.abs(me.z - 6.3) < 0.05 && w.walls[cellOf(me)], 'can stand on top of the lockers in normal form');
+ok(me.z === 0 && !w.walls[cellOf(me)], 'walking (or sprinting) into tall lockers does not climb them');
+run(40, () => ({ mx: 0, my: -1, j: true }));
+ok(w.walls[cellOf(me)] && me.z > 6, `held Jump and climbed the lockers (height ${me.z.toFixed(2)})`);
+run(10, () => ({ mx: 0, my: 0 }));
+ok(Math.abs(me.z - 6.3) < 0.05 && w.walls[cellOf(me)], 'can stand on top of the lockers');
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll height checks passed');
 process.exit(fails ? 1 : 0);

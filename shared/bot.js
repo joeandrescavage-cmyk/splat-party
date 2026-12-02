@@ -1,7 +1,7 @@
 // Server-side bot AI. Bots fill empty slots and replace players who disconnect.
 // They produce the same input object a human client would.
 import { CELL, MAINS, SUBS, PLAYER } from './config.js';
-import { lineBlocked, isSubmerged, paintUnder } from './sim.js';
+import { lineBlocked } from './sim.js';
 
 const COARSE = 4; // cells per pathfinding node
 
@@ -85,15 +85,27 @@ export class BotBrain {
       if (!q.alive || q.team === p.team) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d > bd) continue;
-      if (isSubmerged(this.m.world, q) && d > 50) continue; // bots can't see hidden newts either
       if (lineBlocked(this.m.world, p.x, p.y, q.x, q.y)) continue;
       best = q; bd = d;
     }
     return best;
   }
 
-  pickTarget(wantOwnPaint) {
-    const p = this.p, w = this.m.world;
+  /** Somewhere to go: the nearest hose or sprinkler when the tank is low, otherwise go hunting. */
+  pickTarget(refill) {
+    const p = this.p, w = this.m.world, m = this.m;
+    if (refill && m.stations?.length) {
+      let st = null, sd = Infinity;
+      for (const s of m.stations) { if (s.t >= 0 && s.t !== p.team) continue; const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < sd) { sd = d; st = s; } }
+      if (st) { this.target = { x: st.x, y: st.y }; this.planPath(); return; }
+    }
+    // Hunting: head for an opponent (roughly where they are), or roam the middle of the map.
+    const foes = m.players.filter(q => q.alive && q.team !== p.team);
+    if (foes.length && Math.random() < 0.6) {
+      const q = foes[Math.floor(Math.random() * foes.length)];
+      this.target = { x: q.x + (Math.random() - 0.5) * 120, y: q.y + (Math.random() - 0.5) * 120 };
+      if (this.passable(this.target)) { this.planPath(); return; }
+    }
     let best = null, bs = -Infinity;
     for (let k = 0; k < 50; k++) {
       const x = 1 + Math.floor(Math.random() * (w.w - 2)), y = 1 + Math.floor(Math.random() * (w.h - 2));
@@ -103,14 +115,17 @@ export class BotBrain {
       if (!cg.pass[Math.floor(y / COARSE) * cg.cw + Math.floor(x / COARSE)]) continue;
       const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
       const d = Math.hypot(px - p.x, py - p.y);
-      const v = w.paint[i];
-      let s;
-      if (wantOwnPaint) s = (v === p.team + 1 ? 5 : -5) - d / 60;
-      else s = (v === p.team + 1 ? -2 : v === 0 ? 3 : 4) - d / 180 + Math.random();
+      // Prefer the middle of the map (where the fights are), not too far away.
+      const s = -Math.abs(x - w.w / 2) / w.w * 4 - d / 400 + Math.random() * 2;
       if (s > bs) { bs = s; best = { x: px, y: py }; }
     }
     this.target = best;
     this.planPath();
+  }
+
+  passable(t) {
+    const g = coarseGrid(this.m, this.p.team), cx = Math.floor(t.x / CELL / COARSE), cy = Math.floor(t.y / CELL / COARSE);
+    return cx >= 0 && cy >= 0 && cx < g.cw && cy < g.ch && !!g.pass[cy * g.cw + cx];
   }
 
   planPath() {
@@ -143,8 +158,8 @@ export class BotBrain {
     if (this.handicap > 0 && (m.tick + p.id * 17) % 90 < this.handicap * 17) return;
 
     const g = MAINS[p.main];
-    // Ink management.
-    if (p.ink < 12) { this.refilling = true; this.pickTarget(true); }
+    // Water: head for a hose or sprinkler when the tank runs low.
+    if (p.ink < 12 && !this.refilling) { this.refilling = true; this.pickTarget(true); }
     if (this.refilling && p.ink > 85) { this.refilling = false; this.pickTarget(false); }
 
     const spotted = this.nearestEnemy(g.kind === 'roller' ? 150 : g.range + 40);
@@ -159,8 +174,8 @@ export class BotBrain {
       const d = Math.hypot(m.item.x - p.x, m.item.y - p.y);
       if (d < 420 && Math.random() < 0.7) { this.target = { x: m.item.x, y: m.item.y }; this.planPath(); }
     }
-    // Chase enemies sometimes.
-    if (enemy && !this.refilling && this.aggression > 0.5 && m.tick % 30 === 0) {
+    // Chase enemies (the braver bots more often).
+    if (enemy && !this.refilling && this.aggression > 0.35 && m.tick % 30 === 0) {
       this.target = { x: enemy.x, y: enemy.y }; this.planPath();
     }
 
@@ -169,11 +184,8 @@ export class BotBrain {
     let moveAng = null;
     if (this.path.length) {
       moveAng = Math.atan2(this.path[0].y - p.y, this.path[0].x - p.x);
-    } else if (this.refilling && isSubmerged(m.world, p)) {
-      // Swim around in our own paint while refilling.
-      this.wander += (Math.random() - 0.5) * 0.6;
-      moveAng = this.wander;
-      if (m.tick % 20 === 0) this.pickTarget(true);
+    } else if (this.refilling && m.stationAt?.(p)) {
+      moveAng = null;                                  // stand at the hose until the tank is full
     } else {
       this.pickTarget(this.refilling);
     }
@@ -195,27 +207,9 @@ export class BotBrain {
       if (this.stuckT >= 2 && moveAng !== null) { const side = (p.id % 2 ? 1 : -1) * Math.PI / 2; inp.mx = Math.cos(moveAng + side * 0.8); inp.my = Math.sin(moveAng + side * 0.8); }
     }
 
-    if (this.refilling) {
-      inp.n = paintUnder(m.world, p) === p.team + 1 || !enemy;
-      return;
-    }
-
-    // Swim to travel fast over own paint when no enemy is around.
-    // The choice sticks for a moment (about half a second) so bots don't pop in and out of the paint every tick.
-    const ownUnder = paintUnder(m.world, p) === p.team + 1;
-    if (this.swimHold > 0) this.swimHold--;
-    if (this.surfHold > 0) this.surfHold--;
-    let canSwim = !enemy && ownUnder && this.path.length > 3 && p.ink > 50;
-    if (canSwim) {
-      const nxt = this.path[1];
-      canSwim = m.world.paint[Math.floor(nxt.y / CELL) * m.world.w + Math.floor(nxt.x / CELL)] === p.team + 1;
-    }
-    if (canSwim && (this.swimming || !this.surfHold)) {
-      if (!this.swimming) { this.swimming = true; this.swimHold = 15; }
-      inp.n = true; return;
-    }
-    if (this.swimming && !enemy && ownUnder && this.swimHold > 0) { inp.n = true; return; }
-    if (this.swimming) { this.swimming = false; this.surfHold = 15; }
+    // Sprint between fights (and away from them when the tank is dry).
+    if (this.refilling) { inp.n = this.path.length > 1; return; }
+    if (!enemy && this.path.length > 2) { inp.n = true; return; }
 
     if (enemy) {
       const lead = Math.random() < 0.5 ? 4 : 0;
@@ -226,14 +220,11 @@ export class BotBrain {
       if (g.kind === 'roller') { inp.mx = Math.cos(inp.a); inp.my = Math.sin(inp.a); }
       if (p.ink > SUBS[p.sub].cost + 15 && Math.random() < 0.008) inp.sb = true;
     } else {
-      // Paint the floor ahead while walking.
-      const ang = moveAng ?? p.a;
-      inp.a = ang + Math.sin(m.tick * 0.15 + p.id) * 0.5;
-      inp.d = g.kind === 'lob' ? 90 + Math.random() * 60 : 120;
-      inp.f = true;
-      if (p.ink > SUBS[p.sub].cost + 25 && Math.random() < 0.004) inp.sb = true;
+      // Nobody in sight: look where we're going and save water.
+      inp.a = moveAng ?? p.a;
     }
     if (p.charge >= PLAYER.specialCells && ((enemy && Math.random() < 0.15) || Math.random() < 0.004)) inp.sp = true;
-    if ((m.item && Math.random() < 0.03) || (enemy && p.hp < 50 && Math.random() < 0.05)) inp.ds = true;
+    // Belly slide into (or out of) a fight now and then.
+    if (moveAng !== null && ((m.item && Math.random() < 0.03) || (enemy && Math.random() < (p.hp < 50 ? 0.05 : 0.012)))) inp.ds = true;
   }
 }

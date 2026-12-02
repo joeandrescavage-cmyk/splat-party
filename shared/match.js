@@ -2,12 +2,12 @@
 import { CareerDirector } from './career.js';
 import {
   TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS, GALLONS_PER_CELL,
-  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, maxHpFor, inkMaxFor,
+  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, maxHpFor, inkMaxFor,
 } from './config.js';
-import { buildStage, stageById } from './stages.js';
+import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
 import {
-  buildNestGrid, cellIndex, paintUnder, stepMovement, stepDash, ejectFromWalls, isSubmerged, collides,
+  buildNestGrid, cellIndex, paintUnder, stepMovement, stepMoveState, ejectFromWalls, isSubmerged, collides,
 } from './sim.js';
 import { BotBrain } from './bot.js';
 import { PERKS } from './shop.js';
@@ -21,6 +21,7 @@ const toB64 = (u8) => {
   return btoa(s);
 };
 const r2 = v => Math.round(v * 10) / 10;
+const DRY_EVERY = 10;      // ticks between drying passes
 
 export class Match {
   /**
@@ -37,9 +38,12 @@ export class Match {
       grate: stage.grate, strip: stage.strip, belt: stage.belt,
       pads: (stage.interactives || []).filter(it => it.t === 'pad').map(it => ({ id: it.id, x: it.x * CELL, y: it.y * CELL, r: it.r * CELL })),
       paint: new Uint8Array(stage.w * stage.h),
+      wetT: new Int16Array(stage.w * stage.h),       // ticks until each wet cell dries
+      liquid: 'water',
       nest: buildNestGrid(stage.w, stage.h, stage.nests),
     };
     this.nests = stage.nests;
+    this.stations = this.placeStations();
     // Shootable things: paint barrels (burst into the last hitter's paint, come back after 25 s)
     // and the plaza totem (the team that breaks it owns its paint sprinkler for 15 s).
     this.objs = (stage.interactives || []).filter(it => it.t === 'barrel' || it.t === 'totem').map(it => ({
@@ -56,6 +60,8 @@ export class Match {
     const stageEvent = this.stage.event ? eventById(this.stage.event) : null;
     this.outfit = stageEvent?.outfit || null;          // holiday hats belong to the holiday level only
     if (stageEvent) this.colors = stageEvent.colors.slice();
+    this.liquid = LIQUIDS[stageEvent?.ammo] ? stageEvent.ammo : 'water';   // holiday levels throw snow, slime or soda
+    this.world.liquid = this.liquid;
     if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
     this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
     this.tick = 0;
@@ -72,7 +78,7 @@ export class Match {
     this.nextEnt = 1;
 
     // Nests start pre-painted.
-    for (let i = 0; i < this.world.nest.length; i++) if (this.world.nest[i]) this.world.paint[i] = this.world.nest[i];
+    // Bases start (and stay) dry: water never lands on them.
 
     this.players = players.map((pl, idx) => {
       const team = pl.team ?? (idx < m.perTeam ? 0 : 1);       // private no-bot matches say which team
@@ -315,9 +321,12 @@ export class Match {
         if (x < 0 || x >= w.w) continue;
         if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > rr) continue;
         const i = y * w.w + x;
-        if (w.nest[i] || w.paint[i] === val) continue;
-        // Outer wall border never takes paint.
+        if (w.nest[i]) continue;
+        // Outer wall border never gets wet.
         if (x === 0 || y === 0 || x === w.w - 1 || y === w.h - 1) continue;
+        const was = w.wetT[i];
+        w.wetT[i] = PLAYER.dryTicks;
+        if (w.paint[i] === val) { if (was < PLAYER.dryTicks / 2) this.paintDiff.push(i * 4 + val); continue; }
         w.paint[i] = val;
         this.paintDiff.push(i * 4 + val);
         if (!w.walls[i]) fresh++;
@@ -326,14 +335,54 @@ export class Match {
     return fresh;
   }
 
+  /** Spilled water dries up after a while (clients run the same timer, so no extra traffic). */
+  stepDrying() {
+    const w = this.world, t = w.wetT;
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] <= 0) continue;
+      t[i] -= DRY_EVERY;
+      if (t[i] <= 0 && w.paint[i]) { w.paint[i] = 0; this.paintDiff.push(i * 4); }
+    }
+  }
+
   /** The last minute of a timed match (not career). */
   surge() { return !this.career && this.state === 'play' && this.duration - this.tick <= FINAL_MINUTE * TICK_RATE; }
 
-  credit(p, cells, charges = true) {
+  /** Count splashed ground for the stats (water no longer charges the special). */
+  credit(p, cells) {
     if (!p || cells <= 0) return;
     p.painted += cells;
-    if (charges && this.surge()) cells *= 1.25;
-    if (charges && p.frog <= 0 && p.bubble <= 0 && !this.gadgets.some(g => g.k === 'storm' && g.owner === p)) p.charge = Math.min(PLAYER.specialCells, p.charge + cells * (ABILITY.chargeMul[p.char] || 1) * (p.perkFx?.chargeMul || 1));
+  }
+  /** The special gauge fills as you land water on opponents. */
+  chargeFor(p, hp) {
+    if (!p || hp <= 0 || p.frog > 0 || p.bubble > 0 || this.gadgets.some(g => g.k === 'storm' && g.owner === p)) return;
+    p.charge = Math.min(PLAYER.specialCells, p.charge + hp * PLAYER.chargePerHp * (this.surge() ? 1.25 : 1) * (ABILITY.chargeMul[p.char] || 1) * (p.perkFx?.chargeMul || 1));
+  }
+
+  /** Hoses and sprinklers: stand next to one to fill your tank fast. */
+  stationAt(p) {
+    for (const s of this.stations) if (Math.hypot(p.x - s.x, p.y - s.y) < PLAYER.stationRadius && (p.z || 0) < 1.5) return s;
+    return null;
+  }
+  /** Where the refill stations go: one hose at each base, and sprinklers out on each side (mirrored). */
+  placeStations() {
+    const w = this.world, out = [];
+    this.nests.forEach((n, t) => out.push({ id: out.length, k: 'hose', t, x: (n.x + 0.5) * CELL, y: (n.y + 0.5) * CELL + NEST_RADIUS * CELL * 0.55 }));
+    const open = (x, y) => {
+      if (x < 2 || y < 2 || x >= w.w - 2 || y >= w.h - 2) return false;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (y + dy) * w.w + x + dx; if (w.walls[i] || w.nest[i] || (w.upper && w.upper[i])) return false; }
+      const j = (w.h - 1 - y) * w.w + (w.w - 1 - x);
+      return !w.walls[j];
+    };
+    for (const [fx, fy] of [[0.3, 0.22], [0.3, 0.78]]) {
+      const tx = Math.round(fx * w.w), ty = Math.round(fy * w.h);
+      let spot = null;
+      for (let r = 0; r < 20 && !spot; r++) for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++)
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && open(tx + dx, ty + dy)) spot = [tx + dx, ty + dy];
+      if (!spot) continue;
+      for (const [cx, cy] of [spot, [w.w - 1 - spot[0], w.h - 1 - spot[1]]]) out.push({ id: out.length, k: 'sprinkler', t: -1, x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- damage
@@ -359,6 +408,7 @@ export class Match {
     if (target.frog > 0) amount *= 0.3;
     // Shelby's Can Armor: tougher while standing still.
     if (ABILITY.armorStill[target.char] && target.form === 0 && Math.hypot(target.vx, target.vy) < 0.3) amount *= ABILITY.armorStill[target.char];
+    this.chargeFor(attacker, Math.min(amount, target.hp));
     target.hp -= amount;
     target.lastHurt = this.tick;
     if (attacker && amount >= 3 && (target._hitT || 0) + 4 <= this.tick) { target._hitT = this.tick; this.events.push({ e: 'hit', k: attacker.id, v: target.id }); }
@@ -451,6 +501,7 @@ export class Match {
     }
 
     this.stepItem();
+    if (this.tick % DRY_EVERY === 0) this.stepDrying();
     for (const p of this.players) {
       if (p.bot) p.brain.think();
       this.stepPlayer(p);
@@ -502,34 +553,20 @@ export class Match {
 
     if (!moves.length) { p.vx = 0; p.vy = 0; }
     for (const mv of moves) {
-      // Form: hold to be a Slime-Newt (not while riding the frog).
-      p.form = mv.n && p.frog <= 0 ? 1 : 0;
-      if (p.form === 1 && !p.wasNewt && paintUnder(this.world, p) !== p.team + 1 && p.ink >= 6) {
-        p.ink -= 4;
-        this.credit(p, this.paint(p.x, p.y, 1.9, p.team));
-      }
-      p.wasNewt = p.form === 1;
       const dashBefore = p.dashT;
-      stepDash(p, mv);
+      stepMoveState(this.world, p, mv);
       if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id });
       const padBefore = p.padCd || 0;
       stepMovement(this.world, p, mv);
       if ((p.padCd || 0) > padBefore) this.events.push({ e: 'pad', p: p.id, id: p.padHit });
-      if (p.form === 0) ejectFromWalls(this.world, p);
+      ejectFromWalls(this.world, p);
     }
-    // Speed strips paint under swimmers as they zip along.
-    if (p.form === 1 && this.world.strip && this.tick % 2 === 0) { const ci = cellIndex(this.world, p.x, p.y); if (ci >= 0 && this.world.strip[ci]) this.credit(p, this.paint(p.x, p.y, 1.4, p.team)); }
+    // Belly slides kick up a little spray where the ground is wet.
+    if (p.form === 2 && this.tick % 3 === 0 && paintUnder(this.world, p)) this.paint(p.x, p.y, 1.2, p.team);
 
-    const under = paintUnder(this.world, p);
-    const own = under === p.team + 1;
-    const enemy = under !== 0 && !own;
-
-    // Turf damage from enemy paint.
-    if (enemy && p.hp > PLAYER.enemyPaintFloor && p.frog <= 0) {
-      p.hp = Math.max(PLAYER.enemyPaintFloor, p.hp - PLAYER.enemyPaintDps * (ABILITY.turfDamageMul[p.char] || 1) * (p.perkFx?.turfDamageMul || 1));
-      p.lastHurt = this.tick;
-    } else if (this.tick - p.lastHurt > PLAYER.regenDelay * (ABILITY.regenDelayMul[p.char] || 1) && p.hp < p.maxHp) {
-      p.hp = Math.min(p.maxHp, p.hp + PLAYER.regenRate * (own && p.form === 1 ? 2 : 1));
+    // Drying off: a while after the last hit, the soak meter drains.
+    if (this.tick - p.lastHurt > PLAYER.regenDelay * (ABILITY.regenDelayMul[p.char] || 1) && p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + PLAYER.regenRate);
     }
 
     // Jelly's Glow Sting: enemies right next to her get stung.
@@ -538,21 +575,25 @@ export class Match {
         if (q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < ABILITY.stingRange) this.damage(q, ABILITY.stingDps, p, p.x, p.y);
     }
 
-    // Ink.
+    // Water tank: refills slowly a moment after you stop shooting, fast at a hose or sprinkler.
     const surge = this.surge() ? 1.2 : 1;
-    if (p.form === 1 && own) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenSwim * surge);
-    else if (!inp.f) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenImp * surge);
+    if (inp.f && p.form !== 1) p.lastShot = this.tick;
+    const station = this.stationAt(p);
+    if (station) {
+      if (p.ink < p.inkMax && (p._refillT || 0) + 20 <= this.tick) { p._refillT = this.tick; this.events.push({ e: 'refill', p: p.id, s: station.id }); }
+      p.ink = Math.min(p.inkMax, p.ink + PLAYER.stationRefill);
+    } else if (this.tick - (p.lastShot || -99) > PLAYER.inkRegenDelay) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenImp * surge);
     if (p.buff?.effect === 'ink') p.ink = p.inkMax;
     if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
 
     if (p.cooldown > 0) p.cooldown--;
     if (p.frog > 0) { this.stepFrog(p); }
-    else if (p.form === 0 && inp.f) { p.spawnShield = 0; this.fireMain(p); }
+    else if (p.form !== 1 && inp.f) { p.spawnShield = 0; this.fireMain(p); }
 
     if (p.bubble > 0) p.bubble--;
 
     // Sub & special trigger on press (edge).
-    if (inp.sb && !p.prevSb && p.form === 0 && p.frog <= 0) this.useSub(p);
+    if (inp.sb && !p.prevSb && p.form !== 1 && p.frog <= 0) this.useSub(p);
     if (inp.sp && !p.prevSp && p.charge >= PLAYER.specialCells) this.useSpecial(p);
     p.prevSb = inp.sb; p.prevSp = inp.sp; p.prevF = inp.f;
   }
@@ -851,7 +892,9 @@ export class Match {
       walls: toB64(this.world.walls),
       paint: toB64(this.world.paint),
       nests: this.nests,
+      stations: this.stations.map(st => ({ id: st.id, k: st.k, t: st.t, x: Math.round(st.x), y: Math.round(st.y) })),
       colors: this.colors,
+      liquid: this.liquid,
       duration: this.duration, tick: this.tick, cd: this.cdLeft,
       career: this.career ? this.career.view() : undefined,
       cans: this.career ? undefined : this.cans.map(c => [c.id, Math.round(c.x), Math.round(c.y)]),
@@ -886,10 +929,10 @@ export class Match {
         }
         pl.push(hidden
           ? [p.id, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
-          : [p.id, r2(p.x), r2(p.y), Math.round(p.a * 100) / 100, p.form, Math.round(p.hp),
+          : [p.id, r2(p.x), r2(p.y), Math.round(p.a * 100) / 100, p.climb ? 3 : p.form, Math.round(p.hp),
              p.alive ? 1 : Math.ceil(p.respawn / TICK_RATE) * -1,
              p.frog > 0 ? 1 : 0, p.bubble > 0 ? 1 : 0, sub ? 1 : 0, 0,
-             p.input.f && p.form === 0 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0, r2(p.z || 0)]);
+             p.input.f && p.form !== 1 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0, r2(p.z || 0)]);
       }
       const me = viewer;
       viewer.conn.send({
@@ -898,7 +941,8 @@ export class Match {
         me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
              me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000,
-             Math.round((me.kx || 0) * 1000) / 1000, Math.round((me.ky || 0) * 1000) / 1000, me.padCd || 0],
+             Math.round((me.kx || 0) * 1000) / 1000, Math.round((me.ky || 0) * 1000) / 1000, me.padCd || 0,
+             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev, ob,
       });

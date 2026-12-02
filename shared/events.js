@@ -18,6 +18,7 @@ export const EVENTS = [
     stage: 'workshop',
     colors: ['#e3262f', '#1fa64a'],      // Christmas red vs Christmas green
     outfit: 'santa',
+    ammo: 'snow',                        // snowballs, and icy belly slides
     badgeIcon: '🎅',
   },
   {
@@ -29,10 +30,11 @@ export const EVENTS = [
     stage: 'countdown',
     colors: ['#ffd23f', '#7b5cff'],      // gold vs midnight purple
     outfit: 'party',
+    ammo: 'soda',
     badgeIcon: '🎆',
   },
   // Ready for later (needs a stage + outfit art before enabling):
-  // { id: 'halloween', name: 'Spooky Splat', holiday: { month: 10, day: 31 }, startDays: 30, endDays: 7, stage: 'haunted', colors: ['#ff7a00', '#8a2be2'], outfit: 'witch', badgeIcon: '🎃' },
+  // { id: 'halloween', name: 'Spooky Splat', holiday: { month: 10, day: 31 }, startDays: 30, endDays: 7, stage: 'haunted', colors: ['#ff7a00', '#8a2be2'], outfit: 'witch', ammo: 'slime', badgeIcon: '🎃' },
   // { id: 'valentine', name: 'Sweetheart Splash', holiday: { month: 2, day: 14 }, startDays: 14, endDays: 7, stage: 'candyshop', colors: ['#ff3f7f', '#ffffff'], outfit: 'hearts', badgeIcon: '💘' },
 ];
 

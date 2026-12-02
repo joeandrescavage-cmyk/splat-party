@@ -267,7 +267,7 @@ function wallTexture(scene, theme, lengthUnits) {
  * Build the arena. info = { w, h, walls, nests, props, theme }
  * Returns { root, propMeshes: [{mesh, skin, box}], live: [{tex, draw}], ground, paintTex, paintData, gooMats }
  */
-export function buildArena(scene, info, { colors, quality }) {
+export function buildArena(scene, info, { colors, quality, liquid = { color: '#5cc8ff', alpha: 0.62 } }) {
   const { w, h } = info;
   const theme = info.theme;
   const T = THEMES[theme] || THEMES.school;
@@ -309,17 +309,18 @@ export function buildArena(scene, info, { colors, quality }) {
     outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
   }
 
-  // ---- Paint layer (1 texel per cell; R = team A, G = team B)
+  // ---- Water layer (1 texel per cell; R = how wet). Everyone's water looks the same.
+  const wetCols = [liquid.color, liquid.color];
   const paintData = new Uint8Array(w * h * 4);
   const paintTex = B.RawTexture.CreateRGBATexture(paintData, w, h, scene, false, false, B.Texture.BILINEAR_SAMPLINGMODE);
   paintTex.wrapU = paintTex.wrapV = B.Texture.CLAMP_ADDRESSMODE;
-  const gooFloor = gooMaterial(scene, paintTex, w, h, colors, { name: 'gooFloor' });
+  const gooFloor = gooMaterial(scene, paintTex, w, h, wetCols, { name: 'gooFloor', opacity: liquid.alpha });
   const paintPlane = B.MeshBuilder.CreateGround('paintPlane', { width: w, height: h, subdivisions: 1 }, scene);
   paintPlane.position.set(w / 2, 0.03, -h / 2);
   paintPlane.material = gooFloor;
   paintPlane.parent = root;
   paintPlane.freezeWorldMatrix();
-  const gooSkin = gooMaterial(scene, paintTex, w, h, colors, { name: 'gooSkin', inflate: 0.11, sampleIn: 0.56 });   // must sit outside the outline shell (0.07), or the outline's depth hides the paint
+  const gooSkin = gooMaterial(scene, paintTex, w, h, wetCols, { name: 'gooSkin', inflate: 0.11, sampleIn: 0.56, opacity: Math.min(1, liquid.alpha + 0.1) });   // must sit outside the outline shell (0.07), or the outline's depth hides the paint
 
   // ---- Room walls (just outside the playable border)
   const wallH = 11.5;

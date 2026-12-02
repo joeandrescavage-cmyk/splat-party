@@ -3,8 +3,8 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
-import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, maxHpFor } from '/shared/config.js';
-import { buildNestGrid, stepMovement, stepDash, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
+import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, maxHpFor } from '/shared/config.js';
+import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
@@ -107,7 +107,8 @@ export class Game {
   setupWorld() {
     const m = this.init;
     this.w = m.w; this.h = m.h;
-    this.world = { w: m.w, h: m.h, walls: fromB64(m.walls), paint: fromB64(m.paint), nest: buildNestGrid(m.w, m.h, m.nests) };
+    this.world = { w: m.w, h: m.h, walls: fromB64(m.walls), paint: fromB64(m.paint), nest: buildNestGrid(m.w, m.h, m.nests), liquid: m.liquid || 'water' };
+    this.wetAt = new Float64Array(m.w * m.h);     // when each puddle was last topped up (for the drying fade)
     this.colors = m.colors;
     this.rgb = m.colors.map(hexRGB);
     this.myId = m.you;
@@ -155,7 +156,7 @@ export class Game {
     // what blocks you. Say so, so the page can reload itself.
     { let diff = 0; const a = this.world.walls, b2 = built.walls; for (let i = 0; i < a.length; i++) if (!!a[i] !== !!b2[i]) diff++;
       if (diff > 0) { console.warn('level mismatch with server:', diff, 'cells'); window.dispatchEvent(new CustomEvent('sp-stale')); } }
-    this.arena = buildArena(scene, info, { colors: this.colors, quality: this.quality });
+    this.arena = buildArena(scene, info, { colors: this.colors, quality: this.quality, liquid: LIQUIDS[this.world.liquid] || LIQUIDS.water });
     upgradeArena(scene, this.arena, info, { heights: PROP_HEIGHTS, quality: this.quality }).catch(err => console.warn('level models failed', err));
     // Seed paint from the initial state.
     this.paintData = this.arena.paintData;
@@ -189,13 +190,17 @@ export class Game {
       m.specularColor = new B.Color3(0.6, 0.6, 0.6);
       return m;
     });
+    // Water (or snow, slime, soda) with a hint of team color, so you can still tell whose shot is whose.
+    const liq = B.Color3.FromHexString((LIQUIDS[this.world.liquid] || LIQUIDS.water).color);
+    this.fxColors = this.colors.map(c => B.Color3.Lerp(liq, B.Color3.FromHexString(c), 0.28).toHexString());
     this.buildProjectileTemplates();
-    this.particles = this.colors.map((c, i) => this.makeParticles(c, i));
+    this.particles = this.fxColors.map((c, i) => this.makeParticles(c, i));
     this.puppets = new Map();
     this.projViews = new Map();
     this.gadgetViews = new Map();
     this.buildItemView();
     this.setupCans();
+    this.setupStations();
     this.setupInteractives();
     this.setupLandmarks();
     try { this.autoFire = JSON.parse(localStorage.getItem('sp_autofire')) === true; } catch { this.autoFire = false; }
@@ -209,12 +214,28 @@ export class Game {
     this.aimLine = al;
   }
 
-  setPaintTexel(i, v) {
+  /** One puddle cell. `wet` (0..1) shrinks the puddle as it dries. */
+  setPaintTexel(i, v, wet = 1) {
     const o = i * 4;
-    this.paintData[o] = v === 1 ? 255 : 0;
-    this.paintData[o + 1] = v === 2 ? 255 : 0;
+    this.paintData[o] = v ? Math.round(255 * (0.4 + 0.6 * wet)) : 0;
+    this.paintData[o + 1] = 0;
     this.paintData[o + 2] = 0;
     this.paintData[o + 3] = v ? 255 : 0;
+  }
+  /** Puddles shrink over their last few seconds, then the server says they're gone. */
+  stepDrying(now) {
+    if (now - (this.dryPass || 0) < 250) return;
+    this.dryPass = now;
+    const P = this.world.paint, at = this.wetAt, life = PLAYER.dryTicks / TICK_RATE * 1000, fade = 4000;
+    let dirty = false;
+    for (let i = 0; i < P.length; i++) {
+      if (!P[i] || this.world.nest[i] || !at[i]) continue;
+      const left = life - (now - at[i]);
+      if (left > fade) continue;
+      const o = i * 4, r = Math.round(255 * (0.4 + 0.6 * Math.max(0, left / fade)));
+      if (this.paintData[o] !== r) { this.paintData[o] = r; dirty = true; }
+    }
+    if (dirty) this.paintDirty = true;
   }
 
   // ------------------------------------------------------------------ effects resources
@@ -230,7 +251,7 @@ export class Game {
       });
     };
     // Wet paint: bright, glossy, with a hard white highlight so it catches the light.
-    this.wetMats = this.colors.map((c, i) => {
+    this.wetMats = this.fxColors.map((c, i) => {
       const m = new B.StandardMaterial('wet' + i, s), col = B.Color3.FromHexString(c);
       m.diffuseColor = col; m.emissiveColor = col.scale(0.42); m.specularColor = new B.Color3(1, 1, 1); m.specularPower = 140;
       return m;
@@ -256,7 +277,7 @@ export class Game {
     mk('shot', t => jet(t, 0.26, 4.4));
     mk('stream', t => jet(t, 0.2, 4.0));
     // Bubble Blaster: a big, clear, team-tinted bubble.
-    this.bubbleMats = this.colors.map((c, i) => {
+    this.bubbleMats = this.fxColors.map((c, i) => {
       const m = new B.StandardMaterial('bubbleMat' + i, s), col = B.Color3.FromHexString(c);
       m.diffuseColor = col; m.emissiveColor = col.scale(0.55); m.specularColor = new B.Color3(1, 1, 1); m.specularPower = 220; m.alpha = 0.5; m.backFaceCulling = false;
       return m;
@@ -342,7 +363,7 @@ export class Game {
     const s = this.scene;
     // Splash rings: flat discs that pop outward and fade where paint lands.
     this.rings = []; this.ringN = 0;
-    this.ringMats = this.colors.map((c, i) => { const m = new B.StandardMaterial('ring' + i, s); m.emissiveColor = B.Color3.FromHexString(c); m.disableLighting = true; m.alpha = 0.8; m.backFaceCulling = false; return m; });
+    this.ringMats = this.fxColors.map((c, i) => { const m = new B.StandardMaterial('ring' + i, s); m.emissiveColor = B.Color3.FromHexString(c); m.disableLighting = true; m.alpha = 0.8; m.backFaceCulling = false; return m; });
     const n = this.quality === 'low' ? 8 : 20;
     for (let i = 0; i < n; i++) {
       const m = B.MeshBuilder.CreateTorus('splashRing' + i, { diameter: 2, thickness: 0.34, tessellation: 20 }, s);
@@ -628,6 +649,73 @@ export class Game {
     });
     this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
   }
+  /**
+   * Refill stations: a garden hose on a reel at each base and sprinklers out on the map.
+   * Stand in the ring to fill your tank fast. The sprinklers spin and spray all match long.
+   */
+  setupStations() {
+    const s = this.scene, list = this.init.stations || [];
+    if (!list.length) return;
+    const liquid = LIQUIDS[this.world.liquid] || LIQUIDS.water;
+    const R = PLAYER.stationRadius / CELL;
+    this.stationViews = [];
+    for (const st of list) {
+      const node = new B.TransformNode('station' + st.id, s);
+      node.position.set(toX(st.x), 0, toZ(st.y));
+      const k = new Kit(s, null);
+      let head = null;
+      if (st.k === 'hose') {
+        // Hose reel: a little cart with a green coil and a brass nozzle on a hook.
+        const team = this.colors[st.t] || '#3fae6a';
+        k.box('#d8dde6', 2.6, 0.3, 1.6, [0, 0.15, 0]);
+        k.box(team, 0.25, 2.6, 0.25, [-1.1, 1.3, 0]); k.box(team, 0.25, 2.6, 0.25, [1.1, 1.3, 0]);
+        k.cyl('#3fbf4f', 2.1, 2.1, 1.6, [0, 2.0, 0], [0, 0, Math.PI / 2], 18);
+        k.cyl('#2c9a3b', 2.25, 2.25, 0.18, [0.86, 2.0, 0], [0, 0, Math.PI / 2], 18); k.cyl('#2c9a3b', 2.25, 2.25, 0.18, [-0.86, 2.0, 0], [0, 0, Math.PI / 2], 18);
+        k.cyl('#ffd23f', 0.32, 0.22, 0.9, [1.45, 2.5, 0.35], [0.4, 0, 0], 10);
+      } else {
+        // Lawn sprinkler: yellow base, blue post; the head spins.
+        k.cyl('#ffd23f', 2.0, 2.3, 0.35, [0, 0.17, 0], null, 18);
+        k.cyl('#3d8bff', 0.32, 0.32, 1.7, [0, 1.15, 0], null, 10);
+      }
+      const mesh = k.merge('stationMesh' + st.id, this.charMat); mesh.parent = node;
+      if (st.k !== 'hose') {
+        const hk = new Kit(s, null);
+        hk.cyl('#ff5a8c', 0.7, 0.7, 0.4, [0, 0, 0], null, 12);
+        hk.box('#ff5a8c', 2.2, 0.18, 0.22, [0, 0, 0]);
+        hk.cyl('#ffffff', 0.18, 0.18, 0.3, [1.1, 0.12, 0], null, 8); hk.cyl('#ffffff', 0.18, 0.18, 0.3, [-1.1, 0.12, 0], null, 8);
+        head = hk.merge('stationHead' + st.id, this.charMat); head.parent = node; head.position.y = 2.05;
+      }
+      // The refill ring on the floor.
+      const ring = B.MeshBuilder.CreateTorus('stationRing' + st.id, { diameter: R * 2, thickness: 0.22, tessellation: 40 }, s);
+      const rm = new B.StandardMaterial('stationRingMat' + st.id, s); rm.emissiveColor = B.Color3.FromHexString(liquid.color); rm.disableLighting = true; rm.alpha = 0.75;
+      ring.material = rm; ring.parent = node; ring.position.y = 0.08; ring.isPickable = false;
+      // A constant spray of droplets.
+      const cap = this.quality === 'low' ? 60 : 180;
+      const ps = new B.ParticleSystem('stationSpray' + st.id, cap, s);
+      ps.particleTexture = this.blobTex;
+      const c = B.Color3.FromHexString(liquid.color);
+      ps.color1 = new B.Color4(c.r, c.g, c.b, 0.9); ps.color2 = new B.Color4(1, 1, 1, 0.9); ps.colorDead = new B.Color4(c.r, c.g, c.b, 0);
+      ps.minSize = 0.18; ps.maxSize = 0.45; ps.minLifeTime = 0.5; ps.maxLifeTime = 0.9;
+      ps.gravity = new B.Vector3(0, -24, 0);
+      ps.emitter = new B.Vector3(node.position.x + (st.k === 'hose' ? 1.6 : 0), st.k === 'hose' ? 2.6 : 2.2, node.position.z + (st.k === 'hose' ? 0.6 : 0));
+      ps.minEmitPower = st.k === 'hose' ? 5 : 7; ps.maxEmitPower = st.k === 'hose' ? 8 : 10;
+      ps.direction1 = st.k === 'hose' ? new B.Vector3(0.4, 0.5, 0.6) : new B.Vector3(-1, 0.9, -1);
+      ps.direction2 = st.k === 'hose' ? new B.Vector3(0.8, 0.9, 1) : new B.Vector3(1, 1.4, 1);
+      ps.emitRate = st.k === 'hose' ? (this.quality === 'low' ? 10 : 30) : (this.quality === 'low' ? 25 : 70);
+      ps.start();
+      this.stationViews.push({ st, node, head, ring, ps });
+    }
+    let t = 0;
+    const obs = s.onBeforeRenderObservable.add(() => {
+      t += s.getEngine().getDeltaTime() / 1000;
+      for (const v of this.stationViews) {
+        if (v.head) v.head.rotation.y = t * 5 + v.st.id;
+        v.ring.scaling.setAll(1 + Math.sin(t * 3 + v.st.id) * 0.03);
+      }
+    });
+    this.disposers.push(() => { s.onBeforeRenderObservable.remove(obs); for (const v of this.stationViews) v.ps.dispose(); });
+  }
+
   setupCareer() {
     this.career = this.init.career;
     this.renderCareer();
@@ -693,6 +781,7 @@ export class Game {
     for (let i = 0; i < pd.length; i++) {
       const v = pd[i] & 3, idx = pd[i] >> 2;
       this.world.paint[idx] = v;
+      this.wetAt[idx] = v ? now : 0;
       this.setPaintTexel(idx, v);
     }
     if (pd.length) this.paintDirty = true;
@@ -709,7 +798,7 @@ export class Game {
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
-    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd] = m.me;
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh] = m.me;
     if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
     if (ink >= 100 && this.me.ink < 97 && this.me.form === 1) this.audio?.ding();
     if (ink < 15 && this.me.ink >= 15) this.audio?.lowInk();
@@ -738,6 +827,7 @@ export class Game {
         const before = { x: this.me.x, y: this.me.y };
         this.me.x = meS.x; this.me.y = meS.y; this.me.form = meS.form;
         this.me.dashT = dashT || 0; this.me.dashCd = dashCd || 0; this.me.kx = meKx || 0; this.me.ky = meKy || 0; this.me.padCd = mePadCd || 0;
+        this.me.slx = meSlx || 0; this.me.sly = meSly || 0; this.me.slideHalf = meSlh || 0; this.me.jHold = meJh || 0;
         this.me.z = meZ || 0; this.me.vz = meVz || 0; this.me.prevJ = false;
         this.pending = this.pending.filter(p => p.s > m.ack);
         this.me.prevDs = false;
@@ -789,6 +879,7 @@ export class Game {
       }
       case 'career': this.career = e; this.renderCareer(); break;
       case 'can': this.addCan(e.id, e.x, e.y); break;
+      case 'refill': if (e.p === this.myId) this.audio?.bubble?.(); break;
       case 'canGot': {
         const c = this.cans?.get(e.id);
         if (c) { this.burst(this.myTeam, c.x, c.y, 40, 1.5, 1.4); c.node.dispose(false, false); this.cans.delete(e.id); }
@@ -879,7 +970,7 @@ export class Game {
       this.usingMouse = true;
       if (document.pointerLockElement === this.canvas) {
         // Shooter-style mouse look: left/right turns, up/down sets throw distance.
-        this.yaw = (this.yaw ?? 0) + e.movementX * sens;
+        this.yaw = (this.yaw ?? 0) + e.movementX * sens * (this.aimZoom > 0.5 ? 0.6 : 1);   // finer turning while aiming down the sights
         this.aimDist = Math.max(50, Math.min(300, (this.aimDist ?? 150) - e.movementY * 0.7));
         return;
       }
@@ -893,7 +984,8 @@ export class Game {
         try { const r = this.canvas.requestPointerLock?.(); if (r?.catch) r.catch(() => {}); } catch {}
       }
       if (e.button === 0) this.mouse.down = true;
-      if (e.button === 2) { this.mouse.right = true; this.edge.sb = true; }
+      if (e.button === 2) this.mouse.right = true;          // hold right-click to aim (over the shoulder)
+      if (e.button === 1) { this.edge.sb = true; e.preventDefault(); }   // middle-click throws your secondary
       this.audio?.ensure();
     };
     const mu = e => { if (e.pointerType === 'touch') return; if (e.button === 0) this.mouse.down = false; if (e.button === 2) this.mouse.right = false; };
@@ -929,8 +1021,9 @@ export class Game {
     if (k.has('arrowleft')) this.yaw -= 2.6 * step;       // arrow keys turn (keyboard-only play)
     if (k.has('arrowright')) this.yaw += 2.6 * step;
     let fire = this.mouse.down || k.has(b.fire2);
-    let newt = k.has(b.swim);
-    let dash = k.has(b.dash);
+    let sprint = k.has(b.swim);          // the 'swim' binding is Sprint now (kept so saved key setups still work)
+    let dash = k.has(b.dash);            // Slide
+    let ads = this.mouse.right;
     let jump = k.has(b.jump);
     let dist = this.aimDist;
 
@@ -948,16 +1041,16 @@ export class Game {
       if (t.firing) this.yaw = this.aimAssist(this.yaw);
       dist = 160;
       fire = fire || t.firing || (this.autoFire && t.aiming);          // auto-fire: aiming shoots
-      newt = newt || t.swim;
-      // Auto-fire also makes swimming effortless: not aiming and moving over your own paint = swim.
-      if (this.autoFire && !t.aiming && !t.firing && (fwd || side) && paintUnder(this.world, this.me) === this.me.team + 1) newt = true;
+      sprint = sprint || t.swim;
+      // Auto-fire also sprints for you: stick pushed most of the way forward while you're not aiming.
+      if (this.autoFire && !t.aiming && !t.firing && fwd > 0.85) sprint = true;
       dash = dash || t.dash;
       jump = jump || t.jump;
       if (t.sub) this.edge.sb = true;
       if (t.special) this.edge.sp = true;
     }
-    // ---- Controller: left stick moves, right stick aims, RT shoots, LT swims, A jumps, B/LB dashes,
-    // RB sub, Y/X special, d-pad quick chat, View opens the map, Menu leaves.
+    // ---- Controller: left stick moves, right stick turns, RT shoots, LT aims, L3 or LB sprints, A jumps
+    // (hold to climb), B or X slides, RB secondary, Y or R3 special, d-pad quick chat, View map, Menu leaves.
     const gp = pad.read();
     this.padFire = false;
     if (gp) {
@@ -967,7 +1060,8 @@ export class Game {
       this.yaw += gp.rx * (0.9 + Math.abs(gp.rx) * 3.3) * sens * step;
       if (gp.ry) this.aimDist = Math.max(50, Math.min(300, this.aimDist - gp.ry * 220 * step));
       if (gp.held[7]) { fire = true; this.padFire = true; if (Math.abs(gp.rx) < 0.35) this.yaw = this.aimAssist(this.yaw); }
-      newt = newt || gp.held[6] || gp.held[4];
+      sprint = sprint || gp.held[10] || gp.held[4];
+      ads = ads || gp.held[6];
       jump = jump || gp.held[0];
       dash = dash || gp.held[1] || gp.held[2];
       if (gp.hit[5]) this.edge.sb = true;
@@ -988,9 +1082,11 @@ export class Game {
     const fx = Math.cos(this.yaw), fy = Math.sin(this.yaw);
     let mx = fx * fwd - fy * side, my = fy * fwd + fx * side;
     const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
-    const aim = this.yaw;
-    this.me.a = aim;
-    const inp = { t: 'in', s: ++this.seq, mx, my, a: aim, d: dist, f: !!fire, n: !!newt, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
+    const aimAng = this.yaw;
+    this.me.a = aimAng;
+    this.aiming = !!ads && this.me.alive && this.state === 'play';
+    if (this.aiming && fire) sprint = false;
+    const inp = { t: 'in', s: ++this.seq, mx, my, a: aimAng, d: dist, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
     this.edge.sb = false; this.edge.sp = false;
     return inp;
   }
@@ -1026,10 +1122,9 @@ export class Game {
   predictStep(inp) {
     const p = this.me;
     if (!p.alive) return;
-    p.form = inp.n && !p.frog ? 1 : 0;
-    stepDash(p, inp);
+    stepMoveState(this.world, p, inp);
     stepMovement(this.world, p, inp);
-    if (p.form === 0) ejectFromWalls(this.world, p);
+    ejectFromWalls(this.world, p);
   }
 
   // ------------------------------------------------------------------ frame
@@ -1045,6 +1140,7 @@ export class Game {
     this.renderOffset.x -= this.renderOffset.x * k;
     this.renderOffset.y -= this.renderOffset.y * k;
 
+    this.stepDrying(now);
     if (this.paintDirty) { this.arena.paintTex.update(this.paintData); this.paintDirty = false; }
     for (const m of this.arena.gooMats) m.setFloat('time', this.time);
     for (const l of this.arena.live) {
@@ -1108,12 +1204,12 @@ export class Game {
       view.lastVis = vis;
       const show = alive && vis > 0.03;
       if (id === this.myId && this.aimLine) {
-        const on = show && form === 0 && this.state === 'play';
+        const on = show && form !== 1 && this.state === 'play';
         this.aimLine.setEnabled(on);
         if (on) { this.aimLine.position.set(toX(x), 0.12, toZ(y)); this.aimLine.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang)); }
       }
       view.p.root.setEnabled(show);
-      view.shadow.setEnabled(show && form === 0);
+      view.shadow.setEnabled(show);
       if (!show) { this.setTag(id, null); continue; }
       const pz = id === this.myId && this.me.alive ? this.me.z || 0 : lerp(pa.z || 0, pb.z || 0, f);
       const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(standAt(this.world, ci, pz), 20);
@@ -1121,26 +1217,28 @@ export class Game {
       view.shadow.position.set(toX(x), surf + 0.06, toZ(y));
       view.air = pz > surf + 0.25;
 
-      const submerged = pb.sub && form === 1;
-      // Wake: little rings trail behind anyone swimming fast under the paint (only when you can see them).
-      if (submerged && !hidden && (view.spd || 0) > 60) {
+      // Belly slides leave a wake of rings across wet ground.
+      if (form === 2 && ci >= 0 && this.world.paint[ci] && (view.spd || 0) > 60) {
         view.wakeT = (view.wakeT || 0) + dt;
-        if (view.wakeT >= 0.14) { view.wakeT = 0; this.wake(info.team, x, y, surf); }
+        if (view.wakeT >= 0.08) { view.wakeT = 0; this.wake(info.team, x, y, surf); }
       }
       const mine = id === this.myId;
       const ally = info.team === this.myTeam;
-      // Forms.
-      const imp = form === 0;
-      view.p.tilt.setEnabled(imp);
-      view.p.newtNode.setEnabled(form === 1 && !submerged);
-      view.p.subNode.setEnabled(form === 1 && submerged);
+      // Movement state: 0 on foot, 1 sprinting, 2 belly sliding, 3 climbing.
+      const imp = true;
+      view.form = form;
+      view.p.tilt.setEnabled(true);
+      view.p.newtNode.setEnabled(false);
+      view.p.subNode.setEnabled(false);
       if (view.frog) view.frog.setEnabled(!!pb.frog);
       if (pb.frog) {
         if (!view.frog) { view.frog = buildFrog(this.scene, this.colors[info.team], this.charMat); view.frog.parent = view.p.root; }
         view.p.tilt.position.y = 3.2;
       } else view.p.tilt.position.y = 0;
 
-      const ry = Math.atan2(Math.cos(imp ? ang : mvAng), -Math.sin(imp ? ang : mvAng));
+      // Sprinting and sliding face where you're going; otherwise you face where you aim.
+      const faceAng = form === 1 || form === 2 ? mvAng : ang;
+      const ry = Math.atan2(Math.cos(faceAng), -Math.sin(faceAng));
       // Turn smoothly (fast enough that aiming still feels instant) and remember how fast we turned.
       const prevRy = view.ry ?? ry;
       view.ry = lerpAng(prevRy, ry, Math.min(1, dt * 18));
@@ -1163,9 +1261,6 @@ export class Game {
       view.sAcc = (view.sAcc || 0) + Math.min(60, Math.hypot(x - (view.px ?? x), y - (view.py ?? y))); view.tAcc = (view.tAcc || 0) + dt;
       if (view.tAcc >= 0.13) { view.spd = lerp(view.spd || 0, view.sAcc / view.tAcc, 0.7); view.sAcc = 0; view.tAcc = 0; }
       view.px = x; view.py = y;
-      if (form === 1 && !submerged) view.p.newtNode.rotation.z = Math.sin(t * 16) * (moving ? 0.15 : 0.03);
-      // Enemy submerged-but-close shimmer: show only the eyes subtly.
-      view.p.subMesh.visibility = ally ? 0.9 : 0.6;
       // Bubble shield & buff glow.
       view.bubble.setEnabled(!!pb.bubble);
       if (pb.bubble) view.bubble.position.set(toX(x), 2.5, toZ(y));
@@ -1215,14 +1310,13 @@ export class Game {
     const under = paintUnder(this.world, me);
     const own = under === me.team + 1;
     if (inp.j && me.vz > 0.5) a.jump?.();
-    if (prevForm === 0 && me.form === 1 && own) a.dive();
-    if (prevForm === 1 && me.form === 0) a.surface();
     const moving = Math.hypot(me.vx || 0, me.vy || 0) > 0.5;
     this.stepT = (this.stepT || 0) + 1;
     const w = this.world, ci = Math.floor(me.y / CELL) * w.w + Math.floor(me.x / CELL);
-    if (me.form === 1 && moving && own && this.stepT % 5 === 0) a.bubble();
-    if (me.form === 1 && moving && w.walls[ci] && this.stepT % 6 === 0) a.squeak();
-    if (me.form === 0 && moving && under && this.stepT % 9 === 0) a.step(!own);
+    void own; void ci; void w;
+    if (me.form === 2 && under && this.stepT % 4 === 0) a.bubble();                   // swooshing through puddles
+    if (me.climb && this.stepT % 6 === 0) a.squeak();                                  // scrambling up a wall
+    if ((me.form === 0 || me.form === 1) && moving && this.stepT % (me.form === 1 ? 6 : 9) === 0 && under) a.step(true);   // splashy steps
   }
 
   /** Walk cycle, arm swing, recoil, breathing and waddle: puppets feel alive instead of sliding. */
@@ -1232,7 +1326,10 @@ export class Game {
     // Modelled characters: pick the right skeletal animation for what the player is doing.
     if (p.anim) {
       const zv = view.zv || 0;
-      if (view.air) p.anim(zv >= 0 ? 'jump' : 'fall', 1, false);
+      if (view.form === 2) p.anim('jump', 1, false);                          // belly slide: arms out in front
+      else if (view.form === 3) p.anim('walk', 1.7);                          // scrambling up a wall
+      else if (view.form === 1 && !view.air) p.anim('sprint', Math.max(1.05, Math.min(1.8, speed / 92)));
+      else if (view.air) p.anim(zv >= 0 ? 'jump' : 'fall', 1, false);
       else if ((view.cheerUntil || 0) > performance.now() && (view.gait || 0) === 0 && !firing) p.anim('emote-yes', 1.25);
       else {
         // Gait from smoothed ground speed, with a little slack so it never flickers between cycles.
@@ -1258,7 +1355,9 @@ export class Game {
     // Lean into the run, back when braking or backpedaling; bank into turns and sidesteps.
     const fwdLean = clamp((view.fwd || 0) / 140, 1) * 0.2 + clamp((view.accel || 0) / 900, 1) * 0.1;
     const sideLean = clamp((view.side || 0) / 140, 1) * -0.14 - clamp((view.turnRate || 0) / 9, 1) * 0.12;
-    p.tilt.rotation.x = lerp(p.tilt.rotation.x, fwdLean, k);
+    // Belly slide: dive flat onto your front. Climbing: lean into the wall.
+    const poseLean = view.form === 2 ? 1.32 : view.form === 3 ? 0.35 : fwdLean;
+    p.tilt.rotation.x = lerp(p.tilt.rotation.x, poseLean, view.form === 2 ? Math.min(1, dt * 18) : k);
     view.bank = lerp(view.bank || 0, sideLean, k);
     // Weight shift when idle; waddle + hip sway when walking.
     const idleSway = (1 - a) * Math.sin(t * 0.9 + view.p.seed) * 0.035;
@@ -1468,8 +1567,12 @@ export class Game {
   updateCamera(dt) {
     // Dash kick: the view widens a touch while you dash, then eases back.
     const live = this.state === 'play' && this.me?.alive && !this.reducedMotion;
-    const dashing = live && this.me.dashT > 0, swimming = live && this.me.form === 1 && isSubmerged(this.world, this.me);
-    this.cam.fov += ((dashing ? 1.03 : swimming ? 0.99 : 0.95) - this.cam.fov) * Math.min(1, dt * (dashing ? 12 : 5));
+    // Aim zoom: hold right-click (or LT) to pull in over the right shoulder with a narrower view.
+    this.aimZoom = lerp(this.aimZoom || 0, live && this.aiming ? 1 : 0, Math.min(1, dt * 12));
+    const zm = this.aimZoom;
+    const sliding = live && this.me.form === 2, sprinting = live && this.me.form === 1;
+    const fovGoal = (sliding ? 1.04 : sprinting ? 1.0 : 0.95) - zm * 0.24;
+    this.cam.fov += (fovGoal - this.cam.fov) * Math.min(1, dt * (sliding ? 12 : 7));
     const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
     if (!this.havePos || this.overview) {
       // Whole-arena view (before spawning and while the judges decide).
@@ -1488,13 +1591,14 @@ export class Game {
     const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
     const camZ = (this.camZ = lerp(this.camZ || 0, this.me.z || 0, Math.min(1, dt * 6)));
     const P = new B.Vector3(tx, 1.6 + camZ, tz);
-    let cx = tx - fx * CAM.dist * pull, cz = tz - fz * CAM.dist * pull;
+    const dist = CAM.dist * pull * (1 - zm * 0.42), shoulder = zm * 2.4;            // right = (fz, -fx)
+    let cx = tx - fx * dist + fz * shoulder, cz = tz - fz * dist - fx * shoulder;
     // Keep the camera inside the room so walls never block the view.
     const m = 1.6;
     cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
     // Backed against a wall: what the camera loses in distance it gains in height, so you never fill the screen.
-    const lost = Math.hypot(tx - fx * CAM.dist * pull - cx, tz - fz * CAM.dist * pull - cz);
-    const goalPos = new B.Vector3(cx, CAM.height * pull + camZ + Math.min(2.5, lost * 0.3), cz);
+    const lost = Math.hypot(tx - fx * dist + fz * shoulder - cx, tz - fz * dist - fx * shoulder - cz);
+    const goalPos = new B.Vector3(cx, CAM.height * pull * (1 - zm * 0.38) + camZ + Math.min(2.5, lost * 0.3), cz);
     // Walk from you toward where the camera wants to be; if something tall is in the way, stop in
     // front of it and rise a little instead of ending up inside it.
     {
@@ -1532,7 +1636,7 @@ export class Game {
     this.camSnapped = true;
     this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
     const ahead = Math.max(3, CAM.lookAhead - lost * 1.1);            // squeezed against a wall: look closer in so you stay in frame
-    this.camTarget = new B.Vector3(tx + fx * ahead, CAM.lookY + camZ * 0.8, tz + fz * ahead);
+    this.camTarget = new B.Vector3(tx + fx * ahead + fz * shoulder, CAM.lookY + camZ * 0.8, tz + fz * ahead - fx * shoulder);
     this.cam.setTarget(this.camTarget);
     if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, P)); }
     // Light shake on getting splatted.
@@ -1586,6 +1690,7 @@ export class Game {
         <div class="turf"><i class="ta" style="background:${this.colors[this.myTeam]}"></i><i class="tb" style="background:${this.colors[1 - this.myTeam]}"></i><span>Turf hidden: the judges decide!</span></div>
         <div class="team-dot" style="background:${this.colors[1 - this.myTeam]}"></div>
       </div>
+      <div class="soak" aria-label="Soak meter"><div class="soak-fill"></div><span>💧 SOAK</span></div>
       <div class="goal-tip">${this.init.career ? 'Splat City: roam free. Do the mission, hunt golden cans, or just paint!' : 'Paint war! Cover the most turf to win.'}</div>
       ${this.init.career ? '<div class="career"></div>' : ''}
       <div class="tags"></div>
@@ -1593,9 +1698,9 @@ export class Game {
       <div class="banner"></div>
       <div class="center-msg"></div>
       <div class="hud-bottom">
-        <div class="ink"><div class="ink-fill"></div><span>INK</span></div>
+        <div class="ink"><div class="ink-fill"></div><span>WATER</span></div>
         <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
-        <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>💨</b><span>DASH</span></div>
+        <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🛝</b><span>SLIDE</span></div>
         <div class="buff"></div>
       </div>
       <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
@@ -1607,11 +1712,11 @@ export class Game {
     this.hudEls = {
       timer: q('.timer'), tags: q('.tags'), feed: q('.feed'), banner: q('.banner'), center: q('.center-msg'),
       turf: q('.turf'), turfA: q('.turf .ta'), turfB: q('.turf .tb'),
-      ink: q('.ink-fill'), inkBox: q('.ink'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
+      ink: q('.ink-fill'), inkBox: q('.ink'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
       map: q('.minimap'), hurt: q('.hurt'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
-    this.hudEls.inkBox.style.setProperty('--team', this.colors[this.myTeam]);
+    this.hudEls.inkBox.style.setProperty('--team', (LIQUIDS[this.world.liquid] || LIQUIDS.water).color);   // the tank holds water, whatever your team
     this.hudEls.special.style.setProperty('--team', this.colors[this.myTeam]);
     setTimeout(() => this.hudEls.tip?.classList.add('hide'), 6000);
     this.mapCtx = this.hudEls.map.getContext('2d');
@@ -1679,7 +1784,7 @@ export class Game {
     e.spFg.style.strokeDashoffset = `${97.4 * (1 - this.me.charge / 100)}`;
     e.special.classList.toggle('full', full);
     this.touch.setSpecialReady(full);
-    const cd = this.me.dashCd / PLAYER.dashCooldown;
+    const cd = this.me.dashCd / PLAYER.slideCooldown;
     e.dashFg.style.strokeDashoffset = `${97.4 * cd}`;
     e.dash.classList.toggle('ready', cd <= 0);
     e.buff.textContent = this.me.buffSecs > 0 ? `${this.init.item.icon} ${this.me.buffSecs}s` : '';
@@ -1687,16 +1792,18 @@ export class Game {
     // Damage vignette & respawn message.
     const hpFrac = this.me.hp / this.me.maxHp;
     e.hurt.style.opacity = this.me.alive ? Math.max(0, (0.7 - hpFrac) * 1.2) : 0;
+    // Soak meter: fills as you get hit, drains as you dry off. Full = soaked (out until you respawn).
+    const soaked = this.me.alive ? Math.max(0, Math.min(1, 1 - hpFrac)) : 1;
+    e.soakFill.style.width = `${soaked * 100}%`;
+    e.soak.classList.toggle('show', soaked > 0.01 && this.state === 'play');
+    e.soak.classList.toggle('danger', soaked > 0.7 && this.me.alive);
     if (!this.me.alive && this.state === 'play') {
       e.center.className = 'center-msg respawn';
       const pick = this.dropTo ? this.infos.get(this.dropTo)?.name : null;
-      e.center.textContent = `${this.killer ? `Splatted by ${this.killer}!` : 'Splatted!'} Dropping in ${this.me.respawn || ''}... ${this.hasMates ? (pick ? `Landing beside ${pick}.` : (pad.active ? 'D-pad left/right picks a teammate to land beside.' : 'Tap a teammate on the map to land beside them.')) : ''}`;
+      e.center.textContent = `${this.killer ? `Soaked by ${this.killer}!` : 'Soaked!'} Dropping in ${this.me.respawn || ''}... ${this.hasMates ? (pick ? `Landing beside ${pick}.` : (pad.active ? 'D-pad left/right picks a teammate to land beside.' : 'Tap a teammate on the map to land beside them.')) : ''}`;
       if (this.hasMates) this.hudEls.map.classList.add('big', 'pick');
       this.wasDead = true;
     } else if (this.wasDead) { this.wasDead = false; e.center.textContent = ''; e.center.className = 'center-msg'; }
-    // Enemy-paint warning: sticky feet.
-    const under = paintUnder(this.world, this.me);
-    if (under && under !== this.myTeam + 1 && this.me.alive) e.inkBox.classList.add('sticky'); else e.inkBox.classList.remove('sticky');
 
     // Minimap (refresh ~5x/sec).
     this.mapT += dt;
@@ -1707,8 +1814,7 @@ export class Game {
       for (let i = 0; i < pt.length; i++) {
         const o = i * 4;
         if (wl[i]) { d[o] = 40; d[o + 1] = 34; d[o + 2] = 60; d[o + 3] = 255; }
-        else if (pt[i] === 1) { d[o] = ra; d[o + 1] = ga; d[o + 2] = ba; d[o + 3] = 255; }
-        else if (pt[i] === 2) { d[o] = rb; d[o + 1] = gb; d[o + 2] = bb; d[o + 3] = 255; }
+        else if (pt[i]) { d[o] = 150; d[o + 1] = 214; d[o + 2] = 255; d[o + 3] = 255; }
         else { d[o] = 230; d[o + 1] = 230; d[o + 2] = 235; d[o + 3] = 200; }
       }
       this.mapCtx.putImageData(this.mapImg, 0, 0);

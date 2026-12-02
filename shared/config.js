@@ -23,22 +23,34 @@ export const MODES = {
 export const PLAYER = {
   radius: 9,
   maxHp: 100,
-  impSpeed: 2.9,
-  newtSwim: 5.4,
-  newtDry: 1.5,
-  enemyPaintImp: 1.1,
-  enemyPaintNewt: 0.8,
-  enemyPaintDps: 0.45,     // hp per tick
-  enemyPaintFloor: 30,     // turf damage can't drop you below this
-  regenDelay: 30,          // ticks without damage before regen
-  regenRate: 1.2,
-  inkMax: 100,
-  inkRegenImp: 0.22,       // slow refill while not shooting (swimming is much faster)
-  inkRegenSwim: 1.4,
-  specialCells: 1400,       // newly painted floor cells to fill the special gauge (higher = rarer specials)
-  dashTicks: 30,           // 1 second burst
-  dashCooldown: 120,       // 4 seconds between dashes
-  dashMul: 1.8,
+  impSpeed: 2.9,           // walking
+  sprintMul: 1.45,         // hold Sprint (can't shoot while sprinting)
+  // hp is how dry you are: 100 = bone dry, 0 = soaked (out until you respawn).
+  regenDelay: 75,          // ticks without getting hit before you start drying off
+  regenRate: 1.5,
+  inkMax: 100,             // the water tank
+  inkRegenImp: 0.42,       // slow refill while not shooting
+  inkRegenDelay: 12,       // ticks after your last shot before the tank refills
+  stationRefill: 3.2,      // standing at a hose or sprinkler fills the tank fast
+  stationRadius: 34,       // pixels
+  specialCells: 1400,      // special gauge size; filled by soaking people (see chargePerHp)
+  chargePerHp: 4.2,        // gauge per point of water you land on an opponent
+  // Belly slide: press while moving. Lasts longer on wet ground.
+  slideTicks: 18,
+  slideWetTicks: 34,
+  slideCooldown: 54,
+  slideMul: 2.25,
+  climbRate: 0.42,         // holding Jump against a wall: how fast you clamber up (per tick)
+  dryTicks: 12 * 30,       // spilled water dries after this long
+};
+
+// What everyone throws. Plain water most of the year; holiday levels swap it.
+// color: puddles and splashes; alpha: how see-through puddles are; slide: belly slides glide further.
+export const LIQUIDS = {
+  water: { name: 'water', color: '#5cc8ff', alpha: 0.62, slide: 1 },
+  snow:  { name: 'snow',  color: '#f4fbff', alpha: 0.95, slide: 1.35 },   // snowballs and icy slides
+  slime: { name: 'slime', color: '#86ff3c', alpha: 0.86, slide: 1.15 },   // glowing Halloween slime
+  soda:  { name: 'soda',  color: '#ffc94a', alpha: 0.78, slide: 1.1 },    // fizzy New Year soda (and confetti)
 };
 
 // Team color pairs (high contrast). One pair is picked per match.
