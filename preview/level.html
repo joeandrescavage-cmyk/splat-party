@@ -76,6 +76,9 @@ if (view === 'game') {
   const px = spots[0][0] * w, pz = -spots[0][1] * h;
   cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(px - 10, 6, pz - 10), scene);
   cam.setTarget(new BABYLON.Vector3(px, 2, pz)); cam.fov = 0.8;
+} else if (view === 'horizon') {
+  cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(w / 2, 40, -h - 30), scene);
+  cam.setTarget(new BABYLON.Vector3(w / 2, 22, 0)); cam.fov = 0.9; cam.maxZ = 600;
 } else {
   cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(w / 2, 105, -h / 2 - 72), scene);
   cam.setTarget(new BABYLON.Vector3(w / 2, 0, -h / 2 + 2)); cam.fov = 0.8;

@@ -425,6 +425,30 @@ export function buildArena(scene, info, { colors, quality }) {
     propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1, type: p.p, w: p.w, d: p.h, round: !!p.round });
   }
 
+  // ---- Contact shadows: a soft dark patch under every object so it sits on the floor (one draw call).
+  if (quality !== 'low') {
+    const S = 128, ct = new B.DynamicTexture('contactTex', { width: S, height: S }, scene, true), cc = ct.getContext();
+    const img = cc.createImageData(S, S), m = 30;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = Math.max(m - x, 0, x - (S - 1 - m)), dy = Math.max(m - y, 0, y - (S - 1 - m)), d = Math.hypot(dx, dy) / m;
+      img.data[(y * S + x) * 4 + 3] = Math.round(255 * Math.max(0, 1 - d) ** 2);
+    }
+    cc.putImageData(img, 0, 0); ct.update(); ct.hasAlpha = true;
+    const quads = [];
+    for (const p of info.props) {
+      if (p.floor) continue;
+      const q = B.MeshBuilder.CreateGround('cs', { width: p.w + 2.2, height: p.h + 2.2 }, scene);
+      q.position.set(p.x + p.w / 2, 0.055, -(p.y + p.h / 2)); quads.push(q);
+    }
+    if (quads.length) {
+      const cs = B.Mesh.MergeMeshes(quads, true, true);
+      const cm = new B.StandardMaterial('contactMat', scene);
+      cm.diffuseColor = B.Color3.Black(); cm.specularColor = B.Color3.Black(); cm.emissiveColor = new B.Color3(0.02, 0.02, 0.05);
+      cm.disableLighting = true; cm.opacityTexture = ct; cm.alpha = 0.42; cm.zOffset = -1;
+      cs.name = 'contactShadows'; cs.material = cm; cs.parent = root; cs.isPickable = false; cs.freezeWorldMatrix(); cm.freeze();
+    }
+  }
+
   // ---- Set dressing (clutter + wall decorations)
   const decor = buildDecor(scene, info, theme, propMat, { density: quality === 'low' ? 0.5 : 1 });
   for (const f of decor.live) live.push({ tick: f });
@@ -435,9 +459,24 @@ export function buildArena(scene, info, { colors, quality }) {
   const hemi = new B.HemisphericLight('hemi', new B.Vector3(-0.3, 1, -0.4), scene);
   hemi.intensity = 0.8;
   hemi.diffuse = new B.Color3(...T.light);
-  hemi.groundColor = new B.Color3(0.35, 0.33, 0.42);
+  hemi.groundColor = new B.Color3(0.3, 0.34, 0.48);             // cool fill from below
   const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
-  sun.intensity = 0.55;
+  sun.intensity = 0.62; sun.diffuse = new B.Color3(1, 0.93, 0.82);   // warm sun
+
+  // Gradient sky dome: deeper color overhead fading to a pale horizon (one draw call).
+  {
+    const sky = B.Color3.FromHexString(T.sky), white = new B.Color3(1, 1, 1);
+    const top = new B.Color3(sky.r * 0.6, sky.g * 0.78, Math.min(1, sky.b * 1.04 + 0.03)), horizon = B.Color3.Lerp(sky, white, sky.r + sky.g + sky.b > 1.2 ? 0.42 : 0.16);
+    const st = new B.DynamicTexture('skyTex', { width: 4, height: 256 }, scene, false), sc = st.getContext();
+    const gr = sc.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, top.toHexString()); gr.addColorStop(0.48, horizon.toHexString()); gr.addColorStop(1, horizon.toHexString());
+    sc.fillStyle = gr; sc.fillRect(0, 0, 4, 256); st.update(false);
+    const dome = B.MeshBuilder.CreateSphere('skyDome', { diameter: 1000, segments: 16, sideOrientation: B.Mesh.BACKSIDE }, scene);
+    const dm = new B.StandardMaterial('skyMat', scene);
+    dm.emissiveTexture = st; dm.diffuseColor = B.Color3.Black(); dm.specularColor = B.Color3.Black(); dm.disableLighting = true; dm.fogEnabled = false;
+    dome.material = dm; dome.infiniteDistance = true; dome.isPickable = false; dome.applyFog = false;
+    dm.freeze();
+  }
 
   return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun, sceneryMesh: scenery, ownSurround: !!SUR };
 }

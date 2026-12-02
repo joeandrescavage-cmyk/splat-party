@@ -341,6 +341,13 @@ export class Game {
       m.scaling.y = 0.25; m.isPickable = false; m.setEnabled(false); m.visibility = 0;
       this.rings.push({ m, t: 1, size: 1 });
     }
+    // Wakes: a separate small pool of thin rings, so swimming never steals the splash rings.
+    this.wakes = []; this.wakeN = 0;
+    for (let i = 0; i < (this.quality === 'low' ? 0 : 24); i++) {
+      const m = B.MeshBuilder.CreateTorus('wake' + i, { diameter: 2, thickness: 0.16, tessellation: 18 }, s);
+      m.scaling.y = 0.2; m.isPickable = false; m.setEnabled(false); m.visibility = 0;
+      this.wakes.push({ m, t: 1 });
+    }
     // Footprints: a pool of little shoe-print decals.
     {
       const ft = new B.DynamicTexture('printTex', { width: 64, height: 128 }, s, true), f = ft.getContext();
@@ -401,6 +408,11 @@ export class Game {
     pr.m.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang));
     pr.life = 1; pr.m.setEnabled(true);
   }
+  /** One wake ring at a world-pixel position. */
+  wake(team, x, y, surf) {
+    const r = this.wakes?.[this.wakeN++ % (this.wakes.length || 1)]; if (!r) return;
+    r.t = 0; r.m.material = this.ringMats[team]; r.m.position.set(toX(x), surf + 0.09, toZ(y)); r.m.setEnabled(true);
+  }
   /** Sun glint at a 3D point. */
   glint(x, y, z) { const g = this.glintPs; if (!g) return; g.emitter = new B.Vector3(x, y, z); g.manualEmitCount = 1; }
   /** Paint landing: droplets fly up, a ring pops outward, bubbles drift off. x,y in world pixels; h = height. */
@@ -420,6 +432,13 @@ export class Game {
       if (pr.life <= 0) continue;
       pr.life -= dt / 5;                                                   // prints last about five seconds
       if (pr.life <= 0) pr.m.setEnabled(false); else pr.m.visibility = Math.min(0.42, pr.life * 0.8);
+    }
+    for (const r of this.wakes || []) {
+      if (r.t >= 1) continue;
+      r.t = Math.min(1, r.t + dt / 0.55);
+      const e = 1 - (1 - r.t) * (1 - r.t), sc = 0.45 + e * 1.3;
+      r.m.scaling.set(sc, 0.2, sc); r.m.visibility = 0.55 * (1 - r.t);
+      if (r.t >= 1) r.m.setEnabled(false);
     }
     for (const r of this.rings || []) {
       if (r.t >= 1) continue;
@@ -578,7 +597,7 @@ export class Game {
         this.audio?.splat();
         const v = info(e.v), k = info(e.k);
         if (v) this.feed(k ? `${k.name} splatted ${v.name}` : `${v.name} got splatted`, e.t);
-        if (k && e.k === this.myId) { setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.banner(`SPLATTED ${v ? v.name : ''}!`, 'good'); }
+        if (k && e.k === this.myId) { setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.shake = Math.max(this.shake || 0, 0.05); this.banner(`SPLATTED ${v ? v.name : ''}!`, 'good'); }
         if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'paint'})` : '';
         if (e.v === this.myId) { this.flash('splatted'); pad.rumble(420, 1, 0.8); }
         break;
@@ -904,6 +923,11 @@ export class Game {
       view.air = pz > surf + 0.25;
 
       const submerged = pb.sub && form === 1;
+      // Wake: little rings trail behind anyone swimming fast under the paint (only when you can see them).
+      if (submerged && !hidden && (view.spd || 0) > 60) {
+        view.wakeT = (view.wakeT || 0) + dt;
+        if (view.wakeT >= 0.14) { view.wakeT = 0; this.wake(info.team, x, y, surf); }
+      }
       const mine = id === this.myId;
       const ally = info.team === this.myTeam;
       // Forms.
@@ -1242,8 +1266,9 @@ export class Game {
 
   updateCamera(dt) {
     // Dash kick: the view widens a touch while you dash, then eases back.
-    const dashing = this.state === 'play' && this.me?.alive && this.me.dashT > 0 && !this.reducedMotion;
-    this.cam.fov += ((dashing ? 1.03 : 0.95) - this.cam.fov) * Math.min(1, dt * 12);
+    const live = this.state === 'play' && this.me?.alive && !this.reducedMotion;
+    const dashing = live && this.me.dashT > 0, swimming = live && this.me.form === 1 && isSubmerged(this.world, this.me);
+    this.cam.fov += ((dashing ? 1.03 : swimming ? 0.99 : 0.95) - this.cam.fov) * Math.min(1, dt * (dashing ? 12 : 5));
     const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
     if (!this.havePos || this.overview) {
       // Whole-arena view (before spawning and while the judges decide).
