@@ -36,10 +36,10 @@ function whiteSheet(scene) {
  */
 export function mountJudges(canvas, colors, { onReady } = {}) {
   const B = BABYLON;
-  let engine, scene, state = 'suspense', since = performance.now(), disposed = false;
+  let engine, scene, state = 'suspense', since = (window.__splatNow ?? performance.now()), disposed = false;
   const dogs = [];
   const api = {
-    set(s) { if (s !== state) { state = s; since = performance.now(); for (const d of dogs) d.play(s); } },
+    set(s) { if (s !== state) { state = s; since = (window.__splatNow ?? performance.now()); for (const d of dogs) d.play(s); } },
     dispose() { disposed = true; try { scene?.dispose(); engine?.dispose(); } catch { /* ignore */ } },
   };
   try {
@@ -89,7 +89,7 @@ export function mountJudges(canvas, colors, { onReady } = {}) {
       if (disposed) return;
       // The canvas starts hidden; once it has a real size, match the drawing buffer to it.
       if (canvas.clientWidth && Math.abs(canvas.clientWidth * (1 / engine.getHardwareScalingLevel()) - canvas.width) > 2) engine.resize();
-      const t = performance.now() / 1000, since2 = (performance.now() - since) / 1000;
+      const t = (window.__splatNow ?? performance.now()) / 1000, since2 = ((window.__splatNow ?? performance.now()) - since) / 1000;
       for (const d of dogs) {
         const win = state === 'tie' || (state === 'l' && d.i === 0) || (state === 'r' && d.i === 1), decided = state !== 'suspense';
         // Where to look: back and forth while thinking, then both toward the winner.

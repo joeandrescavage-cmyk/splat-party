@@ -1807,7 +1807,7 @@ export class Game {
       const el = document.createElement('div');
       el.className = 'judge suspense';
       el.innerHTML = `<div class="jd-title">And the winner is...</div>` + judgesHTML(this.colors[this.myTeam], this.colors[1 - this.myTeam]);
-      this.hud.appendChild(el); this.judgeEl = el; this.judge3dOff = mount3d(el, this.colors[this.myTeam], this.colors[1 - this.myTeam]); this.judging.start = performance.now(); this.judging.shown = true;
+      this.hud.appendChild(el); this.judgeEl = el; this.judge3dOff = mount3d(el, this.colors[this.myTeam], this.colors[1 - this.myTeam]); this.judging.start = clockNow(); this.judging.shown = true;
       this.audio?.drumroll?.(2.7);
     }, 1200);
     // Pull the camera up for a view of the whole arena.
@@ -1840,7 +1840,7 @@ export class Game {
   stepJudging(dt) {
     const j = this.judging, el = this.judgeEl;
     if (!j.shown || !el || j.done) return;
-    j.t = (performance.now() - j.start) / 1000;                 // real time, so a slow device still gets the verdict
+    j.t = (clockNow() - j.start) / 1000;                 // real time (the game clock while recording), so a slow device still gets the verdict
     if (j.t < 2.8 || !this.judgeResult) { sway(el, j.t); return; }
     // The verdict: the bar slams over, the winner's flag goes up.
     j.done = true;
