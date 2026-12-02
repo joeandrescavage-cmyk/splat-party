@@ -1870,10 +1870,10 @@ export class Game {
     const t = this.init.target;
     switch (this.rules) {
       case 'career': return 'Splat City: roam free. Do the mission, hunt golden cans, or just splash around!';
-      case 'ffa': return `Every kid for themselves! First to ${t} soaks wins.`;
-      case 'infected': return 'Soggy Zombies! Stay dry. Get soaked and you join the zombies.';
-      case 'confirm': return `Quack Attack! Soaked kids drop a duck: grab theirs to score. First to ${t}.`;
-      default: return `Team Soak! Soak the other team. First to ${t} wins.`;
+      case 'ffa': return `Lone Wolf. No teams, no friends. First to ${t} soaks.`;
+      case 'infected': return 'Swamp Things. Stay dry. Get soaked and you turn swampy.';
+      case 'confirm': return `Duck Heist. Soaked players drop a duck. Steal theirs. First to ${t}.`;
+      default: return `Crew Clash. Your crew vs theirs. First to ${t} soaks.`;
     }
   }
 
@@ -1904,7 +1904,7 @@ export class Game {
       a = mine; b = Math.max(0, best); la = 'You'; lb = bestId ? (mine > best ? '2nd: ' : 'Leader: ') + this.infos.get(bestId).name : '';
     } else if (this.rules === 'infected') {
       const dry = sc[0], z = sc[1]; max = Math.max(1, dry + z);
-      if (this.myTeam === 1) { a = z; b = dry; la = 'Zombies'; lb = 'Dry kids'; } else { a = dry; b = z; la = 'Dry kids'; lb = 'Zombies'; }
+      if (this.myTeam === 1) { a = z; b = dry; la = 'Swamp'; lb = 'Dry'; } else { a = dry; b = z; la = 'Dry'; lb = 'Swamp'; }
     } else { a = sc[this.myTeam] || 0; b = sc[1 - this.myTeam] || 0; la = this.rules === 'confirm' ? '🦆 Us' : 'Us'; lb = this.rules === 'confirm' ? '🦆 Them' : 'Them'; }
     const set = (el, v, label) => {
       el.querySelector('i').style.width = `${Math.min(100, v / max * 100)}%`;
@@ -1942,12 +1942,12 @@ export class Game {
     const k = e.k ? this.infos.get(e.k) : null;
     if (e.v === this.myId) {
       this.myTeam = 1; this.me.team = 1; this.me.main = inf.main;
-      this.banner("YOU'RE A ZOMBIE! SOAK THE DRY KIDS!", 'bad'); this.audio?.boom();
-      this.toast('Zombies roll a big soggy roller, run a little faster and come back quickly. Get up close!');
+      this.banner("YOU'RE SWAMPY NOW. GET THEM.", 'bad'); this.audio?.boom();
+      this.toast('Swamp Things roll a big soggy roller, run faster and come back quick. Get up close.');
       this.paintRace();
     } else {
-      this.feed(k ? `${k.id === this.myId ? 'You' : k.name} turned ${inf.name} into a zombie!` : `${inf.name} is the first zombie! Run!`, 1);
-      if (!k) this.banner(`🧟 ${inf.name.toUpperCase()} IS THE FIRST ZOMBIE!`, 'final');
+      this.feed(k ? `${k.id === this.myId ? 'You' : k.name} turned ${inf.name} swampy!` : `${inf.name} went swampy first. Run.`, 1);
+      if (!k) this.banner(`🧟 PATIENT ZERO: ${inf.name.toUpperCase()}`, 'final');
     }
   }
 
@@ -2159,8 +2159,8 @@ export class Game {
         title = champ ? `${champ.name} wins!` : 'You win!';
         score = `<b>${r.sc[0]}</b><small>soaks</small>`;
       } else if (this.rules === 'infected') {
-        title = r.win === 0 ? (me === 0 ? 'You stayed dry!' : 'The dry kids survived!') : (me === 1 ? 'The zombies got everyone!' : 'Everyone got soaked!');
-        score = `<b style="color:${this.colors[0]}">${r.sc[0]}</b><small>dry</small><s>·</s><b style="color:#7bd34a">${r.sc[1]}</b><small>zombies</small>`;
+        title = r.win === 0 ? (me === 0 ? 'You stayed dry!' : 'The dry ones made it.') : (me === 1 ? 'The swamp got everyone.' : 'Everyone got swamped.');
+        score = `<b style="color:${this.colors[0]}">${r.sc[0]}</b><small>dry</small><s>·</s><b style="color:#7bd34a">${r.sc[1]}</b><small>swamp</small>`;
       } else {
         title = r.win === -1 ? "It's a tie!" : r.win === me ? 'Your team wins!' : 'The other team wins!';
         score = `<b style="color:${this.colors[me]}">${r.sc[me]}</b><s>–</s><b style="color:${this.colors[1 - me]}">${r.sc[1 - me]}</b>`;

@@ -21,9 +21,9 @@ export function showTitle({ onPlay, hat } = {}) {
     <div class="title-sun"></div><div class="title-splat a"></div><div class="title-splat b"></div><div class="title-splat c"></div>
     <div class="title-ui">
       <div class="title-logo"><span>SPLAT</span><span>PARTY</span></div>
-      <div class="title-tag">THE WATER FIGHT IS ON</div>
+      <div class="title-tag">NOBODY STAYS DRY</div>
       <button class="title-play">▶ PLAY</button>
-      <div class="title-sub">Free · Plays in your browser · Team Soak, Zombies, Quack Attack and more</div>
+      <div class="title-sub">Free · Plays in your browser · Crew Clash, Lone Wolf, Swamp Things, Duck Heist</div>
     </div>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas');

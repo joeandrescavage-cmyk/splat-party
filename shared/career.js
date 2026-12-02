@@ -6,7 +6,7 @@
 import { CELL, TICK_RATE, PLAYER } from './config.js';
 
 export const CAREER_RANKS = [
-  { at: 0, name: 'New Kid' }, { at: 7, name: 'Party Starter' }, { at: 14, name: 'Block Captain' }, { at: 21, name: 'Crew Leader' },
+  { at: 0, name: 'Nobody (Yet)' }, { at: 7, name: 'Party Starter' }, { at: 14, name: 'Block Captain' }, { at: 21, name: 'Crew Leader' },
   { at: 28, name: 'Splash Boss' }, { at: 35, name: 'District Champ' }, { at: 42, name: 'Party Royalty' }, { at: 49, name: 'Summer Baron' }, { at: 63, name: 'City Legend' },
 ];
 export const careerRank = done => [...CAREER_RANKS].reverse().find(r => done >= r.at).name;

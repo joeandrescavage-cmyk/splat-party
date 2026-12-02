@@ -12,8 +12,8 @@ const STEPS = [
   { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
   { key: 'climb', title: 'Climb', text: 'Walk into a tall box or low wall and <b>hold</b> <kbd>Space</kbd> to climb up on top.', touch: 'Walk into a tall box and hold ⤴️ JUMP to climb it.' },
   { key: 'sub', title: 'Throw your secondary', text: 'Press <kbd>Q</kbd> or <kbd>Middle-click</kbd> to throw your secondary (a water balloon to start).', touch: 'Tap the 💣 SUB button.' },
-  { key: 'special', title: 'Use your Special', text: 'Soaking other kids charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
-  { key: 'splat', title: 'Soak the practice dummy', text: 'Spray the other kid until their soak meter fills up. Soaked kids are out for a few seconds!', touch: 'Aim at the dummy and shoot!' },
+  { key: 'special', title: 'Use your Special', text: 'Soaking people charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
+  { key: 'splat', title: 'Soak the practice dummy', text: 'Hose this guy until their soak meter fills. Soaked players sit out for a few seconds. Embarrassing.', touch: 'Aim at the dummy and shoot!' },
   { key: 'item', title: 'Grab the level item', text: 'Each level has a special item that shows up mid-match. Run over it for a power-up!', touch: 'Run over the glowing item.' },
 ];
 
@@ -124,7 +124,7 @@ export class Training {
       this.done = true;
       this.el.querySelector('.tr-dots').innerHTML = STEPS.map(() => '<i class="ok"></i>').join('');
       this.el.querySelector('.tr-title').textContent = '🎉 You\'re ready!';
-      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>soak the other kids and stay dry</b>. Refill at hoses and sprinklers, and belly slide on wet ground to get around fast!';
+      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>soak everyone, stay dry, talk trash</b>. Refill at hoses and sprinklers, and belly slide on wet ground to get around fast!';
       this.el.querySelector('.tr-skip').remove();
       this.onDone?.();
       return;

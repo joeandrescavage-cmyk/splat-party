@@ -37,8 +37,8 @@ export function levelFromXp(xp) {
 }
 
 export const RANKS = [
-  'Fresh Squirt', 'Drip Kid', 'Spray Runner', 'Puddle Jumper', 'Soak Scout',
-  'Street Splasher', 'Splash Boss', 'Water Prodigy', 'Soak Legend', 'Summer Royalty',
+  'New Blood', 'Puddle Rat', 'Spray Rookie', 'Wet Menace', 'Street Soaker',
+  'Certified Drencher', 'Pool Shark', 'Tidal Threat', 'Storm Boss', 'Legend of Summer',
 ];
 export function rankForLevel(level) {
   return RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 5))];
@@ -46,35 +46,35 @@ export function rankForLevel(level) {
 
 // Per-match medals (shown on the results screen).
 export const MEDALS = {
-  topPainter: { name: 'Big Splasher', icon: '💦' },
-  splatMaster: { name: 'Soak Master', icon: '💥' },
-  duckHunter: { name: 'Duck Hunter', icon: '🦆' },
-  survivor: { name: 'Survivor', icon: '🛡️' },
-  specialist: { name: 'Specialist', icon: '✨' },
+  topPainter: { name: 'Flood Zone', icon: '💦' },
+  splatMaster: { name: 'Menace', icon: '💥' },
+  duckHunter: { name: 'Duck Thief', icon: '🦆' },
+  survivor: { name: 'Bone Dry', icon: '🛡️' },
+  specialist: { name: 'Special Agent', icon: '✨' },
 };
 
 // Permanent awards (badges). `check(stats, match)` runs after each match.
 // stats = the player's lifetime record AFTER this match is added.
 // match = this match's line for the player.
 export const AWARDS = [
-  { id: 'first_match', name: 'Opening Night', desc: 'Play your first match.', icon: '🎭', check: s => s.matches >= 1 },
-  { id: 'first_win', name: 'Standing Ovation', desc: 'Win a match.', icon: '🏆', check: s => s.wins >= 1 },
-  { id: 'first_splat', name: 'First Soak', desc: 'Soak another kid.', icon: '💦', check: s => s.splats >= 1 },
+  { id: 'first_match', name: 'Day One', desc: 'Play your first match.', icon: '🎭', check: s => s.matches >= 1 },
+  { id: 'first_win', name: 'First W', desc: 'Win a match.', icon: '🏆', check: s => s.wins >= 1 },
+  { id: 'first_splat', name: 'First Splash', desc: 'Soak someone.', icon: '💦', check: s => s.splats >= 1 },
   { id: 'turf_titan', name: 'Make Waves', desc: 'Splash 1,200 spots of ground in one match.', icon: '🌊', check: (s, m) => m.painted >= 1200 },
-  { id: 'sharpshooter', name: 'Sharpshooter', desc: 'Soak 6 kids in one match.', icon: '🎯', check: (s, m) => m.splats >= 6 },
+  { id: 'sharpshooter', name: 'Sniper Szn', desc: 'Soak 6 players in one match.', icon: '🎯', check: (s, m) => m.splats >= 6 },
   { id: 'untouchable', name: 'Untouchable', desc: 'Win without getting soaked.', icon: '🫧', check: (s, m) => m.won && m.deaths === 0 },
   { id: 'special_delivery', name: 'Special Delivery', desc: 'Use 4 specials in one match.', icon: '📦', check: (s, m) => m.specials >= 4 },
   { id: 'streak3', name: 'Hot Streak', desc: 'Win 3 matches in a row.', icon: '🔥', check: s => s.bestStreak >= 3 },
   { id: 'streak10', name: 'Unstoppable', desc: 'Win 10 matches in a row.', icon: '☄️', check: s => s.bestStreak >= 10 },
-  { id: 'globetrotter', name: 'Field Trip', desc: 'Play on all 6 stages.', icon: '🚌', check: s => s.stages.length >= 6 },
-  { id: 'gear_head', name: 'Gear Head', desc: 'Win with every main gear.', icon: '🔧', check: s => s.mainsWon.length >= 6 },
-  { id: 'all_modes', name: 'Summer Sweep', desc: 'Win in Team Soak, Every Kid for Themselves, Soggy Zombies and Quack Attack.', icon: '🎪', check: s => ['soak', 'ffa', 'zombies', 'quack'].every(m => s.modesWon.includes(m)) },
-  { id: 'duelist', name: 'Lone Soaker', desc: 'Win 10 Every Kid for Themselves matches.', icon: '⚔️', check: s => (s.modeWins.ffa || 0) >= 10 },
+  { id: 'globetrotter', name: 'Tourist', desc: 'Play on 6 different maps.', icon: '🚌', check: s => s.stages.length >= 6 },
+  { id: 'gear_head', name: 'Arsenal', desc: 'Win with 6 different blasters.', icon: '🔧', check: s => s.mainsWon.length >= 6 },
+  { id: 'all_modes', name: 'Did It All', desc: 'Win in Crew Clash, Lone Wolf, Swamp Things and Duck Heist.', icon: '🎪', check: s => ['soak', 'ffa', 'zombies', 'quack'].every(m => s.modesWon.includes(m)) },
+  { id: 'duelist', name: 'Alpha Wolf', desc: 'Win 10 Lone Wolf matches.', icon: '⚔️', check: s => (s.modeWins.ffa || 0) >= 10 },
   { id: 'party_animal', name: 'Party Animal', desc: 'Win a private lobby match with friends.', icon: '🎉', check: (s, m) => m.won && m.private },
-  { id: 'century', name: 'Century Club', desc: 'Play 100 matches.', icon: '💯', check: s => s.matches >= 100 },
+  { id: 'century', name: 'Touch Grass', desc: 'Play 100 matches. Then maybe go outside.', icon: '💯', check: s => s.matches >= 100 },
   { id: 'million', name: 'Make It Rain', desc: 'Splash 100,000 spots of ground in all.', icon: '🌈', check: s => s.turf >= 100000 },
-  { id: 'level10', name: 'Soak Scout', desc: 'Reach level 10.', icon: '🎖️', check: s => s.level >= 10 },
-  { id: 'level25', name: 'Water Prodigy', desc: 'Reach level 25.', icon: '👑', check: s => s.level >= 25 },
+  { id: 'level10', name: 'Double Digits', desc: 'Reach level 10.', icon: '🎖️', check: s => s.level >= 10 },
+  { id: 'level25', name: 'Veteran', desc: 'Reach level 25.', icon: '👑', check: s => s.level >= 25 },
 ];
 
 export function emptyStats() {

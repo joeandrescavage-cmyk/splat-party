@@ -317,7 +317,7 @@ const LOCKER_TABS = [
   { id: 'char', name: 'Character', hint: 'Characters are free. Each one has a small ability.' },
   { id: 'main', name: 'Blaster', hint: 'Your main water blaster.' },
   { id: 'sub', name: 'Secondary', hint: 'Q, middle-click or RB.' },
-  { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you soak other kids.' },
+  { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you soak people.' },
   { id: 'perk', name: 'Perk', hint: 'One small boost.' },
   { id: 'hat', name: 'Hat', hint: 'Tap one to try it on.' },
   { id: 'outfit', name: 'Outfit', hint: 'Tap one to try it on.' },
@@ -453,7 +453,7 @@ $('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a P
   b.querySelector('#jf').onsubmit = e => { e.preventDefault(); saveLoadout(); net.send({ t: 'join', code: new FormData(e.target).get('c') }); closeModal(); };
 });
 $('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hint">Plays right in your browser. No waiting, no pressure.</p>
-  <form id="pf"><select name="mode">${PUBLIC_MODES.map(m => `<option value="${m}">${MODES[m].icon} ${esc(MODES[m].name)}</option>`).join('')}<option value="1v1">⚔️ 1v1 Duel</option></select>
+  <form id="pf"><select name="mode">${PUBLIC_MODES.map(m => `<option value="${m}">${MODES[m].icon} ${esc(MODES[m].name)}</option>`).join('')}<option value="1v1">⚔️ 1v1 Me</option></select>
   <select name="stage">${STAGES.filter(s => !s.career).map(s => `<option value="${s.id}">${s.classic ? 'Classic: ' : ''}${esc(s.name)}</option>`).join('')}</select><button>Start</button></form>`, b => {
   b.querySelector('#pf').onsubmit = e => {
     e.preventDefault(); const fd = new FormData(e.target); closeModal();
@@ -581,15 +581,15 @@ function endGameToHome() {
 
 /** The big word at the top of the results. */
 function resultTitle(rules, won, draw, me, sc, myTeam) {
-  if (rules === 'ffa') return me?.place === 1 ? 'YOU WIN!' : me?.place <= 3 ? `${['', '1ST', '2ND', '3RD'][me.place]} PLACE!` : 'NICE TRY!';
-  if (rules === 'infected') return won ? (me?.zombie ? 'BRAINS... AND WATER!' : 'STAYED DRY!') : me?.zombie ? 'SOAKED AND TURNED!' : 'SOAKED!';
+  if (rules === 'ffa') return me?.place === 1 ? 'ALPHA.' : me?.place <= 3 ? `${['', '1ST', '2ND', '3RD'][me.place]} PLACE` : 'SKILL ISSUE';
+  if (rules === 'infected') return won ? (me?.zombie ? 'SWAMP WINS.' : 'BONE DRY.') : me?.zombie ? 'SWAMPED.' : 'SWAMPED.';
   if (draw) return "IT'S A TIE!";
-  return won ? 'VICTORY!' : (sc[1 - myTeam] - sc[myTeam] <= 3 ? 'SO CLOSE!' : 'SOAKED!');
+  return won ? 'DUB.' : (sc[1 - myTeam] - sc[myTeam] <= 3 ? 'SO CLOSE' : 'GOT COOKED');
 }
 /** The final score line under it. */
 function resultScore(rules, sc, myTeam, colors, me, n) {
   if (rules === 'ffa') return `You placed <b>#${me?.place || '?'}</b> of ${n} with <b>${me?.splats || 0}</b> soaks`;
-  if (rules === 'infected') return `<b style="color:${colors[0]}">${sc[0]}</b> stayed dry · <b style="color:#7bd34a">${sc[1]}</b> zombies`;
+  if (rules === 'infected') return `<b style="color:${colors[0]}">${sc[0]}</b> stayed dry · <b style="color:#7bd34a">${sc[1]}</b> swamped`;
   return `<b style="color:${colors[myTeam]}">${sc[myTeam]}</b> <span>–</span> <b style="color:${colors[1 - myTeam]}">${sc[1 - myTeam]}</b>${rules === 'confirm' ? ' ducks' : ' soaks'}`;
 }
 
@@ -619,7 +619,7 @@ function showResults(endMsg, game, conn) {
     if (rules === 'ffa') return t === myTeam ? `<div class="res-team wide" style="border-color:${colors[0]}"><b>Final standings</b>${res.players.slice().sort((a, b) => a.place - b.place).map(row).join('')}</div>` : '';
     if (rules === 'infected') {
       const list = res.players.filter(p => (t === 0 ? !p.zombie : p.zombie)).sort(byScore);
-      return `<div class="res-team" style="border-color:${t === 0 ? colors[0] : zc}"><b>${t === 0 ? `Stayed dry: ${list.length}` : `Zombies: ${list.length}`}</b>${list.map(row).join('') || '<p class="hint">Nobody!</p>'}</div>`;
+      return `<div class="res-team" style="border-color:${t === 0 ? colors[0] : zc}"><b>${t === 0 ? `Stayed dry: ${list.length}` : `Swamp: ${list.length}`}</b>${list.map(row).join('') || '<p class="hint">Nobody!</p>'}</div>`;
     }
     return `<div class="res-team" style="border-color:${colors[t]}"><b>${t === myTeam ? 'Your team' : 'Other team'}: ${scores[t]}${rules === 'confirm' ? ' 🦆' : ' soaks'}</b>${res.players.filter(p => p.team === t).sort(byScore).map(row).join('')}</div>`;
   };
@@ -655,7 +655,7 @@ function showResults(endMsg, game, conn) {
   const score = p => (rules === 'ffa' ? -p.place * 1e6 : 0) + p.splats * 100 + (p.ducks || 0) * 90 + (p.saves || 0) * 40 - p.deaths * 10 + p.painted * 0.02;
   const ranked = res.players.slice().sort((a, b) => score(b) - score(a)).slice(0, 3);
   const mostSplats = Math.max(...res.players.map(p => p.splats)), mostDucks = Math.max(...res.players.map(p => p.ducks || 0));
-  const badges = (p, i) => [i === 0 ? 'MVP' : '', mostSplats > 0 && p.splats === mostSplats ? 'Top Soaker' : '', mostDucks > 0 && p.ducks === mostDucks ? 'Duck Hunter' : '', rules === 'infected' && !p.zombie ? 'Stayed Dry' : ''].filter(Boolean).slice(0, 2);
+  const badges = (p, i) => [i === 0 ? 'MVP' : '', mostSplats > 0 && p.splats === mostSplats ? 'Top Soaker' : '', mostDucks > 0 && p.ducks === mostDucks ? 'Duck Thief' : '', rules === 'infected' && !p.zombie ? 'Stayed Dry' : ''].filter(Boolean).slice(0, 2);
   const podium = ranked.length ? `<div class="podium"><canvas id="res-podium"></canvas><div class="pod-names">${[1, 0, 2].map(i => ranked[i] ? `<div class="pod-card p${i + 1} ${ranked[i].id === you ? 'me' : ''}">
       <span class="pod-dot" style="background:${rules === 'infected' && ranked[i].zombie ? zc : colors[ranked[i].team]}"></span><b>${esc(ranked[i].name)}</b>${badges(ranked[i], i).map(t => `<em>${t}</em>`).join('')}</div>` : '<div class="pod-card"></div>').join('')}</div></div>` : '';
   const auto = res.mode !== 'career';
@@ -1010,18 +1010,18 @@ function updateMic() {
 // ===================================================================== help: how to play, controls, voice chat
 const HELP = {
   play: ['How to play', `
-    <p><b>Water fight!</b> Grab a blaster, soak the other kids and stay dry yourself. Matches last three minutes, or end early when someone hits the target.</p>
+    <p><b>Water fight!</b> Grab a blaster, soak everyone and stay dry yourself. Matches last three minutes, or end early when someone hits the target.</p>
     <ul>
-      <li><b>💦 Team Soak:</b> four on four. Every soak scores for your team.</li>
-      <li><b>🤪 Every Kid for Themselves:</b> six kids, no teams. Most soaks wins.</li>
-      <li><b>🧟 Soggy Zombies:</b> one kid turns into a zombie. Anyone they soak joins them. Stay dry until time runs out.</li>
-      <li><b>🦆 Quack Attack:</b> soaked kids drop a rubber duck. Grab the other team's ducks to score, and grab your own team's to stop them.</li>
+      <li><b>💦 Crew Clash:</b> four on four. Every soak scores for your crew.</li>
+      <li><b>🐺 Lone Wolf:</b> six players, no teams. Most soaks wins.</li>
+      <li><b>🧟 Swamp Things:</b> one player goes swampy. Anyone they soak turns too. Stay dry until the buzzer.</li>
+      <li><b>🦆 Duck Heist:</b> soaked players drop a rubber duck. Grab the other team's ducks to score, and grab your own team's to stop them.</li>
     </ul>
     <ul>
       <li><b>Soak meter:</b> every hit fills it. When it's full you're soaked and out for a few seconds. Stay out of trouble for a moment and you dry off.</li>
       <li><b>Water tank:</b> refills slowly by itself, and fast at a <b>hose</b> by your base or a <b>sprinkler</b> out on the map.</li>
       <li><b>Sprint</b> to get around (you can't shoot while sprinting). <b>Belly slide</b> for a burst of speed: it goes much further on wet ground. Hold <b>Jump</b> against a low wall to <b>climb</b> it.</li>
-      <li><b>Aim</b> over your shoulder for careful shots. Your <b>special</b> fills up as you hit other kids. <b>Power-ups</b> appear in the middle of each level twice a match.</li>
+      <li><b>Aim</b> over your shoulder for careful shots. Your <b>special</b> fills up as you hit people. <b>Power-ups</b> appear in the middle of each level twice a match.</li>
       <li>Earn <b>XP</b> and <b>Splat Cash</b> every match. Spend cash in the <b>Splat Shop</b> on blasters, pets, hats and outfits.</li>
     </ul>`],
   controls: ['Controls', `
