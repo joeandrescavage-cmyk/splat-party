@@ -23,17 +23,70 @@ export async function loadCharModels(scene, chars = Object.keys(CHAR_MODELS), ge
   const jobs = [];
   for (const c of new Set(chars)) {
     const f = CHAR_MODELS[c] || CHAR_MODELS.kai;
-    if (!scene._models.chars[f]) jobs.push(B.SceneLoader.LoadAssetContainerAsync(BASE + 'chars/', `character-${f}.glb`, scene).then(ct => { scene._models.chars[f] = ct; }));
+    if (!scene._models.chars[f]) jobs.push(B.SceneLoader.LoadAssetContainerAsync(BASE + 'chars/', `character-${f}.glb`, scene).then(ct => { for (const m of ct.materials) shine(m, scene); scene._models.chars[f] = ct; }));
   }
   for (const g of new Set(gears)) {
     const f = BLASTERS[g];
-    if (f && !scene._models.blasters[f]) jobs.push(B.SceneLoader.LoadAssetContainerAsync(BASE + 'blasters/', `blaster-${f}.glb`, scene).then(ct => { scene._models.blasters[f] = ct; }));
+    if (f && !scene._models.blasters[f]) jobs.push(B.SceneLoader.LoadAssetContainerAsync(BASE + 'blasters/', `blaster-${f}.glb`, scene).then(ct => { for (const m of ct.materials) shine(m, scene); scene._models.blasters[f] = ct; }));
   }
   await Promise.all(jobs);
   return scene._models;
 }
 export const modelsReady = (scene, char, gear) =>
   !!scene._models?.chars[CHAR_MODELS[char] || CHAR_MODELS.kai] && (!BLASTERS[gear] || !!scene._models.blasters[BLASTERS[gear]]);
+
+// ---- "Shiny and new": the Kenney models ship fully matte (roughness 1, nothing to reflect).
+// Give them a glossy vinyl-toy finish: lower roughness, a clear coat, and a small studio
+// environment built in code (soft sky, dark floor, two bright softboxes) so they catch
+// crisp window-like highlights. One tiny 32px cube per scene; no downloads.
+function toyEnv(scene) {
+  if (scene._toyEnv) return scene._toyEnv;
+  const S = 32, caps = scene.getEngine().getCaps();
+  const hdr = !!(caps.textureFloat && caps.textureFloatLinearFiltering);     // bright softboxes need values above "white"
+  const key = new B.Vector3(-0.45, 0.75, -0.5).normalize(), back = new B.Vector3(0.7, 0.35, 0.6).normalize(), fill = new B.Vector3(0.6, 0.55, -0.6).normalize();
+  // Cube faces in Babylon's order: +X, -X, +Y, -Y, +Z, -Z.
+  const dirs = [(u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1]];
+  const faces = [], ambient = [];
+  for (const d of dirs) {
+    const px = hdr ? new Float32Array(S * S * 4) : new Uint8Array(S * S * 4), amb = new Float32Array(S * S * 4);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const [x, y, z] = d((i + 0.5) / S * 2 - 1, (j + 0.5) / S * 2 - 1), len = Math.hypot(x, y, z), nx = x / len, ny = y / len, nz = z / len;
+      let r, g, b;
+      if (ny > 0) { const t = Math.pow(ny, 0.6); r = 0.55 + 0.2 * t; g = 0.6 + 0.2 * t; b = 0.72 + 0.18 * t; }   // soft sky
+      else { const t = Math.min(1, -ny * 2.5); r = 0.42 - 0.32 * t; g = 0.4 - 0.3 * t; b = 0.44 - 0.32 * t; }       // floor
+      const o = (j * S + i) * 4;
+      amb[o] = r; amb[o + 1] = g; amb[o + 2] = b; amb[o + 3] = 1;
+      const k = nx * key.x + ny * key.y + nz * key.z, bk = nx * back.x + ny * back.y + nz * back.z, fl = nx * fill.x + ny * fill.y + nz * fill.z;
+      const boost = hdr ? 1 : 0;
+      if (k > 0.93) r = g = b = 1 + 13 * boost;                                                  // key softbox
+      else if (bk > 0.96) { r = 0.9 + 7 * boost; g = 0.95 + 7.5 * boost; b = 1 + 8 * boost; }   // cool rim softbox
+      else if (fl > 0.97) r = g = b = 1 + 4 * boost;                                             // small fill card
+      if (hdr) { px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 1; }
+      else { px[o] = r * 255; px[o + 1] = g * 255; px[o + 2] = b * 255; px[o + 3] = 255; }
+    }
+    faces.push(px); ambient.push(amb);
+  }
+  const tex = new B.RawCubeTexture(scene, faces, S, B.Engine.TEXTUREFORMAT_RGBA, hdr ? B.Engine.TEXTURETYPE_FLOAT : B.Engine.TEXTURETYPE_UNSIGNED_BYTE, true);
+  tex.gammaSpace = !hdr;
+  try {
+    // Ambient fill comes from the soft sky only (no softboxes), kept low so colors stay punchy.
+    const sp = B.CubeMapToSphericalPolynomialTools.ConvertCubeMapToSphericalPolynomial({
+      size: S, right: ambient[0], left: ambient[1], up: ambient[2], down: ambient[3], front: ambient[4], back: ambient[5],
+      format: B.Engine.TEXTUREFORMAT_RGBA, type: B.Engine.TEXTURETYPE_FLOAT, gammaSpace: false,
+    });
+    sp.scaleInPlace(0.45);
+    tex.sphericalPolynomial = sp;
+  } catch (err) { console.warn('toy env irradiance', err); }
+  scene._toyEnv = tex;
+  return tex;
+}
+export function shine(mat, scene) {
+  if (!mat || mat._shiny || !('roughness' in mat)) return;
+  mat._shiny = true;
+  mat.metallic = 0; mat.roughness = 0.36;
+  mat.reflectionTexture = toyEnv(scene); mat.environmentIntensity = 1;
+  if (Kit.detail > 1) { mat.clearCoat.isEnabled = true; mat.clearCoat.intensity = 0.8; mat.clearCoat.roughness = 0.05; }   // skipped on low quality
+}
 
 function hashStr(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 

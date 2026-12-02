@@ -203,9 +203,15 @@ void main() {
   vec3 col = base * mix(0.66, 1.08, band);
   float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6);
   col += base * rim * 0.3 + vec3(0.55, 0.7, 1.0) * rim * 0.22;       // cool rim light
+  // Fresh-out-of-the-box vinyl: a tight bright glint, a softer sheen around it,
+  // and a clear-coat sky reflection along the upper edges.
   vec3 h = normalize(l + v);
-  float sp = pow(max(dot(n, h), 0.0), 40.0);
-  col += vec3(0.16) * sp * band;                                    // soft glossy sheen
+  float nh = max(dot(n, h), 0.0);
+  col += vec3(0.5) * pow(nh, 110.0) * band + vec3(0.08) * pow(nh, 16.0) * band;
+  vec3 h2 = normalize(normalize(vec3(-0.7, 0.45, 0.55)) + v);      // second, dimmer "softbox" from behind
+  col += vec3(0.75, 0.85, 1.0) * 0.22 * pow(max(dot(n, h2), 0.0), 70.0);
+  float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+  col += vec3(0.9, 0.95, 1.0) * fres * 0.16 * smoothstep(-0.2, 0.7, n.y);
   col *= mix(0.88, 1.0, smoothstep(-1.0, 0.2, n.y));                // a little shade underneath
   gl_FragColor = vec4(col, alpha);
 }`;

@@ -2,6 +2,7 @@
 // with a team flag. Mounted on a small transparent canvas above the result bar, in the match and
 // on the results screen. If 3D can't start, the drawn dogs underneath simply stay visible.
 /* global BABYLON */
+import { shine } from './scene/charmodel.js';
 const BASE = new URL('../models/pets/', import.meta.url).href;
 
 /** A cream-white copy of the pets' color sheet: browns and oranges become white-lab fur. */
@@ -66,11 +67,12 @@ export function mountJudges(canvas, colors, { onReady } = {}) {
 
     Promise.all([B.SceneLoader.LoadAssetContainerAsync(BASE, 'animal-dog.glb', scene), whiteSheet(scene)]).then(([ct, sheet]) => {
       if (disposed) return;
+      for (const m of ct.materials) shine(m, scene);           // same glossy toy finish as the characters
       const make = (i, x, size, white) => {
         const inst = ct.instantiateModelsToScene(n => `${n}_j${i}`, true);
         const root = inst.rootNodes[0], holder = new B.TransformNode('dog' + i, scene);
         root.parent = holder; holder.position.x = x; holder.scaling.setAll(size);
-        if (white && sheet) for (const m of root.getChildMeshes(false)) if (m.material) { m.material.albedoTexture = sheet; m.material.albedoColor = new B.Color3(1, 1, 1); }
+        if (white && sheet) for (const m of root.getChildMeshes(false)) if (m.material) { m.material.albedoTexture = sheet; m.material.albedoColor = new B.Color3(0.86, 0.86, 0.88); m.material.environmentIntensity = 0.5; }   // white fur: softer shine so it keeps its shading
         const groups = {}; for (const g of inst.animationGroups) { g.stop(); groups[g.name.replace(`_j${i}`, '')] = g; g.enableBlending = true; g.blendingSpeed = 0.1; }
         let cur = null;
         const anim = (name, speed = 1) => { const g = groups[name] || groups.idle; if (!g || g === cur) return; cur?.stop(); g.start(true, speed); cur = g; };
