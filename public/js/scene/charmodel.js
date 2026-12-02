@@ -222,7 +222,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   }
   // Hat (shop) or holiday hat on the head.
   if (hat || outfit) {
-    const headNode = attach('Head', tune.head || [0, 0.16, 0.05]); headNode.scaling.setAll((1 / SCALE) * 1.25);
+    const headNode = attach('Head', tune.head || [0, 0.44, 0.02]); headNode.scaling.setAll((1 / SCALE) * 0.8);
     const kh = new Kit(scene, headNode);
     if (outfit) holidayHat(kh, outfit); else shopHat(kh, hat, teamColor);
     const hm = kh.merge('hat' + id, material); if (hm) extras.push(hm);

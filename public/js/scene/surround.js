@@ -6,7 +6,7 @@
 const PI = Math.PI;
 
 // ---- Reusable scenery pieces. k = Kit, (x, z) = position on the ground, s = size.
-const P = {
+export const P = {
   palm(k, x, z, s = 1) {
     const lean = 0.18;
     for (let i = 0; i < 5; i++) k.cyl(i % 2 ? '#8b5a2b' : '#7a4e2a', 0.8 * s, 0.95 * s, 1.7 * s, [x + i * lean * s, (0.85 + i * 1.6) * s, z], [0, 0, -0.1], 8);
@@ -105,6 +105,21 @@ const P = {
     k.cyl('#ffd23f', 0, 10 * s, 4 * s, [x, 25 * s, z], null, 8);
     for (let i = 0; i < 16; i++) { const a = i * 0.55; k.box(i % 2 ? '#ff5fa2' : '#ffb703', 6 * s, 1.8 * s, 2.6 * s, [x + Math.cos(a) * 6.5 * s, (21 - i * 1.25) * s, z + Math.sin(a) * 6.5 * s], [0, -a + PI / 2, 0.2]); }
   },
+  /** A little beach hut / cabana with a striped awning (summer backdrop filler). */
+  hut(k, x, z, s, c, yaw = 0) {
+    const r = [0, yaw, 0];
+    k.box('#fff6e0', 7 * s, 5 * s, 6 * s, [x, 2.5 * s, z], r);
+    k.box(c, 7.6 * s, 0.6 * s, 6.6 * s, [x, 5.2 * s, z], r);
+    k.cyl(c, 0, 5.6 * s, 2.6 * s, [x, 6.8 * s, z], [0, yaw + PI / 4, 0], 4);
+    k.box('#7ad3ff', 2.2 * s, 2.6 * s, 6.1 * s, [x, 2.4 * s, z], r);
+    for (let i = 0; i < 4; i++) k.box(i % 2 ? '#ffffff' : c, 1.9 * s, 0.25 * s, 1.6 * s, [x + (i - 1.5) * 1.9 * s * Math.cos(yaw), 4.5 * s, z - 3.6 * s * Math.cos(yaw) + (i - 1.5) * 1.9 * s * Math.sin(yaw)], [0.45, yaw, 0]);
+  },
+  pool(k, x, z, s) {
+    k.box('#f4f7fb', 16 * s, 0.6 * s, 10 * s, [x, 0.25 * s, z]);
+    k.box('#35b4ea', 14.6 * s, 0.65 * s, 8.6 * s, [x, 0.3 * s, z]);
+    k.torus('#ff5fa2', 2.4 * s, 0.6 * s, [x - 3 * s, 0.75 * s, z + 1 * s], null, 14);
+    k.torus('#ffd23f', 2 * s, 0.5 * s, [x + 4 * s, 0.7 * s, z - 2 * s], null, 14);
+  },
   umbrella(k, x, z, s, c) { k.cyl('#f4f7fb', 0.3 * s, 0.3 * s, 6 * s, [x, 3 * s, z], null, 6); k.cyl(c, 0, 8 * s, 2 * s, [x, 6.6 * s, z], null, 8); k.box(c === '#ff5fa2' ? '#18c2ff' : '#ff5fa2', 5 * s, 0.5 * s, 2 * s, [x + 1 * s, 0.8 * s, z + 3 * s], [0, 0.4, 0]); },
 };
 
@@ -176,7 +191,7 @@ export const SURROUND = {
     },
   },
   subway: {
-    ground: '#262a35',
+    ground: '#4a5160',
     ledge: { side: '#e9eef5', top: '#d7dbe2', trim: '#ffd23f', h: 2.4, cutH: 9, tilesV: '#2f6fe0' },
     build(k, { w, h }) {
       P.tunnelWall(k, -34, -h / 2, h + 80, false); P.tunnelWall(k, w + 34, -h / 2, h + 80, false); P.tunnelWall(k, w / 2, 24, w + 80, true);

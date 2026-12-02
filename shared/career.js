@@ -20,7 +20,7 @@ const DISTRICTS = [
   { id: 'mall', name: 'Mega Mall', stage: 'mall', ease: 1, intro: 'The Food Court Kings are having a party, and you\'re not invited.' },
   { id: 'waterpark', name: 'Splash Zone', stage: 'waterpark', ease: 1, intro: 'The Slide Riders took over the water park for a pool party.' },
   { id: 'junkyard', name: 'The Junkyard', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds\' junkyard jam gets messy.' },
-  { id: 'subway', name: 'Midnight Subway', stage: 'subway', ease: 0, intro: 'The Night Line crew parties on the last train.' },
+  { id: 'subway', name: 'Beach Line Station', stage: 'subway', ease: 0, intro: 'The Beach Line crew parties on the train to the shore.' },
   { id: 'pirate', name: 'Pirate Cove', stage: 'pirate', ease: 0, intro: 'Captain Splatbeard\'s beach party has the best loot. Go get it.' },
   { id: 'finale', name: 'City Showdown', stage: 'splatcity', ease: -1, intro: 'Every rival crew, one city, one last summer bash. Make yours the biggest.' },
 ];

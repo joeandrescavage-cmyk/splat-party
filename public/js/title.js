@@ -1,5 +1,5 @@
 // Animated title screen: a squad of characters charging at the camera, firing
-// paint, with the logo and a big PLAY button. Shown once when the game opens.
+// water, with the logo and a big PLAY button. Shown once when the game opens.
 /* global BABYLON */
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { toonMaterial, Kit } from './scene/materials.js';
@@ -11,19 +11,19 @@ const SQUAD = [
   { char: 'zuri', gear: 'brush', team: 1, x: -10.5, z: 7, s: 0.95 },
   { char: 'jax', gear: 'tank', team: 1, x: 10.5, z: 7, s: 0.95 },
 ];
-const COLORS = ['#ff2fa0', '#c6ff00'];
+const COLORS = ['#38c6ff', '#ffd23f'];
 
 export function showTitle({ onPlay, hat } = {}) {
   const el = document.createElement('div');
   el.id = 'title';
   el.innerHTML = `
     <canvas></canvas>
-    <div class="title-splat a"></div><div class="title-splat b"></div><div class="title-splat c"></div>
+    <div class="title-sun"></div><div class="title-splat a"></div><div class="title-splat b"></div><div class="title-splat c"></div>
     <div class="title-ui">
       <div class="title-logo"><span>SPLAT</span><span>PARTY</span></div>
       <div class="title-tag">THE WATER FIGHT IS ON</div>
       <button class="title-play">▶ PLAY</button>
-      <div class="title-sub">Free · Plays in your browser · 1v1, 2v2 and 4v4</div>
+      <div class="title-sub">Free · Plays in your browser · Team Soak, Zombies, Quack Attack and more</div>
     </div>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas');
@@ -41,18 +41,20 @@ export function showTitle({ onPlay, hat } = {}) {
     const prevDetail = Kit.detail; Kit.detail = 1.4;
     const mat = toonMaterial(scene, 'titleMat');
 
-    // Ground: dark floor with big splats in both team colors.
+    // Ground: a sunny lawn with water puddles splashed across it.
     const ground = B.MeshBuilder.CreateGround('g', { width: 120, height: 80 }, scene);
     const gt = new B.DynamicTexture('gt', { width: 1024, height: 512 }, scene, true), g = gt.getContext();
-    g.fillStyle = '#14141d'; g.fillRect(0, 0, 1024, 512);
+    g.fillStyle = '#7fd35a'; g.fillRect(0, 0, 1024, 512);
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 46; i++) {
-      const x = rnd() * 1024, y = rnd() * 512, r = 18 + rnd() * 46;
-      g.fillStyle = COLORS[x < 512 ? 0 : 1]; g.globalAlpha = 0.9;
+    for (let i = 0; i < 900; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(40,120,30,.18)' : 'rgba(220,255,160,.16)'; g.fillRect(rnd() * 1024, rnd() * 512, 2, 6); }   // grass flecks
+    for (let y = 0; y < 512; y += 64) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, y, 1024, 32); }                                        // mowing stripes
+    for (let i = 0; i < 40; i++) {
+      const x = rnd() * 1024, y = rnd() * 512, r = 16 + rnd() * 42;
+      g.fillStyle = i % 4 ? 'rgba(80,190,255,.75)' : 'rgba(200,240,255,.8)';
       g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
       for (let k = 0; k < 6; k++) { const a = rnd() * 7, d = r * (0.8 + rnd() * 0.7); g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.15 + rnd() * 0.25), 0, 7); g.fill(); }
     }
-    g.globalAlpha = 1; gt.update();
+    gt.update();
     const gm = new B.StandardMaterial('gm', scene); gm.diffuseTexture = gt; gm.specularColor = new B.Color3(0.25, 0.25, 0.25); gm.emissiveColor = new B.Color3(0.25, 0.25, 0.25);
     ground.material = gm; ground.position.z = 14;
 
@@ -71,7 +73,7 @@ export function showTitle({ onPlay, hat } = {}) {
 
     // Paint shots flying toward (and past) the camera.
     const shots = [];
-    const shotMats = COLORS.map((c, i) => { const m = new B.StandardMaterial('sm' + i, scene); m.emissiveColor = B.Color3.FromHexString(c); m.disableLighting = true; return m; });
+    const shotMats = ['#7fe3ff', '#ffffff'].map((c, i) => { const m = new B.StandardMaterial('sm' + i, scene); m.emissiveColor = B.Color3.FromHexString(c); m.disableLighting = true; m.alpha = 0.85; return m; });
     for (let i = 0; i < 26; i++) {
       const m = B.MeshBuilder.CreateSphere('s' + i, { diameter: 0.55, segments: 6 }, scene);
       m.setEnabled(false); shots.push({ m, life: 0, v: new B.Vector3() });

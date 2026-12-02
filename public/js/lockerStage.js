@@ -4,9 +4,10 @@
 /* global BABYLON */
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { toonMaterial } from './scene/materials.js';
+import { drawBeachPad, SUN, POOL } from './scene/summerpad.js';
 import { ITEMS } from '/shared/shop.js';
 
-export function mountLockerStage(canvas, { team = '#ff2fa0', accent = '#c6ff00' } = {}) {
+export function mountLockerStage(canvas, { team = POOL, accent = SUN } = {}) {
   const B = BABYLON;
   let engine, scene, disposed = false;
   try {
@@ -24,13 +25,7 @@ export function mountLockerStage(canvas, { team = '#ff2fa0', accent = '#c6ff00' 
     const pod = B.MeshBuilder.CreateCylinder('lpod', { diameter: 8, height: 0.6, tessellation: 48 }, scene);
     pod.position.y = -0.3;
     const pt = new B.DynamicTexture('lpt', { width: 512, height: 512 }, scene, true), g = pt.getContext();
-    g.fillStyle = '#17172a'; g.fillRect(0, 0, 512, 512);
-    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 14; i++) {
-      const x = 256 + (rnd() - 0.5) * 360, y = 256 + (rnd() - 0.5) * 360, r = 24 + rnd() * 56;
-      g.fillStyle = i % 3 ? team : accent; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-      for (let k = 0; k < 5; k++) { const a = rnd() * 7; g.beginPath(); g.arc(x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2, r * 0.28, 0, 7); g.fill(); }
-    }
+    drawBeachPad(g, 512); void team;
     pt.update();
     const pm = new B.StandardMaterial('lpm', scene); pm.diffuseTexture = pt; pm.emissiveColor = new B.Color3(0.35, 0.35, 0.35); pm.specularPower = 64;
     pod.material = pm;

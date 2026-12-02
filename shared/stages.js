@@ -109,8 +109,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'subway', name: 'Midnight Subway', theme: 'subway',
-    blurb: 'Two parked trains, one platform, and the AC is broken. Cool off.',
+    id: 'subway', name: 'Beach Line Station', theme: 'subway',
+    blurb: 'Two trains bound for the beach, one platform, and the AC is broken. Cool off.',
     interactives: [{ t: 'pad', c: [0.44, 0.86] }, { t: 'strip', r: [0.15, 0.355, 0.28, 0.03] }],
     shapes: [
       { p: 'trainCar', r: [0.14, 0.24, 0.30, 0.085] }, { p: 'trainCar', r: [0.22, 0.70, 0.26, 0.085] },
@@ -144,8 +144,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'strikezone', name: 'Strike Zone Lanes', theme: 'bowling',
-    blurb: 'Glow-bowl night. Mind the gutters.',
+    id: 'strikezone', name: 'Boardwalk Bowl', theme: 'bowling',
+    blurb: 'Open-air lanes on the boardwalk. Mind the gutters.',
     shapes: [
       { p: 'laneDivider', r: [0.10, 0.25, 0.30, 0.025] },
       { p: 'laneDivider', r: [0.10, 0.725, 0.24, 0.025] },
@@ -158,8 +158,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'rollerrink', name: 'Roller Rink Rumble', theme: 'rink',
-    blurb: 'Couples skate is cancelled. Splash skate is ON.',
+    id: 'rollerrink', name: 'Seaside Roller Rink', theme: 'rink',
+    blurb: 'Skating by the sea. Couples skate is cancelled. Splash skate is ON.',
     shapes: [
       { p: 'rinkIsland', c: [0.50, 0.50, 0.085] },
       { p: 'rail', r: [0.20, 0.20, 0.18, 0.025] },
@@ -173,7 +173,7 @@ export const STAGES = [
   {
     classic: true,
     id: 'foodcourt', name: 'Mega Mall Food Court', theme: 'mall',
-    blurb: 'Fries, fountains and phone-case kiosks.',
+    blurb: 'Fries, fountains and frozen lemonade.',
     shapes: [
       { p: 'fountain', c: [0.50, 0.50, 0.075] },
       { p: 'table', c: [0.22, 0.25, 0.035] },
@@ -187,8 +187,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'gamingden', name: 'Bedroom Gaming Den', theme: 'bedroom',
-    blurb: 'You are tiny. The sneakers are not.',
+    id: 'gamingden', name: 'Summer Sleepover', theme: 'bedroom',
+    blurb: 'You are tiny. The sleepover is huge.',
     shapes: [
       { p: 'bed', r: [0.10, 0.0, 0.24, 0.20] },
       { p: 'tvConsole', r: [0.44, 0.0, 0.12, 0.10] },
@@ -203,8 +203,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'arcade', name: 'Pixel Palace Arcade', theme: 'arcade',
-    blurb: 'Neon carpet, ticket chaos, one broken claw machine.',
+    id: 'arcade', name: 'Sunset Boardwalk Arcade', theme: 'arcade',
+    blurb: 'Sunset on the boardwalk. Ticket chaos, one broken claw machine.',
     shapes: [
       { p: 'cabinets', r: [0.12, 0.0, 0.24, 0.09] },
       { p: 'cabinets', r: [0.08, 0.91, 0.20, 0.09] },

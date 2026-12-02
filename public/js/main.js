@@ -20,6 +20,7 @@ import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { glossMaterial, toonMaterial } from './scene/materials.js';
 import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES, RARITY, rarityOf } from '/shared/shop.js';
 import { mountLockerStage } from './lockerStage.js';
+import { drawBeachPad, SUN, POOL, AQUA } from './scene/summerpad.js';
 import { loadStick, saveStick } from './touch.js';
 import { revealReward, revealOpen } from './reveal.js';
 import { showTitle } from './title.js';
@@ -223,8 +224,8 @@ function renderLoadoutSummary() {
     <div class="ls-gear"><span>${esc(MAINS[l.main].name)}</span><span>${esc(SUBS[l.sub].name)}</span><span>${esc(SPECIALS[l.special].name)}</span></div>`;
 }
 
-// The home screen's hero stage: your character on a paint-splashed podium with two
-// crewmates behind, drifting paint blobs and a slow camera sway.
+// The home screen's hero stage: your character on a beach-ball pool float with two
+// crewmates behind, drifting water droplets and a slow camera sway.
 let preview = null;
 function startPreview() {
   stopPreview();
@@ -242,24 +243,23 @@ function startPreview() {
     new B.DirectionalLight('d', new B.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
     const mat = toonMaterial(scene, 'pv');
     const outfit = null;                                  // your own look in the lobby; holiday outfits are for the holiday level
-    const TEAM = '#ff2fa0', TEAM2 = '#c6ff00';
+    const TEAM = POOL, TEAM2 = SUN;
     // Podium: a glossy disc with a big paint splat, plus a glowing ring.
     const pod = B.MeshBuilder.CreateCylinder('pod', { diameter: 9.5, height: 0.7, tessellation: 48 }, scene);
     pod.position.y = -0.35;
     const pt = new B.DynamicTexture('pt', { width: 512, height: 512 }, scene, true), g = pt.getContext();
-    g.fillStyle = '#17172a'; g.fillRect(0, 0, 512, 512);
+    drawBeachPad(g, 512);
     let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 16; i++) { const x = 256 + (rnd() - 0.5) * 380, y = 256 + (rnd() - 0.5) * 380, r = 26 + rnd() * 60; g.fillStyle = i % 3 ? TEAM : TEAM2; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); for (let k = 0; k < 5; k++) { const a = rnd() * 7; g.beginPath(); g.arc(x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2, r * 0.28, 0, 7); g.fill(); } }
     pt.update();
     const pm = new B.StandardMaterial('pm', scene); pm.diffuseTexture = pt; pm.emissiveColor = new B.Color3(0.35, 0.35, 0.35); pm.specularPower = 64;
     pod.material = pm;
     const glow = B.MeshBuilder.CreateTorus('glow', { diameter: 10.2, thickness: 0.22, tessellation: 64 }, scene);
     const gm = new B.StandardMaterial('gm', scene); gm.emissiveColor = B.Color3.FromHexString(TEAM2); gm.disableLighting = true; glow.material = gm; glow.position.y = 0.02;
-    // Drifting paint blobs.
+    // Drifting water droplets and bubbles.
     const blobs = [];
     for (let i = 0; i < 14; i++) {
       const m = B.MeshBuilder.CreateSphere('b' + i, { diameter: 0.35 + rnd() * 0.5, segments: 8 }, scene);
-      const bm = new B.StandardMaterial('bm' + i, scene); bm.emissiveColor = B.Color3.FromHexString(i % 2 ? TEAM : TEAM2); bm.disableLighting = true; bm.alpha = 0.9; m.material = bm;
+      const bm = new B.StandardMaterial('bm' + i, scene); bm.emissiveColor = B.Color3.FromHexString(i % 3 ? AQUA : '#ffffff'); bm.disableLighting = true; bm.alpha = 0.7; m.material = bm;
       blobs.push({ m, a: rnd() * 7, r: 4 + rnd() * 5, y: rnd() * 9, v: 0.5 + rnd() * 0.9 });
     }
     let p = null, t = 0; const crew = [];

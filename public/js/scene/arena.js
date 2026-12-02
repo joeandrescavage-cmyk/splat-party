@@ -1,7 +1,7 @@
 // Builds a stage's 3D arena: themed floor (detailed canvas texture with baked
 // soft prop shadows), surrounding room walls, props, and paint-coat skins.
 /* global BABYLON */
-import { SURROUND, drawLedge } from './surround.js';
+import { SURROUND, drawLedge, P as SCENERY } from './surround.js';
 import { Kit, glossMaterial, gooMaterial } from './materials.js';
 import { PROPS } from './props.js';
 import { buildDecor, floorLighting } from './decor.js';
@@ -9,20 +9,20 @@ const B = BABYLON;
 const PI = Math.PI;
 
 export const THEMES = {
-  school:   { floor: '#d9d4c7', alt: '#c9c3b4', wall: '#9fc7d9', trim: '#3a7bd5', sky: '#bfe3ff', light: [1, 0.98, 0.92] },
-  bowling:  { floor: '#c8955a', alt: '#b5824a', wall: '#1d1838', trim: '#48e5ff', sky: '#0d0a1f', light: [0.85, 0.85, 1.0] },
-  rink:     { floor: '#d4a46a', alt: '#c48f55', wall: '#2a2050', trim: '#ff3fa4', sky: '#140e2e', light: [1, 0.9, 1] },
-  mall:     { floor: '#eae6df', alt: '#d6d0c6', wall: '#f3efe6', trim: '#18c2ff', sky: '#dff4ff', light: [1, 1, 1] },
-  bedroom:  { floor: '#6a7fdb', alt: '#5f73cc', wall: '#ffd9a8', trim: '#f72585', sky: '#ffe7c4', light: [1, 0.95, 0.88] },
-  arcade:   { floor: '#191233', alt: '#22184a', wall: '#120c26', trim: '#9b5de5', sky: '#07040f', light: [0.8, 0.75, 1] },
+  school:   { floor: '#d9d4c7', alt: '#c9c3b4', wall: '#9fd9e8', trim: '#ff8a5c', sky: '#8fd8ff', light: [1, 0.98, 0.92], summer: true },
+  bowling:  { floor: '#d8a464', alt: '#c99357', wall: '#ff7f6b', trim: '#ffd23f', sky: '#8fd8ff', light: [1, 0.98, 0.92], summer: true },
+  rink:     { floor: '#7fd3e6', alt: '#6cc6db', wall: '#2bb5c9', trim: '#ff5fa2', sky: '#9fe0ff', light: [1, 0.98, 0.94], summer: true },
+  mall:     { floor: '#f3ead6', alt: '#e6dbc2', wall: '#fff6e0', trim: '#ff8a5c', sky: '#a9e4ff', light: [1, 1, 0.96] },
+  bedroom:  { floor: '#6fc4e8', alt: '#5fb6dc', wall: '#ffe08a', trim: '#ff5fa2', sky: '#9fe0ff', light: [1, 0.97, 0.9], summer: true },
+  arcade:   { floor: '#2a1e52', alt: '#33256a', wall: '#5a2d82', trim: '#ffb347', sky: '#ff9e6b', light: [1, 0.86, 0.8], summer: true },
   christmas:{ floor: '#8a5a3a', alt: '#7a4e32', wall: '#7a1c1c', trim: '#ffd23f', sky: '#0f1a33', light: [1, 0.92, 0.8] },
-  warehouse:{ floor: '#8d939e', alt: '#828893', wall: '#5f6877', trim: '#f2b632', sky: '#cfe3f5', light: [1, 0.97, 0.92] },
+  warehouse:{ floor: '#a7b0bb', alt: '#9ca5b0', wall: '#4fb3d9', trim: '#ffd23f', sky: '#9fdcff', light: [1, 0.98, 0.94] },
   docks:    { floor: '#7c8794', alt: '#727d8a', wall: '#3f6c8f', trim: '#ffd23f', sky: '#9fd4ff', light: [1, 0.98, 0.95] },
   waterpark:{ floor: '#f6e2b3', alt: '#ecd49c', wall: '#37b6e8', trim: '#ff5fa2', sky: '#8fdcff', light: [1, 1, 0.96] },
   junkyard: { floor: '#a08462', alt: '#937857', wall: '#7a5a3c', trim: '#ffb703', sky: '#ffd9a8', light: [1, 0.93, 0.82] },
   pirate:   { floor: '#ecd9a4', alt: '#e0cb92', wall: '#2b8aa8', trim: '#ffd23f', sky: '#8fe0ff', light: [1, 0.98, 0.9] },
-  subway:   { floor: '#5b6270', alt: '#535a68', wall: '#e9eef5', trim: '#2f6fe0', sky: '#141824', light: [0.9, 0.92, 1] },
-  city:     { floor: '#8f96a6', alt: '#828999', wall: '#8d99ad', trim: '#ffd23f', sky: '#a9d8ff', light: [1, 0.98, 0.94] },
+  subway:   { floor: '#8a93a3', alt: '#7f8898', wall: '#e9eef5', trim: '#ff8a5c', sky: '#8fd8ff', light: [1, 0.98, 0.94] },
+  city:     { floor: '#a3aab8', alt: '#979eac', wall: '#7fc8e8', trim: '#ffd23f', sky: '#8fd8ff', light: [1, 0.98, 0.92] },
   newyear:  { floor: '#2a2340', alt: '#241e38', wall: '#0b0618', trim: '#ffd23f', sky: '#05030c', light: [0.85, 0.85, 1] },
 };
 
@@ -228,7 +228,7 @@ function wallTexture(scene, theme, lengthUnits) {
   for (let x = 40; x < W - 120; x += step) {
     switch (theme) {
       case 'school':   // 3D wall decor covers the back wall; side walls get a few posters
-        if ((x / step) % 2 < 1) { c.fillStyle = ['#ffd23f', '#7bd33f', '#ff9fb6'][(x / step) % 3 | 0]; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText(['READ!', 'RECYCLE', 'BE KIND'][(x / step) % 3 | 0], x + 48, 82); }
+        if ((x / step) % 2 < 1) { c.fillStyle = ['#ffd23f', '#7bd33f', '#ff9fb6'][(x / step) % 3 | 0]; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText(['SUMMER!', 'NO HW!', 'BYE!'][(x / step) % 3 | 0], x + 48, 82); }
         break;
       case 'schoolOld':
         if ((x / step) % 3 < 1) { c.fillStyle = '#2f4f3f'; c.fillRect(x, 30, 160, 90); c.strokeStyle = '#8b5a2b'; c.lineWidth = 6; c.strokeRect(x, 30, 160, 90); c.fillStyle = '#eee'; c.font = '18px sans-serif'; c.fillText('2 + 2 = 🐟', x + 30, 80); }
@@ -236,19 +236,20 @@ function wallTexture(scene, theme, lengthUnits) {
         else { c.fillStyle = '#ffd23f'; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText('READ!', x + 55, 82); }
         break;
       case 'bowling': case 'rink': case 'arcade': case 'newyear': {  // neon signs
-        const cols = ['#ff3fa4', '#48e5ff', '#ffd23f', '#9b5de5'];
-        c.shadowColor = cols[(x / step) % 4 | 0]; c.shadowBlur = 16; c.strokeStyle = c.shadowColor; c.lineWidth = 5;
-        const words = { bowling: ['STRIKE!', 'GLOW', '300', 'LANES'], rink: ['SKATE', 'DISCO', 'ROLL', 'GROOVE'], arcade: ['HI SCORE', 'PLAY', 'INSERT COIN', '1UP'], newyear: ['PARTY', 'CHEERS', '★', 'MIDNIGHT'] }[theme];
-        c.font = 'bold 34px sans-serif'; c.strokeText(words[(x / step) % 4 | 0], x, 90); c.shadowBlur = 0;
+        const cols = theme === 'newyear' ? ['#ff3fa4', '#48e5ff', '#ffd23f', '#9b5de5'] : ['#ffffff', '#ffd23f', '#ff5fa2', '#7ad3ff'];
+        const words = { bowling: ['STRIKE!', 'SURF', 'SNACKS', 'LANES'], rink: ['SKATE', 'SPLASH', 'ROLL', 'SUNNY'], arcade: ['HI SCORE', 'PLAY', 'BOARDWALK', 'ICE CREAM'], newyear: ['PARTY', 'CHEERS', '★', 'MIDNIGHT'] }[theme];
+        const word = words[(x / step) % 4 | 0];
+        if (theme === 'newyear') { c.shadowColor = cols[(x / step) % 4 | 0]; c.shadowBlur = 16; c.strokeStyle = c.shadowColor; c.lineWidth = 5; c.font = 'bold 34px sans-serif'; c.strokeText(word, x, 90); c.shadowBlur = 0; }
+        else { c.font = 'bold 30px sans-serif'; const tw = c.measureText(word).width; c.fillStyle = cols[(x / step) % 4 | 0]; c.fillRect(x - 10, 56, tw + 20, 46); c.fillStyle = '#222'; c.fillText(word, x, 90); }
         break;
       }
       case 'mall':     // storefronts
         c.fillStyle = ['#ffb3c6', '#bde0fe', '#caffbf', '#ffd6a5'][(x / step) % 4 | 0]; c.fillRect(x, 24, 180, 112);
         c.fillStyle = '#eaf6ff'; c.fillRect(x + 12, 56, 156, 72);
-        c.fillStyle = '#333'; c.font = 'bold 18px sans-serif'; c.fillText(['SNEAKS', 'GAME ZONE', 'BOBA', 'BOOKS'][(x / step) % 4 | 0], x + 30, 48);
+        c.fillStyle = '#333'; c.font = 'bold 18px sans-serif'; c.fillText(['SWIM SHOP', 'SUNGLASSES', 'ICE CREAM', 'SURF'][(x / step) % 4 | 0], x + 30, 48);
         break;
       case 'bedroom':  // posters, window, shelf
-        if ((x / step) % 2 < 1) { c.fillStyle = ['#7b5cff', '#ff3fa4', '#18c2ff'][(x / step) % 3 | 0]; c.fillRect(x + 20, 30, 110, 90); c.fillStyle = '#fff'; c.font = 'bold 16px sans-serif'; c.fillText(['BAND TOUR', 'LEVEL UP', 'GOAL!'][(x / step) % 3 | 0], x + 30, 80); }
+        if ((x / step) % 2 < 1) { c.fillStyle = ['#7b5cff', '#ff3fa4', '#18c2ff'][(x / step) % 3 | 0]; c.fillRect(x + 20, 30, 110, 90); c.fillStyle = '#fff'; c.font = 'bold 16px sans-serif'; c.fillText(['SURF TOUR', 'LEVEL UP', 'BEACH!'][(x / step) % 3 | 0], x + 30, 80); }
         else { c.fillStyle = '#9fd8ff'; c.fillRect(x, 26, 150, 100); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(x, 26, 150, 100); }
         break;
       case 'christmas': // wreaths, windows with snow
@@ -305,7 +306,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     outer.scaling.set(2.2, 1, 2.2);
     outer.material = om; outer.parent = root;
   } else {
-    om.diffuseColor = SUR?.ground ? B.Color3.FromHexString(SUR.ground) : B.Color3.FromHexString(T.alt).scale(0.6); om.specularColor = B.Color3.Black();
+    om.diffuseColor = SUR?.ground ? B.Color3.FromHexString(SUR.ground) : T.summer ? B.Color3.FromHexString('#86d06a') : B.Color3.FromHexString(T.alt).scale(0.6); om.specularColor = B.Color3.Black();
     outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
   }
 
@@ -350,6 +351,21 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     let seed = (w * 7919 + h * 104729) >>> 0 || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     if (quality !== 'low') SUR.build(ledgeK, { w, h, rand, T });
+  } else if (T.summer) {
+    // Summer neighbourhood: beach huts, palm trees, umbrellas and a backyard pool or two on green grass.
+    let seed = (w * 7919 + h * 104729) >>> 0 || 1;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    if (quality !== 'low') {
+      const cs = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c', '#ff8a5c'];
+      let i = 0;
+      for (let x = 2; x <= w; x += 13 + rand() * 4) SCENERY.hut(ledgeK, x, 12 + rand() * 5, 1.1 + rand() * 0.3, cs[i++ % 5]);
+      for (let z = -h + 4; z <= 0; z += 14 + rand() * 5) { SCENERY.hut(ledgeK, -11 - rand() * 4, z, 1, cs[i++ % 5], PI / 2); SCENERY.hut(ledgeK, w + 11 + rand() * 4, z, 1, cs[i++ % 5], PI / 2); }
+      for (let n = 0; n < 10; n++) SCENERY.palm(ledgeK, rand() * w, 22 + rand() * 10, 1 + rand() * 0.5);
+      for (let n = 0; n < 7; n++) { SCENERY.palm(ledgeK, -24 - rand() * 12, -rand() * h, 0.9 + rand() * 0.5); SCENERY.palm(ledgeK, w + 24 + rand() * 12, -rand() * h, 0.9 + rand() * 0.5); }
+      for (let n = 0; n < 6; n++) SCENERY.umbrella(ledgeK, rand() < 0.5 ? -30 - rand() * 10 : w + 30 + rand() * 10, -rand() * h, 0.9, cs[n % 4]);
+      SCENERY.pool(ledgeK, -36, -h * 0.35, 1.2); SCENERY.pool(ledgeK, w + 36, -h * 0.7, 1.2);
+      for (let x = 4; x < w; x += 18 + rand() * 6) SCENERY.umbrella(ledgeK, x, -h - 9 - rand() * 4, 0.7, cs[i++ % 4]);   // near side stays low
+    }
   } else {
     let seed = (w * 7919 + h * 104729) >>> 0 || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -479,5 +495,5 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     dm.freeze();
   }
 
-  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun, sceneryMesh: scenery, ownSurround: !!SUR };
+  return { root, ground, paintTex, paintData, gooMats: [gooFloor, gooSkin], propMeshes, live, propMat, sun, sceneryMesh: scenery, ownSurround: !!SUR || !!T.summer };
 }

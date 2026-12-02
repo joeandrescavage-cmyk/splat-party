@@ -1237,3 +1237,54 @@ body[data-screen="home"] #topbar .logo span::after { bottom: -6px; }
 .streak b { min-width: 0; font: 900 13px/1 var(--font); color: var(--gold); text-shadow: 0 1px 2px #000; }
 .streak.hot { border-color: rgba(255,170,40,.8); }
 #hud.touch-on .streak { transform: scale(.85); transform-origin: bottom center; }
+
+/* ======================================================================
+   Summer: pool-party palette over the whole menu layer. Deep pool blues
+   instead of night purple, sunny yellow as the main accent, coral for
+   the second colour, and sunlight / water caustics in the background.
+   ====================================================================== */
+:root {
+  --ink0: #053553; --ink1: #074468; --ink2: #0a5480; --ink3: #116597;
+  --line: rgba(255,255,255,.14); --line2: rgba(255,255,255,.24);
+  --txt: #ffffff; --mute: #b9e3f7;
+  --lime: #ffd23f; --pink: #ff6f61; --cyan: #5fd8ff; --teal: #5fd8ff; --gold: #ffd23f; --purple: #5aa9ff;
+}
+html, body { background: var(--ink0); }
+body { background:
+  radial-gradient(520px 420px at 92% -6%, rgba(255,226,120,.55), rgba(255,210,63,.18) 45%, transparent 70%),     /* the sun */
+  radial-gradient(1200px 700px at 10% -20%, rgba(127,227,255,.35), transparent 60%),
+  radial-gradient(900px 600px at 50% 120%, rgba(56,198,255,.30), transparent 65%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='160' viewBox='0 0 240 160'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.06' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M10 30c20-14 40 14 60 0s40 14 60 0 40 14 60 0 40 14 60 0'/%3E%3Cpath d='M-50 80c20-14 40 14 60 0s40 14 60 0 40 14 60 0 40 14 60 0 40 14 60 0'/%3E%3Cpath d='M10 130c20-14 40 14 60 0s40 14 60 0 40 14 60 0 40 14 60 0'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 240px 160px,
+  linear-gradient(180deg, #0a77b0 0%, #075a8c 40%, #053553 100%) !important; background-attachment: fixed !important; }
+#topbar { background: linear-gradient(180deg, rgba(5,53,83,.35), transparent) !important; }
+.logo span:first-child { color: #ff6f61 !important; } .logo span:last-child { color: #ffd23f !important; }
+#home .lb-career { background: linear-gradient(100deg, #ff6f61, #ff9f43 55%, #ffd23f) !important; color: #2a1405 !important; }
+#home .lb-career .lc-k, #home .lb-career .lc-s { color: rgba(42,20,5,.75) !important; }
+.career-btn { background: linear-gradient(100deg, #ffd23f, #ff9f43 55%, #ff6f61); }
+
+/* Title screen: a sunny sky over a lawn instead of a neon night. */
+#title { background:
+  radial-gradient(circle at 88% 12%, #fff6c2 0 7vmin, rgba(255,214,90,.55) 7.2vmin, rgba(255,214,90,0) 26vmin),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='220' viewBox='0 0 600 220'%3E%3Cg fill='%23ffffff' fill-opacity='.85'%3E%3Cellipse cx='90' cy='70' rx='60' ry='22'/%3E%3Cellipse cx='130' cy='56' rx='42' ry='26'/%3E%3Cellipse cx='420' cy='120' rx='70' ry='20'/%3E%3Cellipse cx='460' cy='106' rx='40' ry='24'/%3E%3C/g%3E%3C/svg%3E") 0 2vh / 900px 330px repeat-x,
+  linear-gradient(180deg, #3cb6f2 0%, #7fd3ff 45%, #c9f0ff 70%) !important;
+  animation: skyDrift 90s linear infinite; }
+@keyframes skyDrift { to { background-position: 0 0, 900px 2vh, 0 0; } }
+.title-sun { display: none; }
+.title-logo span:first-child { color: #ff6f61 !important; }
+.title-logo span:last-child { color: #ffd23f !important; }
+.title-tag { background: #ffffff !important; color: #0a5480 !important; }
+.title-play { background: #ffd23f !important; color: #2a1405 !important; }
+.title-sub { color: #053553 !important; text-shadow: 0 1px 0 rgba(255,255,255,.7) !important; }
+.title-splat.a { background: #ffffff !important; opacity: .85; }
+.title-splat.b { background: #5fd8ff !important; }
+.title-splat.c { background: #ffffff !important; opacity: .75; }
+@media (prefers-reduced-motion: reduce) { #title { animation: none; } }
+/* Panels: frosted pool-blue glass instead of near-black. */
+.card, .queue-box, .modal-box, .xp-box, .voice-box, .res-team, .member, .friend, .stat, .badge, .opt, .daily, .goal, .code, #rotation-list .stage, .district,
+.shop-item, .shop-item:nth-child(odd), .shop-item:nth-child(even) { background: rgba(8,74,116,.72) !important; }
+.career { background: rgba(6,58,92,.8) !important; }
+#home .lb-pass { background: linear-gradient(135deg, rgba(255,210,63,.28), rgba(8,74,116,.78) 60%) !important; }
+#topbar { background: rgba(5,60,95,.55) !important; }
+.lb-panel { background: rgba(8,74,116,.62); }
+body.q-low .lb-panel, body.q-low .card, body.q-low .modal-box, body.q-low #topbar, body.q-low .career, body.q-low .queue-box { background: rgba(6,62,98,.95) !important; }
+.toast { background: rgba(6,62,98,.94) !important; }
