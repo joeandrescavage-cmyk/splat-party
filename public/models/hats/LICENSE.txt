@@ -1,0 +1,6 @@
+Hat models: all CC0 1.0 (public domain).
+- crown, straw-hat, hard-hat: Quaternius, Ultimate Modular Characters (quaternius.com)
+- headphones: Kay Lousberg, KayKit Furniture Bits (kaylousberg.com)
+- bear-hat, wizard-hat: Kay Lousberg, KayKit Character Pack: Adventurers
+- top-hat (from snowman-hat), sunglasses, glasses: Kenney (kenney.nl), Holiday Kit and Mini Characters
+Pieces were separated from their source models and re-centred (origin at the bottom centre, front +Z).

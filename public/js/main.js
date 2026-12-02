@@ -195,7 +195,7 @@ function refreshHome() {
   renderLoadoutSummary();
   const r = S.rotation;
   const list = $('#rotation-list');
-  if (r) {
+  if (r && list) {
     const items = [...r.stages.map(id => ({ id, ev: false })), ...(r.eventStages || []).map(id => ({ id, ev: true }))];
     list.innerHTML = items.map(({ id, ev }) => {
       const st = stageById(id), it = itemForStage(id);
@@ -212,9 +212,26 @@ function refreshHome() {
     banner.className = `event ${ev.id}`;
     banner.innerHTML = `${ev.id === 'newyear' ? '🎆' : '🎄'} ${esc(ev.name)} is on! <small>Holiday stage, holiday outfits and a limited badge. ${days} day${days === 1 ? '' : 's'} left.</small>`;
   } else banner.hidden = true;
+  renderPlay();
+}
+
+// ---- The big Play button: one tap into a match. The chips under it pick the mode (remembered).
+const modeSub = m => `${m === 'ffa' ? `${MODES[m].perTeam * 2} players · no teams` : `${MODES[m].perTeam}v${MODES[m].perTeam}`} · 3 min`;
+function playMode() { const m = store.get('sp_mode', null); return PUBLIC_MODES.includes(m) ? m : (weekInfo().featured || DEFAULT_MODE); }
+function renderPlay() {
+  const box = $('#mode-chips'); if (!box) return;
+  const cur = playMode(), feat = weekInfo().featured;
+  box.innerHTML = PUBLIC_MODES.map(m => `<button class="lb-chip mode ${m === cur ? 'on' : ''} ${m === feat ? 'featured' : ''}" data-mode="${m}" role="radio" aria-checked="${m === cur}" title="${esc(MODES[m].desc)}"><span>${MODES[m].icon}</span>${esc(MODES[m].short || MODES[m].name)}${m === feat ? '<em>+50%</em>' : ''}</button>`).join('');
+  for (const b of box.querySelectorAll('.lb-chip')) b.onclick = () => { audio.click(); store.set('sp_mode', b.dataset.mode); renderPlay(); };
+  $('#play-name').textContent = MODES[cur].name;
+  $('#play-sub').textContent = `${modeSub(cur)} · ${MODES[cur].desc}`;
+  $('#play-k').textContent = cur === feat ? 'Quick match · featured +50%' : 'Quick match';
+}
+function showBoard() {
+  modal('<h2>🏆 Top players</h2><ol id="leaderboard" class="board"><li class="hint">Loading…</li></ol>');
   if (OFFLINE) { $('#leaderboard').innerHTML = '<li class="hint">The leaderboard goes live once the game is on its server.</li>'; return; }
   fetch('/api/leaderboard').then(r => r.json()).then(j => {
-    $('#leaderboard').innerHTML = j.top.slice(0, 8).map(p => `<li><b>${esc(p.username)}</b> <small>Lv ${p.level} · ${esc(p.rank)}</small></li>`).join('') || '<li class="hint">Be the first!</li>';
+    $('#leaderboard').innerHTML = j.top.slice(0, 20).map(p => `<li><b>${esc(p.username)}</b> <small>Lv ${p.level} · ${esc(p.rank)}</small></li>`).join('') || '<li class="hint">Be the first!</li>';
   }).catch(() => {});
 }
 
@@ -425,7 +442,12 @@ $('#locker-shop').onclick = () => { audio.click(); renderShop(); show('shop'); }
 $('#btn-locker').onclick = () => { audio.click(); openLocker(); };
 
 // ===================================================================== play
-for (const b of $$('#home .mode')) b.onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); audio.ensure(); saveLoadout(); net.send({ t: 'queue', mode: b.dataset.mode }); showQueue(b.dataset.mode); };
+$('#btn-play').onclick = () => {
+  const mode = playMode(); audio.click(); audio.ensure();
+  if (OFFLINE) return startLocal({ mode, stageId: (S.rotation?.stages || [])[0] || 'homeroom' });
+  saveLoadout(); net.send({ t: 'queue', mode }); showQueue(mode);
+};
+$('#btn-board').onclick = () => { audio.click(); showBoard(); };
 $('#btn-party').onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); saveLoadout(); net.send({ t: 'create', mode: DEFAULT_MODE }); };
 $('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Party code" maxlength="8" style="text-transform:uppercase" required><button>Join</button></form>`, b => {
   b.querySelector('#jf').onsubmit = e => { e.preventDefault(); saveLoadout(); net.send({ t: 'join', code: new FormData(e.target).get('c') }); closeModal(); };
@@ -965,7 +987,7 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
 
 // ===================================================================== full screen on phones
 setAutoFullscreen(store.get('sp_fs', true));
-autoFullscreenOn('#home .mode, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play, #party-versus, #btn-career, #party-career');
+autoFullscreenOn('#btn-play, #btn-party, #party-queue, #party-start, #btn-train, #pf button, #res-again, #res-party, #jf button, .fs-start, .title-play, #party-versus, #btn-career, #party-career');
 
 // ===================================================================== in-match push-to-talk button (phones and PCs)
 function updateMic() {
@@ -1071,7 +1093,6 @@ function revealPass(rewards) {
 function renderSeason() {
   const card = $('#pass-card'); if (!card) return;
   const si = seasonInfo(), wi = weekInfo(), v = S.user?.season;
-  for (const b of $$('#home .mode')) { const f = b.dataset.mode === wi.featured; b.classList.toggle('featured', f); b.title = f ? 'Featured this week: +50% Splat Cash and pass points' : ''; }
   const tier = v ? v.tier : 0, pct = v ? Math.round(v.into / v.per * 100) : 0;
   card.innerHTML = `<div class="lb-label">Splat Pass <small>${si.daysLeft} day${si.daysLeft === 1 ? '' : 's'} left</small></div>
     <div class="pass-top"><div class="pass-tier"><b>${tier}</b><span>/ ${PASS_TIERS}</span></div>

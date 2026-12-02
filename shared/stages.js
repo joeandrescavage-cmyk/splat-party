@@ -12,8 +12,8 @@ import { activeEvents } from './events.js';
 export const STAGES = [
   // ---- Structure levels: crates, walls, decks and ramps to paint, climb and fight over ----
   {
-    id: 'warehouse', name: 'Pool Toy Warehouse', theme: 'warehouse',
-    blurb: 'Crates full of floaties, loading decks and long racks. Climb everything.',
+    id: 'warehouse', name: 'Pool Toy Yard', theme: 'warehouse',
+    blurb: 'An open-air yard of floaty crates, loading decks and long racks. Climb everything.',
     interactives: [{ t: 'pad', c: [0.29, 0.56] }, { t: 'barrel', c: [0.44, 0.33] }, { t: 'strip', r: [0.07, 0.90, 0.28, 0.035] }, { t: 'belt', r: [0.27, 0.465, 0.46, 0.03], dir: 'e' }],
     shapes: [
       { p: 'platform', r: [0.16, 0.14, 0.16, 0.22], ramps: ['e', 's'] },
@@ -110,7 +110,7 @@ export const STAGES = [
   },
   {
     id: 'subway', name: 'Beach Line Station', theme: 'subway',
-    blurb: 'Two trains bound for the beach, one platform, and the AC is broken. Cool off.',
+    blurb: 'The last stop before the beach. Two parked trains, one sunny platform.',
     interactives: [{ t: 'pad', c: [0.44, 0.86] }, { t: 'strip', r: [0.15, 0.355, 0.28, 0.03] }],
     shapes: [
       { p: 'trainCar', r: [0.14, 0.24, 0.30, 0.085] }, { p: 'trainCar', r: [0.22, 0.70, 0.26, 0.085] },

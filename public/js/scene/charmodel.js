@@ -18,6 +18,33 @@ const BASE = new URL('../../models/', import.meta.url).href;
 const ANIM_ALIAS = { sprint: 'run', 'holding-right-shoot': 'shoot', 'holding-right': 'shoot', fall: 'jump', 'emote-yes': 'jump', 'emote-no': 'idle', die: 'death' };
 
 /** Load what a scene needs (once per scene). Resolves when buildModelPuppet can be used. */
+// ---- Hat models (CC0: Quaternius, KayKit, Kenney; see models/hats/LICENSE.txt).
+// Each file has its origin at the bottom centre with the front facing +Z. Seats are in head-node
+// units (the head is about 2.5 wide; its top is at y = 1): w = width, y = bottom, z = forward, p = pitch.
+export const HAT_MODELS = {
+  crown:      { f: 'crown',      w: 1.9, y: 1.3, z: -0.05, gold: true },
+  headphones: { f: 'headphones', w: 2.75, y: -1.0, z: -0.05 },
+  shades:     { f: 'sunglasses', w: 2.0, y: -0.22, z: 0.5 },
+  specs:      { f: 'glasses',    w: 2.0, y: -0.22, z: 0.5 },
+  tophat:     { f: 'top-hat',    w: 2.2, y: 0.85, z: -0.05 },
+  straw:      { f: 'straw-hat',  w: 3.1, y: 0.62, z: -0.05 },
+  bear:       { f: 'bear-hat',   w: 2.75, y: 0.12, z: -0.22 },
+  hardhat:    { f: 'hard-hat',   w: 2.5, y: 0.6, z: 0.05 },
+  wizard:     { f: 'wizard-hat', w: 2.5, y: 0.95, z: -0.05 },
+};
+function loadHats(scene) {
+  scene._models.hats ||= {};
+  return Promise.all(Object.values(HAT_MODELS).map(h => scene._models.hats[h.f] ? null :
+    (scene._models.hats['job_' + h.f] ||= B.SceneLoader.LoadAssetContainerAsync(BASE + 'hats/', h.f + '.glb', scene).then(ct => {
+      for (const m of ct.materials) { shine(m, scene); if (m.albedoColor && !m.albedoTexture) m.albedoColor = m.albedoColor.scale(1.35); }   // flat-colour pieces are dark in linear space
+      let lo = null, hi = null;
+      for (const m of ct.meshes) if (m.getTotalVertices() > 0) { m.computeWorldMatrix(true); const b = m.getBoundingInfo().boundingBox; lo = lo ? B.Vector3.Minimize(lo, b.minimumWorld) : b.minimumWorld.clone(); hi = hi ? B.Vector3.Maximize(hi, b.maximumWorld) : b.maximumWorld.clone(); }
+      ct._width = hi ? Math.max(0.001, hi.x - lo.x) : 1;
+      if (h.gold) for (const m of ct.materials) { m.albedoColor = B.Color3.FromHexString('#ffc533'); m.metallic = 0.6; m.roughness = 0.25; if (m.emissiveColor) m.emissiveColor = new B.Color3(0.18, 0.12, 0); }
+      scene._models.hats[h.f] = ct;
+    }).catch(err => console.warn('hat failed', h.f, err)))));
+}
+
 export async function loadCharModels(scene, chars = KID_CHARS, gears = Object.keys(BLASTERS)) {
   scene._models ||= { kid: null, skins: {}, blasters: {} };
   const jobs = [];
@@ -38,6 +65,7 @@ export async function loadCharModels(scene, chars = KID_CHARS, gears = Object.ke
     const f = BLASTERS[g];
     if (f && !scene._models.blasters[f]) jobs.push(B.SceneLoader.LoadAssetContainerAsync(BASE + 'blasters/', `blaster-${f}.glb`, scene).then(ct => { for (const m of ct.materials) shine(m, scene); scene._models.blasters[f] = ct; }));
   }
+  jobs.push(loadHats(scene));
   await Promise.all(jobs);
   return scene._models;
 }
@@ -224,8 +252,17 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   if (hat || outfit) {
     const headNode = attach('Head', tune.head || [0, 0.44, 0.02]); headNode.scaling.setAll((1 / SCALE) * 0.8);
     const kh = new Kit(scene, headNode);
-    if (outfit) holidayHat(kh, outfit); else shopHat(kh, hat, teamColor);
-    const hm = kh.merge('hat' + id, material); if (hm) extras.push(hm);
+    const hd = !outfit && HAT_MODELS[hat], ct = hd && M.hats?.[hd.f];
+    if (ct) {
+      const hi = ct.instantiateModelsToScene(n => `${n}_${id}h`, false), r = hi.rootNodes[0];
+      const s = hd.w / ct._width, wrap = new B.TransformNode('hatw' + id, scene);
+      wrap.parent = headNode; wrap.position.set(0, hd.y, hd.z); wrap.rotation.x = hd.p || 0; wrap.scaling.setAll(s);
+      r.parent = wrap;
+      for (const m of r.getChildMeshes(false)) { m.isPickable = false; extras.push(m); }
+    } else {
+      if (outfit) holidayHat(kh, outfit); else shopHat(kh, hat, teamColor);
+      const hm = kh.merge('hat' + id, material); if (hm) extras.push(hm);
+    }
   }
   // Team ring on the floor.
   const ring = B.MeshBuilder.CreateTorus('ring' + id, { diameter: 3.4, thickness: 0.28, tessellation: 28 }, scene);

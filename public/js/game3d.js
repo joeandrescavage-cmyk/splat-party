@@ -24,7 +24,7 @@ const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
 // Chase camera (Splatoon-style): behind and above you, facing where you aim.
-const CAM = { dist: 15.5, height: 9.6, lookAhead: 18, lookY: 3.0 };   // over the shoulder: you see the paint ahead and what towers over you
+const CAM = { dist: 16, height: 11.2, lookAhead: 18, lookY: 3.0 };   // over the shoulder: you see the paint ahead and what towers over you
 const loadSens = () => { try { return Number(localStorage.getItem('sp_sens')) || 1; } catch { return 1; } };
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
@@ -1299,8 +1299,16 @@ export class Game {
       if (!hidden) { view.lx = x; view.ly = y; }
       view.mvAng = mvAng;
 
-      // Swimmers slipping out of sight fade away instead of blinking out.
-      view.vis = lerp(view.vis ?? 1, hidden ? 0 : 1, Math.min(1, dt * 10));
+      // Swimmers slipping out of sight fade away instead of blinking out. Other kids standing
+      // between the camera and you go see-through so they never block your view.
+      let goal = hidden ? 0 : 1;
+      if (!hidden && id !== this.myId && this.cam && this.me?.alive) {
+        const cx = this.cam.position.x, cz = this.cam.position.z, mx = toX(this.me.x), mz = toZ(this.me.y);
+        const vx = mx - cx, vz = mz - cz, L2 = vx * vx + vz * vz || 1, px = toX(x) - cx, pz = toZ(y) - cz;
+        const t = (px * vx + pz * vz) / L2, side = Math.abs(px * vz - pz * vx) / Math.sqrt(L2);
+        if (t > -0.1 && t < 1.15 && side < 3.2) goal = 0.28;
+      }
+      view.vis = lerp(view.vis ?? 1, goal, Math.min(1, dt * 10));
       if (!hidden && alive && (view.vis ?? 1) < 0.2 && !view.wasHidden) view.vis = 1;
       view.wasHidden = hidden;
       const vis = view.vis;

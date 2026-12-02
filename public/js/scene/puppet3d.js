@@ -318,7 +318,7 @@ export function shopHat(k, hat, team) {
       k.box(team, 1.4, 0.08, 0.9, [0, 0.62, 1.05], [-0.1, 0, 0]);
       break;
     case 'horns':
-      for (const s of [-1, 1]) k.cyl('#d7192b', 0, 0.42, 0.75, [s * 0.55, 1.35, 0.15], [0.15, 0, s * -0.45], 10);
+      for (const s of [-1, 1]) k.cyl('#e0202f', 0, 0.6, 1.15, [s * 0.62, 1.25, 0.15], [0.15, 0, s * -0.45], 10);
       break;
     case 'crown':
       k.cyl('#f2c230', 1.9, 1.9, 0.5, [0, 1.25, -0.05], null, 20);

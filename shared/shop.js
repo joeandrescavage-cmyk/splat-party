@@ -34,6 +34,13 @@ export const CATALOG = [
   { id: 'hat:goggles',    cat: 'hats', price: 700,  name: 'Swim Goggles', icon: '🥽', desc: 'Keep the water out of your eyes.' },
   { id: 'hat:visor',      cat: 'hats', price: 500,  name: 'Sport Visor', icon: '🎾', desc: 'Sunny-day style.' },
   { id: 'hat:horns',      cat: 'hats', price: 900,  name: 'Devil Horns', icon: '😈', desc: 'A little bit of trouble.' },
+  { id: 'hat:shades',     cat: 'hats', price: 400,  name: 'Shades', icon: '🕶️', desc: 'Too cool to get wet.' },
+  { id: 'hat:specs',      cat: 'hats', price: 250,  name: 'Specs', icon: '👓', desc: 'Smart kid energy.' },
+  { id: 'hat:straw',      cat: 'hats', price: 550,  name: 'Straw Hat', icon: '👒', desc: 'Big brim, bigger summer.' },
+  { id: 'hat:hardhat',    cat: 'hats', price: 650,  name: 'Hard Hat', icon: '⛑️', desc: 'Under construction. Do not disturb.' },
+  { id: 'hat:tophat',     cat: 'hats', price: 1200, name: 'Top Hat', icon: '🎩', desc: 'Fancy. Suspiciously fancy.' },
+  { id: 'hat:wizard',     cat: 'hats', price: 1500, name: 'Wizard Hat', icon: '🧙', desc: 'Pointy. Mysterious. Wet.' },
+  { id: 'hat:bear',       cat: 'hats', price: 2000, name: 'Bear Hat', icon: '🐻', desc: 'Full bear head. Zero explanation.' },
   { id: 'hat:crown',      cat: 'hats', price: 5000, name: 'Party Crown', icon: '👑', desc: 'For the true royalty of summer.' },
   // Outfits (recolor your character's clothes)
   { id: 'outfit:midnight', cat: 'outfits', price: 600,  name: 'Midnight', icon: '🌑', desc: 'All-black streetwear.', colors: { top: '#1d1d24', pants: '#2a2a33', inner: '#3a3a46' } },

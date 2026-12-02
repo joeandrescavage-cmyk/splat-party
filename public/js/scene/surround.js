@@ -120,6 +120,15 @@ export const P = {
     k.torus('#ff5fa2', 2.4 * s, 0.6 * s, [x - 3 * s, 0.75 * s, z + 1 * s], null, 14);
     k.torus('#ffd23f', 2 * s, 0.5 * s, [x + 4 * s, 0.7 * s, z - 2 * s], null, 14);
   },
+  summerYard(k, { w, h, rand }, { back = true } = {}) {
+    const cs = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c', '#ff8a5c'];
+    let i = 0;
+    if (back) for (let x = 2; x <= w; x += 13 + rand() * 4) P.hut(k, x, 14 + rand() * 5, 1.1 + rand() * 0.3, cs[i++ % 5]);
+    for (let n = 0; n < 10; n++) P.palm(k, rand() * w, 24 + rand() * 10, 1 + rand() * 0.5);
+    for (let n = 0; n < 7; n++) { P.palm(k, -26 - rand() * 12, -rand() * h, 0.9 + rand() * 0.5); P.palm(k, w + 26 + rand() * 12, -rand() * h, 0.9 + rand() * 0.5); }
+    for (let n = 0; n < 6; n++) P.umbrella(k, rand() < 0.5 ? -32 - rand() * 10 : w + 32 + rand() * 10, -rand() * h, 0.9, cs[n % 4]);
+    for (let x = 4; x < w; x += 18 + rand() * 6) P.umbrella(k, x, -h - 9 - rand() * 4, 0.7, cs[i++ % 4]);
+  },
   umbrella(k, x, z, s, c) { k.cyl('#f4f7fb', 0.3 * s, 0.3 * s, 6 * s, [x, 3 * s, z], null, 6); k.cyl(c, 0, 8 * s, 2 * s, [x, 6.6 * s, z], null, 8); k.box(c === '#ff5fa2' ? '#18c2ff' : '#ff5fa2', 5 * s, 0.5 * s, 2 * s, [x + 1 * s, 0.8 * s, z + 3 * s], [0, 0.4, 0]); },
 };
 
@@ -180,25 +189,32 @@ export const SURROUND = {
     },
   },
   warehouse: {
-    ground: '#6f7682',
-    ledge: { side: '#8f8778', top: '#b9b2a4', trim: '#f2b632', h: 2.4, cutH: 9, hazard: true },
-    build(k, { w, h, rand, T }) {
-      P.rollDoorWall(k, -30, -h / 2, h + 70, false, T); P.rollDoorWall(k, w + 30, -h / 2, h + 70, false, T);
-      for (let z = -h + 6; z < 0; z += 22) { P.rackRow(k, -15, z, 1, 16, false); P.rackRow(k, w + 15, z, 1, 16, false); }
-      for (let x = 14; x < w; x += 36) P.rackRow(k, x, 12, 1.1, 28, true);
-      for (let x = 10; x < w; x += 30) { const n = 1 + Math.floor(rand() * 3); for (let i = 0; i < n; i++) k.box(i % 2 ? '#c4914e' : '#b98444', 6, 4, 6, [x + rand() * 6, 2 + i * 4, -h - 9 - rand() * 5]); }
-      for (let x = 0; x <= w; x += 24) { k.box('#3d4658', 1.2, 30, 1.2, [x, 15, 22]); k.box('#3d4658', 24, 1.2, 1.2, [x + 12, 29, 22]); }
+    ground: '#86d06a', open: true,
+    ledge: { side: '#4fb3d9', top: '#9fe0f5', trim: '#ffd23f', h: 2.4, cutH: 6, hazard: true },
+    build(k, ctx) {
+      const { w, h, rand } = ctx, cs = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c', '#ff8a5c'];
+      for (let z = -h + 6; z < 0; z += 22) { P.rackRow(k, -16, z, 1, 16, false); P.rackRow(k, w + 16, z, 1, 16, false); }
+      for (let n = 0; n < 16; n++) {                                     // giant inflatables waiting to ship
+        const x = rand() < 0.5 ? -30 - rand() * 12 : w + 30 + rand() * 12, z = -rand() * h;
+        k.torus(cs[n % 5], 7 + rand() * 3, 2.4, [x, 1.2, z], null, 16);
+      }
+      for (let x = 10; x < w; x += 22) { const n = 1 + Math.floor(rand() * 3); for (let i = 0; i < n; i++) k.box(cs[(x + i) % 5], 6, 4, 6, [x + rand() * 6, 2 + i * 4, 12 + rand() * 4]); }
+      P.summerYard(k, ctx, { back: false });
     },
   },
   subway: {
-    ground: '#4a5160',
-    ledge: { side: '#e9eef5', top: '#d7dbe2', trim: '#ffd23f', h: 2.4, cutH: 9, tilesV: '#2f6fe0' },
-    build(k, { w, h }) {
-      P.tunnelWall(k, -34, -h / 2, h + 80, false); P.tunnelWall(k, w + 34, -h / 2, h + 80, false); P.tunnelWall(k, w / 2, 24, w + 80, true);
+    ground: '#ecd9a4', open: true,
+    ledge: { side: '#f4f7fb', top: '#d7dbe2', trim: '#ff8a5c', h: 2.4, cutH: 6, tilesV: '#18c2ff' },
+    build(k, ctx) {
+      const { w, h, rand } = ctx;
+      for (let x = -10; x <= w + 10; x += 22) P.dune(k, x, 34 + rand() * 6, 1);
+      for (let n = 0; n < 9; n++) P.palm(k, -26 - rand() * 14, -rand() * h, 0.9 + rand() * 0.5);
+      for (let n = 0; n < 9; n++) P.palm(k, w + 26 + rand() * 14, -rand() * h, 0.9 + rand() * 0.5);
+      for (let n = 0; n < 8; n++) P.palm(k, rand() * w, 26 + rand() * 8, 1 + rand() * 0.5);
       for (const x of [-14, w + 14]) { for (const dx of [-2.2, 2.2]) k.box('#8792a3', 0.5, 0.4, h + 80, [x + dx, 0.2, -h / 2]); for (let z = -h - 36; z < 36; z += 3) k.box('#4a3b2a', 7, 0.3, 1, [x, 0.1, z]); }
       P.subwayTrain(k, -14, -h * 0.45, 78, false); P.subwayTrain(k, w + 14, -h * 0.6, 52, false);
       for (const z of [10]) { for (const dz of [-2.2, 2.2]) k.box('#8792a3', w + 80, 0.4, 0.5, [w / 2, 0.2, z + dz]); P.subwayTrain(k, w * 0.35, z, 52, true); }
-      for (let x = 6; x < w; x += 22) { k.cyl('#e9eef5', 2.2, 2.2, 18, [x, 9, -h - 8], null, 10); k.cyl('#2f6fe0', 2.4, 2.4, 2, [x, 7, -h - 8], null, 10); }
+      for (let x = 6; x < w; x += 22) P.umbrella(k, x, -h - 9, 0.7, ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c'][(x / 22 | 0) % 4]);
     },
   },
   mall: {
