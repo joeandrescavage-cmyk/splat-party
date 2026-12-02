@@ -1385,7 +1385,7 @@ export class Game {
     setTimeout(() => this.hudEls.tip?.classList.add('hide'), 6000);
     this.mapCtx = this.hudEls.map.getContext('2d');
     // While you wait to respawn, tap a teammate on the minimap to land beside them. Otherwise a tap enlarges the map.
-    const map = this.hudEls.map; map.style.pointerEvents = 'auto'; map.style.cursor = 'pointer';
+    const map = this.hudEls.map; map.style.pointerEvents = 'auto'; map.style.cursor = 'pointer'; map.style.touchAction = 'none';   // taps on the map never scroll or zoom the page
     const onMap = e => {
       e.preventDefault(); e.stopPropagation();
       const r = map.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * this.w * CELL, py = (e.clientY - r.top) / r.height * this.h * CELL;
