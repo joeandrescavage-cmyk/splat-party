@@ -8,7 +8,7 @@
 //   matchmaking (party members always share a team) or start a private match.
 import { MODES, COUNTDOWN_SECONDS, CAREER_SECONDS } from '../shared/config.js';
 import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/career.js';
-import { pickStage } from '../shared/stages.js';
+import { pickStage, currentRotation, STAGES } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
 
 const BOT_NAMES = ['Riptide', 'Undertow', 'Barracuda', 'Krakenjr', 'Moray', 'Hammerhead', 'Abyss', 'Sharkbait', 'Rogue Wave', 'Depth Charge', 'Neon Eel', 'Glowfang', 'Lowtide', 'Brine', 'Stingray', 'Bad Tide', 'Squidkid', 'Tsunami', 'Coral Crush', 'Deadwater', 'Saltyy', 'Inkblot', 'Wavebreaker', 'Bluefin'];
@@ -21,6 +21,24 @@ const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'l
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const displayName = c => (c.user ? c.user.username : c.name);
 
+/** Three stages to vote on while waiting: holiday stages first, then the rotation, then a wildcard. */
+export function voteOptions(now = Date.now()) {
+  const r = currentRotation(now);
+  const out = [...new Set([...r.eventStages, ...r.stages])];
+  const extra = STAGES.filter(st => !st.event && !st.career && !st.classic && !out.includes(st.id));
+  while (out.length < 3 && extra.length) out.push(extra.splice(Math.floor(Math.random() * extra.length), 1)[0].id);
+  return out.slice(0, 3);
+}
+
+/** Most-voted stage among these players (ties broken at random; no votes: random option). */
+export function voteWinner(options, votes, clients) {
+  const tally = Object.fromEntries(options.map(id => [id, 0]));
+  for (const c of clients) { const v = votes.get(c); if (v in tally) tally[v]++; }
+  const top = Math.max(...Object.values(tally));
+  const best = options.filter(id => tally[id] === top);
+  return best[Math.floor(Math.random() * best.length)];
+}
+
 export class Matchmaker {
   constructor({ botFillSeconds = 30, matchSeconds, countdownSeconds, maxMatches = 500, log = console, onResult, onStatus, onCareerReward, careerDone }) {
     this.onCareerReward = onCareerReward; this.careerDone = careerDone;
@@ -32,7 +50,7 @@ export class Matchmaker {
     this.onResult = onResult;
     this.onStatus = onStatus || (() => {});
     // queue entries are groups: { clients: [...], party: lobby|null, at }
-    this.queues = Object.fromEntries(Object.keys(MODES).map(m => [m, { groups: [], since: 0 }]));
+    this.queues = Object.fromEntries(Object.keys(MODES).map(m => [m, { groups: [], since: 0, options: [], votes: new Map() }]));
     this.lobbies = new Map(); // code -> lobby
     this.matches = new Set();
     this.draining = false;
@@ -66,10 +84,19 @@ export class Matchmaker {
 
   addGroup(mode, clients, party) {
     const q = this.queues[mode];
-    if (!q.groups.length) q.since = Date.now();
+    if (!q.groups.length) { q.since = Date.now(); q.options = voteOptions(); q.votes = new Map(); }
     q.groups.push({ clients, party, at: Date.now() });
     for (const c of clients) this.setState(c, { where: 'queue', mode, code: party?.code });
     this.tryStartQueue(mode, false);
+    this.broadcastQueue(mode);
+  }
+
+  /** A queued player votes for one of the three stages. */
+  vote(client, stageId) {
+    const mode = client.state?.where === 'queue' ? client.state.mode : null;
+    const q = mode && this.queues[mode];
+    if (!q || !q.options.includes(stageId) || !q.groups.some(g => g.clients.includes(client))) return;
+    q.votes.set(client, stageId);
     this.broadcastQueue(mode);
   }
 
@@ -79,8 +106,11 @@ export class Matchmaker {
     const q = this.queues[mode];
     const need = MODES[mode].perTeam * 2;
     const count = Math.min(need, this.queuedCount(mode));
+    const tally = Object.fromEntries(q.options.map(id => [id, 0]));
+    for (const v of q.votes.values()) if (v in tally) tally[v]++;
     for (const g of q.groups) for (const c of g.clients)
-      c.send({ t: 'queued', mode, count, need, fillAt: q.since + this.botFillMs, now: Date.now(), party: !!g.party });
+      c.send({ t: 'queued', mode, count, need, fillAt: q.since + this.botFillMs, now: Date.now(), party: !!g.party,
+        options: q.options, tally, myVote: q.votes.get(c) || null });
   }
 
   /** Pack groups into two teams without splitting any party. */
@@ -108,7 +138,10 @@ export class Matchmaker {
       const full = teams[0].length + teams[1].length === per * 2;
       if (!full && !timerExpired) return;
       q.groups = q.groups.filter(g => !used.includes(g));
-      this.startMatch(mode, teams, used.map(g => g.party).filter(Boolean), false);
+      const players = used.flatMap(g => g.clients);
+      const stageId = q.options.length ? voteWinner(q.options, q.votes, players) : undefined;
+      for (const c of players) q.votes.delete(c);
+      this.startMatch(mode, teams, used.map(g => g.party).filter(Boolean), false, { stageId });
       q.since = Date.now();
       if (!full) return;
     }
@@ -130,6 +163,7 @@ export class Matchmaker {
       const g = q.groups.find(g => g.clients.includes(client));
       if (!g) continue;
       q.groups = q.groups.filter(x => x !== g);
+      for (const c of g.clients) q.votes.delete(c);
       if (g.party) {
         // Leaving a queued party takes the whole party out of the queue.
         g.party.queued = null;

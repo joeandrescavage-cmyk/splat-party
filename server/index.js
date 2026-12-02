@@ -250,6 +250,7 @@ wss.on('connection', (ws, req) => {
       case '__unused':
         break;
       case 'queue': mm.enqueue(client, String(msg.mode)); break;
+      case 'vote': mm.vote(client, String(msg.stage)); break;
       case 'cancel': case 'leave': mm.removeEverywhere(client); client.send({ t: 'menu' }); break;
       case 'create': mm.createLobby(client, String(msg.mode)); break;
       case 'join': mm.joinLobby(client, msg.code); break;

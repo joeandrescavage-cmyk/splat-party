@@ -487,6 +487,7 @@ function showQueue(mode) {
   $('#queue-title').textContent = `Finding a ${mode} fight...`;
   $('#queue-count').textContent = '';
   $('#queue-bots').textContent = '';
+  $('#queue-vote').hidden = true;
   $('#queue-overlay').classList.remove('hidden');
 }
 function hideQueue() { S.queue = null; $('#queue-overlay').classList.add('hidden'); clearInterval(S.queueTimer); }
@@ -501,7 +502,23 @@ net.on('queued', m => {
     $('#queue-bots').textContent = s > 0 ? `Not enough players? Bots jump in after ${s}s.` : 'Bots jumping in...';
   };
   tick(); S.queueTimer = setInterval(tick, 500);
+  renderVote(m);
 });
+// Map vote: three stage cards; the most-voted map wins when the match starts.
+function renderVote(m) {
+  const box = $('#queue-vote');
+  if (!m.options?.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const total = Object.values(m.tally || {}).reduce((a, b) => a + b, 0);
+  const evs = new Set(S.rotation?.eventStages || []);
+  box.querySelector('.qv-opts').innerHTML = m.options.map(id => {
+    const st = stageById(id), n = m.tally?.[id] || 0, mine = m.myVote === id;
+    return `<button class="qv-opt ${mine ? 'on' : ''} ${evs.has(id) ? 'ev' : ''} th-${esc(st.theme || 'x')}" role="radio" aria-checked="${mine}" data-stage="${esc(id)}">
+      ${evs.has(id) ? '<span class="qv-ev">Holiday</span>' : ''}<b>${esc(st.name)}</b><small>${esc(st.blurb || '')}</small>
+      <span class="qv-bar"><i style="width:${total ? Math.round(n / total * 100) : 0}%"></i></span><span class="qv-n">${n} vote${n === 1 ? '' : 's'}${mine ? ' · yours' : ''}</span></button>`;
+  }).join('');
+  for (const b of box.querySelectorAll('.qv-opt')) b.onclick = () => { audio.click(); net.send({ t: 'vote', stage: b.dataset.stage }); };
+}
 
 // ===================================================================== match
 function startGame(init, conn, tutorial) {
