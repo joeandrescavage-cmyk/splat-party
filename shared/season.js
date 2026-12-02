@@ -9,7 +9,7 @@ export const PASS_POINTS_PER_TIER = 600;
 export const FEATURED_BONUS = 0.5;        // +50% cash and pass points in the featured mode
 export const STREAK_BONUS = { perWin: 0.1, max: 0.5 };   // +10% cash per win in a row, up to +50%
 
-const SEASON_NAMES = ['Fresh Coat', 'Neon Nights', 'Spring Splash', 'Color Storm', 'High Tide', 'Summer Splatfest', 'Heat Wave', 'Rooftop Rumble', 'Back to Turf', 'Fright Night', 'Paint Harvest', 'Winter Splatacular'];
+const SEASON_NAMES = ['Snow Day', 'Neon Nights', 'Spring Splash', 'April Showers', 'High Tide', 'Summer Splashfest', 'Heat Wave', 'Rooftop Rumble', 'Back to School', 'Fright Night', 'Slime Harvest', 'Winter Splashtacular'];
 
 export const seasonId = (d = new Date()) => d.toISOString().slice(0, 7);
 export function seasonInfo(d = new Date()) {
@@ -56,9 +56,9 @@ export function weekInfo(d = new Date()) {
 }
 
 const WEEKLY_POOL = [
-  { id: 'w-paint', text: 'Paint 60,000 turf', key: 'painted', goal: 60000, cash: 600, pts: 900 },
+  { id: 'w-paint', text: 'Splash 60,000 spots of ground', key: 'painted', goal: 60000, cash: 600, pts: 900 },
   { id: 'w-wins', text: 'Win 8 matches', key: 'wins', goal: 8, cash: 700, pts: 900 },
-  { id: 'w-splats', text: 'Splat 60 opponents', key: 'splats', goal: 60, cash: 600, pts: 900 },
+  { id: 'w-splats', text: 'Soak 60 kids', key: 'splats', goal: 60, cash: 600, pts: 900 },
   { id: 'w-play', text: 'Play 15 matches', key: 'matches', goal: 15, cash: 500, pts: 900 },
   { id: 'w-special', text: 'Use your special 25 times', key: 'specials', goal: 25, cash: 500, pts: 900 },
   { id: 'w-medals', text: 'Earn 10 medals', key: 'medals', goal: 10, cash: 600, pts: 900 },

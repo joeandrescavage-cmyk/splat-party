@@ -1,19 +1,19 @@
 // Training Island: a hands-on tutorial that runs offline in the browser.
 // One step at a time, with a big hint; each step goes green when you do it.
 import { CELL } from '/shared/config.js';
-import { isSubmerged } from '/shared/sim.js';
 
 const STEPS = [
   { key: 'move', title: 'Move around', text: 'Click the game to lock your mouse. <kbd>W</kbd><kbd>S</kbd> walk forward and back, <kbd>A</kbd><kbd>D</kbd> sidestep, and moving the mouse turns you.', touch: 'Drag your LEFT thumb to move. Swipe on the right side to turn.' },
-  { key: 'paint', title: 'Shoot paint', text: 'Turn toward the floor ahead and hold <kbd>Left-click</kbd> to paint it.', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
-  { key: 'dash', title: 'Dash!', text: 'Press <kbd>F</kbd> for a quick burst of speed. It recharges in a few seconds.', touch: 'Tap the 💨 DASH button.' },
-  { key: 'swim', title: 'Swim form', text: 'Hold <kbd>Shift</kbd> to turn into your swim form. Swim through <b>your</b> paint: you\'re super fast and hidden!', touch: 'Hold the 🫧 SWIM button over your paint.' },
-  { key: 'refill', title: 'Refill your tank', text: 'Out of paint? Swim in your own color to refill the tank (bar at the bottom).', touch: 'Hold 🫧 SWIM in your paint to refill.' },
+  { key: 'paint', title: 'Shoot water', text: 'Hold <kbd>Left-click</kbd> to spray. Splash the floor ahead of you!', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
+  { key: 'aim', title: 'Aim over your shoulder', text: 'Hold <kbd>Right-click</kbd> to zoom in over your shoulder for careful shots.', touch: 'Drag on the right side while you shoot to aim. (On a controller, hold LT.)' },
+  { key: 'swim', title: 'Sprint', text: 'Hold <kbd>Shift</kbd> to sprint. You can\'t shoot while sprinting, so let go when the fight starts.', touch: 'Hold the 🏃 SPRINT button while you move.' },
+  { key: 'dash', title: 'Belly slide!', text: 'Press <kbd>F</kbd> while moving to dive into a belly slide. It goes <b>much</b> further on wet ground!', touch: 'Tap the 🛝 SLIDE button while you move.' },
+  { key: 'refill', title: 'Refill your tank', text: 'Your water tank is almost empty (bar at the bottom). It refills slowly by itself, or fast in the ring by a <b>hose</b> or <b>sprinkler</b>. Go fill up!', touch: 'Walk into the ring by a hose or sprinkler to fill up fast.' },
   { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
-  { key: 'climb', title: 'Climb walls', text: 'Paint a tall wall, then swim straight into it to climb to the top!', touch: 'Paint a tall wall, then hold 🫧 SWIM and move into it.' },
-  { key: 'sub', title: 'Throw your Sub', text: 'Press <kbd>Q</kbd> or <kbd>Right-click</kbd> to throw your sub gear.', touch: 'Tap the 💣 SUB button.' },
-  { key: 'special', title: 'Use your Special', text: 'Painting charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
-  { key: 'splat', title: 'Splat the practice dummy', text: 'Hit the other player with paint to splat them. Careful: enemy paint makes you slow and sticky!', touch: 'Aim at the dummy and shoot!' },
+  { key: 'climb', title: 'Climb', text: 'Walk into a tall box or low wall and <b>hold</b> <kbd>Space</kbd> to climb up on top.', touch: 'Walk into a tall box and hold ⤴️ JUMP to climb it.' },
+  { key: 'sub', title: 'Throw your secondary', text: 'Press <kbd>Q</kbd> or <kbd>Middle-click</kbd> to throw your secondary (a water balloon to start).', touch: 'Tap the 💣 SUB button.' },
+  { key: 'special', title: 'Use your Special', text: 'Soaking other kids charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
+  { key: 'splat', title: 'Soak the practice dummy', text: 'Spray the other kid until their soak meter fills up. Soaked kids are out for a few seconds!', touch: 'Aim at the dummy and shoot!' },
   { key: 'item', title: 'Grab the level item', text: 'Each level has a special item that shows up mid-match. Run over it for a power-up!', touch: 'Run over the glowing item.' },
 ];
 
@@ -68,6 +68,7 @@ export class Training {
       this.startDeaths = bot.deaths;
     }
     if (key === 'item') { this.m.item = { x: me.x + 90, y: me.y - 40 }; this.hadBuff = false; }
+    this.climbed = false;
     this.startSpecials = me.specials;
     this.startPainted = me.painted;
     this.startProj = this.countMine();
@@ -88,10 +89,11 @@ export class Training {
       }
       case 'dash': return me.dashT > 0;
       case 'jump': return me.z > 2;
-      case 'paint': return me.painted - this.startPainted > 70;
-      case 'swim': this.swimT = isSubmerged(this.m.world, me) && Math.hypot(me.vx, me.vy) > 1 ? this.swimT + 1 : Math.max(0, this.swimT - 0.5); return this.swimT > 40;
+      case 'paint': return me.painted - this.startPainted > 50;
+      case 'aim': this.swimT = this.game?.aiming ? this.swimT + 1 : Math.max(0, this.swimT - 0.5); return this.swimT > 25;
+      case 'swim': this.swimT = me.form === 1 && Math.hypot(me.vx, me.vy) > 1 ? this.swimT + 1 : Math.max(0, this.swimT - 0.5); return this.swimT > 40;
       case 'refill': return me.ink > 90;
-      case 'climb': { const w = this.m.world; const i = Math.floor(me.y / CELL) * w.w + Math.floor(me.x / CELL); return w.walls[i] === 1 && me.z > 4; }
+      case 'climb': { if (me.climb) this.climbed = true; const w = this.m.world; const i = Math.floor(me.y / CELL) * w.w + Math.floor(me.x / CELL); return this.climbed && w.walls[i] === 1 && me.z > 3 && !me.climb; }
       case 'sub': return this.countMine() > this.startProj || me.ink < me.inkMax - 40;
       case 'special': return me.specials > this.startSpecials;
       case 'splat': { const bot = this.m.players.find(p => p.bot); return bot.deaths > this.startDeaths; }
@@ -104,7 +106,7 @@ export class Training {
     if (this.done) return;
     this.ensureUI(game);
     const s = STEPS[this.i];
-    // Keep training relaxed: plenty of paint unless the step is about refilling.
+    // Keep training relaxed: plenty of water unless the step is about refilling.
     if (s.key !== 'refill' && s.key !== 'sub' && this.me.ink < 30) this.me.ink = 60;
     if (this.check(s.key, inp)) {
       this.el.classList.add('ok');
@@ -122,7 +124,7 @@ export class Training {
       this.done = true;
       this.el.querySelector('.tr-dots').innerHTML = STEPS.map(() => '<i class="ok"></i>').join('');
       this.el.querySelector('.tr-title').textContent = '🎉 You\'re ready!';
-      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>most paint wins</b>. Splatting helps, but painting wins matches!';
+      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>soak the other kids and stay dry</b>. Refill at hoses and sprinklers, and belly slide on wet ground to get around fast!';
       this.el.querySelector('.tr-skip').remove();
       this.onDone?.();
       return;

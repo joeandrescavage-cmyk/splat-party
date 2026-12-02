@@ -261,8 +261,8 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
         let user = db.userByGoogle(googleKey);
         if (!user) {
           // New player: generate a fun username they can play with right away.
-          const adjectives = ['Fuzzy', 'Gooey', 'Sparkly', 'Wobbly', 'Zippy', 'Bouncy', 'Sneaky', 'Jolly'];
-          const nouns = ['Newt', 'Imp', 'Owl', 'Gecko', 'Splat', 'Gloop', 'Noodle', 'Puff'];
+          const adjectives = ['Fuzzy', 'Soggy', 'Sparkly', 'Wobbly', 'Zippy', 'Bouncy', 'Sneaky', 'Jolly'];
+          const nouns = ['Splash', 'Duck', 'Floatie', 'Noodle', 'Wave', 'Puddle', 'Gecko', 'Puff'];
           let name;
           do name = adjectives[crypto.randomInt(8)] + nouns[crypto.randomInt(8)] + crypto.randomInt(100, 1000);
           while (db.userByName(name));

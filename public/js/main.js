@@ -295,11 +295,12 @@ function stopPreview() { if (preview) { window.removeEventListener('resize', pre
 const owns = id => ownsItem(S.user?.owned || null, id);
 // The Locker: a big 3D stage with your character, tabs for each slot, rarity-colored cards.
 // Hover (or tap) to try things on; owned items equip with a cheer, others link to the Shop.
+const BIND_LABELS = { up: 'Forward', down: 'Back', left: 'Left', right: 'Right', jump: 'Jump / climb', swim: 'Sprint', dash: 'Belly slide', sub: 'Secondary', special: 'Special', fire2: 'Shoot (key)', map: 'Map' };
 const LOCKER_TABS = [
   { id: 'char', name: 'Character', hint: 'Characters are free. Each one has a small ability.' },
-  { id: 'main', name: 'Main', hint: 'Your paint tool.' },
-  { id: 'sub', name: 'Sub', hint: 'Q, right-click or RB.' },
-  { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you paint.' },
+  { id: 'main', name: 'Blaster', hint: 'Your main water blaster.' },
+  { id: 'sub', name: 'Secondary', hint: 'Q, middle-click or RB.' },
+  { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you soak other kids.' },
   { id: 'perk', name: 'Perk', hint: 'One small boost.' },
   { id: 'hat', name: 'Hat', hint: 'Tap one to try it on.' },
   { id: 'outfit', name: 'Outfit', hint: 'Tap one to try it on.' },
@@ -414,7 +415,7 @@ function renderShop(tab = shopTab) {
       const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit', pet: 'pet' }[kind];
       S.loadout = sanitizeLoadout({ ...S.loadout, [slot]: id }); saveLoadout();
       renderShop();
-      revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to splat.' }, { sound: () => audio.fanfare?.(true) });
+      revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to soak.' }, { sound: () => audio.fanfare?.(true) });
     } catch { toast('Could not reach the server.', 'error'); b.disabled = false; }
   };
 }
@@ -445,6 +446,7 @@ const careerDone = () => (S.user ? S.user.career || [] : store.get('sp_career', 
 function careerMenu(coop) {
   const done = careerDone(), list = careerOverview(done), cur = currentChapter(done), total = list.reduce((a, c) => a + c.have, 0), all = list.reduce((a, c) => a + c.of, 0);
   modal(`<h2>🌆 Splat City ${coop ? 'Co-op' : 'Career'}</h2>
+    <p class="hint">It's summer, and every crew in town wants to throw the biggest party. Soak the rival crews, grab party supplies and win over all nine districts.</p>
     <p class="hint"><b>${careerRank(total)}</b> · ${total} of ${all} missions done. Finish every mission in a district to unlock the next. ${S.user ? '' : 'Guests keep progress on this device only; make a free account to earn Splat Cash.'}</p>
     <div class="districts">${list.map((c, i) => `<button class="district ${c.open ? '' : 'locked'} ${i === cur ? 'cur' : ''}" data-ch="${i}" ${c.open ? '' : 'disabled'}>
       <span class="d-n">${c.open ? (c.have === c.of ? '✅' : i + 1) : '🔒'}</span><span class="d-t"><b>${esc(c.name)}</b><small>${esc(c.open ? c.intro : 'Finish the district before this one')}</small></span>
@@ -474,7 +476,7 @@ function startLocal(opts) {
 function startTraining() {
   const local = new LocalServer({ mode: '1v1', stageId: 'homeroom', loadout: S.loadout, name: displayName(), seconds: 3600, passiveBots: true });
   const off = local.on('start', init => { off(); startGame(init, local, new Training(local, { onDone: () => {
-    toast('Training complete! You are ready to splat. 🎉', 'friend');
+    toast('Training complete! You are ready for the water fight. 🎉', 'friend');
     store.set('sp_trained', true);
     setTimeout(() => { local.stop(); endGameToHome(); }, 2500);
   } })); });
@@ -812,8 +814,8 @@ function renderProfile() {
       <button class="ghost small" id="pf-logout">Log out</button>
     </div>
     <div class="stats">
-      ${[['Matches', s.matches], ['Wins', s.wins], ['Turf Points', s.turf.toLocaleString()], ['Splats', s.splats], ['Best streak', s.bestStreak], ['Win rate', s.matches ? Math.round(s.wins / s.matches * 100) + '%' : '-']]
-        .map(([k, v]) => `<div class="stat"><small class="hint">${k}</small><b>${v}</b></div>`).join('')}
+      ${[['Matches', s.matches], ['Wins', s.wins], ['Water splashed', s.turf.toLocaleString()], ['Soaks', s.splats], ['Best streak', s.bestStreak], ['Win rate', s.matches ? Math.round(s.wins / s.matches * 100) + '%' : '-']]
+        .map(([k, v]) => `<div class="stat"><small class="hint">${BIND_LABELS[k] || k}</small><b>${v}</b></div>`).join('')}
     </div>
     <h2>Badges <small>${u.awards.length} earned</small></h2>
     <div class="badges">
@@ -822,7 +824,7 @@ function renderProfile() {
     </div>
     <h2 class="mt">Ranks</h2><p class="hint">${RANKS.map((r, i) => `${i * 5 + 1}+: ${esc(r)}`).join(' · ')}</p>
     <h2 class="mt">Recent matches</h2>
-    ${(S.history || []).slice(0, 10).map(h => `<div class="res-row"><span class="nm">${h.result === 'win' ? '🏆' : h.result === 'draw' ? '🤝' : '💧'} ${esc(stageById(h.stage).name)} · ${esc(modeName(h.mode))}</span><small>🎨 ${h.painted} · 💥 ${h.splats} · +${h.xp} XP</small></div>`).join('') || '<p class="hint">No matches yet.</p>'}`;
+    ${(S.history || []).slice(0, 10).map(h => `<div class="res-row"><span class="nm">${h.result === 'win' ? '🏆' : h.result === 'draw' ? '🤝' : '💧'} ${esc(stageById(h.stage).name)} · ${esc(modeName(h.mode))}</span><small>💦 ${h.splats} soaks · +${h.xp} XP</small></div>`).join('') || '<p class="hint">No matches yet.</p>'}`;
   $('#pf-logout').onclick = logout;
   $('#pf-rename').onclick = () => modal(`<h2>Change username</h2><form id="rn"><input name="u" value="${esc(u.username)}" maxlength="16" required><div class="err"></div><button>Save</button></form>`, b => {
     b.querySelector('#rn').onsubmit = async e => {
@@ -845,7 +847,7 @@ $('#btn-settings').onclick = () => {
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
     <label>Mouse sensitivity <input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${store.get('sp_sens', 1)}"></label>
     <label>Controller sensitivity <input type="range" id="st-padsens" min="0.4" max="2.2" step="0.1" value="${loadPadSens()}"></label>
-    ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', false) ? 'checked' : ''}> Auto-fire: aiming shoots by itself, and you swim on your own paint when you're not aiming</label>` : ''}
+    ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', false) ? 'checked' : ''}> Auto-fire: aiming shoots by itself, and pushing the stick all the way forward sprints</label>` : ''}
     ${isTouchDevice() ? `<h3>Joystick</h3>
       <label>Size <input type="range" id="st-stsize" min="0.7" max="1.5" step="0.05" value="${stick.size}"></label>
       <label>Style <select id="st-stmode"><option value="float">Floating: appears under your thumb</option><option value="fixed">Fixed: always in the same spot</option></select></label>
@@ -855,7 +857,7 @@ $('#btn-settings').onclick = () => {
     <h3>Graphics</h3>
     <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
     <h3>Controls</h3>
-    <p class="hint">Click the game to lock the mouse · Move WASD (forward/back, sidestep) · Turn with the mouse or ←/→ · Shoot left-click · Jump Space · Swim hold Shift · Dash F · Sub Q or right-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
+    <p class="hint">Click the game to lock the mouse · Move WASD (forward/back, sidestep) · Turn with the mouse or ←/→ · Shoot left-click · Aim hold right-click · Jump Space (hold at a wall to climb) · Sprint hold Shift · Belly slide F · Secondary Q or middle-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
     <div class="stats">${Object.keys(DEFAULT_BINDS).map(k => `<label class="stat"><small class="hint">${k}</small><input data-bind="${k}" value="${esc(binds[k] === ' ' ? 'space' : binds[k])}" maxlength="10" style="width:100%"></label>`).join('')}</div>
     <button id="st-save">Save</button>`, b => {
     b.querySelector('#st-q').value = q;
@@ -1116,7 +1118,7 @@ $('#party-invite').onclick = async () => {
   if (!S.party) return;
   const url = `${location.origin}/?join=${S.party.code}`;
   try {
-    if (navigator.share && isTouchDevice()) await navigator.share({ title: 'Splat Party', text: 'Join my paint war!', url });
+    if (navigator.share && isTouchDevice()) await navigator.share({ title: 'Splat Party', text: 'Join my water fight!', url });
     else { await navigator.clipboard.writeText(url); toast('🔗 Invite link copied! Paste it to a friend.', 'party'); }
   } catch { modal(`<h2>Invite link</h2><p>Copy this and send it to a friend:</p><input value="${url}" readonly style="width:100%" onfocus="this.select()">`); }
 };

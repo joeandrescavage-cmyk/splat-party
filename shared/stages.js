@@ -12,8 +12,8 @@ import { activeEvents } from './events.js';
 export const STAGES = [
   // ---- Structure levels: crates, walls, decks and ramps to paint, climb and fight over ----
   {
-    id: 'warehouse', name: 'Paint Warehouse', theme: 'warehouse',
-    blurb: 'Crate stacks, loading decks and long racks. Climb everything.',
+    id: 'warehouse', name: 'Pool Toy Warehouse', theme: 'warehouse',
+    blurb: 'Crates full of floaties, loading decks and long racks. Climb everything.',
     interactives: [{ t: 'pad', c: [0.29, 0.56] }, { t: 'barrel', c: [0.44, 0.33] }, { t: 'strip', r: [0.07, 0.90, 0.28, 0.035] }, { t: 'belt', r: [0.27, 0.465, 0.46, 0.03], dir: 'e' }],
     shapes: [
       { p: 'platform', r: [0.16, 0.14, 0.16, 0.22], ramps: ['e', 's'] },
@@ -29,7 +29,7 @@ export const STAGES = [
   },
   {
     id: 'docks', name: 'Cargo Docks', theme: 'docks',
-    blurb: 'Shipping containers stacked high. Paint a wall and swim to the top.',
+    blurb: 'Shipping containers by the sea. Climb to the top and soak them from above.',
     interactives: [{ t: 'pad', c: [0.12, 0.29] }, { t: 'barrel', c: [0.33, 0.63] }, { t: 'strip', r: [0.09, 0.415, 0.16, 0.03] }],
     shapes: [
       { p: 'bridge', r: [0.30, 0.455, 0.40, 0.09], hgt: 6, ramps: ['w'], grate: true },
@@ -46,7 +46,7 @@ export const STAGES = [
   },
   {
     id: 'mall', name: 'Mega Mall Atrium', theme: 'mall',
-    blurb: 'Two floors of shopping. Take the escalators or paint the walls.',
+    blurb: 'Two floors of summer sales. Take the escalators or climb the planters.',
     interactives: [{ t: 'pad', c: [0.12, 0.20] }, { t: 'barrel', c: [0.30, 0.62] }],
     shapes: [
       { p: 'platform', r: [0.28, 0.12, 0.20, 0.22], ramps: ['w', 's'] },
@@ -62,7 +62,7 @@ export const STAGES = [
   },
   {
     id: 'waterpark', name: 'Splash Zone Water Park', theme: 'waterpark',
-    blurb: 'Closed for the season. Slide towers, pool decks and a lazy river of paint.',
+    blurb: 'Opening day! Slide towers, pool decks and a lazy river.',
     interactives: [{ t: 'pad', c: [0.30, 0.12] }, { t: 'strip', r: [0.21, 0.52, 0.12, 0.03] }],
     shapes: [
       { p: 'platform', r: [0.30, 0.62, 0.16, 0.20], ramps: ['w', 'n'] },
@@ -78,7 +78,7 @@ export const STAGES = [
   },
   {
     id: 'junkyard', name: 'Rustbucket Junkyard', theme: 'junkyard',
-    blurb: 'Stacked cars and tire walls. Somebody left the crusher on.',
+    blurb: 'Stacked cars and tire walls baking in the sun.',
     interactives: [{ t: 'pad', c: [0.30, 0.86] }, { t: 'barrel', c: [0.34, 0.12] }],
     shapes: [
       { p: 'bridge', r: [0.455, 0.30, 0.09, 0.40], hgt: 6, ramps: ['n'], grate: true },
@@ -94,7 +94,7 @@ export const STAGES = [
   },
   {
     id: 'pirate', name: 'Pirate Cove', theme: 'pirate',
-    blurb: 'A beached ship, a stack of loot and nobody watching the deck.',
+    blurb: 'A beached ship, a pile of loot and a whole beach to soak.',
     interactives: [{ t: 'pad', c: [0.15, 0.27] }, { t: 'barrel', c: [0.32, 0.80] }],
     shapes: [
       { p: 'platform', r: [0.30, 0.30, 0.24, 0.20], ramps: ['w', 's'] },
@@ -110,7 +110,7 @@ export const STAGES = [
   },
   {
     id: 'subway', name: 'Midnight Subway', theme: 'subway',
-    blurb: 'Two parked trains, one platform and a lot of blank wall.',
+    blurb: 'Two parked trains, one platform, and the AC is broken. Cool off.',
     interactives: [{ t: 'pad', c: [0.44, 0.86] }, { t: 'strip', r: [0.15, 0.355, 0.28, 0.03] }],
     shapes: [
       { p: 'trainCar', r: [0.14, 0.24, 0.30, 0.085] }, { p: 'trainCar', r: [0.22, 0.70, 0.26, 0.085] },
@@ -126,8 +126,8 @@ export const STAGES = [
 
   {
     classic: true,
-    id: 'homeroom', name: 'Homeroom Havoc', theme: 'school',
-    blurb: 'Desks, lockers and a very unattended classroom.',
+    id: 'homeroom', name: 'Last Day of School', theme: 'school',
+    blurb: 'Desks, lockers and the last bell of the year. Summer starts now.',
     shapes: [
       { p: 'lockers', r: [0.12, 0.0, 0.30, 0.07] },
       { p: 'desk', r: [0.17, 0.22, 0.06, 0.08] },
@@ -159,7 +159,7 @@ export const STAGES = [
   {
     classic: true,
     id: 'rollerrink', name: 'Roller Rink Rumble', theme: 'rink',
-    blurb: 'Couples skate is cancelled. Paint skate is ON.',
+    blurb: 'Couples skate is cancelled. Splash skate is ON.',
     shapes: [
       { p: 'rinkIsland', c: [0.50, 0.50, 0.085] },
       { p: 'rail', r: [0.20, 0.20, 0.18, 0.025] },
@@ -219,7 +219,7 @@ export const STAGES = [
   // ---- Career mode: the open world (never in the match rotation) ----
   {
     id: 'splatcity', name: 'Splat City', theme: 'city', career: true,
-    blurb: 'Your city. Your crew. Paint all of it.',
+    blurb: 'Your city. Your crew. The biggest summer party ever.',
     interactives: [{ t: 'totem', c: [0.5, 0.5] }, { t: 'pad', c: [0.30, 0.30] }, { t: 'barrel', c: [0.36, 0.70] }],
     shapes: [
       { p: 'bridge', r: [0.25, 0.455, 0.22, 0.09], hgt: 6, ramps: ['w'] },
@@ -255,7 +255,7 @@ export const STAGES = [
   },
   {
     id: 'countdown', name: 'Midnight Countdown Party', theme: 'newyear', event: 'newyear',
-    blurb: 'A rooftop party under the fireworks. Paint before the ball drops!',
+    blurb: 'A rooftop party under the fireworks. Spray soda before the ball drops!',
     shapes: [
       { p: 'countdownSign', r: [0.43, 0.42, 0.14, 0.16] },
       { p: 'djBooth', r: [0.08, 0.04, 0.13, 0.08] },

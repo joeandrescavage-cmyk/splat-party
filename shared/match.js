@@ -419,6 +419,7 @@ export class Match {
     if (attacker?.bot && !target.bot) amount *= 0.8;   // bots hit humans a bit softer
     if (attacker?.zombie) amount *= ZOMBIE.dmgMul;     // zombies need to get up close and stay there
     if (target.frog > 0) amount *= 0.3;
+    amount *= target.perkFx?.dmgTakenMul || 1;          // Raincoat perk
     // Shelby's Can Armor: tougher while standing still.
     if (ABILITY.armorStill[target.char] && target.form === 0 && Math.hypot(target.vx, target.vy) < 0.3) amount *= ABILITY.armorStill[target.char];
     this.chargeFor(attacker, Math.min(amount, target.hp));
@@ -440,15 +441,15 @@ export class Match {
     if (target.char === 'dex' && this.state === 'play') this.explode(target.x, target.y, 6, target.team, target, 45);
     if (attacker) attacker.splats++;
     target.streak = 0; target.giant = 0;
-    if (attacker && attacker.squad !== target.squad && this.state === 'play') this.addStreak(attacker);
     this.events.push({ e: 'splat', x: r2(target.x), y: r2(target.y), t: team, v: target.id, k: attacker ? attacker.id : 0 });
+    if (attacker && attacker.squad !== target.squad && this.state === 'play') this.addStreak(attacker);   // after the soak, so its callout wins
     if (this.state === 'play') this.scoreSoak(target, attacker);
   }
 
   // ---------------------------------------------------------------- streaks
   /** One more soak in a row. At 3, 5 and 7 the reward kicks in straight away. */
   addStreak(p) {
-    if (this.rules === 'career' || p.zombie) return;
+    if (p.zombie) return;
     p.streak++; p.bestStreak = Math.max(p.bestStreak, p.streak);
     const s = STREAKS.find(x => x.at === p.streak);
     if (!s) return;

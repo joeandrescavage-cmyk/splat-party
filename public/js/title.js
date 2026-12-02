@@ -21,7 +21,7 @@ export function showTitle({ onPlay, hat } = {}) {
     <div class="title-splat a"></div><div class="title-splat b"></div><div class="title-splat c"></div>
     <div class="title-ui">
       <div class="title-logo"><span>SPLAT</span><span>PARTY</span></div>
-      <div class="title-tag">THE PAINT WAR IS ON</div>
+      <div class="title-tag">THE WATER FIGHT IS ON</div>
       <button class="title-play">▶ PLAY</button>
       <div class="title-sub">Free · Plays in your browser · 1v1, 2v2 and 4v4</div>
     </div>`;

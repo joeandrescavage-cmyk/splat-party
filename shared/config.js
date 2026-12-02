@@ -109,22 +109,22 @@ export const MAINS = {
     damage: 78, splash: 4.6, blast: 36, blastDamage: 35, trail: true, moveMul: 0.9, proj: 'blob',
   },
   tank: {
-    name: 'Tank Blaster', desc: 'Backpack-tank water gun. Steady mid-range stream that drinks ink.',
+    name: 'Tank Blaster', desc: 'Backpack-tank water gun. Steady mid-range stream that drinks a lot of water.',
     kind: 'shot', cooldown: 2, cost: 1.05, speed: 10, range: 205, spread: 0.06,
     damage: 16, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
-    name: 'Paint Roller', desc: 'Roll to paint a wide lane. Flick when standing still.',
+    name: 'Wave Roller', desc: 'Push a water-filled roller that soaks a wide lane. Flick a splash when standing still.',
     kind: 'roller', cooldown: 13, cost: 0.13, flickCost: 4.5, width: 3.8, rollDamage: 11,
     speed: 8, range: 110, damage: 45, splash: 2.2, moveMul: 0.92, fan: 5, fanStep: 0.16, proj: 'shot',
   },
   brush: {
-    name: 'Paint Brush', desc: 'Dash while painting a thin trail. Quick short flicks.',
+    name: 'Sponge Mop', desc: 'Run fast while slinging a thin trail of water. Quick short flicks.',
     kind: 'roller', cooldown: 6, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
     speed: 9, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
   },
   bubbler: {
-    name: 'Bubble Blaster', desc: 'Blows big, slow paint bubbles that drift and pop into wide splashes.',
+    name: 'Bubble Blaster', desc: 'Blows big, slow water bubbles that drift and pop into wide splashes.',
     kind: 'shot', cooldown: 8, cost: 2.6, speed: 4.4, range: 210, spread: 0.3,
     damage: 24, splash: 2.6, moveMul: 1, proj: 'bubble',
   },
@@ -137,16 +137,16 @@ export const MAINS = {
 
 // Sub gear ----------------------------------------------------------------
 export const SUBS = {
-  balloon: { name: 'Paint Balloon', desc: 'Bounces off walls, then bursts.', cost: 65, fuse: 45, speed: 6, radius: 6, damage: 100 },
-  beetle:  { name: 'Goo-Beetle', desc: 'Crawls forward painting a trail; pops near enemies.', cost: 60, life: 100, speed: 3.2, radius: 5, damage: 90 },
-  sprinkler: { name: 'Sprinkler', desc: 'Planted gadget that sprays around itself.', cost: 55, life: 360, radius: 9 },
+  balloon: { name: 'Water Balloon', desc: 'Bounces off walls, then bursts.', cost: 65, fuse: 45, speed: 6, radius: 6, damage: 100 },
+  beetle:  { name: 'Wind-up Crab', desc: 'Scuttles forward leaving a wet trail; pops near other kids.', cost: 60, life: 100, speed: 3.2, radius: 5, damage: 90 },
+  sprinkler: { name: 'Sprinkler', desc: 'Plant it and it sprays everyone nearby.', cost: 55, life: 360, radius: 9 },
 };
 
 // Specials ----------------------------------------------------------------
 export const SPECIALS = {
-  storm:  { name: 'Paint Storm', desc: 'A raincloud that soaks an area.', duration: 150, radius: 11, range: 220 },
-  bubble: { name: 'Bubble Shield', desc: 'A dome that blocks enemy paint for you and allies.', duration: 180, radius: 46 },
-  frog:   { name: 'Mecha-Frog', desc: 'Ride an armored frog that stomps huge splashes.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
+  storm:  { name: 'Rain Cloud', desc: 'A raincloud that soaks everyone under it.', duration: 150, radius: 11, range: 220 },
+  bubble: { name: 'Bubble Shield', desc: 'A dome that blocks the other team\'s water for you and your teammates.', duration: 180, radius: 46 },
+  frog:   { name: 'Mecha-Frog', desc: 'Ride a giant robot frog that stomps huge splashes.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
 };
 
 // Playable characters: cartoon toy-figure kids in streetwear. In ink they morph

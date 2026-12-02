@@ -1,41 +1,43 @@
 // Career mode: "Splat City", an open-world sandbox for 1-2 players (co-op).
+// The story: it's summer, and every crew in town is trying to throw the biggest party.
+// Win each district by soaking the rival crew, splashing the place and grabbing party supplies.
 // The CareerDirector runs inside the match on the server: it tracks the crew's
 // mission, scatters golden paint cans and power-ups, and pays out rewards.
 import { CELL, TICK_RATE, PLAYER } from './config.js';
 
 export const CAREER_RANKS = [
-  { at: 0, name: 'Rookie Tagger' }, { at: 7, name: 'Street Artist' }, { at: 14, name: 'Block Captain' }, { at: 21, name: 'Crew Leader' },
-  { at: 28, name: 'Turf Boss' }, { at: 35, name: 'District Champ' }, { at: 42, name: 'Paint Royalty' }, { at: 49, name: 'Splat Baron' }, { at: 63, name: 'City Legend' },
+  { at: 0, name: 'New Kid' }, { at: 7, name: 'Party Starter' }, { at: 14, name: 'Block Captain' }, { at: 21, name: 'Crew Leader' },
+  { at: 28, name: 'Splash Boss' }, { at: 35, name: 'District Champ' }, { at: 42, name: 'Party Royalty' }, { at: 49, name: 'Summer Baron' }, { at: 63, name: 'City Legend' },
 ];
 export const careerRank = done => [...CAREER_RANKS].reverse().find(r => done >= r.at).name;
 
 // The campaign: nine districts, each its own level with seven missions.
 // Finish every mission in a district to unlock the next one. Rivals get tougher as you go.
 const DISTRICTS = [
-  { id: 'downtown', name: 'Downtown', stage: 'splatcity', ease: 2, intro: 'Your crew is new in town. Make your mark.' },
-  { id: 'warehouse', name: 'Warehouse Row', stage: 'warehouse', ease: 2, intro: 'The Box Cutters stack their turf high.' },
-  { id: 'docks', name: 'Cargo Docks', stage: 'docks', ease: 1, intro: 'The Tide Runners own every container on the pier.' },
-  { id: 'mall', name: 'Mega Mall', stage: 'mall', ease: 1, intro: 'The Food Court Kings never share a table.' },
-  { id: 'waterpark', name: 'Splash Zone', stage: 'waterpark', ease: 1, intro: 'Closed for the season. The Slide Riders moved in.' },
-  { id: 'junkyard', name: 'The Junkyard', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds fight dirty.' },
-  { id: 'subway', name: 'Midnight Subway', stage: 'subway', ease: 0, intro: 'Last train. The Night Line crew rides it.' },
-  { id: 'pirate', name: 'Pirate Cove', stage: 'pirate', ease: 0, intro: 'Captain Splatbeard wants his loot back.' },
-  { id: 'finale', name: 'City Showdown', stage: 'splatcity', ease: -1, intro: 'Every rival boss, one city. Finish this.' },
+  { id: 'downtown', name: 'Downtown', stage: 'splatcity', ease: 2, intro: 'Your crew just got to town. Throw a party they\'ll remember.' },
+  { id: 'warehouse', name: 'Warehouse Row', stage: 'warehouse', ease: 2, intro: 'The Box Cutters think their warehouse bash is the best in town.' },
+  { id: 'docks', name: 'Cargo Docks', stage: 'docks', ease: 1, intro: 'The Tide Runners throw a pier party every weekend. Crash it.' },
+  { id: 'mall', name: 'Mega Mall', stage: 'mall', ease: 1, intro: 'The Food Court Kings are having a party, and you\'re not invited.' },
+  { id: 'waterpark', name: 'Splash Zone', stage: 'waterpark', ease: 1, intro: 'The Slide Riders took over the water park for a pool party.' },
+  { id: 'junkyard', name: 'The Junkyard', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds\' junkyard jam gets messy.' },
+  { id: 'subway', name: 'Midnight Subway', stage: 'subway', ease: 0, intro: 'The Night Line crew parties on the last train.' },
+  { id: 'pirate', name: 'Pirate Cove', stage: 'pirate', ease: 0, intro: 'Captain Splatbeard\'s beach party has the best loot. Go get it.' },
+  { id: 'finale', name: 'City Showdown', stage: 'splatcity', ease: -1, intro: 'Every rival crew, one city, one last summer bash. Make yours the biggest.' },
 ];
-// kind: paint | cans | splats | roofs | speed | specials | plaza | cover
+// kind: paint (splash the ground) | cans | splats (soak rivals) | roofs | speed | specials | streak | plaza | cover
 function missionsFor(d, i) {
   const k = 1 + i * 0.22, city = d.stage === 'splatcity', last = i === DISTRICTS.length - 1;
   const n = v => Math.round(v), r50 = v => Math.round(v / 50) * 50;
   const list = [
-    { title: 'Tag the Turf', kind: 'paint', goal: r50(7500 * (1 + i * 0.15)), text: g => `Paint ${g.toLocaleString('en-US')} turf anywhere in ${d.name}.` },
-    { title: 'Golden Cans', kind: 'cans', goal: 5 + Math.round(i * 1.5), text: g => `Find ${g} golden paint cans hidden around the level.` },
-    { title: 'Rival Trouble', kind: 'splats', goal: 4 + i * 2, text: g => `Splat ${g} members of the rival crew.` },
-    city ? { title: 'Rooftop Run', kind: 'roofs', goal: 3 + (last ? 2 : 0), minZ: 5, text: g => `Paint a building and swim up it. Stand on ${g} different rooftops.` }
+    { title: 'Make a Splash', kind: 'paint', goal: r50(6000 * (1 + i * 0.15)), text: g => `Splash ${g.toLocaleString('en-US')} spots of ground anywhere in ${d.name}.` },
+    { title: 'Party Supplies', kind: 'cans', goal: 5 + Math.round(i * 1.5), text: g => `Find ${g} golden soda cans for the party. They're hidden around the level.` },
+    { title: 'Crash Their Party', kind: 'splats', goal: 4 + i * 2, text: g => `Soak ${g} members of the rival crew.` },
+    city ? { title: 'Rooftop Party', kind: 'roofs', goal: 3 + (last ? 2 : 0), minZ: 5, text: g => `Climb up buildings (hold Jump against a wall). Stand on ${g} different rooftops.` }
          : { title: 'High Ground', kind: 'roofs', goal: 4 + (i >> 1), minZ: 1.4, text: g => `Jump or climb on top of ${g} different things.` },
-    { title: 'Speed Painter', kind: 'speed', goal: r50(5000 + i * 350), secs: 90, text: g => `Paint ${g.toLocaleString('en-US')} turf in a minute and a half. The clock starts when you paint, and you can retry as often as you like.` },
+    { title: 'Speed Splash', kind: 'speed', goal: r50(4000 + i * 300), secs: 90, text: g => `Splash ${g.toLocaleString('en-US')} spots in a minute and a half. The clock starts when you shoot, and you can retry as often as you like.` },
     { title: 'Special Delivery', kind: 'specials', goal: 3 + (i >> 1), text: g => `Use your special ${g} times.` },
-    i % 2 === 0 && !last ? { title: `Take the Middle`, kind: 'plaza', goal: Math.min(85, 68 + i * 3), text: g => `Cover ${g}% of the middle of the level in your color.` }
-                : { title: last ? 'Paint the Whole City' : `Own ${d.name}`, kind: 'cover', goal: last ? 42 : 26 + i * 2, text: g => `Cover ${g}% of the whole level in your color.` },
+    i % 2 === 0 && !last ? { title: 'On a Roll', kind: 'streak', goal: 3 + (i >> 2), text: g => `Soak ${g} rivals in a row without getting soaked.` }
+                : { title: last ? 'Biggest Party in Town' : `Rule ${d.name}`, kind: 'splats', goal: last ? 24 : 10 + i * 2, text: g => `Soak ${g} rivals and show ${last ? 'the whole city' : d.name} whose party it is.` },
   ];
   return list.map((m, j) => ({ id: `${d.id}-${j + 1}`, chapter: i, title: m.title, text: m.text(m.goal), kind: m.kind, goal: m.goal, secs: m.secs, minZ: m.minZ,
     cash: n((40 + j * 12 + i * 10 + (j === 6 ? 60 : 0)) / 10) * 10, xp: n((50 + j * 12 + i * 10 + (j === 6 ? 60 : 0)) / 10) * 10 }));
@@ -50,9 +52,9 @@ export const currentChapter = done => { const i = CHAPTERS.findIndex(c => c.miss
 export const careerOverview = done => CHAPTERS.map((c, i) => ({ name: c.name, intro: c.intro, of: c.missions.length, have: c.missions.filter(m => done.includes(m.id)).length, open: chapterUnlocked(done, i) }));
 // After the story missions: repeatable street jobs with smaller pay.
 const BOUNTIES = [
-  { id: 'b-paint', title: 'Street Job: Fresh Coat', text: 'Paint 5,000 turf.', kind: 'paint', goal: 5000, cash: 70, xp: 60 },
-  { id: 'b-splats', title: 'Street Job: Turf Defense', text: 'Splat 4 rivals.', kind: 'splats', goal: 4, cash: 80, xp: 60 },
-  { id: 'b-cans', title: 'Street Job: Can Run', text: 'Find 5 golden cans.', kind: 'cans', goal: 5, cash: 80, xp: 60 },
+  { id: 'b-paint', title: 'Street Job: Make a Splash', text: 'Splash 4,000 spots of ground.', kind: 'paint', goal: 4000, cash: 70, xp: 60 },
+  { id: 'b-splats', title: 'Street Job: Crash a Party', text: 'Soak 4 rivals.', kind: 'splats', goal: 4, cash: 80, xp: 60 },
+  { id: 'b-cans', title: 'Street Job: Soda Run', text: 'Find 5 golden soda cans.', kind: 'cans', goal: 5, cash: 80, xp: 60 },
 ];
 
 export class CareerDirector {
@@ -145,6 +147,7 @@ export class CareerDirector {
       else if (ms.kind === 'splats') prog = t.splats - b.splats;
       else if (ms.kind === 'specials') prog = t.specials - b.specials;
       else if (ms.kind === 'cans') prog = t.cans - b.cans;
+      else if (ms.kind === 'streak') prog = Math.max(a.progress, ...this.crew.map(p => p.streak || 0));
       else if (ms.kind === 'speed') {
         if (a.speedStart === null && t.painted > (a.idle ?? b.painted)) { a.speedStart = m.tick; a.speedBase = a.idle ?? b.painted; }
         if (a.speedStart !== null) {

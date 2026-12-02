@@ -37,8 +37,8 @@ export function levelFromXp(xp) {
 }
 
 export const RANKS = [
-  'Fresh Paint', 'Drip Kid', 'Spray Runner', 'Turf Tagger', 'Splat Scout',
-  'Street Splasher', 'Turf Boss', 'Paint Prodigy', 'Splat Legend', 'Mop-Approved',
+  'Fresh Squirt', 'Drip Kid', 'Spray Runner', 'Puddle Jumper', 'Soak Scout',
+  'Street Splasher', 'Splash Boss', 'Water Prodigy', 'Soak Legend', 'Summer Royalty',
 ];
 export function rankForLevel(level) {
   return RANKS[Math.min(RANKS.length - 1, Math.floor((level - 1) / 5))];
@@ -46,8 +46,9 @@ export function rankForLevel(level) {
 
 // Per-match medals (shown on the results screen).
 export const MEDALS = {
-  topPainter: { name: 'Top Painter', icon: '🖌️' },
-  splatMaster: { name: 'Splat Master', icon: '💥' },
+  topPainter: { name: 'Big Splasher', icon: '💦' },
+  splatMaster: { name: 'Soak Master', icon: '💥' },
+  duckHunter: { name: 'Duck Hunter', icon: '🦆' },
   survivor: { name: 'Survivor', icon: '🛡️' },
   specialist: { name: 'Specialist', icon: '✨' },
 };
@@ -58,10 +59,10 @@ export const MEDALS = {
 export const AWARDS = [
   { id: 'first_match', name: 'Opening Night', desc: 'Play your first match.', icon: '🎭', check: s => s.matches >= 1 },
   { id: 'first_win', name: 'Standing Ovation', desc: 'Win a match.', icon: '🏆', check: s => s.wins >= 1 },
-  { id: 'first_splat', name: 'First Splat', desc: 'Splat an opponent.', icon: '💦', check: s => s.splats >= 1 },
-  { id: 'turf_titan', name: 'Turf Titan', desc: 'Paint 1,200 TP in one match.', icon: '🗺️', check: (s, m) => m.painted >= 1200 },
-  { id: 'sharpshooter', name: 'Sharpshooter', desc: 'Get 6 splats in one match.', icon: '🎯', check: (s, m) => m.splats >= 6 },
-  { id: 'untouchable', name: 'Untouchable', desc: 'Win without being splatted.', icon: '🫧', check: (s, m) => m.won && m.deaths === 0 },
+  { id: 'first_splat', name: 'First Soak', desc: 'Soak another kid.', icon: '💦', check: s => s.splats >= 1 },
+  { id: 'turf_titan', name: 'Make Waves', desc: 'Splash 1,200 spots of ground in one match.', icon: '🌊', check: (s, m) => m.painted >= 1200 },
+  { id: 'sharpshooter', name: 'Sharpshooter', desc: 'Soak 6 kids in one match.', icon: '🎯', check: (s, m) => m.splats >= 6 },
+  { id: 'untouchable', name: 'Untouchable', desc: 'Win without getting soaked.', icon: '🫧', check: (s, m) => m.won && m.deaths === 0 },
   { id: 'special_delivery', name: 'Special Delivery', desc: 'Use 4 specials in one match.', icon: '📦', check: (s, m) => m.specials >= 4 },
   { id: 'streak3', name: 'Hot Streak', desc: 'Win 3 matches in a row.', icon: '🔥', check: s => s.bestStreak >= 3 },
   { id: 'streak10', name: 'Unstoppable', desc: 'Win 10 matches in a row.', icon: '☄️', check: s => s.bestStreak >= 10 },
@@ -71,9 +72,9 @@ export const AWARDS = [
   { id: 'duelist', name: 'Lone Soaker', desc: 'Win 10 Every Kid for Themselves matches.', icon: '⚔️', check: s => (s.modeWins.ffa || 0) >= 10 },
   { id: 'party_animal', name: 'Party Animal', desc: 'Win a private lobby match with friends.', icon: '🎉', check: (s, m) => m.won && m.private },
   { id: 'century', name: 'Century Club', desc: 'Play 100 matches.', icon: '💯', check: s => s.matches >= 100 },
-  { id: 'million', name: 'Paint the Town', desc: 'Earn 100,000 lifetime TP.', icon: '🌈', check: s => s.turf >= 100000 },
-  { id: 'level10', name: 'Splat Scout', desc: 'Reach level 10.', icon: '🎖️', check: s => s.level >= 10 },
-  { id: 'level25', name: 'Paint Prodigy', desc: 'Reach level 25.', icon: '👑', check: s => s.level >= 25 },
+  { id: 'million', name: 'Make It Rain', desc: 'Splash 100,000 spots of ground in all.', icon: '🌈', check: s => s.turf >= 100000 },
+  { id: 'level10', name: 'Soak Scout', desc: 'Reach level 10.', icon: '🎖️', check: s => s.level >= 10 },
+  { id: 'level25', name: 'Water Prodigy', desc: 'Reach level 25.', icon: '👑', check: s => s.level >= 25 },
 ];
 
 export function emptyStats() {
@@ -96,8 +97,8 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
   const s = { ...emptyStats(), ...structuredClone(prev) };
   const breakdown = [];
   let xp = XP_RULES.participation; breakdown.push(['Played', XP_RULES.participation]);
-  const tpXp = Math.round(line.painted * XP_RULES.perTP); xp += tpXp; breakdown.push(['Turf painted', tpXp]);
-  if (line.splats) { const v = line.splats * XP_RULES.perSplat; xp += v; breakdown.push(['Splats', v]); }
+  const tpXp = Math.round(line.painted * XP_RULES.perTP); xp += tpXp; breakdown.push(['Ground splashed', tpXp]);
+  if (line.splats) { const v = line.splats * XP_RULES.perSplat; xp += v; breakdown.push(['Soaks', v]); }
   if (line.won) { xp += XP_RULES.win; breakdown.push(['Victory', XP_RULES.win]); }
   else if (line.draw) { xp += XP_RULES.draw; breakdown.push(['Draw', XP_RULES.draw]); }
   if (line.medals?.length) { const v = line.medals.length * XP_RULES.medal; xp += v; breakdown.push(['Medals', v]); }

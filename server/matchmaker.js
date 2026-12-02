@@ -13,7 +13,7 @@ import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/c
 import { pickStage, currentRotation, STAGES } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
 
-const BOT_NAMES = ['Riptide', 'Undertow', 'Barracuda', 'Krakenjr', 'Moray', 'Hammerhead', 'Abyss', 'Sharkbait', 'Rogue Wave', 'Depth Charge', 'Neon Eel', 'Glowfang', 'Lowtide', 'Brine', 'Stingray', 'Bad Tide', 'Squidkid', 'Tsunami', 'Coral Crush', 'Deadwater', 'Saltyy', 'Inkblot', 'Wavebreaker', 'Bluefin'];
+const BOT_NAMES = ['Riptide', 'Undertow', 'Barracuda', 'Krakenjr', 'Moray', 'Hammerhead', 'Abyss', 'Sharkbait', 'Rogue Wave', 'Depth Charge', 'Neon Eel', 'Glowfang', 'Lowtide', 'Brine', 'Stingray', 'Bad Tide', 'Cannonball', 'Tsunami', 'Coral Crush', 'Deadwater', 'Saltyy', 'Puddles', 'Wavebreaker', 'Bluefin'];
 const MAINS = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'];
 const SUBS = ['balloon', 'beetle', 'sprinkler'];
 const SPS = ['storm', 'bubble', 'frog'];

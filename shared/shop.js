@@ -10,31 +10,31 @@ export const STARTER = ['main:pistol', 'main:roller', 'sub:balloon', 'special:st
 // cat: weapons | abilities | perks | hats | outfits | pets
 export const CATALOG = [
   // Weapons (main gear)
-  { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Paint Brush', icon: '🖌️', desc: 'Fast flicks and quick trails.' },
-  { id: 'main:soaker', cat: 'weapons', price: 1200, name: 'Pump Soaker', icon: '💦', desc: 'Big, wet blobs of paint.' },
+  { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Sponge Mop', icon: '🧽', desc: 'Fast flicks and quick wet trails.' },
+  { id: 'main:soaker', cat: 'weapons', price: 1200, name: 'Pump Soaker', icon: '💦', desc: 'Big, wet, long-range blobs.' },
   { id: 'main:tank',   cat: 'weapons', price: 1500, name: 'Tank Blaster', icon: '🛢️', desc: 'Long steady stream from a backpack tank.' },
-  { id: 'main:bubbler', cat: 'weapons', price: 1400, name: 'Bubble Blaster', icon: '🫧', desc: 'Slow, drifting paint bubbles that pop into wide splashes.' },
-  { id: 'main:bucket', cat: 'weapons', price: 1800, name: 'Paint Bucket', icon: '🪣', desc: 'Lob huge splashes over walls.' },
+  { id: 'main:bubbler', cat: 'weapons', price: 1400, name: 'Bubble Blaster', icon: '🫧', desc: 'Slow, drifting water bubbles that pop into wide splashes.' },
+  { id: 'main:bucket', cat: 'weapons', price: 1800, name: 'Slosh Bucket', icon: '🪣', desc: 'Lob huge splashes over walls.' },
   // Abilities (sub weapons and specials)
-  { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'Paint Beetle', icon: '🪲', desc: 'A wind-up beetle that paints a path and pops.' },
-  { id: 'sub:sprinkler',   cat: 'abilities', price: 1000, name: 'Sprinkler', icon: '⛲', desc: 'Drop it and it paints the area for you.' },
+  { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'Wind-up Crab', icon: '🦀', desc: 'A wind-up crab that scuttles forward and pops near other kids.' },
+  { id: 'sub:sprinkler',   cat: 'abilities', price: 1000, name: 'Sprinkler', icon: '⛲', desc: 'Drop it and it sprays anyone who comes close.' },
   { id: 'special:bubble',  cat: 'abilities', price: 1400, name: 'Bubble Shield', icon: '🫧', desc: 'A bubble that blocks shots for a few seconds.' },
-  { id: 'special:frog',    cat: 'abilities', price: 2500, name: 'Mecha-Frog', icon: '🐸', desc: 'Ride a giant frog that stomps paint everywhere.' },
+  { id: 'special:frog',    cat: 'abilities', price: 2500, name: 'Mecha-Frog', icon: '🐸', desc: 'Ride a giant robot frog that stomps splashes everywhere.' },
   // Perks (pick one; small boosts)
-  { id: 'perk:swift',   cat: 'perks', price: 1500, name: 'Slick Swimmer', icon: '🏊', desc: 'Swim 6% faster in your team\'s paint.' },
-  { id: 'perk:bigtank', cat: 'perks', price: 1500, name: 'Extra Tank', icon: '🧴', desc: '10% bigger paint tank.' },
+  { id: 'perk:swift',   cat: 'perks', price: 1500, name: 'Fast Feet', icon: '🩴', desc: 'Run 6% faster.' },
+  { id: 'perk:bigtank', cat: 'perks', price: 1500, name: 'Extra Tank', icon: '🧴', desc: '10% bigger water tank.' },
   { id: 'perk:quick',   cat: 'perks', price: 1800, name: 'Quick Bounce', icon: '⏱️', desc: 'Respawn half a second faster.' },
-  { id: 'perk:steady',  cat: 'perks', price: 1800, name: 'Grippy Soles', icon: '👟', desc: 'Enemy paint hurts 30% less.' },
+  { id: 'perk:steady',  cat: 'perks', price: 1800, name: 'Raincoat', icon: '🧥', desc: 'Get soaked 8% slower.' },
   { id: 'perk:charger', cat: 'perks', price: 2000, name: 'Hype Meter', icon: '⚡', desc: 'Special fills 8% faster.' },
   // Hats
   { id: 'hat:cap',        cat: 'hats', price: 300,  name: 'Snapback', icon: '🧢', desc: 'Classic cap in your team color.' },
   { id: 'hat:beanie',     cat: 'hats', price: 350,  name: 'Beanie', icon: '🧶', desc: 'Cozy knit with a pom-pom.' },
   { id: 'hat:bucket',     cat: 'hats', price: 450,  name: 'Bucket Hat', icon: '👒', desc: 'Very chill. Very cool.' },
   { id: 'hat:headphones', cat: 'hats', price: 600,  name: 'Big Headphones', icon: '🎧', desc: 'Your own soundtrack.' },
-  { id: 'hat:goggles',    cat: 'hats', price: 700,  name: 'Splat Goggles', icon: '🥽', desc: 'Keep the paint out of your eyes.' },
+  { id: 'hat:goggles',    cat: 'hats', price: 700,  name: 'Swim Goggles', icon: '🥽', desc: 'Keep the water out of your eyes.' },
   { id: 'hat:visor',      cat: 'hats', price: 500,  name: 'Sport Visor', icon: '🎾', desc: 'Sunny-day style.' },
   { id: 'hat:horns',      cat: 'hats', price: 900,  name: 'Devil Horns', icon: '😈', desc: 'A little bit of trouble.' },
-  { id: 'hat:crown',      cat: 'hats', price: 5000, name: 'Turf Crown', icon: '👑', desc: 'For true paint royalty.' },
+  { id: 'hat:crown',      cat: 'hats', price: 5000, name: 'Party Crown', icon: '👑', desc: 'For the true royalty of summer.' },
   // Outfits (recolor your character's clothes)
   { id: 'outfit:midnight', cat: 'outfits', price: 600,  name: 'Midnight', icon: '🌑', desc: 'All-black streetwear.', colors: { top: '#1d1d24', pants: '#2a2a33', inner: '#3a3a46' } },
   { id: 'outfit:snow',     cat: 'outfits', price: 600,  name: 'Snow', icon: '🤍', desc: 'Crisp white fit.', colors: { top: '#f2f2f5', pants: '#d6d8e0', inner: '#c4c8d4' } },
@@ -90,7 +90,7 @@ export const SHOP_TABS = [
 /** Perk effects (applied by the server's match simulation). */
 export const PERKS = {
   swift: { swimMul: 1.06 }, bigtank: { inkMul: 1.1 }, quick: { respawnTicks: -15 },
-  steady: { turfDamageMul: 0.7 }, charger: { chargeMul: 1.08 },
+  steady: { dmgTakenMul: 0.92 }, charger: { chargeMul: 1.08 },
 };
 
 /** Does this player own the item? `owned` is the saved list (or null for guests). */

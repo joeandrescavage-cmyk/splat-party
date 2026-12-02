@@ -19,7 +19,7 @@ import { TouchControls } from './touch.js';
 
 const B = BABYLON;
 const PI = Math.PI;
-export const QUICK_CHAT = ['👍 Nice!', '🆘 Help!', '👉 This way!', '🎨 Paint here!', '⚠️ Watch out!', '😄 GG!'];
+export const QUICK_CHAT = ['👍 Nice!', '🆘 Help!', '👉 This way!', '💧 Need water!', '⚠️ Watch out!', '😄 GG!'];
 const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
@@ -875,15 +875,15 @@ export class Game {
         this.burst(e.t, e.x, e.y, 70, 2, 1.6);
         this.audio?.splat();
         const v = info(e.v), k = info(e.k);
-        if (v) this.feed(k ? `${k.name} splatted ${v.name}` : `${v.name} got splatted`, e.t);
+        if (v) this.feed(k ? `${k.name} soaked ${v.name}` : `${v.name} got soaked`, e.t);
         if (k && e.k === this.myId) {
           setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.shake = Math.max(this.shake || 0, 0.05);
           // Quick multi-splats get their own callout.
           const now = performance.now(); this.splatRun = now - (this.lastSplatAt || 0) < 4500 ? (this.splatRun || 1) + 1 : 1; this.lastSplatAt = now;
-          const run = ['', '', 'DOUBLE SPLAT!', 'TRIPLE SPLAT!', 'QUAD SPLAT!'][this.splatRun] || (this.splatRun > 4 ? 'UNSTOPPABLE!' : '');
-          this.banner(run || `SPLATTED ${v ? v.name : ''}!`, run ? 'final' : 'good');
+          const run = ['', '', 'DOUBLE SOAK!', 'TRIPLE SOAK!', 'MEGA SOAK!'][this.splatRun] || (this.splatRun > 4 ? 'TIDAL WAVE!' : '');
+          this.banner(run || `SOAKED ${v ? v.name.toUpperCase() : ''}!`, run ? 'final' : 'good');
         }
-        if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'paint'})` : '';
+        if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'water'})` : '';
         if (e.v === this.myId) { this.flash('splatted'); pad.rumble(420, 1, 0.8); }
         break;
       }
@@ -1753,7 +1753,7 @@ export class Game {
         <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
         <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🛝</b><span>SLIDE</span></div>
         <div class="buff"></div>
-        ${this.init.career ? '' : `<div class="streak" aria-label="Soak streak">${STREAKS.map(s => `<span data-at="${s.at}" title="${s.at} in a row: ${s.name}"><i>${s.icon}</i><small>${s.at}</small></span>`).join('')}<b></b></div>`}
+        ${`<div class="streak" aria-label="Soak streak">${STREAKS.map(s => `<span data-at="${s.at}" title="${s.at} in a row: ${s.name}"><i>${s.icon}</i><small>${s.at}</small></span>`).join('')}<b></b></div>`}
       </div>
       <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
       <div class="hurt"></div>
