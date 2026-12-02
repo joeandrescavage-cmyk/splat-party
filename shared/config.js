@@ -106,19 +106,19 @@ export const SPECIALS = {
 // Playable characters: cartoon toy-figure kids in streetwear. In ink they morph
 // into a paint cuttlefish to swim and refill. Each has one small passive ability.
 export const CHARACTERS = {
-  kai:   { name: 'Kai', species: 'Black hair, green tee, shorts', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
-  rook:  { name: 'Rook', species: 'Eyepatch, grey beard, old-school cool', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },
-  nova:  { name: 'Nova', species: 'Orange space buns, yellow top', desc: 'Always has a playlist for the match.', ability: 'Big Tank', abilityDesc: '20% bigger ink tank.' },
-  juno:  { name: 'Juno', species: 'Black ponytail, white jacket', desc: 'Looks half asleep. Is not.', ability: 'Bounce Back', abilityDesc: 'Respawns 1 second faster.' },
-  zuri:  { name: 'Zuri', species: 'Top bun, purple fit', desc: 'Picks you off from across the map.', ability: 'Long Shot', abilityDesc: 'Main gear reaches 12% farther.' },
-  dex:   { name: 'Dex', species: 'Round glasses, suspenders', desc: 'Goes out with a bang. Every time.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of team paint.' },
-  sage:  { name: 'Sage', species: 'Sharp suit, red tie', desc: 'Unbothered. Overdressed. Painting.', ability: 'Chill', abilityDesc: 'Enemy paint barely slows them and hurts half as much.' },
-  atlas: { name: 'Atlas', species: 'Bald, big orange beard', desc: 'The team\'s tank and hype man.', ability: 'Tough', abilityDesc: '120 health instead of 100.', maxHp: 120 },
-  luna:  { name: 'Luna', species: 'Headband, blue top', desc: 'Quiet, glowy, a little electric.', ability: 'Static Sting', abilityDesc: 'Enemies who get too close get zapped.' },
-  finn:  { name: 'Finn', species: 'Glasses, green tee', desc: 'Laid back until the match starts.', ability: 'Quick Dash', abilityDesc: 'Dash recharges 25% faster.' },
-  cole:  { name: 'Cole', species: 'Cap and mustache, blue uniform', desc: 'Team captain. Never stops talking.', ability: 'Deep Pockets', abilityDesc: 'Sub gear uses 25% less paint.' },
-  jax:   { name: 'Jess', species: 'Orange bun, grey suit', desc: 'Cool under pressure.', ability: 'Second Wind', abilityDesc: 'Starts healing 40% sooner.' },
-  mika:  { name: 'Mika', species: 'Long orange hair, dark jacket', desc: 'Main character energy.', ability: 'Hype', abilityDesc: 'Special gauge fills 15% faster.' },
+  kai:   { name: 'Kai', species: 'Flower shirt, striped board shorts', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
+  rook:  { name: 'Rook', species: 'Silver hair, sailor stripes', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },
+  nova:  { name: 'Nova', species: 'Orange hair, sunny yellow tee', desc: 'Always has a playlist for the match.', ability: 'Big Tank', abilityDesc: '20% bigger ink tank.' },
+  juno:  { name: 'Juno', species: 'Black hair, beach stripes', desc: 'Looks half asleep. Is not.', ability: 'Bounce Back', abilityDesc: 'Respawns 1 second faster.' },
+  zuri:  { name: 'Zuri', species: 'Purple polka dots, yellow shorts', desc: 'Picks you off from across the map.', ability: 'Long Shot', abilityDesc: 'Main gear reaches 12% farther.' },
+  dex:   { name: 'Dex', species: 'Sandy tee, red sneakers', desc: 'Goes out with a bang. Every time.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of team paint.' },
+  sage:  { name: 'Sage', species: 'Black hibiscus shirt, red shorts', desc: 'Unbothered. Overdressed. Painting.', ability: 'Chill', abilityDesc: 'Enemy paint barely slows them and hurts half as much.' },
+  atlas: { name: 'Atlas', species: 'Big orange hair, lifeguard orange', desc: 'The team\'s tank and hype man.', ability: 'Tough', abilityDesc: '120 health instead of 100.', maxHp: 120 },
+  luna:  { name: 'Luna', species: 'Blue hair, wave stripes', desc: 'Quiet, glowy, a little electric.', ability: 'Static Sting', abilityDesc: 'Enemies who get too close get zapped.' },
+  finn:  { name: 'Finn', species: 'Blond, green tee, flower shorts', desc: 'Laid back until the match starts.', ability: 'Quick Dash', abilityDesc: 'Dash recharges 25% faster.' },
+  cole:  { name: 'Cole', species: 'Blue stripes, navy shorts', desc: 'Team captain. Never stops talking.', ability: 'Deep Pockets', abilityDesc: 'Sub gear uses 25% less paint.' },
+  jax:   { name: 'Jess', species: 'Grey flower shirt, pink sneakers', desc: 'Cool under pressure.', ability: 'Second Wind', abilityDesc: 'Starts healing 40% sooner.' },
+  mika:  { name: 'Mika', species: 'Orange hair, pink striped shorts', desc: 'Main character energy.', ability: 'Hype', abilityDesc: 'Special gauge fills 15% faster.' },
 };
 
 // Numeric tuning for character abilities (used by server and client prediction).

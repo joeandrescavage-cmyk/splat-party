@@ -46,7 +46,7 @@ const LOOKS = {
 
 // Main color per character (Locker swatches & swim-form accent).
 // Swatch color per character in the Locker (matches each model's outfit).
-export const CHAR_COLORS = { kai: '#3fae6a', rook: '#8a86b8', nova: '#f2c14e', juno: '#f4f4f6', zuri: '#9b6bff', dex: '#f0c070', sage: '#2b2b33', atlas: '#e8643c', luna: '#4f8ef0', mika: '#e8743c', finn: '#3fae6a', cole: '#4f7fe0', jax: '#7f86a8' };
+export const CHAR_COLORS = { kai: '#20bebe', rook: '#2d3a5a', nova: '#ffd23f', juno: '#2878e6', zuri: '#8a5cff', dex: '#f0c070', sage: '#e8443c', atlas: '#ff6a3c', luna: '#4f8ef0', mika: '#2a2a36', finn: '#3fae6a', cole: '#4f7fe0', jax: '#7f86a8' };
 
 // Body layout (world units inside the character).
 // Bodies are built at full size, then squashed to an 11-13-year-old build (BODY_S);
