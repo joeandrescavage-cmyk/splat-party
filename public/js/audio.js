@@ -422,6 +422,7 @@ export class Audio {
     this.stab([261.6, 392, 523.3, 659.3], 0.4, 0.9, 0.05, 5200);
     this.pluck(2093, 0.46, 0.035, 0.9);
   }
+  fall() { this.tone(1700, 0.85, 'sine', 0.05, 0, null, 420); }   // something dropping out of the sky
   whistle() { this.tone(2350, 0.12, 'sine', 0.1, 0, null, 2600); this.tone(2600, 0.5, 'sine', 0.07, 0.1, null, 2500); this.hiss(0.5, 0.025, 3200, 0.1); }
   fanfare(win) {    // big synth chords instead of beepy arpeggios
     this.ensure();

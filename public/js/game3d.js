@@ -3,7 +3,7 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
-import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, maxHpFor } from '/shared/config.js';
+import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, maxHpFor } from '/shared/config.js';
 import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
@@ -309,6 +309,14 @@ export class Game {
       for (const [x, y] of [[0.4, 2.6], [-0.3, 2.7], [0.05, 3.1]]) k.sphere('#111', 0.5, [x, y, 1.45], null, 6);
       return k.merge('bowl', this.charMat);
     });
+    // Airstrike balloon: a big one, falling out of the sky.
+    mk('drop', t => {
+      const k = new Kit(s, null);
+      k.sphere(this.colors[t], 3.2, [0, 1.6, 0], [1, 1.2, 1], 12);
+      k.cyl(this.colors[t], 0.7, 0, 0.6, [0, -0.2, 0], null, 6);
+      k.sphere('#ffffff', 0.8, [0.7, 2.6, 0.7], null, 6);
+      return k.merge('drop', this.charMat);
+    });
     mk('firework', t => {
       const k = new Kit(s, null);
       k.cyl(this.colors[t], 0.6, 0.6, 1.6, [0, 0, 0], null, 10);
@@ -323,6 +331,16 @@ export class Game {
         k.cyl(c, 0.3, 0.3, 1.2, [0, 1.0, 0], null, 6);
         k.box(c, 2.2, 0.2, 0.3, [0, 1.6, 0]);
         const m = k.merge('sprinkler', this.charMat); m.setEnabled(false); return m;
+      }),
+      // Streak: a sprinkler turret that turns to face whoever it's spraying.
+      turret: this.colors.map((c, t) => {
+        const k = new Kit(s, null);
+        k.cyl('#ffd23f', 2.6, 3.0, 0.5, [0, 0.25, 0], null, 16);
+        k.cyl(c, 1.2, 1.5, 1.8, [0, 1.4, 0], null, 12);
+        k.sphere(c, 1.7, [0, 2.5, 0], null, 10);
+        k.cyl('#3d8bff', 0.5, 0.7, 2.0, [0, 2.6, 1.0], [Math.PI / 2, 0, 0], 10);
+        k.cyl('#ffffff', 0.62, 0.62, 0.3, [0, 2.6, 2.0], [Math.PI / 2, 0, 0], 10);
+        const m = k.merge('turret', this.charMat); m.setEnabled(false); return m;
       }),
       storm: this.colors.map((c, t) => {
         const k = new Kit(s, null);
@@ -803,7 +821,8 @@ export class Game {
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
-    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh] = m.me;
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh, meStreak, meGiant] = m.me;
+    this.me.streak = meStreak || 0; this.me.giantSecs = meGiant || 0;
     if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
     if (ink >= 100 && this.me.ink < 97 && this.me.form === 1) this.audio?.ding();
     if (ink < 15 && this.me.ink >= 15) this.audio?.lowInk();
@@ -814,7 +833,7 @@ export class Game {
     // Players.
     const players = new Map();
     for (const a of m.p) {
-      players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12], z: a[13] || 0 });
+      players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12], z: a[13] || 0, giant: a[14] || 0 });
     }
     this.snaps.push({ t: now, players, proj: m.pr, gad: m.g });
     if (m.ob) this.updateObjects(m.ob);
@@ -937,6 +956,14 @@ export class Game {
         break;
       }
       case 'infect': this.onInfect(e); break;
+      case 'streak': {
+        const p = info(e.p), s = STREAKS.find(x => x.k === e.k); if (!p || !s) break;
+        if (e.p === this.myId) {
+          this.banner(`${s.icon} ${s.name.toUpperCase()}! · ${e.n} IN A ROW`, 'final');
+          this.toast(s.desc); this.audio?.fanfare(true); pad.rumble(300, 0.8, 0.8);
+        } else this.feed(`${p.name} is on a ${e.n}-soak streak: ${s.icon} ${s.name}!`, p.team);
+        break;
+      }
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
       case 'qc': {
         const p = info(e.p);
@@ -1281,8 +1308,10 @@ export class Game {
       // Bubble shield & buff glow.
       view.bubble.setEnabled(!!pb.bubble);
       if (pb.bubble) view.bubble.position.set(toX(x), 2.5, toZ(y));
-      view.glow.setEnabled(!!pb.buff);
-      if (pb.buff) { view.glow.position.set(toX(x), 0.1, toZ(y)); view.glow.rotation.y = t * 2; }
+      view.big = lerp(view.big || 1, pb.giant ? 1.3 : 1, Math.min(1, dt * 6));
+      view.p.tilt.scaling.setAll(view.big);
+      view.glow.setEnabled(!!pb.buff || !!pb.giant);
+      if (pb.buff || pb.giant) { view.glow.position.set(toX(x), 0.1, toZ(y)); view.glow.rotation.y = t * 2; }
       // Footprints in the paint (walking only).
       if (imp && !view.air && this.prints) {
         view.stepAcc = (view.stepAcc || 0) + Math.min(30, Math.hypot(x - (view.fpx ?? x), y - (view.fpy ?? y)));
@@ -1522,11 +1551,12 @@ export class Game {
         v.setEnabled(true);
         v.born = now; v.fx = stream ? { team, kind } : null;
         this.projViews.set(id, v);
-        if (kind !== 'stream' && kind !== 'shot') this.audio?.fire(kind);
+        if (kind === 'drop') { this.landingRing(team, x, y); if (now - (this.fallSnd || 0) > 600) { this.fallSnd = now; this.audio?.fall?.(); } }
+        else if (kind !== 'stream' && kind !== 'shot') this.audio?.fire(kind);
       }
       const q = prevMap.get(id) || p;
       const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
-      const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, bubble: 2.1, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1 }[kind] ?? 1;
+      const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, bubble: 2.1, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1, drop: 0.3 }[kind] ?? 1;
       const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 1.5 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
       const nx = toX(px), ny = (hgt || baseY) + pz * U + lift + (kind === 'bubble' ? Math.sin(now * 0.006 + id) * 0.35 : 0), nz = toZ(py);
       if (v.fx) {
@@ -1541,6 +1571,7 @@ export class Game {
       v.position.set(nx, ny, nz);
       if (kind === 'bowl') v.rotation.x += 0.2;
       if (kind === 'balloon') v.rotation.y += 0.05;
+      if (kind === 'drop') { v.rotation.y += 0.03; v.rotation.z = Math.sin(now * 0.008 + id) * 0.15; }
       if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.3) this.burst(team, px, py, 1, ny - 0.3, 0.25);
     }
     for (const [id, v] of this.projViews) if (!seen.has(id)) {
@@ -1552,7 +1583,7 @@ export class Game {
     // Gadgets (sprinklers, storms).
     const gseen = new Set();
     for (const g of b.gad) {
-      const [id, kind, x, y, team] = g;
+      const [id, kind, x, y, team, , ga] = g;
       gseen.add(id);
       let v = this.gadgetViews.get(id);
       if (!v) {
@@ -1562,7 +1593,9 @@ export class Game {
         this.gadgetViews.set(id, v);
       }
       v.position.set(toX(x), 0, toZ(y));
-      v.rotation.y += kind === 'sprinkler' ? 0.25 : 0.01;
+      if (kind === 'turret') v.rotation.y = Math.atan2(Math.cos(ga), -Math.sin(ga)) - Math.PI / 2;
+      else v.rotation.y += kind === 'sprinkler' ? 0.25 : 0.01;
+      if (kind === 'turret' && Math.random() < 0.25) this.burst(team, x, y, 1, 2.6, 0.3);
       if (kind === 'storm' && Math.random() < 0.6) this.burst(team, x + (Math.random() - 0.5) * 120, y + (Math.random() - 0.5) * 120, 3, 8, 0.2);
     }
     for (const [id, v] of this.gadgetViews) if (!gseen.has(id)) { v.dispose(); this.gadgetViews.delete(id); }
@@ -1720,6 +1753,7 @@ export class Game {
         <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
         <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🛝</b><span>SLIDE</span></div>
         <div class="buff"></div>
+        ${this.init.career ? '' : `<div class="streak" aria-label="Soak streak">${STREAKS.map(s => `<span data-at="${s.at}" title="${s.at} in a row: ${s.name}"><i>${s.icon}</i><small>${s.at}</small></span>`).join('')}<b></b></div>`}
       </div>
       <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
       <div class="hurt"></div>
@@ -1731,6 +1765,7 @@ export class Game {
       timer: q('.timer'), tags: q('.tags'), feed: q('.feed'), banner: q('.banner'), center: q('.center-msg'),
       race: q('.race'), raceMe: q('.race .me'), raceThem: q('.race .them'), dots: h.querySelectorAll('.team-dot'),
       ink: q('.ink-fill'), inkBox: q('.ink'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
+      streak: q('.streak'), streakPips: h.querySelectorAll('.streak span'), streakN: q('.streak b'),
       map: q('.minimap'), hurt: q('.hurt'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
@@ -1915,7 +1950,17 @@ export class Game {
     const cd = this.me.dashCd / PLAYER.slideCooldown;
     e.dashFg.style.strokeDashoffset = `${97.4 * cd}`;
     e.dash.classList.toggle('ready', cd <= 0);
-    e.buff.textContent = this.me.buffSecs > 0 ? `${this.init.item.icon} ${this.me.buffSecs}s` : '';
+    e.buff.textContent = this.me.giantSecs > 0 ? `🚿 ${this.me.giantSecs}s` : this.me.buffSecs > 0 ? `${this.init.item.icon} ${this.me.buffSecs}s` : '';
+    if (e.streak) {
+      const n = this.me.streak || 0;
+      if (n !== this.lastStreakN) {
+        this.lastStreakN = n;
+        e.streakPips.forEach(el => el.classList.toggle('on', n >= Number(el.dataset.at)));
+        e.streakN.textContent = n ? `🔥${n}` : '';
+        e.streak.classList.toggle('hot', n > 0);
+      }
+      e.streak.style.visibility = this.rules === 'infected' && this.myTeam === 1 ? 'hidden' : '';
+    }
     e.buff.style.display = this.me.buffSecs > 0 ? '' : 'none';
     // Damage vignette & respawn message.
     const hpFrac = this.me.hp / this.me.maxHp;

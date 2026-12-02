@@ -37,6 +37,20 @@ export const DEFAULT_MODE = 'soak';
 // Soggy Zombies: the first zombie turns a few seconds in; zombies roll big water rollers, take more
 // hits and run a little faster, and come back quickly. Survivors win if any are still dry at the end.
 export const ZOMBIE = { main: 'roller', hp: 150, speed: 1.1, dmgMul: 0.45, respawnTicks: Math.round(4 * TICK_RATE), firstAt: 8 * TICK_RATE };
+// Soak streaks: soak kids in a row without getting soaked yourself. They kick in the moment you earn them.
+export const STREAKS = [
+  { at: 3, k: 'turret', name: 'Sprinkler Turret', icon: '⛲', desc: 'A sprinkler pops up at your feet and sprays anyone who comes close.' },
+  { at: 5, k: 'airstrike', name: 'Balloon Airstrike', icon: '🎈', desc: 'Water balloons rain down where you were aiming.' },
+  { at: 7, k: 'soaker', name: 'Giant Soaker', icon: '🚿', desc: 'A huge soaker with a bottomless tank, for a little while.' },
+];
+export const STREAK = {
+  turretLife: 15 * TICK_RATE, turretRange: 165, turretEvery: 5,
+  turretGun: { kind: 'shot', speed: 9, range: 170, damage: 13, splash: 1.3, proj: 'shot' },
+  strikeBalloons: 10, strikeDamage: 80, strikeRadius: 4.5, strikeFall: 26,
+  soakerTicks: 12 * TICK_RATE,
+};
+// The Giant Soaker streak: a long, fast, free stream.
+export const GIANT_SOAKER = { name: 'Giant Soaker', kind: 'shot', cooldown: 2, cost: 0, speed: 10.5, range: 260, spread: 0.05, damage: 24, splash: 2.2, trail: true, moveMul: 0.95, proj: 'stream' };
 // Quack Attack: rubber ducks float where kids got soaked.
 export const DUCK = { life: 25 * TICK_RATE, radius: 18 };
 
@@ -138,30 +152,29 @@ export const SPECIALS = {
 // Playable characters: cartoon toy-figure kids in streetwear. In ink they morph
 // into a paint cuttlefish to swim and refill. Each has one small passive ability.
 export const CHARACTERS = {
-  kai:   { name: 'Kai', species: 'Flower shirt, striped board shorts', desc: 'Fast, loud, first one into every fight.', ability: 'Riptide', abilityDesc: 'Swims 10% faster through their team\'s ink.' },
+  kai:   { name: 'Kai', species: 'Flower shirt, striped board shorts', desc: 'Fast, loud, first one into every fight.', ability: 'Quick Feet', abilityDesc: 'Runs 10% faster.' },
   rook:  { name: 'Rook', species: 'Silver hair, sailor stripes', desc: 'Holds the line and never budges.', ability: 'Iron Skin', abilityDesc: 'Takes 15% less damage while standing still.' },
-  nova:  { name: 'Nova', species: 'Orange hair, sunny yellow tee', desc: 'Always has a playlist for the match.', ability: 'Big Tank', abilityDesc: '20% bigger ink tank.' },
+  nova:  { name: 'Nova', species: 'Orange hair, sunny yellow tee', desc: 'Always has a playlist for the match.', ability: 'Big Tank', abilityDesc: '20% bigger water tank.' },
   juno:  { name: 'Juno', species: 'Black hair, beach stripes', desc: 'Looks half asleep. Is not.', ability: 'Bounce Back', abilityDesc: 'Respawns 1 second faster.' },
   zuri:  { name: 'Zuri', species: 'Purple polka dots, yellow shorts', desc: 'Picks you off from across the map.', ability: 'Long Shot', abilityDesc: 'Main gear reaches 12% farther.' },
-  dex:   { name: 'Dex', species: 'Sandy tee, red sneakers', desc: 'Goes out with a bang. Every time.', ability: 'Pop Burst', abilityDesc: 'When splatted, bursts in a big splash of team paint.' },
-  sage:  { name: 'Sage', species: 'Black hibiscus shirt, red shorts', desc: 'Unbothered. Overdressed. Painting.', ability: 'Chill', abilityDesc: 'Enemy paint barely slows them and hurts half as much.' },
+  dex:   { name: 'Dex', species: 'Sandy tee, red sneakers', desc: 'Goes out with a bang. Every time.', ability: 'Water Bomb', abilityDesc: 'When soaked, bursts like a water balloon and splashes kids nearby.' },
+  sage:  { name: 'Sage', species: 'Black hibiscus shirt, red shorts', desc: 'Unbothered. Overdressed. Somehow always dry.', ability: 'Shake It Off', abilityDesc: 'Dries off 50% faster.' },
   atlas: { name: 'Atlas', species: 'Big orange hair, lifeguard orange', desc: 'The team\'s tank and hype man.', ability: 'Tough', abilityDesc: '120 health instead of 100.', maxHp: 120 },
   luna:  { name: 'Luna', species: 'Blue hair, wave stripes', desc: 'Quiet, glowy, a little electric.', ability: 'Static Sting', abilityDesc: 'Enemies who get too close get zapped.' },
-  finn:  { name: 'Finn', species: 'Blond, green tee, flower shorts', desc: 'Laid back until the match starts.', ability: 'Quick Dash', abilityDesc: 'Dash recharges 25% faster.' },
-  cole:  { name: 'Cole', species: 'Blue stripes, navy shorts', desc: 'Team captain. Never stops talking.', ability: 'Deep Pockets', abilityDesc: 'Sub gear uses 25% less paint.' },
-  jax:   { name: 'Jess', species: 'Grey flower shirt, pink sneakers', desc: 'Cool under pressure.', ability: 'Second Wind', abilityDesc: 'Starts healing 40% sooner.' },
+  finn:  { name: 'Finn', species: 'Blond, green tee, flower shorts', desc: 'Laid back until the match starts.', ability: 'Slip n\' Slide', abilityDesc: 'Belly slide recharges 25% faster.' },
+  cole:  { name: 'Cole', species: 'Blue stripes, navy shorts', desc: 'Team captain. Never stops talking.', ability: 'Deep Pockets', abilityDesc: 'Secondaries use 25% less water.' },
+  jax:   { name: 'Jess', species: 'Grey flower shirt, pink sneakers', desc: 'Cool under pressure.', ability: 'Second Wind', abilityDesc: 'Starts drying off 40% sooner.' },
   mika:  { name: 'Mika', species: 'Orange hair, pink striped shorts', desc: 'Main character energy.', ability: 'Hype', abilityDesc: 'Special gauge fills 15% faster.' },
 };
 
 // Numeric tuning for character abilities (used by server and client prediction).
 export const ABILITY = {
-  swimMul: { kai: 1.10 },
+  swimMul: { kai: 1.10 },          // Quick Feet: all movement (name kept for saved perk data)
   armorStill: { rook: 0.85 },
   inkMax: { nova: 120 },
   respawnTicks: { juno: -30 },
   rangeMul: { zuri: 1.12 },
-  enemyPaintSpeed: { sage: 1.7 },
-  turfDamageMul: { sage: 0.5 },
+  regenRateMul: { sage: 1.5 },
   stingRange: 24, stingDps: 2.2,
   chargeMul: { mika: 1.15 },
   dashCdMul: { finn: 0.75 },

@@ -2,7 +2,7 @@
 import { CareerDirector } from './career.js';
 import {
   TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS,
-  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, ZOMBIE, DUCK, maxHpFor, inkMaxFor,
+  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, ZOMBIE, DUCK, STREAKS, STREAK, GIANT_SOAKER, maxHpFor, inkMaxFor,
 } from './config.js';
 import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
@@ -101,7 +101,7 @@ export class Match {
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
         input: { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false, seq: 0 },
         prevSb: false, prevSp: false, prevF: false,
-        painted: 0, splats: 0, deaths: 0, specials: 0, ducks: 0, saves: 0, infected: 0, lastSeq: 0, disconnected: false, inQ: [],
+        painted: 0, splats: 0, deaths: 0, specials: 0, ducks: 0, saves: 0, infected: 0, streak: 0, bestStreak: 0, giant: 0, lastSeq: 0, disconnected: false, inQ: [],
         userId: pl.conn?.user?.id || null,
       };
       p.maxHp = maxHpFor(p.char); p.inkMax = Math.round(inkMaxFor(p.char) * (PERKS[p.perk]?.inkMul || 1));
@@ -436,11 +436,66 @@ export class Match {
     target.frog = 0; target.bubble = 0; target.buff = null; target.speedMul = 1;
     const team = attacker ? attacker.team : 1 - target.team;
     this.credit(attacker, this.paint(target.x, target.y, 4, team));
-    // Puff's Pop Burst: a big splash of his own team's paint.
-    if (target.char === 'dex') this.credit(target, this.paint(target.x, target.y, 6, target.team));
+    // Dex's Water Bomb: bursts like a water balloon, splashing kids nearby.
+    if (target.char === 'dex' && this.state === 'play') this.explode(target.x, target.y, 6, target.team, target, 45);
     if (attacker) attacker.splats++;
+    target.streak = 0; target.giant = 0;
+    if (attacker && attacker.squad !== target.squad && this.state === 'play') this.addStreak(attacker);
     this.events.push({ e: 'splat', x: r2(target.x), y: r2(target.y), t: team, v: target.id, k: attacker ? attacker.id : 0 });
     if (this.state === 'play') this.scoreSoak(target, attacker);
+  }
+
+  // ---------------------------------------------------------------- streaks
+  /** One more soak in a row. At 3, 5 and 7 the reward kicks in straight away. */
+  addStreak(p) {
+    if (this.rules === 'career' || p.zombie) return;
+    p.streak++; p.bestStreak = Math.max(p.bestStreak, p.streak);
+    const s = STREAKS.find(x => x.at === p.streak);
+    if (!s) return;
+    this.events.push({ e: 'streak', p: p.id, k: s.k, n: p.streak });
+    if (s.k === 'turret') {
+      this.gadgets = this.gadgets.filter(g => !(g.k === 'turret' && g.owner === p));
+      this.gadgets.push({ id: this.nextEnt++, k: 'turret', owner: p, team: p.team, x: p.x, y: p.y, life: STREAK.turretLife, cd: 0, a: p.a });
+    } else if (s.k === 'airstrike') {
+      // A line of balloons along your aim, landing one after another.
+      const dist = Math.max(120, Math.min(300, p.input.d || 220)), ca = Math.cos(p.a), sa = Math.sin(p.a);
+      for (let i = 0; i < STREAK.strikeBalloons; i++) {
+        const f = i / (STREAK.strikeBalloons - 1), along = dist * (0.55 + f * 0.9), side = (i % 2 ? 1 : -1) * (12 + (i % 3) * 10);
+        const t = this.clampToArena(p.x + ca * along - sa * side, p.y + sa * along + ca * side);
+        this.projectiles.push({ id: this.nextEnt++, k: 'drop', owner: p, team: p.team, x: t.x, y: t.y, wait: 12 + i * 5, t: 0, dur: STREAK.strikeFall, z: 160 });
+      }
+    } else if (s.k === 'soaker') {
+      p.giant = STREAK.soakerTicks;
+    }
+  }
+
+  stepTurret(g) {
+    if (g.cd > 0) { g.cd--; return; }
+    let best = null, bd = STREAK.turretRange;
+    for (const q of this.players) {
+      if (!q.alive || q.squad === sqOf(g)) continue;
+      const d = Math.hypot(q.x - g.x, q.y - g.y);
+      if (d < bd && !this.blocked(g.x, g.y, q.x, q.y)) { bd = d; best = q; }
+    }
+    if (!best) { g.a += 0.08; return; }
+    g.cd = STREAK.turretEvery;
+    const gun = STREAK.turretGun, ang = Math.atan2(best.y - g.y, best.x - g.x) + (Math.random() - 0.5) * 0.12;
+    g.a = ang;
+    this.projectiles.push({
+      id: this.nextEnt++, k: gun.proj, owner: g.owner, team: g.team, g: gun, sx: g.x, sy: g.y,
+      x: g.x + Math.cos(ang) * 10, y: g.y + Math.sin(ang) * 10, h: 2.2, h0: 2.2, hT: (best.z || 0) + 1.8, dT: Math.max(20, bd), trav: 10,
+      vx: Math.cos(ang) * gun.speed, vy: Math.sin(ang) * gun.speed, left: gun.range,
+    });
+  }
+
+  /** Is there a tall wall between two points? (turret line of sight) */
+  blocked(x0, y0, x1, y1) {
+    const w = this.world, n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / CELL);
+    for (let i = 1; i < n; i++) {
+      const c = cellIndex(w, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n);
+      if (c >= 0 && w.walls[c] && w.heights[c] > 2.5) return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- modes
@@ -649,7 +704,7 @@ export class Match {
 
     // Drying off: a while after the last hit, the soak meter drains.
     if (this.tick - p.lastHurt > PLAYER.regenDelay * (ABILITY.regenDelayMul[p.char] || 1) && p.hp < p.maxHp) {
-      p.hp = Math.min(p.maxHp, p.hp + PLAYER.regenRate);
+      p.hp = Math.min(p.maxHp, p.hp + PLAYER.regenRate * (ABILITY.regenRateMul[p.char] || 1));
     }
 
     // Jelly's Glow Sting: enemies right next to her get stung.
@@ -670,6 +725,7 @@ export class Match {
     if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
 
     if (p.cooldown > 0) p.cooldown--;
+    if (p.giant > 0) { p.giant--; p.ink = p.inkMax; }
     if (p.frog > 0) { this.stepFrog(p); }
     else if (p.form !== 1 && inp.f) { p.spawnShield = 0; this.fireMain(p); }
 
@@ -682,7 +738,7 @@ export class Match {
   }
 
   fireMain(p) {
-    const g = MAINS[p.main];
+    const g = p.giant > 0 ? GIANT_SOAKER : MAINS[p.main];
     if (g.kind === 'roller') {
       const moving = Math.hypot(p.vx, p.vy) > 0.5;
       if (moving && p.ink >= g.cost) {
@@ -868,6 +924,13 @@ export class Match {
           alive = false;
         }
       }
+      if (pr.k === 'drop') {
+        // Airstrike balloon: waits its turn, then falls out of the sky and bursts.
+        if (pr.wait > 0) { pr.wait--; keep.push(pr); continue; }
+        pr.t++;
+        pr.z = 160 * (1 - pr.t / pr.dur) ** 1.6;
+        if (pr.t >= pr.dur) { this.explode(pr.x, pr.y, STREAK.strikeRadius, pr.team, pr.owner, STREAK.strikeDamage); alive = false; }
+      }
       if (pr.k === 'bowl') {
         // Lucky Bowling Ball: rolls straight, paints a wide lane, splats on contact, bounces off walls.
         pr.life--;
@@ -914,6 +977,8 @@ export class Match {
         }
         for (const q of this.players)
           if (q.alive && q.squad !== sqOf(g) && Math.hypot(q.x - g.x, q.y - g.y) < 40) this.damage(q, 1.2, g.owner, g.x, g.y);
+      } else if (g.k === 'turret') {
+        this.stepTurret(g);
       } else if (g.k === 'storm') {
         const R = SPECIALS.storm.radius * CELL;
         for (let k = 0; k < 3; k++) {
@@ -965,7 +1030,7 @@ export class Match {
       events: this.events.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
-        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, ducks: p.ducks, saves: p.saves, zombie: !!p.zombie,
+        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, ducks: p.ducks, saves: p.saves, zombie: !!p.zombie, bestStreak: p.bestStreak,
         main: p.main, char: p.char, hat: p.hat, outfit: p.outfit, pet: p.pet, place: place.get(p.id),
         won: wonBy(p), draw: r !== 'ffa' && r !== 'infected' && winner === -1,
         medals: Object.keys(medals).filter(k => medals[k].includes(p.id)),
@@ -1004,9 +1069,9 @@ export class Match {
     const pd = this.paintDiff; this.paintDiff = [];
     const ev = this.events; this.events = [];
     const left = Math.max(0, this.duration - this.tick);
-    const proj = this.projectiles.map(pr =>
+    const proj = this.projectiles.filter(pr => !(pr.wait > 0)).map(pr =>
       [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0, pr.h ? r2(pr.h) : 0]);
-    const gad = this.gadgets.map(g => [g.id, g.k, r2(g.x), r2(g.y), g.team, g.life]);
+    const gad = this.gadgets.map(g => [g.id, g.k, r2(g.x), r2(g.y), g.team, g.life, g.k === 'turret' ? Math.round(g.a * 100) / 100 : 0]);
     const sc = this.liveScores();
     const ob = this.objs.length ? this.objs.map(o => [o.id, Math.round(Math.max(0, o.hp) / o.max * 100), Math.ceil(o.respawn / TICK_RATE), o.capTeam, Math.ceil(o.capT / TICK_RATE)]) : undefined;
     for (const viewer of this.players) {
@@ -1027,7 +1092,7 @@ export class Match {
           : [p.id, r2(p.x), r2(p.y), Math.round(p.a * 100) / 100, p.climb ? 3 : p.form, Math.round(p.hp),
              p.alive ? 1 : Math.ceil(p.respawn / TICK_RATE) * -1,
              p.frog > 0 ? 1 : 0, p.bubble > 0 ? 1 : 0, sub ? 1 : 0, 0,
-             p.input.f && p.form !== 1 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0, r2(p.z || 0)]);
+             p.input.f && p.form !== 1 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0, r2(p.z || 0), p.giant > 0 ? 1 : 0]);
       }
       const me = viewer;
       viewer.conn.send({
@@ -1037,7 +1102,7 @@ export class Match {
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
              me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000,
              Math.round((me.kx || 0) * 1000) / 1000, Math.round((me.ky || 0) * 1000) / 1000, me.padCd || 0,
-             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0],
+             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0, me.streak, Math.ceil(me.giant / TICK_RATE)],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev, ob,
       });

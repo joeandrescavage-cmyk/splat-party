@@ -1227,3 +1227,13 @@ body[data-screen="home"] #topbar .logo span::after { bottom: -6px; }
 .final-score span { opacity: .6; }
 .res-team.wide { grid-column: 1 / -1; }
 .res-row .place { color: var(--gold); margin-right: 2px; }
+
+/* Soak streak tracker: lights up at 3, 5 and 7 in a row */
+.streak { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 14px; background: rgba(0,0,0,.45); border: 2px solid rgba(0,0,0,.6); align-self: flex-end; margin-bottom: 6px; }
+.streak span { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.08); filter: grayscale(1) brightness(.7); transition: filter .2s, transform .2s, background .2s; }
+.streak span i { font-style: normal; font-size: 17px; line-height: 1; }
+.streak span small { position: absolute; right: -3px; bottom: -3px; font: 900 9px/1 var(--font); color: #fff; background: #000; border-radius: 6px; padding: 2px 3px; }
+.streak span.on { filter: none; background: rgba(255,210,63,.35); transform: scale(1.08); }
+.streak b { min-width: 0; font: 900 13px/1 var(--font); color: var(--gold); text-shadow: 0 1px 2px #000; }
+.streak.hot { border-color: rgba(255,170,40,.8); }
+#hud.touch-on .streak { transform: scale(.85); transform-origin: bottom center; }

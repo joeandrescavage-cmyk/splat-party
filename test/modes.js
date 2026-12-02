@@ -1,7 +1,7 @@
 // Game modes: Team Soak, Every Kid for Themselves, Soggy Zombies, Quack Attack.
 import assert from 'node:assert';
 import { Match } from '../shared/match.js';
-import { MODES, ZOMBIE, DUCK, PLAYER } from '../shared/config.js';
+import { MODES, ZOMBIE, DUCK, PLAYER, STREAK } from '../shared/config.js';
 
 console.log('Modes');
 const ok = n => console.log('  ✓ ' + n);
@@ -68,6 +68,26 @@ const soak = (m, v, by) => { v.spawnShield = 0; m.damage(v, 999, by); };
   for (let i = 0; i <= DUCK.life; i++) m.stepDucks();
   assert.strictEqual(m.ducks.length, 0, 'ducks float away');
   ok('Quack Attack: ducks score for opponents, teammates save them, they float away');
+}
+{ // Soak streaks: 3 = turret, 5 = airstrike, 7 = giant soaker; getting soaked resets the count.
+  const m = mk('soak'), a = m.players[0], foes = m.players.filter(p => p.team === 1);
+  const again = () => { const v = foes[0]; v.alive = true; v.hp = 100; soak(m, v, a); };
+  for (let i = 0; i < 3; i++) again();
+  assert.strictEqual(a.streak, 3); assert.ok(m.gadgets.some(g => g.k === 'turret' && g.owner === a), 'turret at 3');
+  again(); again();
+  assert.strictEqual(m.projectiles.filter(pr => pr.k === 'drop').length, STREAK.strikeBalloons, 'airstrike at 5');
+  again(); again();
+  assert.ok(a.giant > 0, 'giant soaker at 7');
+  const v = foes[1]; v.x = a.x + 40; v.y = a.y; for (let i = 0; i < 200 && !a.giant; i++) m.step();
+  a.spawnShield = 0; soak(m, a, foes[1]);
+  assert.strictEqual(a.streak, 0); assert.strictEqual(a.giant, 0); assert.strictEqual(a.bestStreak, 7);
+  // The turret shoots at enemies in range.
+  const m2 = mk('soak'), o = m2.players[0], e = m2.players.find(p => p.team === 1);
+  m2.gadgets.push({ id: 99, k: 'turret', owner: o, team: o.team, x: o.x, y: o.y, life: 100, cd: 0, a: 0 });
+  e.x = o.x + 60; e.y = o.y; e.spawnShield = 0; e.alive = true;
+  for (let i = 0; i < 40; i++) m2.stepGadgets();
+  assert.ok(m2.projectiles.some(pr => pr.owner === o), 'turret fires');
+  ok('Soak streaks: turret at 3, airstrike at 5, giant soaker at 7, reset when soaked');
 }
 void PLAYER;
 console.log('All mode checks passed');
