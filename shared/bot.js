@@ -201,12 +201,21 @@ export class BotBrain {
     }
 
     // Swim to travel fast over own paint when no enemy is around.
+    // The choice sticks for a moment (about half a second) so bots don't pop in and out of the paint every tick.
     const ownUnder = paintUnder(m.world, p) === p.team + 1;
-    if (!enemy && ownUnder && this.path.length > 3 && p.ink > 50 && Math.random() < 0.9) {
+    if (this.swimHold > 0) this.swimHold--;
+    if (this.surfHold > 0) this.surfHold--;
+    let canSwim = !enemy && ownUnder && this.path.length > 3 && p.ink > 50;
+    if (canSwim) {
       const nxt = this.path[1];
-      const ci = Math.floor(nxt.y / CELL) * m.world.w + Math.floor(nxt.x / CELL);
-      if (m.world.paint[ci] === p.team + 1) { inp.n = true; return; }
+      canSwim = m.world.paint[Math.floor(nxt.y / CELL) * m.world.w + Math.floor(nxt.x / CELL)] === p.team + 1;
     }
+    if (canSwim && (this.swimming || !this.surfHold)) {
+      if (!this.swimming) { this.swimming = true; this.swimHold = 15; }
+      inp.n = true; return;
+    }
+    if (this.swimming && !enemy && ownUnder && this.swimHold > 0) { inp.n = true; return; }
+    if (this.swimming) { this.swimming = false; this.surfHold = 15; }
 
     if (enemy) {
       const lead = Math.random() < 0.5 ? 4 : 0;
