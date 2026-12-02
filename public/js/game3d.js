@@ -1241,6 +1241,9 @@ export class Game {
   }
 
   updateCamera(dt) {
+    // Dash kick: the view widens a touch while you dash, then eases back.
+    const dashing = this.state === 'play' && this.me?.alive && this.me.dashT > 0 && !this.reducedMotion;
+    this.cam.fov += ((dashing ? 1.03 : 0.95) - this.cam.fov) * Math.min(1, dt * 12);
     const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
     if (!this.havePos || this.overview) {
       // Whole-arena view (before spawning and while the judges decide).
