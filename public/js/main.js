@@ -71,6 +71,7 @@ function show(id) {
   if (id !== 'results' && resJudgesOff) { resJudgesOff(); resJudgesOff = null; }
   setTimeout(menuMusic, 100);
   for (const s of $$('.screen')) s.classList.toggle('hidden', s.id !== id);
+  document.body.dataset.screen = id;
   $('#game').classList.add('hidden');
   $('#app').classList.remove('hidden');
   if (id === 'home') { refreshHome(); startPreview(); } else stopPreview();
