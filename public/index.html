@@ -89,21 +89,19 @@
       <!-- LOCKER -->
       <section id="locker" class="screen hidden">
         <div class="screen-head"><button class="back">← Back</button><h1>Locker</h1></div>
-        <h2>Character</h2>
-        <div id="char-grid" class="grid chars"></div>
-        <h2>Main Gear <small>your paint tool</small></h2>
-        <div id="main-grid" class="grid"></div>
-        <h2>Sub Gear <small>Q / right-click</small></h2>
-        <div id="sub-grid" class="grid"></div>
-        <h2>Special <small>E, charges by painting</small></h2>
-        <div id="special-grid" class="grid"></div>
-        <h2>Perk <small>one small boost</small></h2>
-        <div id="perk-grid" class="grid"></div>
-        <h2>Hat</h2>
-        <div id="hat-grid" class="grid"></div>
-        <h2>Outfit colors</h2>
-        <div id="outfit-grid" class="grid"></div>
-        <p class="center"><button id="locker-shop" class="big">🛒 Get more in the Splat Shop</button></p>
+        <div class="locker-wrap">
+          <div class="locker-stage">
+            <canvas id="locker-canvas" aria-label="Your character. Drag to spin."></canvas>
+            <div class="stage-hint">Drag to spin</div>
+            <div id="locker-info" class="locker-info"></div>
+          </div>
+          <div class="locker-side">
+            <div class="tabs locker-tabs" id="locker-tabs" role="tablist"></div>
+            <p class="hint" id="locker-tabhint"></p>
+            <div id="locker-grid" class="locker-grid"></div>
+            <p class="center"><button id="locker-shop" class="secondary">🛒 Get more in the Splat Shop</button></p>
+          </div>
+        </div>
       </section>
 
       <!-- SHOP -->

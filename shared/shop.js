@@ -45,6 +45,18 @@ export const CATALOG = [
 ];
 
 export const ITEMS = Object.fromEntries(CATALOG.map(i => [i.id, i]));
+
+/** Rarity tiers, by price (starter gear and characters count as common). */
+export const RARITY = {
+  common:    { name: 'Common',    color: '#9aa6c4' },
+  rare:      { name: 'Rare',      color: '#2fd4ff' },
+  epic:      { name: 'Epic',      color: '#b06bff' },
+  legendary: { name: 'Legendary', color: '#ffc93c' },
+};
+export function rarityOf(id) {
+  const p = ITEMS[id]?.price || 0;
+  return p >= 2500 ? 'legendary' : p >= 1200 ? 'epic' : p >= 600 ? 'rare' : 'common';
+}
 export const SHOP_TABS = [
   { id: 'weapons', name: 'Weapons' }, { id: 'abilities', name: 'Abilities' }, { id: 'perks', name: 'Perks' },
   { id: 'hats', name: 'Hats' }, { id: 'outfits', name: 'Outfits' },

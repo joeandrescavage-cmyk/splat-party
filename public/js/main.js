@@ -19,7 +19,8 @@ import { Voice } from './voice.js';
 import { CHAR_COLORS } from './scene/puppet3d.js';
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { glossMaterial, toonMaterial } from './scene/materials.js';
-import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES } from '/shared/shop.js';
+import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES, RARITY, rarityOf } from '/shared/shop.js';
+import { mountLockerStage } from './lockerStage.js';
 import { showTitle } from './title.js';
 import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
 
@@ -73,6 +74,7 @@ function show(id) {
   $('#game').classList.add('hidden');
   $('#app').classList.remove('hidden');
   if (id === 'home') { refreshHome(); startPreview(); } else stopPreview();
+  if (id !== 'locker' && S.lockerStage) { S.lockerStage.dispose(); S.lockerStage = null; S.tryOn = null; }
 }
 for (const b of $$('.screen .back:not(#party-leave)')) b.onclick = () => { audio.click(); show('home'); };
 
@@ -290,34 +292,91 @@ function stopPreview() { if (preview) { window.removeEventListener('resize', pre
 
 // ===================================================================== locker
 const owns = id => ownsItem(S.user?.owned || null, id);
+// The Locker: a big 3D stage with your character, tabs for each slot, rarity-colored cards.
+// Hover (or tap) to try things on; owned items equip with a cheer, others link to the Shop.
+const LOCKER_TABS = [
+  { id: 'char', name: 'Character', hint: 'Characters are free. Each one has a small ability.' },
+  { id: 'main', name: 'Main', hint: 'Your paint tool.' },
+  { id: 'sub', name: 'Sub', hint: 'Q, right-click or RB.' },
+  { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you paint.' },
+  { id: 'perk', name: 'Perk', hint: 'One small boost.' },
+  { id: 'hat', name: 'Hat', hint: 'Tap one to try it on.' },
+  { id: 'outfit', name: 'Outfit', hint: 'Tap one to try it on.' },
+];
+const STARTER_ICON = { pistol: '💧', roller: '🧽', balloon: '🎈', storm: '⛈️' };
+let lockerTab = 'char';
+const lockerLook = () => ({ ...S.loadout, ...(S.tryOn ? { [S.tryOn.kind]: S.tryOn.id || null } : {}) });
+function lockerItems(kind) {
+  if (kind === 'char') return Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, color: CHAR_COLORS[id] }));
+  const src = { main: MAINS, sub: SUBS, special: SPECIALS }[kind];
+  if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨' }));
+  const cat = { perk: 'perks', hat: 'hats', outfit: 'outfits' }[kind];
+  return [{ id: '', name: 'None', desc: kind === 'perk' ? 'No boost.' : 'Keep it simple.', icon: '✖️' },
+    ...CATALOG.filter(i => i.cat === cat).map(i => ({ id: i.id.split(':')[1], name: i.name, desc: i.desc, key: i.id, icon: i.icon, colors: i.colors }))];
+}
+const lockerOwned = it => !it.key || owns(it.key);
+function lockerStageShow(opts = {}) { S.lockerStage?.show(lockerLook(), opts); }
+function renderLockerInfo() {
+  const l = S.loadout, look = lockerLook(), c = CHARACTERS[look.char];
+  const t = S.tryOn, it = t?.key ? ITEMS[t.key] : null;
+  const tryBox = t ? `<div class="try-box r-${rarityOf(t.key)}"><span>Trying on <b>${esc(it?.name || '')}</b></span>
+      <button id="try-get">${S.user ? `Get it · ${(it?.price || 0).toLocaleString()} 💰` : 'Sign up to unlock'}</button>
+      <button id="try-back" class="secondary">Back to my look</button></div>` : '';
+  const chip = (k, src) => `<span>${esc(src[l[k]]?.name || '')}</span>`;
+  $('#locker-info').innerHTML = `${tryBox}<div class="li-name">${esc(c.name)}</div>
+    <div class="li-ab"><b>${esc(c.ability)}</b> ${esc(c.abilityDesc)}</div>
+    <div class="li-gear">${chip('main', MAINS)}${chip('sub', SUBS)}${chip('special', SPECIALS)}${l.perk ? `<span>${esc(ITEMS['perk:' + l.perk]?.name || '')}</span>` : ''}</div>`;
+  $('#try-get')?.addEventListener('click', () => { audio.click(); if (!S.user) return authModal('register'); renderShop(it.cat); show('shop'); });
+  $('#try-back')?.addEventListener('click', () => { audio.click(); S.tryOn = null; lockerStageShow(); renderLocker(); });
+}
 function renderLocker() {
-  const l = S.loadout;
-  const opt = (kind, id, inner, extra = '') => {
-    const key = `${kind}:${id}`, it = ITEMS[key];
-    const locked = (kind === 'main' || kind === 'sub' || kind === 'special') && !owns(key);
-    return `<button class="opt ${l[kind] === id ? 'on' : ''} ${locked ? 'locked' : ''}" data-kind="${kind}" data-id="${id}">${extra}${inner}${locked ? `<span class="lock">🔒 ${it ? it.price.toLocaleString() + ' 💰' : ''}</span>` : ''}</button>`;
-  };
-  $('#char-grid').innerHTML = Object.entries(CHARACTERS).map(([id, c]) =>
-    opt('char', id, `<b>${esc(c.name)}</b><br><small>${esc(c.species)}</small><br><span class="ab">⭐ ${esc(c.ability)}</span><br><small>${esc(c.abilityDesc)}</small>`, `<span class="sw" style="background:${CHAR_COLORS[id]}"></span>`)).join('');
-  $('#main-grid').innerHTML = Object.entries(MAINS).map(([id, g]) => opt('main', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
-  $('#sub-grid').innerHTML = Object.entries(SUBS).map(([id, g]) => opt('sub', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
-  $('#special-grid').innerHTML = Object.entries(SPECIALS).map(([id, g]) => opt('special', id, `<b>${esc(g.name)}</b>${esc(g.desc)}`)).join('');
-  // Shop items you own (plus "None").
-  const ownedOf = cat => CATALOG.filter(i => i.cat === cat && owns(i.id));
-  const pick = (kind, cat) => {
-    const none = `<button class="opt ${!l[kind] ? 'on' : ''}" data-kind="${kind}" data-id=""><b>None</b></button>`;
-    const items = ownedOf(cat).map(i => { const id = i.id.split(':')[1]; return `<button class="opt ${l[kind] === id ? 'on' : ''}" data-kind="${kind}" data-id="${id}"><b>${i.icon} ${esc(i.name)}</b>${esc(i.desc)}</button>`; }).join('');
-    return none + (items || `<p class="hint">Nothing yet. Find some in the Splat Shop!</p>`);
-  };
-  $('#perk-grid').innerHTML = pick('perk', 'perks');
-  $('#hat-grid').innerHTML = pick('hat', 'hats');
-  $('#outfit-grid').innerHTML = pick('outfit', 'outfits');
-  for (const b of $$('#locker .opt')) b.onclick = () => {
-    audio.click();
-    if (b.classList.contains('locked')) { renderShop(ITEMS[`${b.dataset.kind}:${b.dataset.id}`]?.cat || 'weapons'); show('shop'); return; }
-    S.loadout = sanitizeLoadout({ ...S.loadout, [b.dataset.kind]: b.dataset.id || null });
-    saveLoadout(); renderLocker();
-  };
+  const l = S.loadout, kind = lockerTab;
+  $('#locker-tabs').innerHTML = LOCKER_TABS.map(t => `<button role="tab" data-t="${t.id}" class="${t.id === kind ? 'on' : ''}">${t.name}</button>`).join('');
+  $('#locker-tabhint').textContent = LOCKER_TABS.find(t => t.id === kind).hint;
+  for (const b of $$('#locker-tabs button')) b.onclick = () => { audio.click(); lockerTab = b.dataset.t; renderLocker(); };
+  const items = lockerItems(kind);
+  $('#locker-grid').innerHTML = items.map(it => {
+    const rar = it.key ? rarityOf(it.key) : 'common', have = lockerOwned(it);
+    const on = (l[kind] || '') === it.id, trying = S.tryOn?.kind === kind && S.tryOn.id === it.id;
+    const art = it.color ? `<span class="lk-sw" style="background:${it.color}"></span>`
+      : it.colors ? `<span class="lk-sws">${Object.values(it.colors).map(c => `<i style="background:${c}"></i>`).join('')}</span>`
+      : `<span class="lk-icon">${it.icon}</span>`;
+    return `<button class="lk-card r-${rar} ${on ? 'on' : ''} ${have ? '' : 'locked'} ${trying ? 'trying' : ''}" data-id="${esc(it.id)}">
+      ${it.key ? `<span class="lk-rar">${RARITY[rar].name}</span>` : ''}${art}
+      <b>${esc(it.name)}</b>${it.tag ? `<span class="ab">${esc(it.tag)}</span>` : ''}<small>${esc(it.desc)}</small>
+      ${on ? '<span class="lk-eq">✔ Equipped</span>' : have ? '' : `<span class="lock">🔒 ${(ITEMS[it.key]?.price || 0).toLocaleString()} 💰</span>`}</button>`;
+  }).join('');
+  const visual = ['char', 'main', 'hat', 'outfit'].includes(kind);
+  const canHover = matchMedia('(hover: hover)').matches;
+  let hoverT = null;
+  for (const b of $$('#locker-grid .lk-card')) {
+    const it = items.find(x => x.id === b.dataset.id);
+    if (visual && canHover) {
+      b.onpointerenter = () => { clearTimeout(hoverT); hoverT = setTimeout(() => S.lockerStage?.show({ ...lockerLook(), [kind]: it.id || null }), 140); };
+      b.onpointerleave = () => { clearTimeout(hoverT); hoverT = setTimeout(() => lockerStageShow(), 220); };
+    }
+    b.onclick = () => {
+      clearTimeout(hoverT);
+      if (lockerOwned(it)) {
+        audio.click(); audio.ding?.();
+        S.tryOn = null;
+        S.loadout = sanitizeLoadout({ ...S.loadout, [kind]: it.id || null }); saveLoadout();
+        lockerStageShow({ celebrate: true, rarity: RARITY[it.key ? rarityOf(it.key) : 'common'].color });
+      } else if (visual) {
+        audio.click();
+        S.tryOn = { kind, id: it.id, key: it.key };
+        lockerStageShow({ rarity: RARITY[rarityOf(it.key)].color });
+      } else { audio.click(); renderShop(ITEMS[it.key]?.cat || 'weapons'); show('shop'); return; }
+      renderLocker();
+    };
+  }
+  renderLockerInfo();
+}
+function openLocker() {
+  S.tryOn = null;
+  show('locker');
+  if (!S.lockerStage && window.BABYLON) S.lockerStage = mountLockerStage($('#locker-canvas'));
+  renderLocker(); lockerStageShow();
 }
 
 // ===================================================================== Splat Shop
@@ -361,7 +420,7 @@ function renderShop(tab = shopTab) {
 $('#btn-shop').onclick = () => { audio.click(); renderShop(); show('shop'); };
 $('#btn-cash').onclick = () => { audio.click(); renderShop(); show('shop'); };
 $('#locker-shop').onclick = () => { audio.click(); renderShop(); show('shop'); };
-$('#btn-locker').onclick = () => { audio.click(); renderLocker(); show('locker'); };
+$('#btn-locker').onclick = () => { audio.click(); openLocker(); };
 
 // ===================================================================== play
 for (const b of $$('#home .mode')) b.onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); audio.ensure(); saveLoadout(); net.send({ t: 'queue', mode: b.dataset.mode }); showQueue(b.dataset.mode); };
