@@ -172,7 +172,7 @@ export function createSocial({ db, mm, log }) {
     }
     // Friend is solo (menu / queue / match): open a party and wait for them.
     let lobby = mm.lobbyOf(client);
-    if (!lobby || lobby.host !== client) lobby = mm.createLobby(client, '4v4');
+    if (!lobby || lobby.host !== client) lobby = mm.createLobby(client, 'soak');
     if (st?.where === 'match' || st?.where === 'queue') {
       lobby.waitFor.add(friendId);
       sendToUser(friendId, { t: 'toast', msg: `${me.username} is waiting for you in a party. You'll join after this match.`, kind: 'party' });
@@ -188,7 +188,7 @@ export function createSocial({ db, mm, log }) {
     const me = client.user;
     if (!areFriends(me.id, friendId)) return;
     let lobby = mm.lobbyOf(client);
-    if (!lobby) lobby = mm.createLobby(client, '4v4');
+    if (!lobby) lobby = mm.createLobby(client, 'soak');
     sendToUser(friendId, { t: 'invite', from: me.username, fromId: me.id, code: lobby.code });
     client.send({ t: 'toast', msg: 'Invite sent!', kind: 'party' });
   }

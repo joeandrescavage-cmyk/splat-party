@@ -6,6 +6,7 @@ import { lineBlocked } from './sim.js';
 const COARSE = 4; // cells per pathfinding node
 
 function coarseGrid(match, team) {
+  if (match.world.openNests) team = 'open';
   match._coarse ??= {};
   if (match._coarse[team]) return match._coarse[team];
   const w = match.world;
@@ -19,7 +20,7 @@ function coarseGrid(match, team) {
         for (let x = cx * COARSE; x < cx * COARSE + COARSE && ok; x++) {
           if (x >= w.w || y >= w.h) { ok = false; break; }
           const i = y * w.w + x;
-          if (w.walls[i] || (w.nest[i] && w.nest[i] !== team + 1)) ok = false;
+          if (w.walls[i] || (team !== 'open' && w.nest[i] && w.nest[i] !== team + 1)) ok = false;
         }
       pass[cy * cw + cx] = ok ? 1 : 0;
     }
@@ -82,7 +83,7 @@ export class BotBrain {
     const p = this.p;
     let best = null, bd = range;
     for (const q of this.m.players) {
-      if (!q.alive || q.team === p.team) continue;
+      if (!q.alive || q.squad === p.squad) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d > bd) continue;
       if (lineBlocked(this.m.world, p.x, p.y, q.x, q.y)) continue;
@@ -100,7 +101,7 @@ export class BotBrain {
       if (st) { this.target = { x: st.x, y: st.y }; this.planPath(); return; }
     }
     // Hunting: head for an opponent (roughly where they are), or roam the middle of the map.
-    const foes = m.players.filter(q => q.alive && q.team !== p.team);
+    const foes = m.players.filter(q => q.alive && q.squad !== p.squad);
     if (foes.length && Math.random() < 0.6) {
       const q = foes[Math.floor(Math.random() * foes.length)];
       this.target = { x: q.x + (Math.random() - 0.5) * 120, y: q.y + (Math.random() - 0.5) * 120 };
@@ -110,7 +111,7 @@ export class BotBrain {
     for (let k = 0; k < 50; k++) {
       const x = 1 + Math.floor(Math.random() * (w.w - 2)), y = 1 + Math.floor(Math.random() * (w.h - 2));
       const i = y * w.w + x;
-      if (w.walls[i] || (w.nest[i] && w.nest[i] !== p.team + 1)) continue;
+      if (w.walls[i] || (!w.openNests && w.nest[i] && w.nest[i] !== p.team + 1)) continue;
       const cg = coarseGrid(this.m, p.team);                         // only targets the path finder can reach
       if (!cg.pass[Math.floor(y / COARSE) * cg.cw + Math.floor(x / COARSE)]) continue;
       const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
@@ -174,6 +175,14 @@ export class BotBrain {
       const d = Math.hypot(m.item.x - p.x, m.item.y - p.y);
       if (d < 420 && Math.random() < 0.7) { this.target = { x: m.item.x, y: m.item.y }; this.planPath(); }
     }
+    // Quack Attack: grab nearby ducks (opponents' to score, your own team's to deny).
+    if (m.ducks?.length && !this.refilling && m.tick % 15 === p.id % 15) {
+      let duck = null, dd = 360;
+      for (const d of m.ducks) { const k = Math.hypot(d.x - p.x, d.y - p.y) * (d.t === p.team ? 1.4 : 1); if (k < dd) { dd = k; duck = d; } }
+      if (duck && Math.random() < 0.8) { this.target = { x: duck.x, y: duck.y }; this.planPath(); }
+    }
+    // Zombies always chase; survivors keep moving.
+    if (p.zombie && enemy && m.tick % 20 === 0) { this.target = { x: enemy.x, y: enemy.y }; this.planPath(); }
     // Chase enemies (the braver bots more often).
     if (enemy && !this.refilling && this.aggression > 0.35 && m.tick % 30 === 0) {
       this.target = { x: enemy.x, y: enemy.y }; this.planPath();

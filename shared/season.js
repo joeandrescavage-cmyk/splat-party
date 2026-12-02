@@ -47,7 +47,8 @@ export function addPassPoints(stats, pts, d = new Date()) {
 
 // ---- Weekly
 export const weekNumber = (d = new Date()) => Math.floor((d.getTime() / 86400e3 + 3) / 7);    // weeks start on Monday (UTC)
-export const featuredMode = (d = new Date()) => ['4v4', '2v2', '1v1'][weekNumber(d) % 3];
+export const FEATURED_ROTATION = ['soak', 'quack', 'zombies', 'ffa'];
+export const featuredMode = (d = new Date()) => FEATURED_ROTATION[weekNumber(d) % FEATURED_ROTATION.length];
 export const isWeekend = (d = new Date()) => d.getUTCDay() === 0 || d.getUTCDay() === 6;
 export function weekInfo(d = new Date()) {
   const end = (weekNumber(d) + 1) * 7 * 86400e3 - 3 * 86400e3;

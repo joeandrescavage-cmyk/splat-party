@@ -52,6 +52,7 @@ function blockedCell(world, p, i) {
     // (walking on top of things, or landing on them from a jump).
     return top > (p.z || 0) + JUMP.step;
   }
+  if (world.openNests) return false;                                // free-for-all and zombies: no home bases
   const n = world.nest[i];
   return n !== 0 && n !== p.team + 1; // enemy nests are sealed off
 }

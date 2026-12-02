@@ -1,8 +1,8 @@
 // Authoritative match simulation. One Match instance = one arena.
 import { CareerDirector } from './career.js';
 import {
-  TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS, GALLONS_PER_CELL,
-  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, maxHpFor, inkMaxFor,
+  TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS,
+  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, ZOMBIE, DUCK, maxHpFor, inkMaxFor,
 } from './config.js';
 import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
@@ -22,6 +22,8 @@ const toB64 = (u8) => {
 };
 const r2 = v => Math.round(v * 10) / 10;
 const DRY_EVERY = 10;      // ticks between drying passes
+/** Who a shot, blast or gadget belongs to (for telling friend from foe). */
+const sqOf = x => (x.owner ? x.owner.squad : x.team);
 
 export class Match {
   /**
@@ -31,6 +33,7 @@ export class Match {
     this.id = nextMatchId++;
     this.mode = mode;
     const m = MODES[mode];
+    this.rules = career ? 'career' : (m.rules || 'tdm');
     const stage = buildStage(stageId, m.w, m.h);
     this.stage = stageById(stageId);
     this.world = {
@@ -41,6 +44,7 @@ export class Match {
       wetT: new Int16Array(stage.w * stage.h),       // ticks until each wet cell dries
       liquid: 'water',
       nest: buildNestGrid(stage.w, stage.h, stage.nests),
+      openNests: this.rules === 'ffa' || this.rules === 'infected',
     };
     this.nests = stage.nests;
     this.stations = this.placeStations();
@@ -64,6 +68,10 @@ export class Match {
     this.world.liquid = this.liquid;
     if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
     this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
+    // Reaching the target ends the match early. Scaled to the match length (party leaders can pick it).
+    this.target = m.target ? Math.max(5, Math.round(m.target * (seconds || MATCH_SECONDS) / MATCH_SECONDS)) : 0;
+    this.scores = [0, 0];
+    this.ducks = []; this.nextDuck = 1;
     this.tick = 0;
     // countdown (5,4,3,2,1,GO! with everyone frozen) -> play -> judging -> done
     this.cdLeft = Math.max(0, Math.round(countdown * TICK_RATE));
@@ -81,9 +89,11 @@ export class Match {
     // Bases start (and stay) dry: water never lands on them.
 
     this.players = players.map((pl, idx) => {
-      const team = pl.team ?? (idx < m.perTeam ? 0 : 1);       // private no-bot matches say which team
+      let team = pl.team ?? (idx < m.perTeam ? 0 : 1);       // private no-bot matches say which team
+      if (this.rules === 'infected') team = 0;                 // everyone starts dry; the first zombie turns soon
+      else if (this.rules === 'ffa') team = idx % 2;           // only picks a colour and a side to start on
       const p = {
-        id: idx + 1, name: pl.name, team, bot: !!pl.bot, conn: pl.conn || null,
+        id: idx + 1, name: pl.name, team, squad: this.rules === 'ffa' ? 100 + idx : team, bot: !!pl.bot, conn: pl.conn || null,
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
         hat: pl.loadout.hat || null, outfit: pl.loadout.outfit || null, pet: pl.loadout.pet || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
@@ -91,7 +101,7 @@ export class Match {
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
         input: { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false, seq: 0 },
         prevSb: false, prevSp: false, prevF: false,
-        painted: 0, splats: 0, deaths: 0, specials: 0, lastSeq: 0, disconnected: false, inQ: [],
+        painted: 0, splats: 0, deaths: 0, specials: 0, ducks: 0, saves: 0, infected: 0, lastSeq: 0, disconnected: false, inQ: [],
         userId: pl.conn?.user?.id || null,
       };
       p.maxHp = maxHpFor(p.char); p.inkMax = Math.round(inkMaxFor(p.char) * (PERKS[p.perk]?.inkMul || 1));
@@ -129,12 +139,11 @@ export class Match {
     const teams = [0, 1].map(t => this.players.filter(p => p.team === t));
     const humans = teams.map(ps => ps.filter(p => !p.bot).length);
     if (!humans[0] && !humans[1]) return;
-    const w = this.world; let a = 0, b = 0, total = 0;
-    for (let i = 0; i < w.paint.length; i++) { if (w.walls[i]) continue; total++; if (w.paint[i] === 1) a++; else if (w.paint[i] === 2) b++; }
-    const share = [a / total * 100, b / total * 100];
+    if (this.rules !== 'tdm' && this.rules !== 'confirm') return;
+    const goal = this.target || 40;
     for (const t of [0, 1]) {
       if (humans[t] > 0 || !humans[1 - t]) continue;                       // only teams made entirely of bots, facing people
-      const lead = share[t] - share[1 - t];
+      const lead = (this.scores[t] - this.scores[1 - t]) / goal * 100;     // lead as a share of the target
       const h = lead > 30 ? 4 : lead > 22 ? 3 : lead > 14 ? 2 : lead > 7 ? 1 : 0;
       for (const p of teams[t]) if (p.brain) p.brain.handicap = h;
     }
@@ -189,7 +198,7 @@ export class Match {
     }
     if (this.item) {
       for (const p of this.players) {
-        if (!p.alive || Math.hypot(p.x - this.item.x, p.y - this.item.y) > ITEM_PICKUP_RADIUS + PLAYER.radius) continue;
+        if (!p.alive || p.zombie || Math.hypot(p.x - this.item.x, p.y - this.item.y) > ITEM_PICKUP_RADIUS + PLAYER.radius) continue;
         this.item = null;
         this.grantItem(p);
         break;
@@ -199,10 +208,10 @@ export class Match {
     for (const p of this.players) p.slowed = false;
     for (const p of this.players) {
       if (!p.buff) continue;
-      if (this.tick >= p.buff.until || !p.alive) { p.buff = null; p.speedMul = 1; continue; }
+      if (this.tick >= p.buff.until || !p.alive) { p.buff = null; p.speedMul = p.zombie ? ZOMBIE.speed : 1; continue; }
       const d = this.itemDef;
       if (p.buff.effect === 'freeze') {
-        for (const q of this.players) if (q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < d.radius) q.slowed = true;
+        for (const q of this.players) if (q.alive && q.squad !== p.squad && Math.hypot(q.x - p.x, q.y - p.y) < d.radius) q.slowed = true;
       }
     }
   }
@@ -240,15 +249,16 @@ export class Match {
    * A safe place to come back in: open floor on your side of the map, as far from enemies as
    * possible, ideally on your own paint. Stops anyone from camping a base.
    */
-  safeSpot(team) {
-    const w = this.world; let best = null, bs = -Infinity;
-    for (let k = 0; k < 70; k++) {
-      const fx = Math.random() * 0.62, x = Math.floor((team === 0 ? fx : 1 - fx) * (w.w - 8)) + 4, y = 4 + Math.floor(Math.random() * (w.h - 8)), c = y * w.w + x;
-      if (w.walls[c] || w.walls[c + 1] || w.walls[c - 1] || w.walls[c + w.w] || w.walls[c - w.w] || (w.nest[c] && w.nest[c] !== team + 1)) continue;
+  safeSpot(p) {
+    const w = this.world, team = p.team, open = w.openNests; let best = null, bs = -Infinity;
+    for (let k = 0; k < 90; k++) {
+      const fx = Math.random() * (open ? 1 : 0.62), x = Math.floor((team === 0 || open ? fx : 1 - fx) * (w.w - 8)) + 4, y = 4 + Math.floor(Math.random() * (w.h - 8)), c = y * w.w + x;
+      if (w.walls[c] || w.walls[c + 1] || w.walls[c - 1] || w.walls[c + w.w] || w.walls[c - w.w] || (!open && w.nest[c] && w.nest[c] !== team + 1)) continue;
+      if (w.upper && w.upper[c]) continue;
       const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
       let near = 500;
-      for (const q of this.players) if (q.alive && q.team !== team) near = Math.min(near, Math.hypot(q.x - px, q.y - py));
-      if (near < 150) continue;
+      for (const q of this.players) if (q !== p && q.alive && q.squad !== p.squad && (q.x || q.y)) near = Math.min(near, Math.hypot(q.x - px, q.y - py));
+      if (near < (open ? 110 : 150)) continue;
       const s = Math.min(near, 420) + (w.paint[c] === team + 1 ? 90 : 0) + Math.random() * 60;
       if (s > bs) { bs = s; best = { x: px, y: py }; }
     }
@@ -261,7 +271,7 @@ export class Match {
    */
   teleport(playerId, targetId) {
     const p = this.players[playerId - 1], q = this.players[targetId - 1];
-    if (!p || !q || p === q || p.team !== q.team || p.alive || !q.alive || this.state !== 'play') return false;
+    if (!p || !q || p === q || p.squad !== q.squad || p.alive || !q.alive || this.state !== 'play') return false;
     p.dropTo = q.id;
     return true;
   }
@@ -274,18 +284,20 @@ export class Match {
     p.y = (n.y + 0.5) * CELL + Math.sin(ang) * 14;
     p.hp = p.maxHp; p.ink = p.inkMax; p.alive = true; p.form = 0; p.z = 0; p.vz = 0;
     p.frog = 0; p.bubble = 0; p.spawnShield = 60;
+    // Free-for-all and zombies have no home bases: everyone starts spread around the map.
+    if (this.world.openNests && !drop) { const s0 = this.safeSpot(p); if (s0) { p.x = s0.x; p.y = s0.y; } }
     // Respawns drop you in somewhere safe, with a longer shield while you fall.
     let s = null, to = 0;
     if (drop) {
       // Chosen teammate first (if they're still up), otherwise the safest open spot.
       const q = p.dropTo ? this.players[p.dropTo - 1] : null;
-      if (q && q.alive && q.team === p.team) {
+      if (q && q.alive && q.squad === p.squad) {
         for (let a = 0; a < 8 && !s; a++) {
           const ang = (a / 8) * Math.PI * 2, x = q.x + Math.cos(ang) * 22, y = q.y + Math.sin(ang) * 22, c = cellIndex(this.world, x, y);
           if (c >= 0 && !this.world.walls[c]) { s = { x, y, z: (q.z || 0) }; to = q.id; }
         }
       }
-      s ||= this.safeSpot(p.team);
+      s ||= this.safeSpot(p);
     }
     p.dropTo = null;
     if (s) { p.x = s.x; p.y = s.y; p.z = (s.z || 0) + 15; p.vz = 0; p.spawnShield = 90; this.events.push({ e: 'drop', p: p.id, to, x: r2(s.x), y: r2(s.y) }); }
@@ -355,7 +367,7 @@ export class Match {
   }
   /** The special gauge fills as you land water on opponents. */
   chargeFor(p, hp) {
-    if (!p || hp <= 0 || p.frog > 0 || p.bubble > 0 || this.gadgets.some(g => g.k === 'storm' && g.owner === p)) return;
+    if (!p || hp <= 0 || p.zombie || p.frog > 0 || p.bubble > 0 || this.gadgets.some(g => g.k === 'storm' && g.owner === p)) return;
     p.charge = Math.min(PLAYER.specialCells, p.charge + hp * PLAYER.chargePerHp * (this.surge() ? 1.25 : 1) * (ABILITY.chargeMul[p.char] || 1) * (p.perkFx?.chargeMul || 1));
   }
 
@@ -389,7 +401,7 @@ export class Match {
   shielded(target, fromX, fromY) {
     if (target.spawnShield > 0) return true;
     for (const q of this.players) {
-      if (q.alive && q.bubble > 0 && q.team === target.team) {
+      if (q.alive && q.bubble > 0 && q.squad === target.squad) {
         const r = SPECIALS.bubble.radius;
         const dIn = Math.hypot(target.x - q.x, target.y - q.y) < r;
         const srcOut = fromX === undefined || Math.hypot(fromX - q.x, fromY - q.y) > r;
@@ -401,10 +413,11 @@ export class Match {
 
   damage(target, amount, attacker, fromX, fromY) {
     if (!target.alive || this.state !== 'play') return;
-    if (attacker && attacker.team === target.team) return;
+    if (attacker && attacker.squad === target.squad) return;
     if (this.shielded(target, fromX, fromY)) return;
     if (attacker?.buff?.effect === 'power') amount *= this.itemDef.dmgMul;
     if (attacker?.bot && !target.bot) amount *= 0.8;   // bots hit humans a bit softer
+    if (attacker?.zombie) amount *= ZOMBIE.dmgMul;     // zombies need to get up close and stay there
     if (target.frog > 0) amount *= 0.3;
     // Shelby's Can Armor: tougher while standing still.
     if (ABILITY.armorStill[target.char] && target.form === 0 && Math.hypot(target.vx, target.vy) < 0.3) amount *= ABILITY.armorStill[target.char];
@@ -419,7 +432,7 @@ export class Match {
     target.alive = false;
     target.hp = 0;
     target.deaths++;
-    target.respawn = RESPAWN_TICKS + (ABILITY.respawnTicks[target.char] || 0) + (target.perkFx?.respawnTicks || 0);
+    target.respawn = target.zombie ? ZOMBIE.respawnTicks : RESPAWN_TICKS + (ABILITY.respawnTicks[target.char] || 0) + (target.perkFx?.respawnTicks || 0);
     target.frog = 0; target.bubble = 0; target.buff = null; target.speedMul = 1;
     const team = attacker ? attacker.team : 1 - target.team;
     this.credit(attacker, this.paint(target.x, target.y, 4, team));
@@ -427,13 +440,86 @@ export class Match {
     if (target.char === 'dex') this.credit(target, this.paint(target.x, target.y, 6, target.team));
     if (attacker) attacker.splats++;
     this.events.push({ e: 'splat', x: r2(target.x), y: r2(target.y), t: team, v: target.id, k: attacker ? attacker.id : 0 });
+    if (this.state === 'play') this.scoreSoak(target, attacker);
+  }
+
+  // ---------------------------------------------------------------- modes
+  /** A kid just got soaked: score it the way this mode does. */
+  scoreSoak(target, attacker) {
+    const r = this.rules, foe = attacker && attacker.squad !== target.squad;
+    if (r === 'tdm' && foe) this.scores[attacker.team]++;
+    else if (r === 'ffa' && foe) { if (this.target && attacker.splats >= this.target) this.endMatch(); return; }
+    else if (r === 'confirm') {
+      // The duck pops out where they got soaked; it floats there until someone grabs it.
+      const d = { id: this.nextDuck++, x: target.x, y: target.y, t: target.team, life: DUCK.life };
+      this.ducks.push(d);
+      this.events.push({ e: 'duck', id: d.id, x: r2(d.x), y: r2(d.y), t: d.t });
+    } else if (r === 'infected' && !target.zombie) {
+      this.zombify(target, attacker);
+      if (!this.players.some(p => !p.zombie)) this.endMatch();       // nobody left dry: the zombies win
+      return;
+    }
+    if (this.target && (this.scores[0] >= this.target || this.scores[1] >= this.target)) this.endMatch();
+  }
+
+  /** Soggy Zombies: turn a kid. They keep their name and pet but roll a big soggy roller now. */
+  zombify(p, by = null) {
+    p.zombie = true; p.team = 1; p.squad = 1;
+    p.main = ZOMBIE.main; p.maxHp = ZOMBIE.hp; p.speedMul = ZOMBIE.speed; p.charge = 0; p.buff = null;
+    if (p.alive) p.hp = p.maxHp; else p.respawn = Math.min(p.respawn, ZOMBIE.respawnTicks);   // newly turned kids are back up fast
+    if (by) by.infected++;
+    this.events.push({ e: 'infect', v: p.id, k: by ? by.id : 0, main: p.main });
+  }
+
+  /** Quack Attack ducks: grab an opponent's duck to score, grab your own team's to deny it. */
+  stepDucks() {
+    for (let i = this.ducks.length - 1; i >= 0; i--) {
+      const d = this.ducks[i];
+      if (--d.life <= 0) { this.ducks.splice(i, 1); this.events.push({ e: 'duckGone', id: d.id }); continue; }
+      for (const p of this.players) {
+        if (!p.alive || (p.z || 0) > 6 || Math.hypot(p.x - d.x, p.y - d.y) > DUCK.radius + PLAYER.radius) continue;
+        this.ducks.splice(i, 1);
+        const scored = p.team !== d.t;
+        if (scored) { this.scores[p.team]++; p.ducks++; } else p.saves++;
+        this.events.push({ e: 'duckGot', id: d.id, p: p.id, c: scored ? 1 : 0, t: p.team });
+        if (this.target && this.scores[p.team] >= this.target) this.endMatch();
+        break;
+      }
+    }
+  }
+
+  /** Infected: the first zombie turns a few seconds after GO (a bot if there's one, so people get to run). */
+  stepInfected() {
+    if (this.tick !== ZOMBIE.firstAt || this.players.some(p => p.zombie)) return;
+    const pool = this.players.filter(p => p.alive);
+    const bots = pool.filter(p => p.bot);
+    const from = bots.length && Math.random() < 0.7 ? bots : pool;
+    const pick = from[Math.floor(Math.random() * from.length)];
+    if (pick) this.zombify(pick);
+  }
+
+  /** Live scores for the HUD race bars: team totals, survivors/zombies, or everyone's soaks in free-for-all. */
+  liveScores() {
+    if (this.rules === 'ffa') return this.players.map(p => p.splats);
+    if (this.rules === 'infected') { const z = this.players.filter(p => p.zombie).length; return [this.players.length - z, z]; }
+    return this.scores;
+  }
+
+  /** Final whistle (time's up, or someone reached the target): freeze, show the score, then results. */
+  endMatch() {
+    if (this.state !== 'play') return;
+    this.state = 'judging';
+    this.judgeEnd = this.tick + JUDGE_SECONDS * TICK_RATE;
+    this.result = this.score();
+    this.events.push({ e: 'freeze', sc: this.result.scores, win: this.result.winner, top: this.result.top });
+    this.broadcastSnapshot();
   }
 
   explode(x, y, radiusCells, team, owner, dmgCenter, blastPx) {
     this.credit(owner, this.paint(x, y, radiusCells, team));
-    const reach = blastPx || radiusCells * CELL;
+    const reach = blastPx || radiusCells * CELL, sq = owner ? owner.squad : team;
     for (const q of this.players) {
-      if (!q.alive || q.team === team) continue;
+      if (!q.alive || q.squad === sq) continue;
       const d = Math.hypot(q.x - x, q.y - y);
       if (d < reach + PLAYER.radius) this.damage(q, dmgCenter * (1 - 0.5 * Math.min(1, d / reach)), owner, x, y);
     }
@@ -512,14 +598,11 @@ export class Match {
     this.career?.step();
     if (this.tick % 60 === 0) this.stepHandicap();
     if (!this.career) this.stepCans();
+    if (this.ducks.length) this.stepDucks();
+    if (this.rules === 'infected') this.stepInfected();
 
-    if (this.tick >= this.duration) {
-      this.state = 'judging';
-      this.judgeEnd = this.tick + JUDGE_SECONDS * TICK_RATE;
-      this.result = this.score();
-      this.events.push({ e: 'freeze', gal: this.result.gallons, pct: this.result.percent, win: this.result.winner });
-    }
-    if (this.tick % SNAPSHOT_EVERY === 0) this.broadcastSnapshot();
+    if (this.tick >= this.duration) this.endMatch();
+    if (this.state === 'play' && this.tick % SNAPSHOT_EVERY === 0) this.broadcastSnapshot();
   }
 
   stepPlayer(p) {
@@ -572,7 +655,7 @@ export class Match {
     // Jelly's Glow Sting: enemies right next to her get stung.
     if (p.char === 'luna' && !isSubmerged(this.world, p)) {
       for (const q of this.players)
-        if (q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < ABILITY.stingRange) this.damage(q, ABILITY.stingDps, p, p.x, p.y);
+        if (q.alive && q.squad !== p.squad && Math.hypot(q.x - p.x, q.y - p.y) < ABILITY.stingRange) this.damage(q, ABILITY.stingDps, p, p.x, p.y);
     }
 
     // Water tank: refills slowly a moment after you stop shooting, fast at a hose or sprinkler.
@@ -608,12 +691,12 @@ export class Match {
         const fx = p.x + Math.cos(ang) * 12, fy = p.y + Math.sin(ang) * 12;
         this.credit(p, this.paint(fx, fy, g.width * this.splashMul(p), p.team));
         for (const q of this.players) {
-          if (q.alive && q.team !== p.team && Math.hypot(q.x - fx, q.y - fy) < g.width * CELL + PLAYER.radius)
+          if (q.alive && q.squad !== p.squad && Math.hypot(q.x - fx, q.y - fy) < g.width * CELL + PLAYER.radius)
             this.damage(q, g.rollDamage, p, fx, fy);
         }
         return;
       }
-      if (!moving && p.cooldown <= 0 && p.ink >= g.flickCost) {
+      if (!moving && !p.zombie && p.cooldown <= 0 && p.ink >= g.flickCost) {   // zombies can't flick: they have to catch you
         p.ink -= g.flickCost;
         p.cooldown = g.cooldown;
         const half = (g.fan - 1) / 2;
@@ -643,7 +726,7 @@ export class Match {
     const h0 = (p.z || 0) + 1.8;
     let hT = h0 > 3 ? 1.4 : h0, dT = range, best = Infinity;
     for (const q of this.players) {
-      if (!q.alive || q.team === p.team) continue;
+      if (!q.alive || q.squad === p.squad) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d > range * 1.05 || d < 12 || d >= best) continue;
       let da = Math.atan2(q.y - p.y, q.x - p.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -733,7 +816,7 @@ export class Match {
             alive = false; break;
           }
           for (const q of this.players) {
-            if (!q.alive || q.team === pr.team) continue;
+            if (!q.alive || q.squad === sqOf(pr)) continue;
             if (Math.hypot(q.x - pr.x, q.y - pr.y) < PLAYER.radius + 3 && Math.abs((pr.h ?? 1.8) - ((q.z || 0) + 1.8)) < 2.6) {
               this.damage(q, g.damage, pr.owner, pr.sx ?? pr.owner.x, pr.sy ?? pr.owner.y);
               this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
@@ -779,7 +862,7 @@ export class Match {
           pr.vx = Math.cos(ang) * pr.s.speed; pr.vy = Math.sin(ang) * pr.s.speed;
         } else { pr.x = nx; pr.y = ny; }
         this.credit(pr.owner, this.paint(pr.x, pr.y, 1.6, pr.team));
-        const near = this.players.some(q => q.alive && q.team !== pr.team && Math.hypot(q.x - pr.x, q.y - pr.y) < 26);
+        const near = this.players.some(q => q.alive && q.squad !== sqOf(pr) && Math.hypot(q.x - pr.x, q.y - pr.y) < 26);
         if (near || pr.life <= 0) {
           this.explode(pr.x, pr.y, pr.s.radius * this.splashMul(pr.owner), pr.team, pr.owner, pr.s.damage);
           alive = false;
@@ -796,7 +879,7 @@ export class Match {
         if (bounced && --pr.bounces < 0) pr.life = 0;
         this.credit(pr.owner, this.paint(pr.x, pr.y, 3.2, pr.team));
         for (const q of this.players) {
-          if (!q.alive || q.team === pr.team || pr.hit.has(q.id)) continue;
+          if (!q.alive || q.squad === sqOf(pr) || pr.hit.has(q.id)) continue;
           if (Math.hypot(q.x - pr.x, q.y - pr.y) < 18 + PLAYER.radius) { pr.hit.add(q.id); this.damage(q, 150, pr.owner, pr.x, pr.y); }
         }
         if (pr.life <= 0) { this.explode(pr.x, pr.y, 5, pr.team, pr.owner, 60); alive = false; }
@@ -814,7 +897,7 @@ export class Match {
 
   hitsEnemyBubble(pr) {
     for (const q of this.players) {
-      if (q.alive && q.bubble > 0 && q.team !== pr.team &&
+      if (q.alive && q.bubble > 0 && q.squad !== sqOf(pr) &&
           Math.hypot(pr.x - q.x, pr.y - q.y) < SPECIALS.bubble.radius) return true;
     }
     return false;
@@ -830,7 +913,7 @@ export class Match {
           this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.5, g.team));
         }
         for (const q of this.players)
-          if (q.alive && q.team !== g.team && Math.hypot(q.x - g.x, q.y - g.y) < 40) this.damage(q, 1.2, g.owner, g.x, g.y);
+          if (q.alive && q.squad !== sqOf(g) && Math.hypot(q.x - g.x, q.y - g.y) < 40) this.damage(q, 1.2, g.owner, g.x, g.y);
       } else if (g.k === 'storm') {
         const R = SPECIALS.storm.radius * CELL;
         for (let k = 0; k < 3; k++) {
@@ -838,7 +921,7 @@ export class Match {
           this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.4, g.team), false);
         }
         for (const q of this.players)
-          if (q.alive && q.team !== g.team && Math.hypot(q.x - g.x, q.y - g.y) < R) this.damage(q, 1.6, g.owner, g.x, g.y);
+          if (q.alive && q.squad !== sqOf(g) && Math.hypot(q.x - g.x, q.y - g.y) < R) this.damage(q, 1.6, g.owner, g.x, g.y);
       }
       if (g.life > 0) keep.push(g);
     }
@@ -847,16 +930,23 @@ export class Match {
 
   // ---------------------------------------------------------------- scoring
   score() {
-    const w = this.world;
-    let a = 0, b = 0, total = 0;
-    for (let i = 0; i < w.paint.length; i++) {
-      if (w.walls[i]) continue;
-      total++;
-      if (w.paint[i] === 1) a++; else if (w.paint[i] === 2) b++;
-    }
-    const pa = (a / total) * 100, pb = (b / total) * 100;
-    const percent = [Math.round(pa * 10) / 10, Math.round(pb * 10) / 10];
-    const winner = percent[0] === percent[1] ? -1 : percent[0] > percent[1] ? 0 : 1;
+    const r = this.rules;
+    let scores = this.scores.slice(), winner, top = [];
+    // Free-for-all places: most soaks first (fewest times soaked breaks ties).
+    const ranked = this.players.slice().sort((a, b) => b.splats - a.splats || a.deaths - b.deaths);
+    const place = new Map();
+    ranked.forEach((p, i) => place.set(p.id, i > 0 && ranked[i - 1].splats === p.splats && ranked[i - 1].deaths === p.deaths ? place.get(ranked[i - 1].id) : i + 1));
+    if (r === 'ffa') {
+      winner = -1;
+      top = ranked.filter(p => place.get(p.id) === 1).map(p => p.id);
+      scores = [ranked[0]?.splats || 0, ranked[1]?.splats || 0];
+    } else if (r === 'infected') {
+      const dry = this.players.filter(p => !p.zombie);
+      scores = [dry.length, this.players.length - dry.length];
+      winner = dry.length ? 0 : 1;
+      top = dry.map(p => p.id);
+    } else winner = scores[0] === scores[1] ? -1 : scores[0] > scores[1] ? 0 : 1;
+    const wonBy = p => (r === 'ffa' ? place.get(p.id) === 1 : r === 'infected' ? (winner === 0 ? !p.zombie : p.zombie) : winner === p.team);
     // Per-match medals.
     const best = (key, min) => {
       const top = Math.max(...this.players.map(p => p[key]));
@@ -865,16 +955,19 @@ export class Match {
     const medals = {
       topPainter: best('painted', 1),
       splatMaster: best('splats', 2),
+      duckHunter: best('ducks', 3),
       specialist: best('specials', 2),
       survivor: this.players.filter(p => p.deaths === 0 && p.painted > 200).map(p => p.id),
     };
     return {
-      percent, winner, mode: this.mode, stage: this.stage.id, stageName: this.stage.name,
-      gallons: [Math.round(a * GALLONS_PER_CELL), Math.round(b * GALLONS_PER_CELL)],
+      scores, winner, top, rules: r, target: this.target, mode: this.mode, stage: this.stage.id, stageName: this.stage.name,
+      percent: scores,                                   // older clients read this
       events: this.events.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
-        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, main: p.main, char: p.char, hat: p.hat, outfit: p.outfit, pet: p.pet,
+        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, ducks: p.ducks, saves: p.saves, zombie: !!p.zombie,
+        main: p.main, char: p.char, hat: p.hat, outfit: p.outfit, pet: p.pet, place: place.get(p.id),
+        won: wonBy(p), draw: r !== 'ffa' && r !== 'infected' && winner === -1,
         medals: Object.keys(medals).filter(k => medals[k].includes(p.id)),
       })),
     };
@@ -884,7 +977,8 @@ export class Match {
   initMessage(forPlayer) {
     return {
       t: 'start',
-      matchId: this.id, mode: this.mode,
+      matchId: this.id, mode: this.mode, rules: this.rules, target: this.target,
+      ducks: this.ducks.map(d => [d.id, Math.round(d.x), Math.round(d.y), d.t]),
       item: this.itemDef, itemSpot: this.itemSpot,
       stage: { id: this.stage.id, name: this.stage.name, theme: this.stage.theme },
       outfit: this.outfit,
@@ -900,7 +994,7 @@ export class Match {
       cans: this.career ? undefined : this.cans.map(c => [c.id, Math.round(c.x), Math.round(c.y)]),
       you: forPlayer.id,
       players: this.players.map(p => ({
-        id: p.id, name: p.name, team: p.team, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,
+        id: p.id, name: p.name, team: p.team, squad: p.squad, zombie: !!p.zombie, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,
         hat: p.hat, outfit: p.outfit, pet: p.pet, perk: p.perk,
       })),
     };
@@ -913,6 +1007,7 @@ export class Match {
     const proj = this.projectiles.map(pr =>
       [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0, pr.h ? r2(pr.h) : 0]);
     const gad = this.gadgets.map(g => [g.id, g.k, r2(g.x), r2(g.y), g.team, g.life]);
+    const sc = this.liveScores();
     const ob = this.objs.length ? this.objs.map(o => [o.id, Math.round(Math.max(0, o.hp) / o.max * 100), Math.ceil(o.respawn / TICK_RATE), o.capTeam, Math.ceil(o.capT / TICK_RATE)]) : undefined;
     for (const viewer of this.players) {
       if (!viewer.conn || viewer.disconnected) continue;
@@ -936,7 +1031,7 @@ export class Match {
       }
       const me = viewer;
       viewer.conn.send({
-        t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state, cd: this.cdLeft,
+        t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state, cd: this.cdLeft, sc,
         ack: me.lastSeq,
         me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,

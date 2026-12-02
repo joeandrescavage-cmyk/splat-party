@@ -34,7 +34,7 @@ assert.notEqual(weekNumber(jan), weekNumber(new Date(jan.getTime() + 7 * 86400e3
 ok('weekly challenges pay once and rotate each week');
 
 // Featured mode and streaks pay more.
-const fm = featuredMode(jan), other = ['1v1', '2v2', '4v4'].find(x => x !== fm);
+const fm = featuredMode(jan), other = ['soak', 'quack', 'zombies', 'ffa'].find(x => x !== fm);
 assert.equal(matchBonuses({ mode: fm, won: false }, 0, jan).mul, 1.5);
 assert.equal(matchBonuses({ mode: fm, won: false, private: true }, 0, jan).mul, 1);
 assert.equal(matchBonuses({ mode: other, won: true }, 4, jan).mul, 1.3);

@@ -6,7 +6,9 @@
 //   even while it is mid-match and wait; everyone returns to the party when
 //   the match ends. The leader can queue the whole party into public
 //   matchmaking (party members always share a team) or start a private match.
-import { MODES, COUNTDOWN_SECONDS, CAREER_SECONDS } from '../shared/config.js';
+import { MODES, DEFAULT_MODE, COUNTDOWN_SECONDS, CAREER_SECONDS } from '../shared/config.js';
+// Any mode but career can be queued (the hidden 1v1/2v2/4v4 presets are for practice and tests).
+const playable = mode => !!MODES[mode] && MODES[mode].rules !== 'career';
 import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/career.js';
 import { pickStage, currentRotation, STAGES } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
@@ -64,7 +66,7 @@ export class Matchmaker {
 
   // ------------------------------------------------------------ public queue
   enqueue(client, mode) {
-    if (!MODES[mode] || MODES[mode].hidden) return client.send({ t: 'error', msg: 'Unknown mode' });
+    if (!playable(mode)) return client.send({ t: 'error', msg: 'Unknown mode' });
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     this.removeEverywhere(client);
     this.addGroup(mode, [client], null);
@@ -74,10 +76,10 @@ export class Matchmaker {
   queueParty(client, mode) {
     const lobby = this.lobbyOf(client);
     if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
-    if (!MODES[mode] || MODES[mode].hidden) return;
+    if (!playable(mode)) return;
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     if (lobby.members.length > MODES[mode].perTeam)
-      return client.send({ t: 'error', msg: `Your party is too big for ${mode}. Try a bigger mode or a private match.` });
+      return client.send({ t: 'error', msg: `Your party is too big for ${MODES[mode].name}. Try a bigger mode or a private match.` });
     lobby.queued = mode;
     this.addGroup(mode, lobby.members.slice(), lobby);
     this.broadcastLobby(lobby);
@@ -178,7 +180,7 @@ export class Matchmaker {
 
   // ------------------------------------------------------------ parties
   createLobby(client, mode) {
-    if (!MODES[mode] || MODES[mode].hidden) mode = '4v4';
+    if (!playable(mode)) mode = DEFAULT_MODE;
     this.removeEverywhere(client);
     let code;
     do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (this.lobbies.has(code));
@@ -208,7 +210,7 @@ export class Matchmaker {
 
   setLobbyMode(client, mode) {
     const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client || !MODES[mode] || MODES[mode].hidden || lobby.match || lobby.queued) return;
+    if (!lobby || lobby.host !== client || !playable(mode) || lobby.match || lobby.queued) return;
     lobby.mode = mode;
     this.broadcastLobby(lobby);
   }

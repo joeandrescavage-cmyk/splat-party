@@ -8,17 +8,37 @@ export const FINAL_MINUTE = 60;
 export const CAREER_SECONDS = 20 * 60;      // one career visit
 export const COUNTDOWN_SECONDS = 5;        // 5, 4, 3, 2, 1, GO! before every match
 export const RESPAWN_TICKS = 5 * TICK_RATE;   // five-second countdown: pick a teammate on the map to land beside, or drop somewhere safe
-export const JUDGE_SECONDS = 6;           // the dog judges: about three seconds of suspense, then the verdict
+export const JUDGE_SECONDS = 4;           // the final whistle: a moment to see the final score before the podium
 export const GALLONS_PER_CELL = 0.25;     // spilled paint is reported in gallons
 
+// rules: tdm = team soaks score; ffa = everyone for themselves; infected = soaked kids join the zombies;
+// confirm = soaked kids drop a rubber duck, and a soak only counts once someone grabs it.
+// target: score that ends a 3-minute match early (scaled to the match length).
 export const MODES = {
+  soak:    { name: 'Team Soak', short: 'Soak', perTeam: 4, w: 212, h: 152, rules: 'tdm', target: 40, icon: '💦',
+             desc: 'Four on four. Most soaks wins.' },
+  ffa:     { name: 'Every Kid for Themselves', short: 'Free-for-all', perTeam: 3, w: 168, h: 116, rules: 'ffa', target: 15, icon: '🤪',
+             desc: 'Six kids, no teams. First to 15 soaks.' },
+  zombies: { name: 'Soggy Zombies', short: 'Zombies', perTeam: 4, w: 212, h: 152, rules: 'infected', icon: '🧟',
+             desc: 'Get soaked and you join the zombies. Last kids dry win.' },
+  quack:   { name: 'Quack Attack', short: 'Ducks', perTeam: 4, w: 212, h: 152, rules: 'confirm', target: 30, icon: '🦆',
+             desc: 'Soaked kids drop a rubber duck. Grab it to score.' },
+  // Size presets for practice duels, training and tests (not in matchmaking).
   // Roughly the same floor per player in every mode (bigger teams, bigger maps).
-  '1v1': { perTeam: 1, w: 128, h: 88 },
-  '2v2': { perTeam: 2, w: 168, h: 116 },
-  '4v4': { perTeam: 4, w: 212, h: 152 },   // keep sizes divisible by 4: bot pathfinding uses 4-cell nodes and must mirror exactly
+  '1v1': { name: 'Duel', perTeam: 1, w: 128, h: 88, rules: 'tdm', target: 12, hidden: true },
+  '2v2': { name: 'Duos', perTeam: 2, w: 168, h: 116, rules: 'tdm', target: 25, hidden: true },
+  '4v4': { name: 'Team Soak', perTeam: 4, w: 212, h: 152, rules: 'tdm', target: 40, hidden: true },   // keep sizes divisible by 4: bot pathfinding uses 4-cell nodes and must mirror exactly
   // Career: open-world Splat City. 1-2 players plus buddy bots vs a rival crew. Not in matchmaking.
-  career: { perTeam: 3, w: 212, h: 152, hidden: true },
+  career: { name: 'Career', perTeam: 3, w: 212, h: 152, rules: 'career', hidden: true },
 };
+export const PUBLIC_MODES = Object.keys(MODES).filter(k => !MODES[k].hidden);
+export const DEFAULT_MODE = 'soak';
+
+// Soggy Zombies: the first zombie turns a few seconds in; zombies roll big water rollers, take more
+// hits and run a little faster, and come back quickly. Survivors win if any are still dry at the end.
+export const ZOMBIE = { main: 'roller', hp: 150, speed: 1.1, dmgMul: 0.45, respawnTicks: Math.round(4 * TICK_RATE), firstAt: 8 * TICK_RATE };
+// Quack Attack: rubber ducks float where kids got soaked.
+export const DUCK = { life: 25 * TICK_RATE, radius: 18 };
 
 export const PLAYER = {
   radius: 9,

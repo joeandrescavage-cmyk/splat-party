@@ -79,7 +79,7 @@ function saveResults(match, res) {
     const user = db.userById(p.userId);
     if (!user) continue;
     const line = res.players.find(l => l.id === p.id);
-    const won = res.winner === p.team, draw = res.winner === -1;
+    const won = line.won ?? res.winner === p.team, draw = line.draw ?? res.winner === -1;
     const prog = applyMatch(user.stats, {
       painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials,
       won, draw, mode: res.mode, stage: res.stage, main: line.main, private: match.isPrivate, events: res.events,

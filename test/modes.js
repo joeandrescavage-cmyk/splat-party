@@ -1,0 +1,73 @@
+// Game modes: Team Soak, Every Kid for Themselves, Soggy Zombies, Quack Attack.
+import assert from 'node:assert';
+import { Match } from '../shared/match.js';
+import { MODES, ZOMBIE, DUCK, PLAYER } from '../shared/config.js';
+
+console.log('Modes');
+const ok = n => console.log('  ✓ ' + n);
+const lo = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' };
+const mk = mode => {
+  const m = new Match({ mode, stageId: 'homeroom', players: Array.from({ length: MODES[mode].perTeam * 2 }, (_, i) => ({ bot: true, name: 'b' + i, loadout: lo })) });
+  for (const p of m.players) { p.brain.think = () => { p.input = { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false }; }; p.spawnShield = 0; }
+  return m;
+};
+const soak = (m, v, by) => { v.spawnShield = 0; m.damage(v, 999, by); };
+
+{ // Team Soak: a soak scores for the soaker's team; hitting the target ends the match.
+  const m = mk('soak'), [a] = m.players, b = m.players.find(p => p.team === 1);
+  soak(m, b, a);
+  assert.deepStrictEqual(m.scores, [1, 0]);
+  const mate = m.players.find(p => p.team === 0 && p !== a);
+  m.damage(mate, 999, a); assert.ok(mate.alive, 'no friendly fire');
+  m.scores[0] = m.target - 1; b.alive = true; b.hp = 100; soak(m, b, a);
+  assert.strictEqual(m.state, 'judging'); assert.strictEqual(m.result.winner, 0);
+  assert.ok(m.result.players.find(p => p.id === a.id).won && !m.result.players.find(p => p.id === b.id).won);
+  ok('Team Soak: soaks score, no friendly fire, first to the target wins');
+}
+{ // Free-for-all: everyone is an opponent, even kids who share a colour.
+  const m = mk('ffa'), [a, , c] = m.players;
+  assert.strictEqual(a.team, c.team); assert.notStrictEqual(a.squad, c.squad);
+  soak(m, c, a); assert.strictEqual(a.splats, 1);
+  assert.ok(m.world.openNests, 'no home bases');
+  for (let i = 0; i < m.target - 1; i++) { const v = m.players[1 + (i % 5)]; v.alive = true; v.hp = 100; soak(m, v, a); }
+  assert.strictEqual(m.state, 'judging');
+  assert.deepStrictEqual(m.result.top, [a.id]);
+  assert.strictEqual(m.result.players.find(p => p.id === a.id).place, 1);
+  assert.strictEqual(m.result.players.filter(p => p.won).length, 1);
+  ok('Every Kid for Themselves: no teams, first to the target wins, places are ranked');
+}
+{ // Soggy Zombies: the first zombie turns, soaked kids join them, nobody dry = zombies win.
+  const m = mk('zombies');
+  assert.ok(m.players.every(p => p.team === 0));
+  while (m.tick < ZOMBIE.firstAt) m.step();
+  const z = m.players.filter(p => p.zombie);
+  assert.strictEqual(z.length, 1); assert.strictEqual(z[0].main, ZOMBIE.main); assert.strictEqual(z[0].maxHp, ZOMBIE.hp);
+  const kid = m.players.find(p => !p.zombie);
+  soak(m, kid, z[0]);
+  assert.ok(kid.zombie && kid.team === 1, 'soaked kid turns');
+  assert.strictEqual(kid.respawn, ZOMBIE.respawnTicks);
+  for (const p of m.players) if (!p.zombie) { p.alive = true; p.hp = 1; p.spawnShield = 0; m.damage(p, 999, z[0]); }
+  assert.strictEqual(m.state, 'judging'); assert.strictEqual(m.result.winner, 1);
+  ok('Soggy Zombies: first zombie turns, soaked kids join them, zombies win when nobody is dry');
+  const m2 = mk('zombies'); m2.duration = ZOMBIE.firstAt + 30;
+  while (m2.state === 'play') m2.step();
+  assert.strictEqual(m2.result.winner, 0);
+  ok('Soggy Zombies: dry kids win at the buzzer');
+}
+{ // Quack Attack: soaks drop ducks; opponents score by grabbing them, teammates deny.
+  const m = mk('quack'), a = m.players[0], b = m.players.find(p => p.team === 1), b2 = m.players.filter(p => p.team === 1)[1];
+  soak(m, b, a);
+  assert.deepStrictEqual(m.scores, [0, 0], 'a soak alone does not score');
+  assert.strictEqual(m.ducks.length, 1);
+  const d = m.ducks[0]; a.x = d.x; a.y = d.y; m.stepDucks();
+  assert.deepStrictEqual(m.scores, [1, 0]); assert.strictEqual(a.ducks, 1);
+  b.alive = true; b.hp = 100; soak(m, b, a);
+  const d2 = m.ducks[0]; a.x += 200; b2.x = d2.x; b2.y = d2.y; m.stepDucks();
+  assert.deepStrictEqual(m.scores, [1, 0]); assert.strictEqual(b2.saves, 1);
+  b.alive = true; b.hp = 100; soak(m, b, a);
+  for (let i = 0; i <= DUCK.life; i++) m.stepDucks();
+  assert.strictEqual(m.ducks.length, 0, 'ducks float away');
+  ok('Quack Attack: ducks score for opponents, teammates save them, they float away');
+}
+void PLAYER;
+console.log('All mode checks passed');

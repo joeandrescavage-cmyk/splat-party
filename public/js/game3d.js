@@ -3,7 +3,7 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
-import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, maxHpFor } from '/shared/config.js';
+import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, maxHpFor } from '/shared/config.js';
 import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
@@ -14,7 +14,6 @@ import { buildArena } from './scene/arena.js';
 import { buildFrog } from './scene/puppet3d.js';
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
-import { judgesHTML, sway, reveal, mount3d } from './judges.js';
 import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
 import { TouchControls } from './touch.js';
 
@@ -112,6 +111,10 @@ export class Game {
     this.colors = m.colors;
     this.rgb = m.colors.map(hexRGB);
     this.myId = m.you;
+    this.rules = m.rules || (m.career ? 'career' : 'tdm');
+    this.world.openNests = this.rules === 'ffa' || this.rules === 'infected';
+    // Every Kid for Themselves: everyone else is an opponent, so draw it that way (you in one colour, them in the other).
+    if (this.rules === 'ffa') for (const p of m.players) p.team = p.id === m.you ? 0 : 1;
     this.infos = new Map(m.players.map(p => [p.id, p]));
     const me = this.infos.get(this.myId);
     this.myTeam = me.team;
@@ -201,6 +204,7 @@ export class Game {
     this.buildItemView();
     this.setupCans();
     this.setupStations();
+    for (const [id, x, y, t] of this.init.ducks || []) this.addDuck(id, x, y, t);
     this.setupInteractives();
     this.setupLandmarks();
     try { this.autoFire = JSON.parse(localStorage.getItem('sp_autofire')) === true; } catch { this.autoFire = false; }
@@ -788,9 +792,10 @@ export class Game {
     this.left = m.l;
     if (m.fm && !this.finalMinute) {
       this.finalMinute = true; this.audio?.overdrive(true);
-      this.banner(this.init.career ? 'FINAL MINUTE!' : 'FINAL MINUTE: SPLAT SURGE!', 'final');
-      if (!this.init.career) this.toast('Splat Surge: paint refills faster and specials charge quicker. The turf score is hidden until the judges decide!');
+      this.banner('FINAL MINUTE!', 'final');
+      if (!this.init.career) this.toast('Final minute: tanks refill faster and specials charge quicker.');
     }
+    if (m.sc) this.updateRace(m.sc);
     if (this.state === 'countdown') {
       this.cdLeft = m.cd || 0;
       if (m.st !== 'countdown') this.startPlay();
@@ -919,7 +924,19 @@ export class Game {
         break;
       }
       case 'chapterDone': setTimeout(() => { this.banner(`DISTRICT COMPLETE: ${e.name}!`, 'final'); this.toast(e.next ? `${e.next} is now unlocked! Keep roaming for street jobs, or leave and head there.` : 'You finished the whole career. You are a City Legend!'); this.audio?.fanfare(true); }, 2600); break;
-      case 'freeze': this.audio?.whistle(); this.judgeGallons = e.gal || null; this.judgeResult = e.pct ? { pct: e.pct, win: e.win } : null; break;
+      case 'freeze': this.audio?.whistle(); this.finalResult = { sc: e.sc || [0, 0], win: e.win, top: e.top || [] }; break;
+      case 'duck': this.addDuck(e.id, e.x, e.y, e.t); break;
+      case 'duckGone': this.removeDuck(e.id, false); break;
+      case 'duckGot': {
+        const d = this.ducks?.get(e.id), p = info(e.p), mineTeam = e.t === this.myTeam;
+        if (d) this.burst(e.t, d.x, d.y, 40, 1.5, 1.4);
+        this.removeDuck(e.id, true);
+        if (p) this.feed(e.c ? `${p.id === this.myId ? 'You' : p.name} grabbed a duck: +1 ${mineTeam ? 'for us' : 'for them'}` : `${p.id === this.myId ? 'You' : p.name} saved a duck`, e.t);
+        if (e.p === this.myId) { this.banner(e.c ? '🦆 QUACK! +1' : '🦆 SAVED!', 'good'); this.audio?.sparkle(); }
+        else if (e.c) this.audio?.blip?.();
+        break;
+      }
+      case 'infect': this.onInfect(e); break;
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
       case 'qc': {
         const p = info(e.p);
@@ -1439,6 +1456,7 @@ export class Game {
       pet: this.quality === 'low' ? null : info.pet,
     });
     const parts = p.parts;
+    if (info.zombie) for (const m of parts) { m.renderOverlay = true; m.overlayColor = new B.Color3(0.42, 0.85, 0.25); m.overlayAlpha = 0.42; }
     // Characters are always drawn (no off-screen culling guesses = no flicker).
     for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
     p.parts = parts;
@@ -1687,11 +1705,11 @@ export class Game {
       <div class="hud-top">
         <div class="team-dot" style="background:${this.colors[this.myTeam]}"></div>
         <div class="timer">3:00</div>
-        <div class="turf"><i class="ta" style="background:${this.colors[this.myTeam]}"></i><i class="tb" style="background:${this.colors[1 - this.myTeam]}"></i><span>Turf hidden: the judges decide!</span></div>
+        ${this.init.career ? '' : `<div class="race"><div class="rb me"><i></i><span class="rl"></span><b>0</b></div><div class="rb them"><i></i><span class="rl"></span><b>0</b></div></div>`}
         <div class="team-dot" style="background:${this.colors[1 - this.myTeam]}"></div>
       </div>
       <div class="soak" aria-label="Soak meter"><div class="soak-fill"></div><span>💧 SOAK</span></div>
-      <div class="goal-tip">${this.init.career ? 'Splat City: roam free. Do the mission, hunt golden cans, or just paint!' : 'Paint war! Cover the most turf to win.'}</div>
+      <div class="goal-tip">${this.goalText()}</div>
       ${this.init.career ? '<div class="career"></div>' : ''}
       <div class="tags"></div>
       <div class="feed"></div>
@@ -1711,7 +1729,7 @@ export class Game {
     const q = s => h.querySelector(s);
     this.hudEls = {
       timer: q('.timer'), tags: q('.tags'), feed: q('.feed'), banner: q('.banner'), center: q('.center-msg'),
-      turf: q('.turf'), turfA: q('.turf .ta'), turfB: q('.turf .tb'),
+      race: q('.race'), raceMe: q('.race .me'), raceThem: q('.race .them'), dots: h.querySelectorAll('.team-dot'),
       ink: q('.ink-fill'), inkBox: q('.ink'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
       map: q('.minimap'), hurt: q('.hurt'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
@@ -1739,7 +1757,129 @@ export class Game {
     this.hasMates = mates > 1;
     this.mapImg = this.mapCtx.createImageData(this.w, this.h);
     this.mapT = 0;
-    this.banner(`${this.init.stage.name}`, 'stage');
+    this.banner(`${MODES[this.init.mode]?.icon || ''} ${MODES[this.init.mode]?.name || ''} · ${this.init.stage.name}`.trim(), 'stage');
+    this.paintRace();
+  }
+
+  /** One line under the timer telling you how this mode is won. */
+  goalText() {
+    const t = this.init.target;
+    switch (this.rules) {
+      case 'career': return 'Splat City: roam free. Do the mission, hunt golden cans, or just splash around!';
+      case 'ffa': return `Every kid for themselves! First to ${t} soaks wins.`;
+      case 'infected': return 'Soggy Zombies! Stay dry. Get soaked and you join the zombies.';
+      case 'confirm': return `Quack Attack! Soaked kids drop a duck: grab theirs to score. First to ${t}.`;
+      default: return `Team Soak! Soak the other team. First to ${t} wins.`;
+    }
+  }
+
+  /** Race bar colours and labels (they change when you turn into a zombie). */
+  paintRace() {
+    const e = this.hudEls; if (!e?.race) return;
+    const zc = '#7bd34a';
+    const cMe = this.rules === 'infected' && this.myTeam === 1 ? zc : this.colors[this.myTeam];
+    const cThem = this.rules === 'infected' ? (this.myTeam === 1 ? this.colors[0] : zc) : this.colors[1 - this.myTeam];
+    e.raceMe.querySelector('i').style.background = cMe; e.raceThem.querySelector('i').style.background = cThem;
+    if (e.dots[0]) e.dots[0].style.background = cMe;
+    if (e.dots[1]) e.dots[1].style.background = cThem;
+    this.hudEls.special.style.setProperty('--team', cMe);
+    this.hudEls.special.style.visibility = this.rules === 'infected' && this.myTeam === 1 ? 'hidden' : '';   // zombies have no special
+    if (this.lastSc) this.updateRace(this.lastSc, true);
+  }
+
+  /** Live race bars: each side fills toward the target. Callouts in the last 30 seconds and near the finish. */
+  updateRace(sc, quiet = false) {
+    this.lastSc = sc;
+    const e = this.hudEls; if (!e?.race) return;
+    let a, b, la, lb, max = this.init.target || 1;
+    if (this.rules === 'ffa') {
+      const ids = [...this.infos.keys()].sort((x, y) => x - y);
+      const mine = sc[ids.indexOf(this.myId)] || 0;
+      let best = -1, bestId = 0;
+      ids.forEach((id, i) => { if (id !== this.myId && (sc[i] || 0) > best) { best = sc[i] || 0; bestId = id; } });
+      a = mine; b = Math.max(0, best); la = 'You'; lb = bestId ? (mine > best ? '2nd: ' : 'Leader: ') + this.infos.get(bestId).name : '';
+    } else if (this.rules === 'infected') {
+      const dry = sc[0], z = sc[1]; max = Math.max(1, dry + z);
+      if (this.myTeam === 1) { a = z; b = dry; la = 'Zombies'; lb = 'Dry kids'; } else { a = dry; b = z; la = 'Dry kids'; lb = 'Zombies'; }
+    } else { a = sc[this.myTeam] || 0; b = sc[1 - this.myTeam] || 0; la = this.rules === 'confirm' ? '🦆 Us' : 'Us'; lb = this.rules === 'confirm' ? '🦆 Them' : 'Them'; }
+    const set = (el, v, label) => {
+      el.querySelector('i').style.width = `${Math.min(100, v / max * 100)}%`;
+      el.querySelector('b').textContent = this.rules === 'infected' || this.rules === 'ffa' && !this.init.target ? v : `${v}/${max}`;
+      el.querySelector('.rl').textContent = label;
+    };
+    set(e.raceMe, a, la); set(e.raceThem, b, lb);
+    e.raceMe.classList.toggle('lead', a > b); e.raceThem.classList.toggle('lead', b > a);
+    if (quiet || this.state !== 'play') return;
+    // Announcer: the lead changing hands late, and anyone closing in on the target.
+    const lead = a > b ? 1 : b > a ? -1 : 0, late = this.left <= 30 * TICK_RATE;
+    if (late && !this.said30) { this.said30 = true; this.announce('30 SECONDS LEFT!', 'final'); }
+    if (late && this.lastLead !== undefined && lead !== this.lastLead && this.rules !== 'infected') {
+      this.announce(lead > 0 ? (this.rules === 'ffa' ? 'YOU TAKE THE LEAD!' : 'WE TAKE THE LEAD!') : lead < 0 ? (this.rules === 'ffa' ? 'YOU LOST THE LEAD!' : 'THEY TAKE THE LEAD!') : 'ALL TIED UP!', lead >= 0 ? 'good' : 'bad');
+    }
+    this.lastLead = lead;
+    if (this.init.target && this.rules !== 'infected') {
+      const near = k => this.init.target - k <= 5 && this.init.target - k > 0;
+      if (near(a) && !this.saidNearA) { this.saidNearA = true; this.announce(`${this.init.target - a} TO WIN!`, 'good'); }
+      if (near(b) && !this.saidNearB) { this.saidNearB = true; this.announce(this.rules === 'ffa' ? `${lb.replace(/^\w+: /, '').toUpperCase()} IS ${this.init.target - b} AWAY!` : `THEY NEED ${this.init.target - b}!`, 'bad'); }
+    }
+    if (this.rules === 'infected' && this.myTeam === 0 && a === 1 && !this.saidLast) { this.saidLast = true; this.announce("YOU'RE THE LAST ONE DRY!", 'final'); }
+  }
+
+  /** A big announcer call (banner + a little sting). */
+  announce(text, kind) { this.banner(text, kind); this.audio?.blip?.(); }
+
+  /** Soggy Zombies: someone turned. Rebuild their character green (and you, if it's you). */
+  onInfect(e) {
+    const inf = this.infos.get(e.v); if (!inf) return;
+    inf.team = 1; inf.squad = 1; inf.zombie = true; inf.main = e.main || inf.main;
+    const view = this.puppets.get(e.v);
+    if (view) { try { view.p.dispose(); view.shadow.dispose(); view.bubble.dispose(); view.glow.dispose(); } catch { /* ignore */ } this.puppets.delete(e.v); }
+    const tag = this.nameTags?.get(e.v); if (tag) { tag.remove(); this.nameTags.delete(e.v); }
+    const k = e.k ? this.infos.get(e.k) : null;
+    if (e.v === this.myId) {
+      this.myTeam = 1; this.me.team = 1; this.me.main = inf.main;
+      this.banner("YOU'RE A ZOMBIE! SOAK THE DRY KIDS!", 'bad'); this.audio?.boom();
+      this.toast('Zombies roll a big soggy roller, run a little faster and come back quickly. Get up close!');
+      this.paintRace();
+    } else {
+      this.feed(k ? `${k.id === this.myId ? 'You' : k.name} turned ${inf.name} into a zombie!` : `${inf.name} is the first zombie! Run!`, 1);
+      if (!k) this.banner(`🧟 ${inf.name.toUpperCase()} IS THE FIRST ZOMBIE!`, 'final');
+    }
+  }
+
+  /** Quack Attack: a rubber duck bobbing where a kid got soaked, on a ring in their team's colour. */
+  addDuck(id, x, y, t) {
+    this.ducks ||= new Map();
+    if (this.ducks.has(id)) return;
+    const s = this.scene, node = new B.TransformNode('duck' + id, s);
+    node.position.set(toX(x), 0, toZ(y));
+    const k = new Kit(s, null);
+    k.sphere('#ffd23f', 1.9, [0, 0.9, 0], [1, 0.8, 1.25], 12);           // body
+    k.sphere('#ffd23f', 1.15, [0, 1.85, 0.55], null, 12);                // head
+    k.box('#ff8a1f', 0.55, 0.22, 0.55, [0, 1.75, 1.15]);                 // beak
+    k.sphere('#1a1a1a', 0.2, [0.32, 2.05, 0.95], null, 6); k.sphere('#1a1a1a', 0.2, [-0.32, 2.05, 0.95], null, 6);
+    k.sphere('#ffc21a', 0.7, [0, 1.25, -0.95], [1, 0.6, 1], 8);          // tail
+    const body = k.merge('duckMesh' + id, this.charMat); body.parent = node; body.isPickable = false;
+    const ring = B.MeshBuilder.CreateTorus('duckRing' + id, { diameter: 3.6, thickness: 0.3, tessellation: 28 }, s);
+    const rm = new B.StandardMaterial('duckRingMat' + id, s); rm.emissiveColor = B.Color3.FromHexString(this.colors[t] || '#fff'); rm.disableLighting = true;
+    ring.material = rm; ring.parent = node; ring.position.y = 0.1; ring.isPickable = false;
+    this.ducks.set(id, { id, x, y, t, node, body, ring, rm, born: performance.now() });
+    if (!this.duckObs) {
+      this.duckObs = s.onBeforeRenderObservable.add(() => {
+        const now = performance.now();
+        for (const d of this.ducks.values()) {
+          const a = (now - d.born) / 1000;
+          d.body.position.y = 0.4 + Math.abs(Math.sin(a * 3 + d.id)) * 0.5 + Math.min(0, a - 0.3) * -2;
+          d.body.rotation.y = a * 1.4 + d.id;
+          d.ring.scaling.setAll(1 + Math.sin(a * 4) * 0.06);
+        }
+      });
+      this.disposers.push(() => s.onBeforeRenderObservable.remove(this.duckObs));
+    }
+  }
+  removeDuck(id) {
+    const d = this.ducks?.get(id); if (!d) return;
+    d.node.dispose(false, true); this.ducks.delete(id);
   }
 
   updateHud(dt) {
@@ -1748,7 +1888,7 @@ export class Game {
     const needLock = this.state === 'play' && this.usingMouse && !this.touch.active && document.pointerLockElement !== this.canvas;
     if (needLock !== this.lockHintShown) {
       this.lockHintShown = needLock;
-      e.tip.textContent = needLock ? '🖱️ Click to aim with the mouse · Esc frees it' : 'Paint war! Cover the most turf to win.';
+      e.tip.textContent = needLock ? '🖱️ Click to aim with the mouse · Esc frees it' : this.goalText();
       e.tip.classList.toggle('hide', !needLock);
     }
     e.timer.classList.toggle('final', this.left <= 60 * TICK_RATE);
@@ -1767,18 +1907,6 @@ export class Game {
     e.ink.style.height = `${this.me.ink}%`;
     const gv = this.puppets.get(this.myId)?.p.gauge;
     if (gv) { const f = Math.max(0.04, Math.min(1, this.me.ink / 100)); gv.scaling.y = f; gv.position.y = gv.metadata.base - (1 - f) * gv.metadata.h / 2; }
-    // Live turf bar (hidden in the final minute so the judges' verdict stays a surprise).
-    this.turfT = (this.turfT || 0) + dt;
-    if (this.turfT > 0.5 && e.turf) {
-      this.turfT = 0;
-      if (this.finalMinute && !this.init.career) e.turf.classList.add('hidden-score');
-      else {
-        const w = this.world, my = this.myTeam + 1; let a = 0, b = 0;
-        for (let i = 0; i < w.paint.length; i++) { const v = w.paint[i]; if (!v || w.walls[i]) continue; if (v === my) a++; else b++; }
-        const tot = Math.max(1, a + b);
-        e.turfA.style.flexBasis = (a / tot * 100) + '%'; e.turfB.style.flexBasis = (b / tot * 100) + '%';
-      }
-    }
     e.inkBox.classList.toggle('low', this.me.ink < 20);
     const full = this.me.charge >= 100;
     e.spFg.style.strokeDashoffset = `${97.4 * (1 - this.me.charge / 100)}`;
@@ -1841,7 +1969,6 @@ export class Game {
       }
       if (this.cans) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.strokeStyle = '#000'; this.mapCtx.lineWidth = 0.6; for (const c of this.cans.values()) { this.mapCtx.beginPath(); this.mapCtx.arc(c.x / CELL, c.y / CELL, 2.2, 0, 7); this.mapCtx.fill(); this.mapCtx.stroke(); } }
     }
-    if (this.judging) this.stepJudging(dt);
   }
 
   banner(text, kind) {
@@ -1903,20 +2030,34 @@ export class Game {
 
   startJudging() {
     this.state = 'judging';
-    this.judging = { t: 0 };
     this.hudEls.center.className = 'center-msg judge';
-    this.hudEls.center.textContent = "TIME'S UP!";
+    this.hudEls.center.textContent = this.left > 0 ? 'GAME!' : "TIME'S UP!";
     this.audio?.stopMusic();
-    // Bring on the judges: two dogs with a flag each, and a bar that can't make up its mind.
+    // The final whistle: a big card with the result while the camera pulls up, then the podium.
     setTimeout(() => {
       if (!this.hudEls || this.state !== 'judging') return;
       this.hudEls.center.textContent = '';
-      const el = document.createElement('div');
-      el.className = 'judge suspense';
-      el.innerHTML = `<div class="jd-title">And the winner is...</div>` + judgesHTML(this.colors[this.myTeam], this.colors[1 - this.myTeam]);
-      this.hud.appendChild(el); this.judgeEl = el; this.judge3dOff = mount3d(el, this.colors[this.myTeam], this.colors[1 - this.myTeam]); this.judging.start = clockNow(); this.judging.shown = true;
-      this.audio?.drumroll?.(2.7);
-    }, 1200);
+      const r = this.finalResult || { sc: this.lastSc || [0, 0], win: -1, top: [] };   // the freeze event arrives in the same snapshot
+      const me = this.myTeam, el = document.createElement('div');
+      let title, score;
+      if (this.rules === 'ffa') {
+        const champ = r.top.includes(this.myId) ? null : this.infos.get(r.top[0]);
+        title = champ ? `${champ.name} wins!` : 'You win!';
+        score = `<b>${r.sc[0]}</b><small>soaks</small>`;
+      } else if (this.rules === 'infected') {
+        title = r.win === 0 ? (me === 0 ? 'You stayed dry!' : 'The dry kids survived!') : (me === 1 ? 'The zombies got everyone!' : 'Everyone got soaked!');
+        score = `<b style="color:${this.colors[0]}">${r.sc[0]}</b><small>dry</small><s>·</s><b style="color:#7bd34a">${r.sc[1]}</b><small>zombies</small>`;
+      } else {
+        title = r.win === -1 ? "It's a tie!" : r.win === me ? 'Your team wins!' : 'The other team wins!';
+        score = `<b style="color:${this.colors[me]}">${r.sc[me]}</b><s>–</s><b style="color:${this.colors[1 - me]}">${r.sc[1 - me]}</b>`;
+      }
+      const won = this.rules === 'ffa' ? r.top.includes(this.myId) : this.rules === 'infected' ? (r.win === 0 ? me === 0 : me === 1) : r.win === me;
+      el.className = 'finale ' + (r.win === -1 && this.rules !== 'ffa' ? 'tie' : won ? 'win' : 'lose');
+      el.innerHTML = `<div class="fn-title">${title}</div><div class="fn-score">${score}</div>`;
+      el.querySelector('.fn-title').textContent = title;
+      this.hud.appendChild(el); this.judgeEl = el;
+      this.audio?.verdict?.(); pad.rumble(260, 0.9, 0.6);
+    }, 900);
     // Pull the camera up for a view of the whole arena.
     this.havePos = true;
     this.camSnapped = true;
@@ -1944,24 +2085,11 @@ export class Game {
     void B2;
   }
 
-  stepJudging(dt) {
-    const j = this.judging, el = this.judgeEl;
-    if (!j.shown || !el || j.done) return;
-    j.t = (clockNow() - j.start) / 1000;                 // real time (the game clock while recording), so a slow device still gets the verdict
-    if (j.t < 2.8 || !this.judgeResult) { sway(el, j.t); return; }
-    // The verdict: the bar slams over, the winner's flag goes up.
-    j.done = true;
-    const { pct, win } = this.judgeResult, me = this.myTeam;
-    reveal(el, pct[me], pct[1 - me], win === -1 ? 'tie' : win === me ? 'l' : 'r');
-    el.querySelector('.jd-title').textContent = win === -1 ? "It's a tie!" : win === me ? 'Your team wins!' : 'The other team wins!';
-    this.audio?.verdict?.();
-    pad.rumble(260, 0.9, 0.6);
-  }
-
   finish(endMsg) {
     this.state = 'done';
     this.audio?.stopMusic();
-    this.audio?.fanfare(endMsg.result.winner === this.myTeam);
+    const line = endMsg.result.players?.find(p => p.id === this.myId);
+    this.audio?.fanfare(line?.won ?? endMsg.result.winner === this.myTeam);
     setTimeout(() => this.onEnd?.(endMsg, this), 300);
   }
 
@@ -1973,7 +2101,6 @@ export class Game {
     this.engine.stopRenderLoop();
     this.scene.dispose();
     this.engine.dispose();
-    try { this.judge3dOff?.(); } catch { /* ignore */ } this.judge3dOff = null;
     this.judgeEl = null;
     this.hud.innerHTML = '';
     this.hudEls = null;

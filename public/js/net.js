@@ -2,7 +2,7 @@
 // LocalServer that runs the same match simulation inside the browser for
 // Training and offline Practice.
 import { Match } from '/shared/match.js';
-import { COUNTDOWN_SECONDS } from '/shared/config.js';
+import { COUNTDOWN_SECONDS, MODES } from '/shared/config.js';
 
 export class Net {
   constructor() {
@@ -69,7 +69,7 @@ export class OfflineNet {
 export class LocalServer {
   constructor({ mode = '1v1', stageId, loadout, name, seconds, passiveBots = false, bots = true, career = null }) {
     this.handlers = new Map();
-    const per = { '1v1': 1, '2v2': 2, '4v4': 4, career: 3 }[mode];
+    const per = MODES[mode]?.perTeam || 1;
     const manual = !!window.SPLAT_MANUAL_CLOCK;   // trailer recording: the recorder steps the match
     const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : setTimeout(() => this.emit(m.t, m), 0)) };
     const pick = a => a[Math.floor(Math.random() * a.length)];
