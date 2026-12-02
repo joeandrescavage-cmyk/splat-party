@@ -89,6 +89,14 @@ if (QL === 'ultra') {
 }
 for (const l of arena.live) { if (l.tick) l.tick(); else { l.draw(l.tex.getContext(), 0.2); l.tex.update(); } }
 scene.render(); scene.render();
+if (q.get('count')) {
+  scene.render();
+  const act = scene.getActiveMeshes().data.slice(0, scene.getActiveMeshes().length), by = {};
+  const kind = m => /^skin_/.test(m.name) ? 'paint coats on props' : /^propMesh_/.test(m.name) ? 'code-built props' : /plinth_/.test(m.name) ? 'prop plinths' : /^(ledges|scenery)$/.test(m.name) ? 'border + scenery (merged)' : /^(pup|body|ring|tank|gear|bulb|hat|newt|sub|jaw)/.test(m.name) || /_[0-9]+$/.test(m.name) && m.parent?.name?.startsWith?.('holder') ? 'characters' : m.name.includes('Clone') || m.name.includes('_') && m.parent && /^pmw|^pmh|^b?w$/.test(m.parent.name || '') ? 'modelled props + city' : 'other';
+  for (const m of act) { const k = kind(m); by[k] = (by[k] || 0) + 1; }
+  const tris = scene.getActiveIndices() / 3;
+  window.info = { stage: id, size: w + 'x' + h, activeMeshes: act.length, totalMeshes: scene.meshes.length, activeTriangles: Math.round(tris), byKind: by, materials: scene.materials.length };
+}
 if (q.get('cull')) { arena.gooMats[1].backFaceCulling = q.get('cull') === '1'; scene.render(); }
 if (q.get('dbg') === '2') { const rm = new BABYLON.StandardMaterial('dbgRed', scene); rm.emissiveColor = new BABYLON.Color3(1, 0, 0); rm.disableLighting = true; for (const pm of arena.propMeshes) pm.skin.material = rm; scene.render(); }
 if (q.get('dbg') === '3') { arena.gooMats[1].setFloat('sidesOnly', 0); arena.gooMats[1].setFloat('sampleIn', 0); scene.render(); }
