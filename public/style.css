@@ -1013,3 +1013,7 @@ body.pad-on .goal-tip::after { content: '  ·  RT shoot · LT swim · A jump · 
 .turf span { display: none; }
 .turf.hidden-score i { flex-basis: 50% !important; filter: saturate(.25) brightness(.6); }
 .turf.hidden-score span { display: block; position: absolute; inset: -4px 0 0; text-align: center; font: 900 11px var(--font); color: #fff; text-shadow: 0 1px 2px #000; }
+
+/* Low graphics: no frosted-glass blur anywhere (it is expensive on Chromebooks and older phones) */
+body.q-low *, body.q-low *::before, body.q-low *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.q-low .lb-panel, body.q-low .card, body.q-low .modal-box, body.q-low #topbar, body.q-low .career, body.q-low .queue-box { background: rgba(14,18,28,.94) !important; }

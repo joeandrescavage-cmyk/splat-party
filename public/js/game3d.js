@@ -46,6 +46,7 @@ function segmentHitsBox(ax, az, bx, bz, min, max) {
 }
 const fmtTime = ticks => { const s = Math.ceil(ticks / TICK_RATE); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+export function loadPadSens() { try { return Number(localStorage.getItem('sp_padsens')) || 1; } catch { return 1; } }
 export function detectQuality() {
   try { const q = localStorage.getItem('sp_quality'); if (q && q !== 'auto') return q; } catch {}
   if (/Xbox/i.test(navigator.userAgent)) return 'low';
@@ -922,15 +923,15 @@ export class Game {
     if (gp) {
       if (gp.lx || gp.ly) { side = gp.lx; fwd = -gp.ly; }
       // Aim: fine control near the centre of the stick, fast turns at the edge.
-      const sens = this.padSens ?? 1;
+      const sens = this.padSens ?? (this.padSens = loadPadSens());
       this.yaw += gp.rx * (0.9 + Math.abs(gp.rx) * 3.3) * sens * step;
       if (gp.ry) this.aimDist = Math.max(50, Math.min(300, this.aimDist - gp.ry * 220 * step));
       if (gp.held[7]) { fire = true; this.padFire = true; if (Math.abs(gp.rx) < 0.35) this.yaw = this.aimAssist(this.yaw); }
-      newt = newt || gp.held[6];
+      newt = newt || gp.held[6] || gp.held[4];
       jump = jump || gp.held[0];
-      dash = dash || gp.held[1] || gp.held[4];
+      dash = dash || gp.held[1] || gp.held[2];
       if (gp.hit[5]) this.edge.sb = true;
-      if (gp.hit[3] || gp.hit[2]) this.edge.sp = true;
+      if (gp.hit[3] || gp.hit[11]) this.edge.sp = true;
       if (pad.active) this.usingMouse = false;
       if (gp.hit[8]) this.hudEls.map.classList.toggle('big');
       if (gp.hit[9]) document.querySelector('#quit')?.click();
@@ -1773,6 +1774,26 @@ export class Game {
     this.camSnapped = true;
     this.overview = true;
     try { document.exitPointerLock?.(); } catch {}
+  }
+
+  /** Switch graphics quality mid-match (Settings). Resolution, effects and outlines change at once. */
+  applyQuality(choice) {
+    const q = choice === 'auto' ? detectQuality() : choice;
+    if (q === this.quality) return;
+    const B2 = BABYLON;
+    if (this.ultra && q !== 'ultra') { try { this.ultra.dispose(); } catch { /* ignore */ } this.ultra = null; }
+    this.quality = q;
+    this.dpr = Math.min(window.devicePixelRatio || 1, { ultra: 2, high: 2, medium: 1.75, low: 1 }[q] || 1);
+    this.engine.setHardwareScalingLevel(1 / this.dpr);
+    try { this.fx?.dispose(); } catch { /* ignore */ }
+    this.fx = setupPostFX(this.scene, this.cam, q); this.fxLean = false;
+    const lines = q !== 'low';
+    this.outlinesOff = !lines;
+    for (const pm of this.arena.propMeshes) if (pm.mesh) pm.mesh.renderOutline = lines;
+    for (const v of this.puppets.values()) for (const m of v.p.parts) if (m.renderOutline !== undefined && m.outlineWidth) m.renderOutline = lines;
+    this.fpsT = 0; this.fpsN = 0;
+    document.body.classList.toggle('q-low', q === 'low');
+    void B2;
   }
 
   stepJudging(dt) {

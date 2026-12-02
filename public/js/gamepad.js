@@ -3,7 +3,8 @@
 // - In menus: `startMenuNav()` moves a highlight between buttons with the d-pad or left stick;
 //   A presses, B goes back.
 // Uses the browser's standard button layout:
-//   0 A · 1 B · 2 X · 3 Y · 4 LB · 5 RB · 6 LT · 7 RT · 8 View · 9 Menu · 12-15 d-pad up/down/left/right
+//   0 A · 1 B · 2 X · 3 Y · 4 LB · 5 RB · 6 LT · 7 RT · 8 View · 9 Menu · 11 R3 · 12-15 d-pad up/down/left/right
+// In a match: LT/LB swim · B/X dash · Y/R3 special · RB sub · A jump · RT shoot (see game3d.js readInput).
 
 const DEAD = 0.18;
 const dz = v => (Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD));

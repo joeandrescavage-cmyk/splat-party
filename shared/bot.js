@@ -99,6 +99,8 @@ export class BotBrain {
       const x = 1 + Math.floor(Math.random() * (w.w - 2)), y = 1 + Math.floor(Math.random() * (w.h - 2));
       const i = y * w.w + x;
       if (w.walls[i] || (w.nest[i] && w.nest[i] !== p.team + 1)) continue;
+      const cg = coarseGrid(this.m, p.team);                         // only targets the path finder can reach
+      if (!cg.pass[Math.floor(y / COARSE) * cg.cw + Math.floor(x / COARSE)]) continue;
       const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
       const d = Math.hypot(px - p.x, py - p.y);
       const v = w.paint[i];
@@ -116,7 +118,17 @@ export class BotBrain {
     const p = this.p, g = coarseGrid(this.m, p.team);
     const sx = Math.floor(p.x / CELL / COARSE), sy = Math.floor(p.y / CELL / COARSE);
     const tx = Math.floor(this.target.x / CELL / COARSE), ty = Math.floor(this.target.y / CELL / COARSE);
-    this.path = bfsPath(g, sx, sy, tx, ty) || [];
+    let path = bfsPath(g, sx, sy, tx, ty);
+    // Standing somewhere the coarse grid calls blocked (tight corners, next to props): route from the
+    // nearest open node instead of walking straight at the target into a wall.
+    for (let r = 1; !path && r <= 3; r++) for (let dy = -r; dy <= r && !path; dy++) for (let dx = -r; dx <= r && !path; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const nx = sx + dx, ny = sy + dy;
+      if (nx < 0 || ny < 0 || nx >= g.cw || ny >= g.ch || !g.pass[ny * g.cw + nx]) continue;
+      const rest = bfsPath(g, nx, ny, tx, ty);
+      if (rest) path = [{ x: (nx + 0.5) * COARSE * CELL, y: (ny + 0.5) * COARSE * CELL }, ...rest];
+    }
+    this.path = path || [];
     this.path.push(this.target);
     this.repath = 45;
   }
@@ -177,6 +189,11 @@ export class BotBrain {
       this.lastPos = { x: p.x, y: p.y };
     }
     if (this.stuckT > 0 && moveAng === null) { inp.mx = Math.cos(this.wander); inp.my = Math.sin(this.wander); }
+    // Still stuck: hop (clears crates, bollards and barrels) and slide sideways along whatever is in the way.
+    if (this.stuckT >= 1) {
+      if ((m.tick + p.id * 5) % 24 < 2) inp.j = true;
+      if (this.stuckT >= 2 && moveAng !== null) { const side = (p.id % 2 ? 1 : -1) * Math.PI / 2; inp.mx = Math.cos(moveAng + side * 0.8); inp.my = Math.sin(moveAng + side * 0.8); }
+    }
 
     if (this.refilling) {
       inp.n = paintUnder(m.world, p) === p.team + 1 || !enemy;

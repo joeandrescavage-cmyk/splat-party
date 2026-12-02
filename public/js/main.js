@@ -11,7 +11,7 @@ import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER } fr
 import { pad, startMenuNav } from './gamepad.js';
 import { judgesHTML, reveal, mount3d } from './judges.js';
 let resJudgesOff = null;
-import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS } from './game3d.js';
+import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS, loadPadSens } from './game3d.js';
 import { Audio } from './audio.js';
 import { Training } from './training.js';
 import { Voice } from './voice.js';
@@ -698,6 +698,7 @@ $('#btn-settings').onclick = () => {
     <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
     <label>Mouse sensitivity <input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${store.get('sp_sens', 1)}"></label>
+    <label>Controller sensitivity <input type="range" id="st-padsens" min="0.4" max="2.2" step="0.1" value="${loadPadSens()}"></label>
     ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-fs" ${store.get('sp_fs', true) ? 'checked' : ''}> Full screen when a match starts${canFullscreen() ? '' : ' (on iPhone: Share → Add to Home Screen)'}</label>` : ''}
     <h3>Graphics</h3>
     <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
@@ -713,6 +714,9 @@ $('#btn-settings').onclick = () => {
       for (const i of b.querySelectorAll('[data-bind]')) { const v = i.value.trim().toLowerCase(); nb[i.dataset.bind] = v === 'space' ? ' ' : (v || DEFAULT_BINDS[i.dataset.bind]); }
       saveBinds(nb);
       store.set('sp_quality', b.querySelector('#st-q').value);
+      S.game?.applyQuality?.(b.querySelector('#st-q').value);              // takes effect right away, even mid-match
+      store.set('sp_padsens', Number(b.querySelector('#st-padsens').value));
+      if (S.game) S.game.padSens = Number(b.querySelector('#st-padsens').value);
       store.set('sp_sens', Number(b.querySelector('#st-sens').value));
       const fs = b.querySelector('#st-fs');
       if (fs) { store.set('sp_fs', fs.checked); setAutoFullscreen(fs.checked); }
@@ -742,6 +746,7 @@ function refreshIfStale(serverBuild) {
   setTimeout(() => location.reload(), S.game ? 4000 : 900);
   return true;
 }
+document.body.classList.toggle('q-low', detectQuality() === 'low');
 window.addEventListener('sp-stale', () => {
   let done = false; try { done = !!sessionStorage.getItem('sp_stale'); sessionStorage.setItem('sp_stale', '1'); } catch { /* ignore */ }
   if (done) return;                                              // only once per tab
@@ -819,7 +824,7 @@ const HELP = {
     <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps, hold <b>SWIM</b> to swim, <b>DASH</b> for a burst of speed. <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Tap 💬 for quick chat to your team. Turn your phone sideways and tap for full screen.</p>
     <h3>Controller</h3>
     <p>Works with Xbox, PlayStation and most Bluetooth controllers on PC, phone or console. Pair it, then press any button.</p>
-    <p><b>Left stick</b> move · <b>right stick</b> aim · <b>RT</b> shoot · <b>LT</b> hold to swim · <b>A</b> jump · <b>B</b> or <b>LB</b> dash · <b>RB</b> sub · <b>Y</b> special · <b>D-pad</b> quick chat · <b>View</b> map · <b>Menu</b> leave.</p>
+    <p><b>Left stick</b> move · <b>right stick</b> aim · <b>RT</b> shoot · <b>LT</b> or <b>LB</b> hold to swim · <b>A</b> jump · <b>B</b> or <b>X</b> dash · <b>RB</b> sub · <b>Y</b> or <b>right stick click</b> special · <b>D-pad</b> quick chat · <b>View</b> map · <b>Menu</b> leave. Controller sensitivity is in Settings.</p>
     <p>In menus: <b>D-pad</b> or left stick moves, <b>A</b> selects, <b>B</b> goes back. While waiting to respawn, <b>D-pad left/right</b> picks a teammate to land beside.</p>
     <p class="hint">You can change keys in Settings ⚙️.</p>`],
   voice: ['Voice chat', `
