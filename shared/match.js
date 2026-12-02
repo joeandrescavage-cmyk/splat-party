@@ -2,7 +2,7 @@
 import { CareerDirector } from './career.js';
 import {
   TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS,
-  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, ZOMBIE, DUCK, STREAKS, STREAK, GIANT_SOAKER, maxHpFor, inkMaxFor,
+  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, ZOMBIE, DUCK, STREAKS, STREAK, GIANT_SOAKER, maxHpFor, inkMaxFor, WEATHER, pickWeather,
 } from './config.js';
 import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
@@ -29,7 +29,7 @@ export class Match {
   /**
    * @param {object} opts { mode, stageId, players: [{conn|null, name, loadout, bot}] , onEnd }
    */
-  constructor({ mode, stageId, players, onEnd, onResult, seconds, isPrivate, countdown = 0, career = null }) {
+  constructor({ mode, stageId, players, onEnd, onResult, seconds, isPrivate, countdown = 0, career = null, weather = null }) {
     this.id = nextMatchId++;
     this.mode = mode;
     const m = MODES[mode];
@@ -66,6 +66,8 @@ export class Match {
     if (stageEvent) this.colors = stageEvent.colors.slice();
     this.liquid = LIQUIDS[stageEvent?.ammo] ? stageEvent.ammo : 'water';   // holiday levels throw snow, slime or soda
     this.world.liquid = this.liquid;
+    this.weather = weather && WEATHER[weather] ? weather : pickWeather(this.stage.theme);
+    this.dryTicks = Math.round(PLAYER.dryTicks * WEATHER[this.weather].dry);
     if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
     this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
     // Reaching the target ends the match early. Scaled to the match length (party leaders can pick it).
@@ -337,8 +339,8 @@ export class Match {
         // Outer wall border never gets wet.
         if (x === 0 || y === 0 || x === w.w - 1 || y === w.h - 1) continue;
         const was = w.wetT[i];
-        w.wetT[i] = PLAYER.dryTicks;
-        if (w.paint[i] === val) { if (was < PLAYER.dryTicks / 2) this.paintDiff.push(i * 4 + val); continue; }
+        w.wetT[i] = this.dryTicks;
+        if (w.paint[i] === val) { if (was < this.dryTicks / 2) this.paintDiff.push(i * 4 + val); continue; }
         w.paint[i] = val;
         this.paintDiff.push(i * 4 + val);
         if (!w.walls[i]) fresh++;
@@ -1055,6 +1057,7 @@ export class Match {
       stations: this.stations.map(st => ({ id: st.id, k: st.k, t: st.t, x: Math.round(st.x), y: Math.round(st.y) })),
       colors: this.colors,
       liquid: this.liquid,
+      weather: this.weather,
       duration: this.duration, tick: this.tick, cd: this.cdLeft,
       career: this.career ? this.career.view() : undefined,
       cans: this.career ? undefined : this.cans.map(c => [c.id, Math.round(c.x), Math.round(c.y)]),

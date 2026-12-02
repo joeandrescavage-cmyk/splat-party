@@ -85,7 +85,8 @@ export class LocalServer {
         pet: Math.random() < 0.7 ? pick(['dog', 'cat', 'bunny', 'chick', 'pig', 'penguin', 'fox', 'panda', 'koala', 'crab', 'bee', 'hog']) : null,
       } });
     }
-    this.match = new Match({ mode, stageId, players, seconds, career, countdown: passiveBots ? 0 : career ? 3 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });
+    const weather = new URLSearchParams(location.search).get('weather');   // ?weather=rain to try a sky in practice
+    this.match = new Match({ mode, stageId, players, seconds, career, weather, countdown: passiveBots ? 0 : career ? 3 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });
     if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = { mx: 0, my: 0, a: p.a, f: false, n: false, sb: false, sp: false }; };
     this.timer = null;
     if (manual) window.__splatLocal = this;

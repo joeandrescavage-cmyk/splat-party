@@ -422,6 +422,18 @@ export class Audio {
     this.stab([261.6, 392, 523.3, 659.3], 0.4, 0.9, 0.05, 5200);
     this.pluck(2093, 0.46, 0.035, 0.9);
   }
+  /** Steady rain ambience: filtered noise with a soft patter on top. level 0 stops it. */
+  rain(level = 1) {
+    this.ensure(); if (!this.ctx) return;
+    if (this.rainNodes) { const { g, src, hiss, timer } = this.rainNodes; clearInterval(timer); g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4); setTimeout(() => { try { src.stop(); hiss.stop(); } catch { /* ignore */ } }, 1500); this.rainNodes = null; }
+    if (!level) return;
+    const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.sfx);
+    const mk = (type, f, q) => { const n = ctx.createBufferSource(); n.buffer = this.noise; n.loop = true; const bf = ctx.createBiquadFilter(); bf.type = type; bf.frequency.value = f; bf.Q.value = q; n.connect(bf); bf.connect(g); n.start(); return n; };
+    const src = mk('lowpass', 900, 0.4), hiss = mk('bandpass', 4200, 0.6);
+    g.gain.setTargetAtTime(0.11 * Math.min(1, level + 0.2), ctx.currentTime, 1.2);
+    const timer = setInterval(() => { if (document.hidden) return; for (let i = 0; i < 3 * level; i++) this.pop(Math.random() * 0.25, 1800 + Math.random() * 1800, 0.006); }, 260);
+    this.rainNodes = { g, src, hiss, timer };
+  }
   fall() { this.tone(1700, 0.85, 'sine', 0.05, 0, null, 420); }   // something dropping out of the sky
   whistle() { this.tone(2350, 0.12, 'sine', 0.1, 0, null, 2600); this.tone(2600, 0.5, 'sine', 0.07, 0.1, null, 2500); this.hiss(0.5, 0.025, 3200, 0.1); }
   fanfare(win) {    // big synth chords instead of beepy arpeggios

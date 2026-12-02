@@ -80,6 +80,22 @@ export const PLAYER = {
 
 // What everyone throws. Plain water most of the year; holiday levels swap it.
 // color: puddles and splashes; alpha: how see-through puddles are; slide: belly slides glide further.
+// Weather, picked at random for each match (everyone in the match sees the same sky).
+// Rain is never dark: a soft grey-blue sky, puddles that last longer, and rain sounds.
+//   dry: how much longer spilled water lasts (puddles you can slide through).
+export const WEATHER = {
+  sun:    { name: 'Sunny',      icon: '☀️', weight: 6, dry: 1 },
+  rain:   { name: 'Rainy',      icon: '🌧️', weight: 3, dry: 1.6, sky: '#b4cbdc', light: 0.8, rate: 1 },
+  shower: { name: 'Sun shower', icon: '🌦️', weight: 2, dry: 1.3, rate: 0.45, rainbow: true },
+};
+export function pickWeather(theme, rnd = Math.random) {
+  if (theme === 'christmas' || theme === 'newyear') return 'sun';     // holiday levels keep their own look
+  const keys = Object.keys(WEATHER), total = keys.reduce((a, k) => a + WEATHER[k].weight, 0);
+  let r = rnd() * total;
+  for (const k of keys) { r -= WEATHER[k].weight; if (r < 0) return k; }
+  return 'sun';
+}
+
 export const LIQUIDS = {
   water: { name: 'water', color: '#5cc8ff', alpha: 0.62, slide: 1 },
   snow:  { name: 'snow',  color: '#f4fbff', alpha: 0.95, slide: 1.35 },   // snowballs and icy slides

@@ -1,7 +1,7 @@
 // Game modes: Team Soak, Every Kid for Themselves, Soggy Zombies, Quack Attack.
 import assert from 'node:assert';
 import { Match } from '../shared/match.js';
-import { MODES, ZOMBIE, DUCK, PLAYER, STREAK } from '../shared/config.js';
+import { MODES, ZOMBIE, DUCK, PLAYER, STREAK, WEATHER, pickWeather } from '../shared/config.js';
 
 console.log('Modes');
 const ok = n => console.log('  ✓ ' + n);
@@ -88,6 +88,16 @@ const soak = (m, v, by) => { v.spawnShield = 0; m.damage(v, 999, by); };
   for (let i = 0; i < 40; i++) m2.stepGadgets();
   assert.ok(m2.projectiles.some(pr => pr.owner === o), 'turret fires');
   ok('Soak streaks: turret at 3, airstrike at 5, giant soaker at 7, reset when soaked');
+}
+{ // Weather: random per match, sent to clients, rain makes puddles last longer; holiday levels stay clear.
+  const seen = new Set(); for (let i = 0; i < 400; i++) seen.add(pickWeather('school'));
+  assert.deepStrictEqual([...seen].sort(), Object.keys(WEATHER).sort(), 'every weather turns up');
+  for (let i = 0; i < 50; i++) assert.strictEqual(pickWeather('christmas'), 'sun');
+  const wet = new Match({ mode: 'soak', stageId: 'homeroom', weather: 'rain', players: [{ bot: true, name: 'a', loadout: lo }, { bot: true, name: 'b', loadout: lo }] });
+  const dry = new Match({ mode: 'soak', stageId: 'homeroom', weather: 'sun', players: [{ bot: true, name: 'a', loadout: lo }, { bot: true, name: 'b', loadout: lo }] });
+  assert.ok(wet.dryTicks > dry.dryTicks && dry.dryTicks === PLAYER.dryTicks);
+  assert.strictEqual(wet.initMessage(wet.players[0]).weather, 'rain');
+  ok('Weather: random each match, rain keeps puddles longer, holiday levels stay sunny');
 }
 void PLAYER;
 console.log('All mode checks passed');

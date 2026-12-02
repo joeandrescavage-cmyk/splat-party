@@ -3,7 +3,7 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
-import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, maxHpFor } from '/shared/config.js';
+import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, WEATHER, maxHpFor } from '/shared/config.js';
 import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
@@ -154,7 +154,7 @@ export class Game {
     this.world.grate = built.grate; this.world.strip = built.strip; this.world.belt = built.belt;
     this.world.pads = built.interactives.filter(it => it.t === 'pad').map(it => ({ id: it.id, x: it.x * CELL, y: it.y * CELL, r: it.r * CELL }));
     this.interactives = built.interactives;
-    const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, edgeBlocks: built.edgeBlocks, theme: this.init.stage.theme || st.theme };
+    const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, edgeBlocks: built.edgeBlocks, theme: this.init.stage.theme || st.theme, weather: this.init.weather || 'sun' };
     // If this browser is running an older copy of the game than the server, what we draw won't match
     // what blocks you. Say so, so the page can reload itself.
     { let diff = 0; const a = this.world.walls, b2 = built.walls; for (let i = 0; i < a.length; i++) if (!!a[i] !== !!b2[i]) diff++;
@@ -204,6 +204,7 @@ export class Game {
     this.buildItemView();
     this.setupCans();
     this.setupStations();
+    this.setupWeather();
     for (const [id, x, y, t] of this.init.ducks || []) this.addDuck(id, x, y, t);
     this.setupInteractives();
     this.setupLandmarks();
@@ -230,7 +231,7 @@ export class Game {
   stepDrying(now) {
     if (now - (this.dryPass || 0) < 250) return;
     this.dryPass = now;
-    const P = this.world.paint, at = this.wetAt, life = PLAYER.dryTicks / TICK_RATE * 1000, fade = 4000;
+    const P = this.world.paint, at = this.wetAt, life = PLAYER.dryTicks * (WEATHER[this.init.weather]?.dry || 1) / TICK_RATE * 1000, fade = 4000;
     let dirty = false;
     for (let i = 0; i < P.length; i++) {
       if (!P[i] || this.world.nest[i] || !at[i]) continue;
@@ -736,6 +737,65 @@ export class Game {
       }
     });
     this.disposers.push(() => { s.onBeforeRenderObservable.remove(obs); for (const v of this.stationViews) v.ps.dispose(); });
+  }
+
+  /**
+   * Weather: rain streaks falling around the camera, little splashes on the ground, a soft
+   * rain sound, and a rainbow over the far side of the stage during a sun shower.
+   */
+  setupWeather() {
+    const W = WEATHER[this.init.weather];
+    if (!W || !W.rate) return;
+    const s = this.scene, low = this.quality === 'low', q = low ? 0.35 : this.quality === 'medium' ? 0.65 : 1;
+    // A thin bright streak texture for the drops.
+    const tex = new B.DynamicTexture('rainTex', { width: 16, height: 64 }, s, false), c = tex.getContext();
+    const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(235,248,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+    c.fillStyle = g; c.fillRect(6, 0, 4, 64); tex.update(); tex.hasAlpha = true;
+    const rain = new B.ParticleSystem('rain', Math.round(3000 * q * W.rate) + 50, s);
+    rain.particleTexture = tex;
+    rain.billboardMode = B.ParticleSystem.BILLBOARDMODE_STRETCHED;
+    rain.emitter = new B.Vector3(0, 0, 0);
+    rain.minEmitBox = new B.Vector3(-38, 26, -30); rain.maxEmitBox = new B.Vector3(38, 34, 30);
+    rain.direction1 = new B.Vector3(-1.5, -40, 0.5); rain.direction2 = new B.Vector3(-0.5, -46, 1.5);
+    rain.minEmitPower = 1; rain.maxEmitPower = 1;
+    rain.minLifeTime = 0.72; rain.maxLifeTime = 0.82;
+    rain.minSize = 0.09; rain.maxSize = 0.14; rain.minScaleY = 9; rain.maxScaleY = 14;
+    rain.color1 = new B.Color4(0.85, 0.93, 1, 0.75); rain.color2 = new B.Color4(1, 1, 1, 0.6); rain.colorDead = new B.Color4(1, 1, 1, 0.3);
+    rain.emitRate = Math.round(3600 * q * W.rate);
+    rain.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+    rain.preWarmCycles = 40; rain.preWarmStepOffset = 4;
+    rain.start();
+    // Splashes where drops land.
+    const splash = new B.ParticleSystem('rainSplash', Math.round(600 * q * W.rate) + 20, s);
+    splash.particleTexture = this.blobTex;
+    splash.emitter = new B.Vector3(0, 0, 0);
+    splash.minEmitBox = new B.Vector3(-26, 0.12, -20); splash.maxEmitBox = new B.Vector3(26, 0.12, 20);
+    splash.direction1 = new B.Vector3(-1, 3, -1); splash.direction2 = new B.Vector3(1, 5, 1);
+    splash.minEmitPower = 0.6; splash.maxEmitPower = 1.2; splash.gravity = new B.Vector3(0, -30, 0);
+    splash.minLifeTime = 0.18; splash.maxLifeTime = 0.3; splash.minSize = 0.07; splash.maxSize = 0.17;
+    splash.color1 = new B.Color4(0.9, 0.97, 1, 0.8); splash.color2 = new B.Color4(1, 1, 1, 0.6); splash.colorDead = new B.Color4(1, 1, 1, 0);
+    splash.emitRate = Math.round(900 * q * W.rate);
+    splash.start();
+    // A rainbow arching over the far side of the stage.
+    let bow = null;
+    if (W.rainbow && !low) {
+      const cols = ['#ff5a5a', '#ff9f43', '#ffd23f', '#6ad66a', '#4fb8ff', '#6f74ff', '#b06bff'];
+      const R = Math.max(45, this.w * 0.42), meshes = [];
+      cols.forEach((col, i) => {
+        const r = R - i * 2.2, path = [];
+        for (let a = 0; a <= 32; a++) { const t = Math.PI * a / 32; path.push(new B.Vector3(this.w / 2 + Math.cos(t) * r, Math.sin(t) * r * 0.7 - 4, 60)); }
+        const tube = B.MeshBuilder.CreateTube('bow' + i, { path, radius: 1.15, tessellation: 6 }, s);
+        const m = new B.StandardMaterial('bowMat' + i, s); m.emissiveColor = B.Color3.FromHexString(col); m.disableLighting = true; m.alpha = 0.38; m.backFaceCulling = false; m.fogEnabled = false;
+        tube.material = m; tube.isPickable = false; meshes.push(tube);
+      });
+      bow = meshes;
+    }
+    const obs = s.onBeforeRenderObservable.add(() => {
+      const t = this.camTarget || new B.Vector3(this.w / 2, 0, -this.h / 2);
+      rain.emitter.set(t.x, 0, t.z); splash.emitter.set(t.x, 0, t.z);
+    });
+    this.audio?.rain?.(W.rate);
+    this.disposers.push(() => { s.onBeforeRenderObservable.remove(obs); rain.dispose(); splash.dispose(); tex.dispose(); bow?.forEach(m => m.dispose()); this.audio?.rain?.(0); });
   }
 
   setupCareer() {
@@ -1792,7 +1852,8 @@ export class Game {
     this.hasMates = mates > 1;
     this.mapImg = this.mapCtx.createImageData(this.w, this.h);
     this.mapT = 0;
-    this.banner(`${MODES[this.init.mode]?.icon || ''} ${MODES[this.init.mode]?.name || ''} · ${this.init.stage.name}`.trim(), 'stage');
+    const wx = WEATHER[this.init.weather], wtxt = wx && this.init.weather !== 'sun' ? ` · ${wx.icon} ${wx.name}` : '';
+    this.banner(`${MODES[this.init.mode]?.icon || ''} ${MODES[this.init.mode]?.name || ''} · ${this.init.stage.name}${wtxt}`.trim(), 'stage');
     this.paintRace();
   }
 

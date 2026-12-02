@@ -5,6 +5,7 @@ import { SURROUND, drawLedge, P as SCENERY } from './surround.js';
 import { Kit, glossMaterial, gooMaterial } from './materials.js';
 import { PROPS } from './props.js';
 import { buildDecor, floorLighting } from './decor.js';
+import { WEATHER } from '/shared/config.js';
 const B = BABYLON;
 const PI = Math.PI;
 
@@ -271,7 +272,10 @@ function wallTexture(scene, theme, lengthUnits) {
 export function buildArena(scene, info, { colors, quality, liquid = { color: '#5cc8ff', alpha: 0.62 } }) {
   const { w, h } = info;
   const theme = info.theme;
-  const T = THEMES[theme] || THEMES.school;
+  const W = WEATHER[info.weather] || WEATHER.sun;
+  // Rainy days: a soft grey-blue sky (never dark) and a little less sun.
+  const T0 = THEMES[theme] || THEMES.school;
+  const T = W.sky ? { ...T0, sky: B.Color3.Lerp(B.Color3.FromHexString(T0.sky), B.Color3.FromHexString(W.sky), 0.75).toHexString(), light: T0.light.map(v => v * 0.96) } : T0;
   const root = new B.TransformNode('arena', scene);
 
   // ---- Floor
@@ -284,7 +288,8 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   ground.position.set(w / 2, 0, -h / 2);
   const gm = new B.StandardMaterial('groundMat', scene);
   gm.diffuseTexture = floorTex;
-  gm.specularColor = new B.Color3(0.08, 0.08, 0.08);
+  gm.specularColor = W.rate ? new B.Color3(0.32, 0.34, 0.38) : new B.Color3(0.08, 0.08, 0.08);   // wet floors shine in the rain
+  if (W.rate) gm.specularPower = 48;
   ground.material = gm;
   ground.parent = root;
   ground.freezeWorldMatrix(); gm.freeze();
@@ -474,11 +479,11 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   // ---- Lights & sky
   scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(T.sky), 1);
   const hemi = new B.HemisphericLight('hemi', new B.Vector3(-0.3, 1, -0.4), scene);
-  hemi.intensity = 0.8;
+  hemi.intensity = 0.8 * (W.light ? 1.06 : 1);                  // overcast: flatter, softer light but just as bright
   hemi.diffuse = new B.Color3(...T.light);
   hemi.groundColor = new B.Color3(0.3, 0.34, 0.48);             // cool fill from below
   const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
-  sun.intensity = 0.62; sun.diffuse = new B.Color3(1, 0.93, 0.82);   // warm sun
+  sun.intensity = 0.62 * (W.light || 1); sun.diffuse = W.light ? new B.Color3(0.92, 0.95, 1) : new B.Color3(1, 0.93, 0.82);   // warm sun (cooler under clouds)
 
   // Gradient sky dome: deeper color overhead fading to a pale horizon (one draw call).
   {
