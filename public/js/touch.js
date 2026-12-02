@@ -8,6 +8,14 @@
 // Appears automatically on the first touch.
 const AIM_SENS = 0.011;   // radians per pixel of swipe
 
+// Joystick setup (Settings): size 0.7-1.5, floating (appears under your thumb) or
+// fixed at a spot you drag into place (x, y as fractions of the screen).
+export const STICK_DEFAULT = { size: 1, mode: 'float', x: 0.16, y: 0.74 };
+export function loadStick() {
+  try { return { ...STICK_DEFAULT, ...JSON.parse(localStorage.getItem('sp_stick') || '{}') }; } catch { return { ...STICK_DEFAULT }; }
+}
+export function saveStick(c) { try { localStorage.setItem('sp_stick', JSON.stringify(c)); } catch { /* private mode */ } }
+
 export class TouchControls {
   constructor(parent, { onPress } = {}) {
     this.onPress = onPress;
@@ -32,6 +40,18 @@ export class TouchControls {
     this.lastLook = 0;           // time of last aim swipe
     this.btn = { swim: false, dash: false, jump: false, sub: false, special: false };
     const stickEl = this.el.querySelector('.stick');
+    const ghostEl = this.el.querySelector('.stick-ghost');
+    this.applyStick = (cfg = loadStick()) => {
+      this.stick = cfg;
+      this.el.style.setProperty('--stick-scale', cfg.size);
+      this.el.classList.toggle('stick-fixed', cfg.mode === 'fixed');
+      if (cfg.mode === 'fixed') {
+        ghostEl.style.left = `${cfg.x * 100}%`; ghostEl.style.top = `${cfg.y * 100}%`;
+        stickEl.style.left = `${cfg.x * 100}%`; stickEl.style.top = `${cfg.y * 100}%`;
+      } else { ghostEl.style.left = ''; ghostEl.style.top = ''; }
+    };
+    this.applyStick();
+    const fixedAt = () => ({ x: this.stick.x * window.innerWidth, y: this.stick.y * window.innerHeight });
 
     const start = e => {
       this.show();
@@ -40,8 +60,16 @@ export class TouchControls {
         if (target?.closest('.tbtn')) continue;   // buttons handle themselves
         if (t.clientX < window.innerWidth * 0.42) {
           if (this.move) continue;
-          this.move = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 };
-          stickEl.style.left = `${t.clientX}px`; stickEl.style.top = `${t.clientY}px`; stickEl.classList.add('on');
+          if (this.stick.mode === 'fixed') {
+            const f = fixedAt();
+            this.move = { id: t.identifier, ox: f.x, oy: f.y, x: 0, y: 0, fixed: true };
+            stickEl.style.left = `${f.x}px`; stickEl.style.top = `${f.y}px`;
+          } else {
+            this.move = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 };
+            stickEl.style.left = `${t.clientX}px`; stickEl.style.top = `${t.clientY}px`;
+          }
+          stickEl.classList.add('on');
+          moveH({ changedTouches: [t] });
         } else if (!this.look) {
           this.look = { id: t.identifier, lx: t.clientX, ly: t.clientY };
         }
@@ -51,14 +79,15 @@ export class TouchControls {
     const moveH = e => {
       for (const t of e.changedTouches) {
         if (this.move && this.move.id === t.identifier) {
-          const R = 62;
+          const R = 62 * (this.stick?.size || 1);
           let dx = t.clientX - this.move.ox, dy = t.clientY - this.move.oy;
           const d = Math.hypot(dx, dy);
           // Let the stick follow the thumb when it slides past the edge.
-          if (d > R) { this.move.ox += dx - dx * R / d; this.move.oy += dy - dy * R / d; dx *= R / d; dy *= R / d;
+          if (d > R && this.move.fixed) { dx *= R / d; dy *= R / d; }
+          else if (d > R) { this.move.ox += dx - dx * R / d; this.move.oy += dy - dy * R / d; dx *= R / d; dy *= R / d;
             stickEl.style.left = `${this.move.ox}px`; stickEl.style.top = `${this.move.oy}px`; }
           this.move.x = dx / R; this.move.y = dy / R;
-          stickEl.querySelector('.knob').style.transform = `translate(${dx}px, ${dy}px)`;
+          { const k = this.stick?.size || 1; stickEl.querySelector('.knob').style.transform = `translate(${dx / k}px, ${dy / k}px)`; }
         }
         for (const f of [this.look, this.fireTouch]) {
           if (!f || f.id !== t.identifier) continue;

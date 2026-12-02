@@ -21,6 +21,7 @@ import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { glossMaterial, toonMaterial } from './scene/materials.js';
 import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES, RARITY, rarityOf } from '/shared/shop.js';
 import { mountLockerStage } from './lockerStage.js';
+import { loadStick, saveStick } from './touch.js';
 import { showTitle } from './title.js';
 import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
 
@@ -802,12 +803,18 @@ function renderProfile() {
 $('#btn-settings').onclick = () => {
   const binds = loadBinds();
   const q = store.get('sp_quality', 'auto');
+  const stick = loadStick();
   modal(`<h2>Settings</h2>
     <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
     <label>Mouse sensitivity <input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${store.get('sp_sens', 1)}"></label>
     <label>Controller sensitivity <input type="range" id="st-padsens" min="0.4" max="2.2" step="0.1" value="${loadPadSens()}"></label>
     ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', false) ? 'checked' : ''}> Auto-fire: aiming shoots by itself, and you swim on your own paint when you're not aiming</label>` : ''}
+    ${isTouchDevice() ? `<h3>Joystick</h3>
+      <label>Size <input type="range" id="st-stsize" min="0.7" max="1.5" step="0.05" value="${stick.size}"></label>
+      <label>Style <select id="st-stmode"><option value="float">Floating: appears under your thumb</option><option value="fixed">Fixed: always in the same spot</option></select></label>
+      <div class="stick-place" id="st-place" aria-label="Drag the joystick to where your thumb rests"><span class="sp-dot"></span></div>
+      <p class="hint" id="st-placehint">Drag the circle to where your left thumb rests.</p>` : ''}
     ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-fs" ${store.get('sp_fs', true) ? 'checked' : ''}> Full screen when a match starts${canFullscreen() ? '' : ' (on iPhone: Share → Add to Home Screen)'}</label>` : ''}
     <h3>Graphics</h3>
     <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
@@ -816,6 +823,29 @@ $('#btn-settings').onclick = () => {
     <div class="stats">${Object.keys(DEFAULT_BINDS).map(k => `<label class="stat"><small class="hint">${k}</small><input data-bind="${k}" value="${esc(binds[k] === ' ' ? 'space' : binds[k])}" maxlength="10" style="width:100%"></label>`).join('')}</div>
     <button id="st-save">Save</button>`, b => {
     b.querySelector('#st-q').value = q;
+    const place = b.querySelector('#st-place');
+    if (place) {
+      const dot = place.querySelector('.sp-dot'), modeSel = b.querySelector('#st-stmode'), sizeIn = b.querySelector('#st-stsize');
+      modeSel.value = stick.mode;
+      const draw = () => {
+        const w = place.clientWidth || 360, sz = 124 * stick.size * (w / Math.max(640, window.innerWidth));
+        dot.style.width = dot.style.height = `${Math.max(22, sz)}px`;
+        dot.style.left = `${stick.x * 100}%`; dot.style.top = `${stick.y * 100}%`;
+        place.classList.toggle('floating', stick.mode !== 'fixed');
+        b.querySelector('#st-placehint').hidden = stick.mode !== 'fixed';
+      };
+      const preview = () => { draw(); S.game?.touch?.applyStick?.(stick); };
+      sizeIn.oninput = () => { stick.size = Number(sizeIn.value); preview(); };
+      modeSel.onchange = () => { stick.mode = modeSel.value; preview(); };
+      let drag = false;
+      const at = e => { const r = place.getBoundingClientRect();
+        stick.x = Math.min(0.4, Math.max(0.06, (e.clientX - r.left) / r.width));
+        stick.y = Math.min(0.9, Math.max(0.3, (e.clientY - r.top) / r.height)); preview(); };
+      place.onpointerdown = e => { if (stick.mode !== 'fixed') return; drag = true; place.setPointerCapture?.(e.pointerId); at(e); };
+      place.onpointermove = e => { if (drag) at(e); };
+      place.onpointerup = place.onpointercancel = () => { drag = false; };
+      requestAnimationFrame(draw);
+    }
     b.querySelector('#st-music').oninput = e => audio.setVolumes(Number(e.target.value), audio.sfxVol);
     b.querySelector('#st-sfx').oninput = e => audio.setVolumes(audio.musicVol, Number(e.target.value));
     b.querySelector('#st-save').onclick = () => {
@@ -829,6 +859,7 @@ $('#btn-settings').onclick = () => {
       store.set('sp_sens', Number(b.querySelector('#st-sens').value));
       const af = b.querySelector('#st-af');
       if (af) { store.set('sp_autofire', af.checked); if (S.game) S.game.autoFire = af.checked; }
+      if (b.querySelector('#st-place')) { saveStick(stick); S.game?.touch?.applyStick?.(stick); }
       const fs = b.querySelector('#st-fs');
       if (fs) { store.set('sp_fs', fs.checked); setAutoFullscreen(fs.checked); }
       closeModal(); toast('Settings saved');

@@ -1125,3 +1125,15 @@ body[data-screen="home"] #topbar .logo span { line-height: .9; }
 body[data-screen="home"] #topbar .logo span::after { bottom: -6px; }
 @media (max-width: 480px) { body[data-screen="home"] #topbar .logo { font-size: 23px; } }
 @media (max-width: 380px) { body[data-screen="home"] #topbar .logo { font-size: 20px; } }
+
+/* Joystick size + fixed placement (Settings) */
+.touch .stick { transform: scale(var(--stick-scale, 1)); }
+.touch .stick-ghost { transform: scale(var(--stick-scale, 1)); transform-origin: left bottom; }
+.touch.stick-fixed .stick-ghost { bottom: auto !important; margin: -60px 0 0 -60px; transform-origin: center; border-style: solid; background: rgba(255,255,255,.06); }
+.stick-place { position: relative; aspect-ratio: 19.5 / 9; max-width: 420px; margin: 8px 0 4px; border-radius: 18px; border: 2px solid var(--line2);
+  background: linear-gradient(90deg, rgba(200,255,26,.08) 0 42%, transparent 42%), var(--ink2); touch-action: none; overflow: hidden; }
+.stick-place::after { content: 'aim + buttons'; position: absolute; right: 12px; bottom: 10px; font-size: 11px; font-weight: 700; color: var(--mute); }
+.stick-place .sp-dot { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(255,255,255,.14); transform: translate(-50%, -50%); cursor: grab; }
+.stick-place .sp-dot::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: rgba(255,255,255,.75); }
+.stick-place.floating .sp-dot { border-style: dashed; opacity: .55; cursor: default; }
+.stick-place.floating::before { content: 'Floating: the stick appears wherever your left thumb lands'; position: absolute; left: 10px; top: 8px; right: 60%; font-size: 11px; font-weight: 600; color: var(--mute); }
