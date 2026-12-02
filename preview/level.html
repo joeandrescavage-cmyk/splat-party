@@ -89,6 +89,7 @@ if (QL === 'ultra') {
 }
 for (const l of arena.live) { if (l.tick) l.tick(); else { l.draw(l.tex.getContext(), 0.2); l.tex.update(); } }
 scene.render(); scene.render();
+if (q.get('cull')) { arena.gooMats[1].backFaceCulling = q.get('cull') === '1'; scene.render(); }
 if (q.get('dbg') === '2') { const rm = new BABYLON.StandardMaterial('dbgRed', scene); rm.emissiveColor = new BABYLON.Color3(1, 0, 0); rm.disableLighting = true; for (const pm of arena.propMeshes) pm.skin.material = rm; scene.render(); }
 if (q.get('dbg') === '3') { arena.gooMats[1].setFloat('sidesOnly', 0); arena.gooMats[1].setFloat('sampleIn', 0); scene.render(); }
 if (q.get('dbg')) { const pm = arena.propMeshes.find(p => p.type === 'crate'); const sk = pm.skin; window.info = { type: pm.type, skin: sk.name, en: sk.isEnabled(), vis: sk.visibility, mat: sk.material?.name, ready: sk.material?.isReady(sk), verts: sk.getTotalVertices(), sides: sk.material?._floats?.sidesOnly, order: sk.alphaIndex, pos: [pm.node.position.x, pm.node.position.z], err: sk.material?.getEffect()?.getCompilationError?.() || null, upgraded: !!pm.upgraded }; }

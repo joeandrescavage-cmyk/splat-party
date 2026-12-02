@@ -132,14 +132,18 @@ void main() {
   vec2 e = vec2(0.6) / gridSize;
   float hx = height(uv + vec2(e.x, 0.0)) - height(uv - vec2(e.x, 0.0));
   float hy = height(uv + vec2(0.0, e.y)) - height(uv - vec2(0.0, e.y));
-  vec3 n = normalize(vNormal + vec3(-hx, 0.0, hy) * 2.2);
+  // On objects, the paint's surface also tilts up and down so stairs and crate sides catch the light.
+  vec3 bump = mix(vec3(-hx, 0.0, hy) * 2.2, vec3(-hx * 2.2, hy * 1.4, hy * 2.2), sidesOnly);
+  vec3 n = normalize(vNormal + bump);
   vec3 L = normalize(vec3(-0.35, 1.0, 0.45));
   vec3 V = normalize(cameraPos - vWorld);
-  float diff = 0.62 + 0.45 * max(dot(n, L), 0.0);
-  float spec = pow(max(dot(reflect(-L, n), V), 0.0), 36.0);
-  // Faint bioluminescent shimmer.
-  float glow = 0.08 * sin(time * 2.0 + vWorld.x * 0.35 + vWorld.z * 0.27);
-  vec3 col = base * (diff + glow) + vec3(spec * 0.55);
+  // Soft diffuse, a tighter Blinn highlight and a fresnel rim, plus a slow swell: wet, glossy paint.
+  vec3 H = normalize(L + V);
+  float diff = 0.54 + 0.52 * max(dot(n, L), 0.0);
+  float spec = pow(max(dot(n, H), 0.0), 42.0) * 0.65;
+  float rim = pow(1.0 - max(dot(n, V), 0.0), 2.5) * 0.28;
+  float swell = sin(vWorld.x * 1.7 + vWorld.z * 1.3 + time * 1.9) * 0.03 * cover;
+  vec3 col = base * (diff + swell) + vec3(spec + rim);
   // Darker rim at the puddle edge.
   col *= mix(0.7, 1.0, smoothstep(0.0, 0.6, cover));
   gl_FragColor = vec4(col, cover * opacity);
@@ -161,9 +165,9 @@ export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0
   m.setFloat('opacity', 0.97);
   m.setFloat('sidesOnly', inflate > 0 ? 1 : 0);
   m.setFloat('time', 0);
-  // The coat on objects is drawn two-sided: with one-sided drawing only its far side survived, hidden
-  // behind the object itself, so painted crates, decks and stairs looked unpainted.
-  m.backFaceCulling = !(inflate > 0);
+  // One-sided on objects too: this halves the paint coat's pixel work. (The coat once looked missing on
+  // objects, but the cause was depth fighting with their outline; the offset below fixes that.)
+  m.backFaceCulling = true;
   if (inflate > 0) { m.zOffset = -6; m.zOffsetUnits = -6; }        // pulled toward the camera so it always wins against the object and its outline
   m.onBindObservable.add(() => {
     const cam = scene.activeCamera;
