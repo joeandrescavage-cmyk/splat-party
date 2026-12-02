@@ -14,6 +14,7 @@ export const STAGES = [
   {
     id: 'warehouse', name: 'Paint Warehouse', theme: 'warehouse',
     blurb: 'Crate stacks, loading decks and long racks. Climb everything.',
+    interactives: [{ t: 'pad', c: [0.29, 0.56] }, { t: 'barrel', c: [0.44, 0.33] }, { t: 'strip', r: [0.07, 0.90, 0.28, 0.035] }, { t: 'belt', r: [0.27, 0.465, 0.46, 0.03], dir: 'e' }],
     shapes: [
       { p: 'platform', r: [0.16, 0.14, 0.16, 0.22], ramps: ['e', 's'] },
       { p: 'platform', r: [0.17, 0.15, 0.07, 0.11], hgt: 8.4 },
@@ -29,8 +30,9 @@ export const STAGES = [
   {
     id: 'docks', name: 'Cargo Docks', theme: 'docks',
     blurb: 'Shipping containers stacked high. Paint a wall and swim to the top.',
+    interactives: [{ t: 'pad', c: [0.12, 0.29] }, { t: 'barrel', c: [0.33, 0.63] }, { t: 'strip', r: [0.09, 0.415, 0.16, 0.03] }],
     shapes: [
-      { p: 'bridge', r: [0.30, 0.455, 0.40, 0.09], hgt: 6, ramps: ['w'] },
+      { p: 'bridge', r: [0.30, 0.455, 0.40, 0.09], hgt: 6, ramps: ['w'], grate: true },
       { p: 'containerStack', r: [0.20, 0.36, 0.13, 0.085] }, { p: 'container', r: [0.20, 0.56, 0.13, 0.085] },
       { p: 'container', r: [0.42, 0.18, 0.045, 0.20] }, { p: 'containerStack', r: [0.47, 0.18, 0.045, 0.20] },
       { p: 'platform', r: [0.38, 0.62, 0.12, 0.20], ramps: ['w', 'n'] },
@@ -45,6 +47,7 @@ export const STAGES = [
   {
     id: 'mall', name: 'Mega Mall Atrium', theme: 'mall',
     blurb: 'Two floors of shopping. Take the escalators or paint the walls.',
+    interactives: [{ t: 'pad', c: [0.12, 0.20] }, { t: 'barrel', c: [0.30, 0.62] }],
     shapes: [
       { p: 'platform', r: [0.28, 0.12, 0.20, 0.22], ramps: ['w', 's'] },
       { p: 'platform', r: [0.36, 0.13, 0.11, 0.10], hgt: 8.4 },
@@ -60,6 +63,7 @@ export const STAGES = [
   {
     id: 'waterpark', name: 'Splash Zone Water Park', theme: 'waterpark',
     blurb: 'Closed for the season. Slide towers, pool decks and a lazy river of paint.',
+    interactives: [{ t: 'pad', c: [0.30, 0.12] }, { t: 'strip', r: [0.21, 0.52, 0.12, 0.03] }],
     shapes: [
       { p: 'platform', r: [0.30, 0.62, 0.16, 0.20], ramps: ['w', 'n'] },
       { p: 'slideTower', r: [0.36, 0.68, 0.06, 0.10] },
@@ -75,8 +79,9 @@ export const STAGES = [
   {
     id: 'junkyard', name: 'Rustbucket Junkyard', theme: 'junkyard',
     blurb: 'Stacked cars and tire walls. Somebody left the crusher on.',
+    interactives: [{ t: 'pad', c: [0.30, 0.86] }, { t: 'barrel', c: [0.34, 0.12] }],
     shapes: [
-      { p: 'bridge', r: [0.455, 0.30, 0.09, 0.40], hgt: 6, ramps: ['n'] },
+      { p: 'bridge', r: [0.455, 0.30, 0.09, 0.40], hgt: 6, ramps: ['n'], grate: true },
       { p: 'platform', r: [0.20, 0.58, 0.14, 0.20], ramps: ['e', 'n'] },
       { p: 'carStack', r: [0.22, 0.60, 0.09, 0.09] },
       { p: 'platform', r: [0.40, 0.16, 0.12, 0.18], ramps: ['w'] },
@@ -90,6 +95,7 @@ export const STAGES = [
   {
     id: 'pirate', name: 'Pirate Cove', theme: 'pirate',
     blurb: 'A beached ship, a stack of loot and nobody watching the deck.',
+    interactives: [{ t: 'pad', c: [0.15, 0.27] }, { t: 'barrel', c: [0.32, 0.80] }],
     shapes: [
       { p: 'platform', r: [0.30, 0.30, 0.24, 0.20], ramps: ['w', 's'] },
       { p: 'platform', r: [0.44, 0.31, 0.09, 0.12], hgt: 8.4 },
@@ -105,6 +111,7 @@ export const STAGES = [
   {
     id: 'subway', name: 'Midnight Subway', theme: 'subway',
     blurb: 'Two parked trains, one platform and a lot of blank wall.',
+    interactives: [{ t: 'pad', c: [0.44, 0.86] }, { t: 'strip', r: [0.15, 0.355, 0.28, 0.03] }],
     shapes: [
       { p: 'trainCar', r: [0.14, 0.24, 0.30, 0.085] }, { p: 'trainCar', r: [0.22, 0.70, 0.26, 0.085] },
       { p: 'platform', r: [0.30, 0.38, 0.16, 0.20], ramps: ['w', 's'] },
@@ -213,13 +220,13 @@ export const STAGES = [
   {
     id: 'splatcity', name: 'Splat City', theme: 'city', career: true,
     blurb: 'Your city. Your crew. Paint all of it.',
+    interactives: [{ t: 'totem', c: [0.5, 0.5] }, { t: 'pad', c: [0.30, 0.30] }, { t: 'barrel', c: [0.36, 0.70] }],
     shapes: [
-      { p: 'bridge', r: [0.25, 0.455, 0.22, 0.09], hgt: 6, ramps: ['w', 'e'] },
+      { p: 'bridge', r: [0.25, 0.455, 0.22, 0.09], hgt: 6, ramps: ['w'] },
       { p: 'building', r: [0.07, 0.07, 0.10, 0.15] }, { p: 'building', r: [0.23, 0.05, 0.09, 0.12] }, { p: 'building', r: [0.38, 0.08, 0.08, 0.13] },
       { p: 'building', r: [0.10, 0.32, 0.08, 0.13] }, { p: 'building', r: [0.26, 0.27, 0.10, 0.14] },
       { p: 'building', r: [0.13, 0.66, 0.10, 0.14] }, { p: 'building', r: [0.30, 0.56, 0.08, 0.12] }, { p: 'building', r: [0.40, 0.76, 0.09, 0.13] },
-      { p: 'platform', r: [0.44, 0.40, 0.12, 0.20], ramps: ['w', 'n'] },
-      { p: 'fountain', c: [0.5, 0.5, 0.035], solo: true },
+      { p: 'platform', r: [0.40, 0.26, 0.10, 0.12], ramps: ['w'] },
       { p: 'platform', r: [0.19, 0.46, 0.07, 0.14], ramps: ['e'] },
       { p: 'crateStack', r: [0.36, 0.42, 0.03, 0.05] }, { p: 'crateStack', r: [0.44, 0.66, 0.03, 0.05] }, { p: 'container', r: [0.42, 0.24, 0.06, 0.035] },
       { p: 'crate', r: [0.20, 0.26, 0.025, 0.04] }, { p: 'crate', r: [0.33, 0.50, 0.025, 0.04] }, { p: 'crate', r: [0.47, 0.30, 0.025, 0.04] }, { p: 'crate', r: [0.25, 0.60, 0.025, 0.04] },
@@ -231,6 +238,7 @@ export const STAGES = [
   {
     id: 'workshop', name: 'The Elf Workshop', theme: 'christmas', event: 'winter',
     blurb: 'Christmas Eve on the toy line. Conveyors, present stacks and a very big tree.',
+    interactives: [{ t: 'pad', c: [0.20, 0.15] }],
     shapes: [
       { p: 'platform', r: [0.40, 0.36, 0.20, 0.28], ramps: ['w', 's'] },
       { p: 'xmasTree', c: [0.50, 0.50, 0.05] },
@@ -322,7 +330,7 @@ export const PROP_HEIGHTS = {
   bed: 4, tvConsole: 2.4, controller: 1.8, sneaker: 3.2, pizzaBox: 0.8, beanbag: 2.6, bricks: 3.2,
   cabinets: 6.6, clawMachine: 7.2, airHockey: 2.3, prizeCounter: 3, ticketPile: 1,
   xmasTree: 12, fireplace: 5.2, sleigh: 3.2, conveyor: 2, presents: 4.5, gingerbread: 4.6, snowman: 7, candyCane: 6,
-  bridge: 6, building: 8, crate: 2.4, toyCrate: 2.4, crateStack: 4.8, rack: 6.2, platform: 4.8, ramp: 4.8, lowWall: 2.6, barrel: 2.4, pillar: 9, bollard: 1.6,
+  bridge: 6, barrelStand: 2.2, totemBase: 2.6, building: 8, crate: 2.4, toyCrate: 2.4, crateStack: 4.8, rack: 6.2, platform: 4.8, ramp: 4.8, lowWall: 2.6, barrel: 2.4, pillar: 9, bollard: 1.6,
   container: 5.2, containerStack: 10, storefront: 6.5, kioskBlock: 4.6, planterWall: 2.6,
   slideTower: 8, poolRim: 1.3, lifeguard: 4.8, tubeStack: 2.4,
   car: 2.5, carStack: 5, tireWall: 2.6, scrapPile: 3.2,
@@ -347,6 +355,10 @@ export function buildStage(id, w, h) {
   // Second layer: height of a bridge deck over a cell (0 = none). Bridge cells are open floor
   // underneath, so one fight can happen on top while another goes on below.
   const upper = new Float32Array(w * h);
+  const grate = new Uint8Array(w * h);      // bridge cells a swimmer drops through
+  const strip = new Uint8Array(w * h);      // speed strips: swimmers go faster here
+  const belt = new Int8Array(w * h);        // conveyor belts: 1 east, 2 west, 3 south, 4 north
+  const interactives = [];
   const props = [];
   let curH = 3;
   // The level's own outline: marked first, so nothing gets built outside it.
@@ -436,9 +448,9 @@ export function buildStage(id, w, h) {
         if (Math.abs(h - by0 - bbh - by0) <= 2) { if ((h - bbh) % 2) bbh++; by0 = (h - bbh) / 2; }
         if (blockedArea(bx0, by0, bx0 + bbw, by0 + bbh, walls)) continue;
         { const x0 = bx0, y0 = by0, bw = bbw, bh = bbh, x1 = x0 + bw, y1 = y0 + bh;
-        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (const i of [y * w + x, (h - 1 - y) * w + (w - 1 - x)]) upper[i] = H;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (const i of [y * w + x, (h - 1 - y) * w + (w - 1 - x)]) { upper[i] = H; if (s.grate) grate[i] = 1; }
         reserve(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
-        addProp('bridge', x0, y0, bw, bh, false, false, undefined, { hgt: H });
+        addProp('bridge', x0, y0, bw, bh, false, false, undefined, { hgt: H, grate: !!s.grate });
         curH = H;
         const along = bw >= bh;
         for (const f of [0.3, 0.7]) for (const e of [0, 1]) {                      // four support pillars (2x2 cells)
@@ -456,6 +468,56 @@ export function buildStage(id, w, h) {
       for (const side of s.ramps || []) addRamp(x0, y0, bw, bh, side, H, s.base || 0);
     }
   }
+  // ---- Interactive things: bounce pads, paint barrels, speed strips, conveyor belts, the plaza totem.
+  {
+    const free = (cx, cy, r) => {
+      for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+        if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) return false;
+        const i = y * w + x; if (walls[i] || edge[i] || upper[i] || reserved[i]) return false;
+      }
+      for (const n of [{ x: 6, y: Math.floor(h / 2) }, { x: w - 7, y: h - 1 - Math.floor(h / 2) }]) if (Math.hypot(cx - n.x, cy - n.y) < NEST_RADIUS + 6 + r) return false;
+      return true;
+    };
+    const spot = (cx, cy, r, solo) => {        // nearest free spot (and its mirror is then free too)
+      for (let d = 0; d <= 9; d++) for (let k = 0; k < Math.max(1, d * 8); k++) {
+        const a = (k / Math.max(1, d * 8)) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d);
+        if (solo) { if (Math.abs(x - (w - 1) / 2) > 0.6 || Math.abs(y - (h - 1) / 2) > 0.6) continue; }
+        if (free(x, y, r) && (solo || free(w - 1 - x, h - 1 - y, r))) return { x, y };
+      }
+      return null;
+    };
+    const OPPD = { e: 2, w: 1, s: 4, n: 3 }, CODE = { e: 1, w: 2, s: 3, n: 4 };
+    let nid = 1;
+    for (const it of stage.interactives || []) {
+      if (it.r) {                                     // floor zones: strips and belts
+        const x0 = Math.round(it.r[0] * w), y0 = Math.round(it.r[1] * h), x1 = Math.round((it.r[0] + it.r[2]) * w), y1 = Math.max(y0 + 2, Math.round((it.r[1] + it.r[3]) * h));
+        const dir = it.dir || ((x1 - x0) >= (y1 - y0) ? 'e' : 's');
+        for (const [a0, b0, a1, b1, code] of [[x0, y0, x1, y1, CODE[dir]], [w - x1, h - y1, w - x0, h - y0, OPPD[dir]]]) {
+          for (let y = b0; y < b1; y++) for (let x = a0; x < a1; x++) {
+            if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || edge[y * w + x]) continue;
+            if (it.t === 'strip') strip[y * w + x] = 1; else belt[y * w + x] = code;
+          }
+          interactives.push({ id: nid++, t: it.t, x: a0, y: b0, w: a1 - a0, h: b1 - b0, dir: Object.keys(CODE).find(k => CODE[k] === code) });
+        }
+        reserve(x0, y0, x1, y1);                        // keep scattered props off strips and belts
+        continue;
+      }
+      const solo = it.t === 'totem', r = it.t === 'pad' ? 2 : it.t === 'totem' ? 2 : 1.6;
+      const at = spot(it.c[0] * w, it.c[1] * h, r, solo); if (!at) continue;
+      // Centres in cell units; a lone totem sits exactly in the middle so neither side is closer.
+      for (const [cx, cy] of solo ? [[w / 2, h / 2]] : [[at.x + 0.5, at.y + 0.5], [w - 0.5 - at.x, h - 0.5 - at.y]]) {
+        interactives.push({ id: nid++, t: it.t, x: cx, y: cy, r });
+        reserve(Math.floor(cx - r - 2), Math.floor(cy - r - 2), Math.ceil(cx + r + 2), Math.ceil(cy + r + 2));
+        if (it.t === 'barrel' || it.t === 'totem') {     // a solid stand the barrel / totem sits on
+          const pr = it.t === 'totem' ? 1.8 : 1.4, kind = it.t === 'totem' ? 'totemBase' : 'barrelStand';
+          props.push({ p: kind, x: cx - pr, y: cy - pr, w: pr * 2, h: pr * 2, round: true });
+          for (let yy = Math.floor(cy - pr - 1); yy <= cy + pr; yy++) for (let xx = Math.floor(cx - pr - 1); xx <= cx + pr; xx++)
+            if ((xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2 <= pr * pr) { walls[yy * w + xx] = 1; heights[yy * w + xx] = PROP_HEIGHTS[kind]; }
+        }
+      }
+    }
+  }
+
   // Big maps: scatter extra copies of the stage's own (smaller) props into open floor.
   const extra = Math.round(Math.max(0, (w * h) / (REF_W * REF_H) - 1) * stage.shapes.filter(s => !s.floor).length * (stage.classic ? 1.4 : 0.8));
   if (extra > 0) {
@@ -577,5 +639,5 @@ export function buildStage(id, w, h) {
   };
   if (outline) { merge(i => edge[i] && rim[i], false); merge(i => edge[i] && !rim[i], true); }
   else merge(i => edge[i]);
-  return { w, h, walls, heights, upper, nests, props, edgeBlocks };
+  return { w, h, walls, heights, upper, grate, strip, belt, interactives, nests, props, edgeBlocks };
 }

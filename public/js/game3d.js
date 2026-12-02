@@ -145,6 +145,9 @@ export class Game {
     // the server used, so visuals line up exactly with the collision walls.
     const built = buildStage(st.id, this.w, this.h);
     this.world.heights = built.heights; this.world.upper = built.upper;
+    this.world.grate = built.grate; this.world.strip = built.strip; this.world.belt = built.belt;
+    this.world.pads = built.interactives.filter(it => it.t === 'pad').map(it => ({ id: it.id, x: it.x * CELL, y: it.y * CELL, r: it.r * CELL }));
+    this.interactives = built.interactives;
     const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, edgeBlocks: built.edgeBlocks, theme: this.init.stage.theme || st.theme };
     // If this browser is running an older copy of the game than the server, what we draw won't match
     // what blocks you. Say so, so the page can reload itself.
@@ -191,6 +194,7 @@ export class Game {
     this.gadgetViews = new Map();
     this.buildItemView();
     this.setupCans();
+    this.setupInteractives();
     if (this.init.career) this.setupCareer();
     // Aim line for touch players: shows exactly where you're aiming.
     const al = B.MeshBuilder.CreateGround('aimLine', { width: 0.45, height: 18 }, scene);
@@ -463,6 +467,116 @@ export class Game {
     }
   }
 
+  // ------------------------------------------------------------------ interactive things
+  setupInteractives() {
+    const s = this.scene, list = this.interactives || [];
+    this.padViews = new Map(); this.objViews = new Map(); this.zoneMats = [];
+    if (!list.length) return;
+    const glow = (hex, a = 1) => { const m = new B.StandardMaterial('glow' + hex, s); m.emissiveColor = B.Color3.FromHexString(hex); m.disableLighting = true; m.alpha = a; return m; };
+    const metal = new B.StandardMaterial('padMetal', s); metal.diffuseColor = new B.Color3(0.2, 0.22, 0.28); metal.specularColor = new B.Color3(0.4, 0.4, 0.45);
+    const gold = glow('#ffd23f'), cream = glow('#fff3c4', 0.9);
+    // Floor zones (speed strips, belts): a scrolling texture on a flat strip, seen through with paint under it.
+    const zoneTex = (kind) => {
+      const t = new B.DynamicTexture('zone' + kind, { width: 128, height: 64 }, s, true), c = t.getContext();
+      c.clearRect(0, 0, 128, 64);
+      if (kind === 'strip') { c.fillStyle = '#ffffff'; for (const ox of [0, 64]) { c.beginPath(); c.moveTo(ox + 10, 8); c.lineTo(ox + 40, 32); c.lineTo(ox + 10, 56); c.lineTo(ox + 26, 56); c.lineTo(ox + 56, 32); c.lineTo(ox + 26, 8); c.closePath(); c.fill(); } }
+      else { c.fillStyle = 'rgba(20,24,34,0.85)'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#ffb703'; for (let x = 0; x < 128; x += 32) c.fillRect(x, 0, 12, 64); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(0, 4, 128, 4); c.fillRect(0, 56, 128, 4); }
+      t.update(); t.hasAlpha = true; t.wrapU = B.Texture.WRAP_ADDRESSMODE;
+      return t;
+    };
+    const strips = list.filter(it => it.t === 'strip' || it.t === 'belt');
+    for (const kind of ['strip', 'belt']) {
+      const zs = strips.filter(z => z.t === kind); if (!zs.length) continue;
+      const tex = zoneTex(kind), m = new B.StandardMaterial('zoneMat' + kind, s);
+      m.diffuseTexture = tex; m.emissiveTexture = tex; m.opacityTexture = tex; m.disableLighting = true; m.alpha = kind === 'strip' ? 0.55 : 0.9; m.zOffset = -2;
+      if (kind === 'strip') m.emissiveColor = new B.Color3(0.6, 0.95, 1);
+      for (const z of zs) {
+        const along = z.w >= z.h, len = along ? z.w : z.h, wid = along ? z.h : z.w;
+        const pl = B.MeshBuilder.CreateGround('zone', { width: len, height: wid }, s);
+        pl.material = m; pl.isPickable = false;
+        pl.position.set(z.x + z.w / 2, 0.05, -(z.y + z.h / 2));
+        // Texture runs along the strip; flip it for strips that run the other way.
+        pl.rotation.y = (along ? 0 : -Math.PI / 2) + (z.dir === 'w' || z.dir === 'n' ? Math.PI : 0);
+        const uv = pl.getVerticesData(B.VertexBuffer.UVKind); for (let i = 0; i < uv.length; i += 2) uv[i] *= len / 4; pl.setVerticesData(B.VertexBuffer.UVKind, uv);
+        pl.freezeWorldMatrix();
+      }
+      this.zoneMats.push({ tex, speed: kind === 'strip' ? -1.4 : -(1.15 * 30 / CELL) / 4 });
+    }
+    for (const it of list) {
+      const x = toX(it.x * CELL), z = toZ(it.y * CELL);
+      if (it.t === 'pad') {
+        const base = B.MeshBuilder.CreateCylinder('padBase', { diameter: it.r * 2.1, height: 0.32, tessellation: 8 }, s);
+        base.material = metal; base.position.set(x, 0.16, z);
+        const top = B.MeshBuilder.CreateCylinder('padTop', { diameter: it.r * 1.5, height: 0.06, tessellation: 8 }, s);
+        top.material = cream; top.position.set(x, 0.34, z);
+        const ring = B.MeshBuilder.CreateTorus('padRing', { diameter: it.r * 1.85, thickness: 0.22, tessellation: 24 }, s);
+        ring.material = gold; ring.position.set(x, 0.36, z);
+        for (const m of [base, top, ring]) m.isPickable = false;
+        this.padViews.set(it.id, { ring, top, kick: 0, phase: it.id });
+      } else if (it.t === 'barrel' || it.t === 'totem') {
+        const node = new B.TransformNode('obj' + it.id, s); node.position.set(x, it.t === 'totem' ? 2.6 : 2.2, z);
+        const k = new Kit(s, node);
+        let head = null;
+        if (it.t === 'barrel') {
+          k.cyl('#eef0f6', 3.0, 3.0, 3.2, [0, 1.6, 0], null, 18);
+          for (const y of [0.4, 2.8]) k.cyl('#9aa3b4', 3.12, 3.12, 0.28, [0, y, 0], null, 18);
+          k.cyl('#ffd23f', 3.08, 3.08, 0.7, [0, 1.6, 0], null, 18);
+          for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; k.box('#1d2433', 0.4, 0.72, 0.1, [Math.cos(a) * 1.54, 1.6, Math.sin(a) * 1.54], [0, -a + Math.PI / 2, 0.5]); }
+          k.cyl('#c9ced8', 2.2, 2.2, 0.2, [0, 3.3, 0], null, 18);
+        } else {
+          k.cyl('#9aa3b4', 0.5, 0.6, 3.4, [0, 1.7, 0], null, 10);
+          k.sphere('#eef0f6', 1.3, [0, 3.6, 0], null, 12);
+        }
+        const mesh = k.merge('objMesh' + it.id, this.charMat);
+        if (it.t === 'totem') {             // sprinkler head: spins and turns your team's color when captured
+          head = new B.TransformNode('totemHead', s); head.parent = node; head.position.y = 3.6;
+          const hk = new Kit(s, head);
+          for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; hk.box('#eef0f6', 2.6, 0.26, 0.5, [Math.cos(a) * 1.4, 0, Math.sin(a) * 1.4], [0, -a, 0]); hk.sphere('#eef0f6', 0.62, [Math.cos(a) * 2.7, 0, Math.sin(a) * 2.7], null, 8); }
+          head.mesh = hk.merge('totemArms', null);
+          head.mat = new B.StandardMaterial('totemMat', s); head.mat.diffuseColor = new B.Color3(0.92, 0.93, 0.96); head.mesh.material = head.mat; head.mesh.useVertexColors = false;
+        }
+        // While a barrel is away: a faint hologram of it.
+        const ghost = B.MeshBuilder.CreateCylinder('ghost', { diameter: 3.0, height: 3.2, tessellation: 18 }, s);
+        ghost.material = glow('#bfeaff', 0.18); ghost.position.set(x, 3.8, z); ghost.setEnabled(false); ghost.isPickable = false;
+        if (mesh) mesh.isPickable = false;
+        this.objViews.set(it.id, { node, mesh, head, ghost, t: it.t, wob: 0, pop: 0, team: -1, x: it.x * CELL, y: it.y * CELL });
+      }
+    }
+    let t = 0;
+    const obs = s.onBeforeRenderObservable.add(() => {
+      const dt = Math.min(0.05, s.getEngine().getDeltaTime() / 1000); t += dt;
+      for (const z of this.zoneMats) z.tex.uOffset = (z.tex.uOffset + z.speed * dt) % 1;
+      for (const v of this.padViews.values()) {
+        v.kick = Math.max(0, v.kick - dt * 2.5);
+        const k = 1 + Math.sin(t * 3 + v.phase) * 0.05 + v.kick * 0.5;
+        v.ring.scaling.set(k, 1, k); v.ring.position.y = 0.36 + v.kick * 1.4; v.top.scaling.y = 1 + v.kick * 3;
+      }
+      for (const o of this.objViews.values()) {
+        o.wob = Math.max(0, o.wob - dt * 4); o.pop = Math.max(0, o.pop - dt * 3);
+        const sq = 1 + Math.sin(t * 40) * 0.06 * o.wob - o.pop * 0.3;
+        o.node.scaling.set(1 + (1 - sq) * 0.5, sq, 1 + (1 - sq) * 0.5);
+        if (o.ghost.isEnabled()) o.ghost.visibility = 0.5 + Math.sin(t * 4) * 0.3;
+        if (o.head) {
+          o.head.rotation.y += dt * (o.team >= 0 ? 7 : 0.4);
+          if (o.team >= 0 && Math.random() < 0.7) { const a = Math.random() * Math.PI * 2, d = (0.25 + Math.random() * 0.75) * 10 * CELL; this.burst(o.team, o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, 2, 7, 0.4); }
+        }
+      }
+    });
+    this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
+  }
+  /** Barrel / totem state from the server: [id, hp %, respawn s, captured-by team, captured s]. */
+  updateObjects(ob) {
+    for (const [id, hp, , capTeam] of ob) {
+      const o = this.objViews?.get(id); if (!o) continue;
+      if (o.t === 'barrel') { const up = hp > 0; if (o.node.isEnabled() !== up) { o.node.setEnabled(up); o.ghost.setEnabled(!up); } }
+      else if (o.team !== capTeam) {
+        o.team = capTeam;
+        o.head.mat.diffuseColor = capTeam >= 0 ? B.Color3.FromHexString(this.colors[capTeam]) : new B.Color3(0.92, 0.93, 0.96);
+        o.head.mat.emissiveColor = capTeam >= 0 ? B.Color3.FromHexString(this.colors[capTeam]).scale(0.45) : B.Color3.Black();
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ career (Splat City)
   setupCans() {
     const s = this.scene;
@@ -563,7 +677,7 @@ export class Game {
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
-    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz] = m.me;
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd] = m.me;
     if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
     if (ink >= 100 && this.me.ink < 97 && this.me.form === 1) this.audio?.ding();
     if (ink < 15 && this.me.ink >= 15) this.audio?.lowInk();
@@ -577,6 +691,7 @@ export class Game {
       players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12], z: a[13] || 0 });
     }
     this.snaps.push({ t: now, players, proj: m.pr, gad: m.g });
+    if (m.ob) this.updateObjects(m.ob);
     while (this.snaps.length > 30) this.snaps.shift();
 
     // Reconcile my predicted position with the server.
@@ -590,7 +705,7 @@ export class Game {
       else {
         const before = { x: this.me.x, y: this.me.y };
         this.me.x = meS.x; this.me.y = meS.y; this.me.form = meS.form;
-        this.me.dashT = dashT || 0; this.me.dashCd = dashCd || 0;
+        this.me.dashT = dashT || 0; this.me.dashCd = dashCd || 0; this.me.kx = meKx || 0; this.me.ky = meKy || 0; this.me.padCd = mePadCd || 0;
         this.me.z = meZ || 0; this.me.vz = meVz || 0; this.me.prevJ = false;
         this.pending = this.pending.filter(p => p.s > m.ack);
         this.me.prevDs = false;
@@ -645,6 +760,27 @@ export class Game {
       }
       case 'careerDone': this.banner(`MISSION COMPLETE! ${e.title}  +${e.cash} cash`, 'good'); this.audio?.fanfare(true); break;
       case 'careerMsg': this.toast(e.msg); break;
+      case 'pad': {
+        const v = this.padViews?.get(e.id); if (v) v.kick = 1;
+        if (e.p === this.myId) { this.audio?.bounce(); pad.rumble(120, 0.4, 0.6); }
+        break;
+      }
+      case 'objHit': { const o = this.objViews?.get(e.id); if (o) o.wob = 1; break; }
+      case 'objBoom': {
+        const o = this.objViews?.get(e.id);
+        if (o) { o.node.setEnabled(false); o.ghost.setEnabled(true); }
+        this.splash(e.t, e.x, e.y, 0, 3); this.burst(e.t, e.x, e.y, 90, 3, 2.2); this.audio?.boom();
+        if (Math.hypot(this.me.x - e.x, this.me.y - e.y) < 260) this.shake = Math.max(this.shake || 0, 0.18);
+        break;
+      }
+      case 'objBack': { const o = this.objViews?.get(e.id); if (o) { o.node.setEnabled(true); o.ghost.setEnabled(false); o.pop = 1; } break; }
+      case 'totem': {
+        const p = info(e.p), mine = e.t === this.myTeam;
+        this.banner(mine ? 'YOUR TEAM TOOK THE SPRINKLER!' : 'THEY TOOK THE SPRINKLER!', mine ? 'good' : 'bad');
+        if (p) this.feed(`${p.id === this.myId ? 'You' : p.name} broke the plaza totem`, e.t);
+        this.audio?.fanfare(mine);
+        break;
+      }
       case 'drop': {
         const a = info(e.p), b2 = e.to ? info(e.to) : null;
         this.landingRing(a?.team ?? 0, e.x, e.y);
@@ -1550,6 +1686,10 @@ export class Game {
         for (const [id, p] of last.players) { const inf = this.infos.get(id); if (id === this.myId || inf.team !== this.myTeam || p.life <= 0) continue;
           this.mapCtx.strokeStyle = id === this.dropTo ? '#c8ff1a' : '#fff'; this.mapCtx.lineWidth = id === this.dropTo ? 2.2 : 1.2;
           this.mapCtx.beginPath(); this.mapCtx.arc(p.x / CELL, p.y / CELL, id === this.dropTo ? 6 : 4.6, 0, 7); this.mapCtx.stroke(); } }
+      for (const it of this.interactives || []) {
+        if (it.t === 'pad') { this.mapCtx.strokeStyle = '#ffd23f'; this.mapCtx.lineWidth = 1.2; this.mapCtx.beginPath(); this.mapCtx.arc(it.x, it.y, it.r * 0.8, 0, 7); this.mapCtx.stroke(); }
+        else if (it.t === 'barrel' || it.t === 'totem') { const o = this.objViews?.get(it.id); if (o && (o.t === 'totem' || o.node.isEnabled())) { this.mapCtx.fillStyle = o.team >= 0 ? this.colors[o.team] : '#fff'; this.mapCtx.fillRect(it.x - 1.6, it.y - 1.6, 3.2, 3.2); } }
+      }
       if (this.cans) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.strokeStyle = '#000'; this.mapCtx.lineWidth = 0.6; for (const c of this.cans.values()) { this.mapCtx.beginPath(); this.mapCtx.arc(c.x / CELL, c.y / CELL, 2.2, 0, 7); this.mapCtx.fill(); this.mapCtx.stroke(); } }
     }
     if (this.judging) this.stepJudging(dt);

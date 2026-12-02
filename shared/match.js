@@ -34,10 +34,18 @@ export class Match {
     this.stage = stageById(stageId);
     this.world = {
       w: stage.w, h: stage.h, walls: stage.walls, heights: stage.heights, upper: stage.upper,
+      grate: stage.grate, strip: stage.strip, belt: stage.belt,
+      pads: (stage.interactives || []).filter(it => it.t === 'pad').map(it => ({ id: it.id, x: it.x * CELL, y: it.y * CELL, r: it.r * CELL })),
       paint: new Uint8Array(stage.w * stage.h),
       nest: buildNestGrid(stage.w, stage.h, stage.nests),
     };
     this.nests = stage.nests;
+    // Shootable things: paint barrels (burst into the last hitter's paint, come back after 25 s)
+    // and the plaza totem (the team that breaks it owns its paint sprinkler for 15 s).
+    this.objs = (stage.interactives || []).filter(it => it.t === 'barrel' || it.t === 'totem').map(it => ({
+      id: it.id, t: it.t, x: it.x * CELL, y: it.y * CELL, r: (it.t === 'totem' ? 2.3 : 1.9) * CELL, tall: it.t === 'totem' ? 6.5 : 5.5,
+      max: it.t === 'totem' ? 100 : 80, hp: it.t === 'totem' ? 100 : 80, team: -1, by: null, respawn: 0, capT: 0, capTeam: -1,
+    }));
     // Level item: spawns in the middle of the arena at set times.
     this.itemDef = itemForStage(stageId);
     this.item = null;
@@ -379,7 +387,49 @@ export class Match {
       const d = Math.hypot(q.x - x, q.y - y);
       if (d < reach + PLAYER.radius) this.damage(q, dmgCenter * (1 - 0.5 * Math.min(1, d / reach)), owner, x, y);
     }
+    for (const o of this.objs) if (o.hp > 0 && Math.hypot(o.x - x, o.y - y) < reach + o.r) this.hurtObj(o, dmgCenter * 0.6, owner, team);
     this.events.push({ e: 'boom', x: r2(x), y: r2(y), r: reach, t: team });
+  }
+
+  // ---------------------------------------------------------------- barrels & totem
+  /** A shot at (x, y, height h): does it hit a barrel or the totem? */
+  hitObj(x, y, h, amount, owner, team) {
+    for (const o of this.objs) {
+      if ((o.hp <= 0 && o.t === 'barrel') || h > o.tall || Math.hypot(x - o.x, y - o.y) > o.r) continue;
+      this.hurtObj(o, amount, owner, team);
+      return true;
+    }
+    return false;
+  }
+
+  hurtObj(o, amount, by, team) {
+    if (o.hp <= 0 || this.state !== 'play' || (o.t === 'totem' && o.capT > 0)) return;
+    o.hp -= amount; o.team = team; o.by = by || null;
+    if (o.hp > 0) { if ((o.hitT || 0) + 5 <= this.tick) { o.hitT = this.tick; this.events.push({ e: 'objHit', id: o.id, t: team }); } return; }
+    o.hp = 0;
+    if (o.t === 'barrel') {
+      o.respawn = 25 * TICK_RATE;
+      this.events.push({ e: 'objBoom', id: o.id, x: r2(o.x), y: r2(o.y), t: team });
+      this.explode(o.x, o.y, 7, team, o.by, 65, 5.2 * CELL);
+    } else {
+      o.capT = 15 * TICK_RATE; o.capTeam = team;
+      this.events.push({ e: 'totem', id: o.id, t: team, p: o.by ? o.by.id : 0 });
+    }
+  }
+
+  stepObjects() {
+    for (const o of this.objs) {
+      if (o.t === 'barrel' && o.hp <= 0 && o.respawn > 0 && --o.respawn === 0) { o.hp = o.max; o.team = -1; o.by = null; this.events.push({ e: 'objBack', id: o.id }); }
+      if (o.t === 'totem' && o.capT > 0) {
+        o.capT--;
+        if (this.tick % 2 === 0) {                  // the sprinkler rains the owner's paint around the plaza
+          const a = Math.random() * Math.PI * 2, d = (0.25 + Math.sqrt(Math.random()) * 0.75) * 10 * CELL;
+          const n = this.paint(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, 1.7, o.capTeam);
+          if (o.by && o.by.team === o.capTeam) this.credit(o.by, n);
+        }
+        if (o.capT === 0) { o.hp = o.max; o.capTeam = -1; o.team = -1; o.by = null; this.events.push({ e: 'totemReset', id: o.id }); }
+      }
+    }
   }
 
   // ---------------------------------------------------------------- tick
@@ -407,6 +457,7 @@ export class Match {
     }
     this.stepProjectiles();
     this.stepGadgets();
+    if (this.objs.length) this.stepObjects();
     this.career?.step();
     if (this.tick % 60 === 0) this.stepHandicap();
     if (!this.career) this.stepCans();
@@ -461,9 +512,13 @@ export class Match {
       const dashBefore = p.dashT;
       stepDash(p, mv);
       if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id });
+      const padBefore = p.padCd || 0;
       stepMovement(this.world, p, mv);
+      if ((p.padCd || 0) > padBefore) this.events.push({ e: 'pad', p: p.id, id: p.padHit });
       if (p.form === 0) ejectFromWalls(this.world, p);
     }
+    // Speed strips paint under swimmers as they zip along.
+    if (p.form === 1 && this.world.strip && this.tick % 2 === 0) { const ci = cellIndex(this.world, p.x, p.y); if (ci >= 0 && this.world.strip[ci]) this.credit(p, this.paint(p.x, p.y, 1.4, p.team)); }
 
     const under = paintUnder(this.world, p);
     const own = under === p.team + 1;
@@ -627,6 +682,10 @@ export class Match {
           const ci = cellIndex(w, pr.x, pr.y);
           // Blocked by enemy bubble shields.
           if (this.hitsEnemyBubble(pr)) { alive = false; break; }
+          if (this.objs.length && this.hitObj(pr.x, pr.y, pr.h ?? 1.8, g.damage, pr.owner, pr.team)) {
+            this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
+            alive = false; break;
+          }
           if (ci < 0 || (w.walls[ci] && w.heights[ci] > (pr.h ?? 1.8))) {
             this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
             if (g.blast) this.explode(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team, pr.owner, g.blastDamage, g.blast);
@@ -811,6 +870,7 @@ export class Match {
     const proj = this.projectiles.map(pr =>
       [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0, pr.h ? r2(pr.h) : 0]);
     const gad = this.gadgets.map(g => [g.id, g.k, r2(g.x), r2(g.y), g.team, g.life]);
+    const ob = this.objs.length ? this.objs.map(o => [o.id, Math.round(Math.max(0, o.hp) / o.max * 100), Math.ceil(o.respawn / TICK_RATE), o.capTeam, Math.ceil(o.capT / TICK_RATE)]) : undefined;
     for (const viewer of this.players) {
       if (!viewer.conn || viewer.disconnected) continue;
       const pl = [];
@@ -837,9 +897,10 @@ export class Match {
         ack: me.lastSeq,
         me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
-             me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000],
+             me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000,
+             Math.round((me.kx || 0) * 1000) / 1000, Math.round((me.ky || 0) * 1000) / 1000, me.padCd || 0],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
-        p: pl, pr: proj, g: gad, pd, ev,
+        p: pl, pr: proj, g: gad, pd, ev, ob,
       });
     }
   }

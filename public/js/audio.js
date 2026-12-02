@@ -445,6 +445,7 @@ export class Audio {
   }
   jump() { this.whoosh(0, 0.2, 0.14, 500, 2400); this.sub(0, 120, 70, 0.08, 0.1); }
   bubble() { this.pop(0, 650 + Math.random() * 500, 0.035); }
+  bounce() { this.tone(180, 0.32, 'sine', 0.2, 0, null, 720); this.tone(360, 0.22, 'triangle', 0.06, 0.02, null, 1200); this.whoosh?.(0.02, 0.3, 0.05, 600, 4200); }   // bounce pad
   dash() {          // fast air burst
     this.whoosh(0, 0.3, 0.1, 400, 4200);
     this.sub(0, 140, 55, 0.12, 0.16);

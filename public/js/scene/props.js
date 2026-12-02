@@ -360,10 +360,16 @@ export const PROPS = {
   bridge(k, w, d, x) {
     const T = SKIN[x?.theme] || SKIN.warehouse, H = x?.hgt || 6, ax = w >= d, L = Math.max(w, d), W = Math.min(w, d);
     const at = (o, y, s2, sz) => (ax ? [o, y, s2] : [s2, y, o]);
-    k.box(T.deckSide, ax ? L : W, 0.5, ax ? W : L, [0, H - 0.5, 0]);
-    k.box(T.deck, ax ? L + 0.2 : W + 0.2, 0.28, ax ? W + 0.2 : L + 0.2, [0, H - 0.12, 0]);
     const n = Math.max(4, Math.round(L / 3));
-    for (let i = 1; i < n; i++) { const o = -L / 2 + (L * i) / n; k.box(T.deckLine, ax ? 0.1 : W + 0.2, 0.3, ax ? W + 0.2 : 0.1, at(o, H - 0.12, 0)); }
+    if (x?.grate) {
+      // Grated deck: dark metal slats with gaps (swimmers slip through, you can see down).
+      for (const s2 of [-1, 1]) k.box('#2b2f3a', ax ? L : 0.4, 0.5, ax ? 0.4 : L, at(0, H - 0.3, s2 * (W / 2 - 0.2)));
+      for (let o = -L / 2 + 0.3; o < L / 2; o += 0.85) k.box(o % 3 < 0.85 ? '#4a5262' : '#3a4150', ax ? 0.42 : W, 0.22, ax ? W : 0.42, at(o, H - 0.12, 0));
+    } else {
+      k.box(T.deckSide, ax ? L : W, 0.5, ax ? W : L, [0, H - 0.5, 0]);
+      k.box(T.deck, ax ? L + 0.2 : W + 0.2, 0.28, ax ? W + 0.2 : L + 0.2, [0, H - 0.12, 0]);
+      for (let i = 1; i < n; i++) { const o = -L / 2 + (L * i) / n; k.box(T.deckLine, ax ? 0.1 : W + 0.2, 0.3, ax ? W + 0.2 : 0.1, at(o, H - 0.12, 0)); }
+    }
     // Rails (just for looks: you can step off anywhere) and posts.
     for (const s2 of [-1, 1]) {
       k.box(T.edge, ax ? L : 0.18, 0.18, ax ? 0.18 : L, at(0, H + 1.0, s2 * (W / 2 - 0.1)));
@@ -378,6 +384,18 @@ export const PROPS = {
     }
     // Four pillars: paint one and swim up.
     for (const f of [0.3, 0.7]) for (const e of [-1, 1]) k.box(T.wall, 2, H - 0.5, 2, at(-L / 2 + L * f, (H - 0.5) / 2, e * (W / 2 - 1)));
+  },
+  // Stand under a paint barrel (the barrel itself is drawn by the game, so it can burst and come back).
+  barrelStand(k, w) {
+    k.cyl('#3d4658', w * 0.94, w * 1.02, 2.2, [0, 1.1, 0], null, 16);
+    k.cyl('#1d2433', w * 1.06, w * 1.06, 0.22, [0, 0.11, 0], null, 16);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.box(i % 2 ? '#1d2433' : '#ffd23f', w * 0.34, 0.34, 0.08, [Math.cos(a) * w * 0.49, 1.7, Math.sin(a) * w * 0.49], [0, -a + Math.PI / 2, 0]); }
+  },
+  // Base of the plaza sprinkler totem.
+  totemBase(k, w) {
+    k.cyl('#5a6474', w * 0.92, w * 1.02, 2.6, [0, 1.3, 0], null, 18);
+    k.cyl('#f4f7fb', w * 1.0, w * 1.0, 0.2, [0, 2.5, 0], null, 18);
+    k.cyl('#2b3242', w * 1.08, w * 1.08, 0.25, [0, 0.12, 0], null, 18);
   },
   lowWall(k, w, d, x) {
     const T = SKIN[x?.theme] || SKIN.warehouse;

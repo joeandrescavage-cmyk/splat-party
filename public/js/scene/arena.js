@@ -392,7 +392,7 @@ export function buildArena(scene, info, { colors, quality }) {
     const k = new Kit(scene, node);
     const extras = [];
     const helpers = {
-      theme, dir: p.dir, hgt: p.hgt, h0: p.h0, h1: p.h1,
+      theme, dir: p.dir, hgt: p.hgt, h0: p.h0, h1: p.h1, grate: p.grate,
       screen(draw, sw, sh, pos, rot, isLive = false, texW = 256, texH = 128) {
         const tex = new B.DynamicTexture('scr', { width: texW, height: texH }, scene, true);
         draw(tex.getContext(), 0); tex.update();

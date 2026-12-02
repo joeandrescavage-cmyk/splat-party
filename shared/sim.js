@@ -27,6 +27,10 @@ export function paintUnder(world, p) {
 }
 
 export const JUMP = { vel: 0.62, gravity: 0.055, step: 0.7 };
+// Bounce pads throw you high enough to reach a deck or a bridge, and forward the way you're heading.
+export const PAD = { vz: 1.08, push: 3.4, cd: 20 };
+export const STRIP_MUL = 1.55;     // swimming on a speed strip
+export const BELT = 1.15;          // conveyor push, pixels per tick (walking is 2.9)
 
 /** Height of the surface at a cell (0 = floor). */
 export function groundAt(world, i) { return world.walls[i] ? (world.heights ? world.heights[i] : 99) : 0; }
@@ -34,8 +38,9 @@ export function groundAt(world, i) { return world.walls[i] ? (world.heights ? wo
  * What you'd be standing on at a cell, given how high you are: a bridge deck if you are at or
  * above it, otherwise whatever is underneath (the floor, or the top of a solid thing).
  */
-export function standAt(world, i, z) {
+export function standAt(world, i, z, form = 0) {
   const g = groundAt(world, i), u = world.upper ? world.upper[i] : 0;
+  if (form === 1 && world.grate && world.grate[i]) return g;       // swimmers slip through a grate
   return u > g && g < 90 && (z || 0) >= u - 0.7 ? u : g;
 }
 
@@ -93,6 +98,7 @@ function baseSpeed(world, p, firing) {
   const under = paintUnder(world, p);
   const own = under === p.team + 1, enemy = under !== 0 && !own;
   if (p.frog > 0) return 3.6;
+  if (p.form === 1 && world.strip) { const i = cellIndex(world, p.x, p.y); if (i >= 0 && world.strip[i]) return PLAYER.newtSwim * (ABILITY.swimMul[p.char] || 1) * (p.perkFx?.swimMul || 1) * STRIP_MUL; }
   if (p.form === 1) {
     if (own) return PLAYER.newtSwim * (ABILITY.swimMul[p.char] || 1) * (p.perkFx?.swimMul || 1);
     return enemy ? (ABILITY.enemyPaintSpeed[p.char] ?? PLAYER.enemyPaintNewt) : PLAYER.newtDry;
@@ -111,7 +117,20 @@ export function stepMovement(world, p, input) {
 function stepHorizontal(world, p, input) {
   let mx = input.mx || 0, my = input.my || 0;
   const len = Math.hypot(mx, my);
-  if (len < 0.01) { p.vx = 0; p.vy = 0; return; }
+  // Pushes that aren't from your stick: a bounce-pad launch, and conveyor belts underfoot.
+  const ci0 = cellIndex(world, p.x, p.y);
+  let ex = p.kx || 0, ey = p.ky || 0;
+  if (ex || ey) {
+    const air = ci0 >= 0 && (p.z || 0) > standAt(world, ci0, p.z, p.form) + 0.05;
+    const k = air ? 0.965 : 0.7; p.kx = ex * k; p.ky = ey * k;
+    if (Math.abs(p.kx) + Math.abs(p.ky) < 0.05) { p.kx = 0; p.ky = 0; }
+  }
+  if (world.belt && ci0 >= 0 && world.belt[ci0] && (p.z || 0) < 0.35) { const c = world.belt[ci0]; ex += c === 1 ? BELT : c === 2 ? -BELT : 0; ey += c === 3 ? BELT : c === 4 ? -BELT : 0; }
+  if (len < 0.01) {
+    p.vx = 0; p.vy = 0;
+    if (ex || ey) slide(world, p, ex, ey);
+    return;
+  }
   if (len > 1) { mx /= len; my /= len; }
   let speed = moveSpeed(world, p, input.f && p.form === 0);
   // Swimming up a painted wall: you rise along its face first, then carry on over the top
@@ -122,7 +141,12 @@ function stepHorizontal(world, p, input) {
   }
   let dx = mx * speed, dy = my * speed;
   p.vx = dx; p.vy = dy;
-  const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 3);
+  slide(world, p, dx + ex, dy + ey);
+}
+
+/** Move by (dx, dy), stopping at walls, in small steps. */
+function slide(world, p, dx, dy) {
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 3));
   dx /= steps; dy /= steps;
   for (let s = 0; s < steps; s++) {
     if (!collides(world, p, p.x + dx, p.y)) p.x += dx;
@@ -136,10 +160,21 @@ function stepHorizontal(world, p, input) {
  */
 export function stepVertical(world, p, inp) {
   const i = cellIndex(world, p.x, p.y);
-  const ground = i < 0 ? 0 : standAt(world, i, p.z);
+  const ground = i < 0 ? 0 : standAt(world, i, p.z, p.form);
   const grounded = (p.z || 0) <= ground + 0.01 && (p.vz || 0) <= 0;
   if (inp.j && !p.prevJ && grounded && !(p.frog > 0)) p.vz = JUMP.vel;   // you can hop out of a swim too
   p.prevJ = !!inp.j;
+  // Bounce pads: step on one at floor level and you're launched up and forward.
+  if (p.padCd > 0) p.padCd--;
+  else if (world.pads && grounded && (p.z || 0) < 0.3 && !(p.frog > 0)) {
+    for (const pad of world.pads) {
+      if (Math.hypot(p.x - pad.x, p.y - pad.y) > pad.r) continue;
+      const ml = Math.hypot(inp.mx || 0, inp.my || 0);
+      const dx = ml > 0.1 ? inp.mx / ml : Math.cos(inp.a ?? p.a ?? 0), dy = ml > 0.1 ? inp.my / ml : Math.sin(inp.a ?? p.a ?? 0);
+      p.vz = PAD.vz; p.kx = dx * PAD.push; p.ky = dy * PAD.push; p.padCd = PAD.cd; p.padHit = pad.id;
+      break;
+    }
+  }
   // Swimming up a painted wall: ride up to its top.
   if (p.form === 1 && i >= 0 && world.walls[i] && world.paint[i] === p.team + 1 && ground < 90) {
     p.z = Math.min(ground, (p.z || 0) + 0.6);

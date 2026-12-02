@@ -151,3 +151,42 @@ function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CE
   assert.ok(/edgeBlocks:\s*built\.edgeBlocks/.test(src), 'game3d.js does not pass edgeBlocks to the level renderer');
   ok('the match screen draws every border piece of the level');
 }
+// Interactive things: bounce pads, speed strips, conveyor belts, grates, paint barrels, the totem.
+{
+  const { Match } = await import('../shared/match.js');
+  const lo = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' };
+  const mk = (stage, mode = '2v2') => { const m = new Match({ mode, stageId: stage, players: Array.from({ length: mode === '2v2' ? 4 : 2 }, (_, i) => ({ bot: true, name: 'b' + i, loadout: lo })) }); for (const p of m.players) p.brain.think = () => {}; return m; };
+  const pl = (o) => ({ z: 0, vz: 0, form: 0, team: 0, char: 'kai', frog: 0, main: 'pistol', ...o });
+  // Pad: launches you high enough to reach a deck or bridge.
+  { const m = mk('warehouse'), pad = m.world.pads[0], p = pl({ x: pad.x, y: pad.y });
+    let top = 0; for (let t = 0; t < 50; t++) { stepMovement(m.world, p, { mx: 0, my: 0, a: 0 }); top = Math.max(top, p.z); }
+    assert.ok(top > 6.5, `bounce pad only reached ${top.toFixed(1)}`); }
+  // Strip: swimming on it is faster.
+  { const m = mk('warehouse'), w = m.world; w.paint.fill(1);
+    let i = -1; for (let k = 0; k < w.strip.length; k++) { if (!w.strip[k] || w.walls[k]) continue; const x = (k % w.w + 0.5) * CELL, y = (Math.floor(k / w.w) + 0.5) * CELL; if (!collides(w, pl({ x, y, form: 1 }), x, y) && !collides(w, pl({ x, y, form: 1 }), x + 30, y)) { i = k; break; } }
+    const sx = (i % w.w + 0.5) * CELL, sy = (Math.floor(i / w.w) + 0.5) * CELL, run = () => { const p = pl({ x: sx, y: sy, form: 1 }); for (let t = 0; t < 3; t++) stepMovement(w, p, { mx: 1, my: 0 }); return p.x - sx; };
+    const fast = run(), save = w.strip; w.strip = new Uint8Array(save.length); const slow = run(); w.strip = save;
+    assert.ok(fast > slow * 1.4, `speed strip: ${fast.toFixed(1)} vs ${slow.toFixed(1)}`); }
+  // Belt: standing still, it carries you along.
+  { const m = mk('warehouse'), w = m.world; let i = -1; for (let k = 0; k < w.belt.length; k++) { if (w.belt[k] !== 1) continue; const x = (k % w.w + 0.5) * CELL, y = (Math.floor(k / w.w) + 0.5) * CELL; if (!collides(w, pl({ x, y }), x, y) && !collides(w, pl({ x, y }), x + 40, y)) { i = k; break; } }
+    const p = pl({ x: (i % w.w + 0.5) * CELL, y: (Math.floor(i / w.w) + 0.5) * CELL }), x0 = p.x;
+    for (let t = 0; t < 30; t++) stepMovement(w, p, { mx: 0, my: 0 }); assert.ok(p.x - x0 > 20, 'conveyor belt did not carry a player'); }
+  // Grate: a walker stands on it, a swimmer drops through.
+  { const m = mk('docks'), w = m.world, i = w.grate.findIndex(v => v), at = { x: (i % w.w + 0.5) * CELL, y: (Math.floor(i / w.w) + 0.5) * CELL, z: 6 };
+    const walker = pl({ ...at }), swimmer = pl({ ...at, form: 1 });
+    for (let t = 0; t < 60; t++) { stepMovement(w, walker, { mx: 0, my: 0 }); stepMovement(w, swimmer, { mx: 0, my: 0 }); }
+    assert.ok(walker.z === 6 && swimmer.z === 0, `grate: walker ${walker.z}, swimmer ${swimmer.z}`); }
+  // Barrel: bursts into the last hitter's paint and comes back after 25 seconds.
+  { const m = mk('warehouse'), o = m.objs.find(x => x.t === 'barrel'), s = m.players[0];
+    for (let n = 0; n < 10 && o.hp > 0; n++) m.hitObj(o.x, o.y, 1.8, 30, s, s.team);
+    assert.equal(o.hp, 0); assert.equal(m.world.paint[Math.floor(o.y / CELL + 3) * m.world.w + Math.floor(o.x / CELL)], s.team + 1, 'barrel burst did not paint the hitter\'s color');
+    for (let t = 0; t < 25 * 30; t++) m.stepObjects(); assert.equal(o.hp, o.max, 'barrel did not come back'); }
+  // Totem: breaking it gives your team its sprinkler for 15 seconds, then it resets.
+  { const m = mk('splatcity', '1v1'), o = m.objs.find(x => x.t === 'totem'), s = m.players[0];
+    assert.equal(o.x, m.world.w * CELL / 2, 'totem is not dead centre');
+    for (let n = 0; n < 10 && o.hp > 0; n++) m.hitObj(o.x, o.y, 1.8, 30, s, s.team);
+    assert.equal(o.capTeam, s.team); const before = m.world.paint.reduce((a, v) => a + (v === s.team + 1), 0);
+    for (let t = 0; t < 15 * 30; t++) m.stepObjects();
+    assert.ok(m.world.paint.reduce((a, v) => a + (v === s.team + 1), 0) - before > 100, 'sprinkler barely painted'); assert.equal(o.capTeam, -1, 'totem did not reset'); }
+  ok('bounce pads, speed strips, belts, grates, paint barrels and the plaza totem all work');
+}
