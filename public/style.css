@@ -1017,3 +1017,15 @@ body.pad-on .goal-tip::after { content: '  ·  RT shoot · LT swim · A jump · 
 /* Low graphics: no frosted-glass blur anywhere (it is expensive on Chromebooks and older phones) */
 body.q-low *, body.q-low *::before, body.q-low *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 body.q-low .lb-panel, body.q-low .card, body.q-low .modal-box, body.q-low #topbar, body.q-low .career, body.q-low .queue-box { background: rgba(14,18,28,.94) !important; }
+
+/* Settings slide in from the right so you can watch the game change behind them */
+#modal.drawer { justify-content: flex-end; align-items: stretch; padding: 0; background: rgba(0,0,0,.28) !important; }
+#modal.drawer .modal-box { width: min(440px, 100vw) !important; max-width: none !important; height: 100%; max-height: 100vh !important; border-radius: 22px 0 0 22px !important; overflow-y: auto; animation: drawerIn .32s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes drawerIn { from { transform: translateX(105%); } to { transform: none; } }
+#modal.drawer label { grid-template-columns: 1fr; gap: 4px; }
+.range-val { display: inline-block; min-width: 3.4em; margin-left: 8px; font-weight: 800; color: var(--lime); font-variant-numeric: tabular-nums; }
+#modal.drawer input[type=range] { accent-color: var(--lime); width: calc(100% - 4.2em); vertical-align: middle; }
+/* In-match: timer and turf bar share one frosted pill; numbers keep a steady width */
+#hud .hud-top { background: rgba(14,18,28,.55); border: 1px solid rgba(255,255,255,.14); border-radius: 22px; padding: 4px 16px 8px; backdrop-filter: blur(10px) saturate(140%); }
+.timer, .jd-pct, .c-bar span, .pass-tier b, .range-val, .feed { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { #modal.drawer .modal-box { animation: none; } }

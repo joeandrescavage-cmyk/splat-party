@@ -83,12 +83,19 @@ function toast(msg, kind = 'info', actions = []) {
   setTimeout(() => el.remove(), actions.length ? 12000 : 4200);
 }
 
-function modal(html, onMount) {
+function modal(html, onMount, { drawer = false } = {}) {
   $('#modal-body').innerHTML = html;
+  $('#modal').classList.toggle('drawer', drawer);
   $('#modal').classList.remove('hidden');
+  // Every slider shows its value next to it, live.
+  for (const r of $('#modal-body').querySelectorAll('input[type=range]')) {
+    const out = document.createElement('output'); out.className = 'range-val';
+    const show = () => { out.textContent = r.max <= 1 ? Math.round(r.value * 100) + '%' : Number(r.value).toFixed(1) + '×'; };
+    r.after(out); show(); r.addEventListener('input', show);
+  }
   onMount?.($('#modal-body'));
 }
-const closeModal = () => $('#modal').classList.add('hidden');
+const closeModal = () => { $('#modal').classList.add('hidden'); $('#modal').classList.remove('drawer'); };
 $('#modal .close').onclick = closeModal;
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 
@@ -722,7 +729,7 @@ $('#btn-settings').onclick = () => {
       if (fs) { store.set('sp_fs', fs.checked); setAutoFullscreen(fs.checked); }
       closeModal(); toast('Settings saved');
     };
-  });
+  }, { drawer: true });
 };
 
 // ===================================================================== voice chat (party, friends only)

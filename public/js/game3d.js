@@ -731,7 +731,13 @@ export class Game {
         this.audio?.splat();
         const v = info(e.v), k = info(e.k);
         if (v) this.feed(k ? `${k.name} splatted ${v.name}` : `${v.name} got splatted`, e.t);
-        if (k && e.k === this.myId) { setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.shake = Math.max(this.shake || 0, 0.05); this.banner(`SPLATTED ${v ? v.name : ''}!`, 'good'); }
+        if (k && e.k === this.myId) {
+          setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.shake = Math.max(this.shake || 0, 0.05);
+          // Quick multi-splats get their own callout.
+          const now = performance.now(); this.splatRun = now - (this.lastSplatAt || 0) < 4500 ? (this.splatRun || 1) + 1 : 1; this.lastSplatAt = now;
+          const run = ['', '', 'DOUBLE SPLAT!', 'TRIPLE SPLAT!', 'QUAD SPLAT!'][this.splatRun] || (this.splatRun > 4 ? 'UNSTOPPABLE!' : '');
+          this.banner(run || `SPLATTED ${v ? v.name : ''}!`, run ? 'final' : 'good');
+        }
         if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'paint'})` : '';
         if (e.v === this.myId) { this.flash('splatted'); pad.rumble(420, 1, 0.8); }
         break;
