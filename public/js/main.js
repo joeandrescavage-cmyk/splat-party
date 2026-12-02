@@ -37,6 +37,9 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
+// Guest progress lives in 'sp_guest_stats'; 'sp_guest' is the guest's name. (A build briefly saved
+// the stats under 'sp_guest': move them over and give the guest back a name.)
+{ const old = store.get('sp_guest', null); if (old && typeof old === 'object') { store.set('sp_guest_stats', old); store.set('sp_guest', 'Guest' + Math.floor(Math.random() * 9000 + 1000)); } }
 const S = {
   user: null, googleEnabled: false, rotation: null, events: [],
   loadout: sanitizeLoadout(store.get('sp_loadout', DEFAULT_LOADOUT)),
@@ -117,8 +120,8 @@ async function refreshMe() {
 
 function renderTop() {
   $('#me-name').textContent = displayName();
-  const guest = S.user ? null : store.get('sp_guest', null);
-  $('#me-level').textContent = S.user ? `Lv ${S.user.level}` : guest ? `Lv ${guest.level}` : '';
+  const guest = S.user ? null : store.get('sp_guest_stats', null);
+  $('#me-level').textContent = S.user ? `Lv ${S.user.level}` : `Lv ${guest?.level || 1}`;
   $('#btn-cash').hidden = !S.user;
   if (S.user) $('#me-cash').textContent = (S.user.cash || 0).toLocaleString();
   $('#btn-friends').hidden = !S.user;
@@ -512,9 +515,9 @@ function showResults(endMsg, game, conn) {
     // Guests: progress is saved on this device.
     const line = res.players.find(p => p.id === you);
     if (line) {
-      const g = applyMatch(store.get('sp_guest', null) || emptyStats(), { painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials, won, draw,
+      const g = applyMatch(store.get('sp_guest_stats', null) || emptyStats(), { painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials, won, draw,
         mode: res.mode, stage: res.stage, main: line.main, private: conn !== net, medals: line.medals, events: [] });
-      store.set('sp_guest', g.stats); renderTop();
+      store.set('sp_guest_stats', g.stats); renderTop();
       xp = `<div class="xp-box"><h2>+${g.xpGained} XP ${g.levelAfter > g.levelBefore ? `<span class="newbadge">⬆️ Level ${g.levelAfter}!</span>` : ''}</h2>
         ${g.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
         <p class="hint">Saved on this device · Level ${g.levelAfter}. <button id="res-signup" class="small">Make a free account</button> to keep it on every device and earn Splat Cash.</p></div>`;
