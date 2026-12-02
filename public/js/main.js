@@ -22,6 +22,7 @@ import { glossMaterial, toonMaterial } from './scene/materials.js';
 import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES, RARITY, rarityOf } from '/shared/shop.js';
 import { mountLockerStage } from './lockerStage.js';
 import { loadStick, saveStick } from './touch.js';
+import { revealReward, revealOpen } from './reveal.js';
 import { showTitle } from './title.js';
 import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
 
@@ -409,13 +410,12 @@ function renderShop(tab = shopTab) {
       if (!r.ok) { toast(j.error || 'Could not buy that.', 'error'); b.disabled = false; return; }
       S.user = j.user; renderTop();
       const it = ITEMS[b.dataset.buy];
-      audio.fanfare?.(true);
       // Equip it right away.
       const [kind, id] = it.id.split(':');
       const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit' }[kind];
       S.loadout = sanitizeLoadout({ ...S.loadout, [slot]: id }); saveLoadout();
-      toast(`${it.icon} ${it.name} is yours! Equipped.`, 'party');
       renderShop();
+      revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to splat.' }, { sound: () => audio.fanfare?.(true) });
     } catch { toast('Could not reach the server.', 'error'); b.disabled = false; }
   };
 }
@@ -462,7 +462,7 @@ $('#btn-career').onclick = () => { audio.click(); careerMenu(false); };
 net.on('careerPay', m => {
   if (m.profile) { S.user = m.profile; renderTop(); }
   else if (!m.repeat) careerDoneLocal(m.id);
-  for (const r of m.passRewards || []) toast(`Splat Pass tier ${r.tier} unlocked: ${rewardText(r)}`, 'friend');
+  revealPass(m.passRewards);
   for (const c of m.weeklyDone || []) toast(`Weekly challenge done: ${c.text} (+${c.cash} cash)`, 'friend');
 });
 
@@ -614,6 +614,7 @@ function showResults(endMsg, game, conn) {
   if (auto) {
     let left = 10;
     S.resTimer = setInterval(() => {
+      if (revealOpen()) return;
       left--; const b = $('#res-cd b'); if (b) b.textContent = left;
       if (left > 0) return;
       clearInterval(S.resTimer); S.resTimer = null;
@@ -621,6 +622,7 @@ function showResults(endMsg, game, conn) {
     }, 1000);
     $('#res-stay').onclick = () => { clearInterval(S.resTimer); S.resTimer = null; $('#res-cd')?.remove(); };
   }
+  if (prog?.passRewards?.length) { const pr = prog.passRewards; setTimeout(() => { if (!$('#results').classList.contains('hidden')) revealPass(pr); }, 4200); }
   resJudgesOff?.(); resJudgesOff = mount3d($('#res-judges'), colors[myTeam], colors[1 - myTeam]);
   reveal($('#res-judges'), res.percent[myTeam], res.percent[1 - myTeam], draw ? 'tie' : won ? 'l' : 'r', true);
   requestAnimationFrame(() => setTimeout(() => {
@@ -1011,6 +1013,20 @@ net.on('welcome', m => { if (m.user) renderVoiceBox(); });
 // ===================================================================== daily bonus + challenges
 // ---- Splat Pass, weekly challenges, featured mode
 const rewardText = r => r.item ? `${ITEMS[r.item]?.icon || '🎁'} ${ITEMS[r.item]?.name || 'Gear'}` : `${r.cash} 💰`;
+// Big reveal for Splat Pass tiers: gear gets its own card, cash tiers share one.
+function revealPass(rewards) {
+  const list = rewards || [];
+  for (const r of list.filter(r => r.item && ITEMS[r.item])) {
+    const it = ITEMS[r.item];
+    revealReward({ kicker: `Splat Pass · Tier ${r.tier}`, icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'It\'s in your Locker.' }, { sound: () => audio.fanfare?.(true) });
+  }
+  const cash = list.filter(r => !r.item || !ITEMS[r.item]);
+  if (cash.length) {
+    const total = cash.reduce((n, r) => n + (r.cash || 0), 0), tiers = cash.map(r => r.tier);
+    revealReward({ kicker: tiers.length > 1 ? `Splat Pass · Tiers ${tiers[0]}-${tiers[tiers.length - 1]}` : `Splat Pass · Tier ${tiers[0]}`,
+      icon: '💰', name: `+${total.toLocaleString()} Splat Cash`, rarity: { name: 'Pass reward', color: '#ffc93c' }, sub: 'Spend it in the Splat Shop.' }, { sound: () => audio.ding?.() });
+  }
+}
 function renderSeason() {
   const card = $('#pass-card'); if (!card) return;
   const si = seasonInfo(), wi = weekInfo(), v = S.user?.season;
