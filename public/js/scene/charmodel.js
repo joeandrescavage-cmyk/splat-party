@@ -41,7 +41,7 @@ function hashStr(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.char
  * Build a character. Same return shape as the old buildPuppet (root, tilt, body,
  * newtNode, subNode, limbs, parts...) plus `anim(name, speed)` to switch animations.
  */
-export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, recolor, tune = {} }) {
+export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, recolor, tune = {}, gauge: wantGauge = false }) {
   const M = scene._models;
   const root = new B.TransformNode('pup' + id, scene);
   const tilt = new B.TransformNode('tilt' + id, scene); tilt.parent = root;
@@ -93,6 +93,18 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   for (const y of [-0.55, 0.5]) kb.cyl('#aab0bb', 0.98, 0.98, 0.12, [0, y, 0], null, 12);
   kb.cyl('#aab0bb', 0.3, 0.38, 0.18, [0, 0.95, 0], null, 8);
   extras.push(kb.merge('tank' + id, material));
+  // Your own tank gets a glowing level strip on the back that drains as you fire.
+  let gauge = null;
+  if (wantGauge) {
+    const H = 1.05;
+    const slot = B.MeshBuilder.CreateBox('gslot' + id, { width: 0.36, height: H + 0.08, depth: 0.06 }, scene);
+    const sm = new B.StandardMaterial('gslotm' + id, scene); sm.diffuseColor = new B.Color3(0.05, 0.05, 0.08); sm.specularColor = B.Color3.Black(); slot.material = sm;
+    slot.parent = backNode; slot.position.set(0, 0, -0.47);
+    gauge = B.MeshBuilder.CreateBox('gauge' + id, { width: 0.26, height: H, depth: 0.07 }, scene);
+    const gm = new B.StandardMaterial('gaugem' + id, scene); gm.emissiveColor = B.Color3.FromHexString(teamColor); gm.disableLighting = true; gauge.material = gm;
+    gauge.parent = backNode; gauge.position.set(0, 0, -0.5); gauge.metadata = { base: 0, h: H };
+    extras.push(slot, gauge);
+  }
   // Gear in the right hand.
   const handNode = attach('arm-right', tune.hand || [-0.2, 0.01, 0], tune.handRot || [0, -Math.PI / 2, 0]);
   if (BLASTERS[gear] && M.blasters[BLASTERS[gear]]) {
@@ -126,6 +138,6 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const body = meshes[0] || null;
   const parts = [...meshes, ...extras.filter(Boolean), ring, newtMesh, subMesh].filter(Boolean);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
-  return { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char, anim, aim, groups, model: true, seed: hashStr(id + char),
+  return { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char, anim, aim, groups, gauge, model: true, seed: hashStr(id + char),
     dispose() { if (aimObs) scene.onAfterAnimationsObservable.remove(aimObs); for (const g of inst.animationGroups) g.dispose(); root.dispose(false, false); } };
 }

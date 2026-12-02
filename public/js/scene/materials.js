@@ -107,13 +107,13 @@ uniform float sidesOnly;
 
 // Soft sample: a small blur over neighbouring cells turns the blocky grid
 // into round, blobby puddles.
+// Four bilinear taps around the point (the texture's own filtering does the rest).
 vec4 soft(vec2 uv) {
-  vec2 t = 0.7 / gridSize;
-  return texture2D(paintTex, uv) * 0.36
-       + (texture2D(paintTex, uv + vec2(t.x, t.y)) + texture2D(paintTex, uv + vec2(-t.x, t.y))
-        + texture2D(paintTex, uv + vec2(t.x, -t.y)) + texture2D(paintTex, uv + vec2(-t.x, -t.y))) * 0.16;
+  vec2 t = 0.6 / gridSize;
+  return 0.25 * (texture2D(paintTex, uv + vec2(-t.x, -t.y)) + texture2D(paintTex, uv + vec2(t.x, -t.y))
+               + texture2D(paintTex, uv + vec2(-t.x, t.y)) + texture2D(paintTex, uv + vec2(t.x, t.y)));
 }
-float height(vec2 uv) { vec4 p = soft(uv); return max(p.r, p.g); }
+float height(vec2 uv) { vec4 p = texture2D(paintTex, uv); return max(p.r, p.g); }
 
 void main() {
   vec3 sp = vWorld - vNormal * sampleIn;
@@ -129,9 +129,11 @@ void main() {
   vec3 base = p.r >= p.g ? colA : colB;
 
   // Normal from the paint "height" field -> glossy wet blobs.
+  // Slope from two single reads ahead of the point (6 texture reads in all, was 25).
   vec2 e = vec2(0.6) / gridSize;
-  float hx = height(uv + vec2(e.x, 0.0)) - height(uv - vec2(e.x, 0.0));
-  float hy = height(uv + vec2(0.0, e.y)) - height(uv - vec2(0.0, e.y));
+  float hc = max(p.r, p.g);
+  float hx = (height(uv + vec2(e.x, 0.0)) - hc) * 2.0;
+  float hy = (height(uv + vec2(0.0, e.y)) - hc) * 2.0;
   // On objects, the paint's surface also tilts up and down so stairs and crate sides catch the light.
   vec3 bump = mix(vec3(-hx, 0.0, hy) * 2.2, vec3(-hx * 2.2, hy * 1.4, hy * 2.2), sidesOnly);
   vec3 n = normalize(vNormal + bump);

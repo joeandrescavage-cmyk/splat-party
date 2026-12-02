@@ -408,6 +408,20 @@ export class Game {
     pr.m.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang));
     pr.life = 1; pr.m.setEnabled(true);
   }
+  /** Pulsing landing ring for 1.2 seconds (everyone sees it: fair warning). */
+  landingRing(team, x, y) {
+    const s = this.scene;
+    const m = B.MeshBuilder.CreateTorus('landRing', { diameter: 4.2, thickness: 0.3, tessellation: 28 }, s);
+    m.material = this.ringMats[team]; m.isPickable = false; m.scaling.y = 0.25;
+    const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(groundAt(this.world, ci), 20);
+    m.position.set(toX(x), surf + 0.12, toZ(y));
+    const t0 = performance.now();
+    const obs = s.onBeforeRenderObservable.add(() => {
+      const t = (performance.now() - t0) / 1200;
+      if (t >= 1) { s.onBeforeRenderObservable.remove(obs); m.dispose(); return; }
+      const k = 1 + Math.sin(t * Math.PI * 6) * 0.12; m.scaling.set(k * (1.2 - t * 0.4), 0.25, k * (1.2 - t * 0.4)); m.visibility = 0.9 - t * 0.5;
+    });
+  }
   /** One wake ring at a world-pixel position. */
   wake(team, x, y, surf) {
     const r = this.wakes?.[this.wakeN++ % (this.wakes.length || 1)]; if (!r) return;
@@ -537,7 +551,11 @@ export class Game {
     }
     if (pd.length) this.paintDirty = true;
     this.left = m.l;
-    if (m.fm && !this.finalMinute) { this.finalMinute = true; this.audio?.overdrive(true); this.banner('FINAL MINUTE!', 'final'); }
+    if (m.fm && !this.finalMinute) {
+      this.finalMinute = true; this.audio?.overdrive(true);
+      this.banner(this.init.career ? 'FINAL MINUTE!' : 'FINAL MINUTE: SPLAT SURGE!', 'final');
+      if (!this.init.career) this.toast('Splat Surge: paint refills faster and specials charge quicker. The turf score is hidden until the judges decide!');
+    }
     if (this.state === 'countdown') {
       this.cdLeft = m.cd || 0;
       if (m.st !== 'countdown') this.startPlay();
@@ -629,6 +647,7 @@ export class Game {
       case 'careerMsg': this.toast(e.msg); break;
       case 'drop': {
         const a = info(e.p), b2 = e.to ? info(e.to) : null;
+        this.landingRing(a?.team ?? 0, e.x, e.y);
         this.splash(a?.team ?? 0, e.x, e.y, 0, 1.6);
         if (a && b2 && a.team === this.myTeam) this.feed(`${a.id === this.myId ? 'You' : a.name} dropped in beside ${b2.id === this.myId ? 'you' : b2.name}`, a.team);
         if (e.p === this.myId) { this.banner('DROPPING IN!', 'good'); this.dropTo = null; this.hudEls.map.classList.remove('big', 'pick'); this.pending = []; }
@@ -649,7 +668,10 @@ export class Game {
         break;
       }
       case 'hit':
-        if (e.k === this.myId) { this.audio?.hit(); this.hitMarker(false); }
+        if (e.k === this.myId) {
+          const now = performance.now(); this.hitCombo = now - (this.lastHitAt || 0) < 700 ? (this.hitCombo || 0) + 1 : 1; this.lastHitAt = now;
+          this.audio?.hit(this.hitCombo); this.hitMarker(false);
+        }
         else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); pad.rumble(90, 0.5, 0.3); }
         break;
     }
@@ -1136,7 +1158,7 @@ export class Game {
   makePuppetView(id, info) {
     const p = buildModelPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
-      hat: info.hat, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors,
+      hat: info.hat, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors, gauge: id === this.myId,
     });
     const parts = p.parts;
     // Characters are always drawn (no off-screen culling guesses = no flicker).
@@ -1382,6 +1404,7 @@ export class Game {
       <div class="hud-top">
         <div class="team-dot" style="background:${this.colors[this.myTeam]}"></div>
         <div class="timer">3:00</div>
+        <div class="turf"><i class="ta" style="background:${this.colors[this.myTeam]}"></i><i class="tb" style="background:${this.colors[1 - this.myTeam]}"></i><span>Turf hidden: the judges decide!</span></div>
         <div class="team-dot" style="background:${this.colors[1 - this.myTeam]}"></div>
       </div>
       <div class="goal-tip">${this.init.career ? 'Splat City: roam free. Do the mission, hunt golden cans, or just paint!' : 'Paint war! Cover the most turf to win.'}</div>
@@ -1404,6 +1427,7 @@ export class Game {
     const q = s => h.querySelector(s);
     this.hudEls = {
       timer: q('.timer'), tags: q('.tags'), feed: q('.feed'), banner: q('.banner'), center: q('.center-msg'),
+      turf: q('.turf'), turfA: q('.turf .ta'), turfB: q('.turf .tb'),
       ink: q('.ink-fill'), inkBox: q('.ink'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
       map: q('.minimap'), hurt: q('.hurt'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
@@ -1457,6 +1481,20 @@ export class Game {
       if (s !== this.lastCount) { this.lastCount = s; e.center.textContent = s; e.center.className = 'center-msg count'; this.audio?.blip(); }
     }
     e.ink.style.height = `${this.me.ink}%`;
+    const gv = this.puppets.get(this.myId)?.p.gauge;
+    if (gv) { const f = Math.max(0.04, Math.min(1, this.me.ink / 100)); gv.scaling.y = f; gv.position.y = gv.metadata.base - (1 - f) * gv.metadata.h / 2; }
+    // Live turf bar (hidden in the final minute so the judges' verdict stays a surprise).
+    this.turfT = (this.turfT || 0) + dt;
+    if (this.turfT > 0.5 && e.turf) {
+      this.turfT = 0;
+      if (this.finalMinute && !this.init.career) e.turf.classList.add('hidden-score');
+      else {
+        const w = this.world, my = this.myTeam + 1; let a = 0, b = 0;
+        for (let i = 0; i < w.paint.length; i++) { const v = w.paint[i]; if (!v || w.walls[i]) continue; if (v === my) a++; else b++; }
+        const tot = Math.max(1, a + b);
+        e.turfA.style.flexBasis = (a / tot * 100) + '%'; e.turfB.style.flexBasis = (b / tot * 100) + '%';
+      }
+    }
     e.inkBox.classList.toggle('low', this.me.ink < 20);
     const full = this.me.charge >= 100;
     e.spFg.style.strokeDashoffset = `${97.4 * (1 - this.me.charge / 100)}`;

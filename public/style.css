@@ -1005,3 +1005,11 @@ body.pad-on .goal-tip::after { content: '  ·  RT shoot · LT swim · A jump · 
 .jd-stage canvas { width: 100%; height: 100%; display: block; }
 .judge.has3d .jd-stage { display: block; } .judge.has3d .jd-dogs { display: none; }
 @media (max-height: 460px) { .jd-stage { height: 120px; } }
+
+/* Live turf bar under the timer */
+.hud-top { flex-wrap: wrap; justify-content: center; }
+.turf { flex: 0 0 100%; order: 3; display: flex; position: relative; max-width: min(260px, 44vw); height: 9px; margin: 2px auto 0; border-radius: 999px; overflow: hidden; background: rgba(0,0,0,.45); border: 2px solid rgba(0,0,0,.6); }
+.turf i { flex: 0 0 50%; transition: flex-basis .5s ease; }
+.turf span { display: none; }
+.turf.hidden-score i { flex-basis: 50% !important; filter: saturate(.25) brightness(.6); }
+.turf.hidden-score span { display: block; position: absolute; inset: -4px 0 0; text-align: center; font: 900 11px var(--font); color: #fff; text-shadow: 0 1px 2px #000; }

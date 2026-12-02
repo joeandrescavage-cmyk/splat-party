@@ -318,9 +318,13 @@ export class Match {
     return fresh;
   }
 
+  /** The last minute of a timed match (not career). */
+  surge() { return !this.career && this.state === 'play' && this.duration - this.tick <= FINAL_MINUTE * TICK_RATE; }
+
   credit(p, cells, charges = true) {
     if (!p || cells <= 0) return;
     p.painted += cells;
+    if (charges && this.surge()) cells *= 1.25;
     if (charges && p.frog <= 0 && p.bubble <= 0 && !this.gadgets.some(g => g.k === 'storm' && g.owner === p)) p.charge = Math.min(PLAYER.specialCells, p.charge + cells * (ABILITY.chargeMul[p.char] || 1) * (p.perkFx?.chargeMul || 1));
   }
 
@@ -449,6 +453,11 @@ export class Match {
     for (const mv of moves) {
       // Form: hold to be a Slime-Newt (not while riding the frog).
       p.form = mv.n && p.frog <= 0 ? 1 : 0;
+      if (p.form === 1 && !p.wasNewt && paintUnder(this.world, p) !== p.team + 1 && p.ink >= 6) {
+        p.ink -= 4;
+        this.credit(p, this.paint(p.x, p.y, 1.9, p.team));
+      }
+      p.wasNewt = p.form === 1;
       const dashBefore = p.dashT;
       stepDash(p, mv);
       if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id });
@@ -475,14 +484,15 @@ export class Match {
     }
 
     // Ink.
-    if (p.form === 1 && own) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenSwim);
-    else if (!inp.f) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenImp);
+    const surge = this.surge() ? 1.2 : 1;
+    if (p.form === 1 && own) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenSwim * surge);
+    else if (!inp.f) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenImp * surge);
     if (p.buff?.effect === 'ink') p.ink = p.inkMax;
     if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
 
     if (p.cooldown > 0) p.cooldown--;
     if (p.frog > 0) { this.stepFrog(p); }
-    else if (p.form === 0 && inp.f) this.fireMain(p);
+    else if (p.form === 0 && inp.f) { p.spawnShield = 0; this.fireMain(p); }
 
     if (p.bubble > 0) p.bubble--;
 

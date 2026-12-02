@@ -451,7 +451,7 @@ export class Audio {
     this.hiss(0.14, 0.03, 6000, 0.08, null, 'highpass');
   }
   step(enemy) { this.squelch(0, 0.06, enemy ? 0.12 : 0.09, enemy ? 700 : 1100, enemy ? 300 : 600, 2); this.sub(0, 100, 70, 0.04, 0.035); }
-  hit() { this.tick(0, 0.09, 4800); this.tone(1900, 0.045, 'sine', 0.06, 0, null, 1300); this.squelch(0, 0.05, 0.03, 2400, 900, 5); }   // crisp hit marker
+  hit(combo = 1) { const up = 1 + Math.min(6, combo - 1) * 0.09; this.tick(0, 0.09, 4800); this.tone(1900 * up, 0.045, 'sine', 0.06, 0, null, 1300 * up); this.squelch(0, 0.05, 0.03, 2400 * up, 900, 5); }   // crisp hit marker, climbing on a run of hits
   ouch() { this.sub(0, 200, 80, 0.12, 0.2); this.hiss(0.06, 0.06, 900, 0); }
   squeak() { this.squelch(0, 0.07, 0.12, 1800, 3200, 5); }
   chime() { [783.99, 1174.66, 1567.98].forEach((f, i) => this.pluck(f, i * 0.07, 0.05, 0.9)); this.whoosh(0, 0.3, 0.03, 2000, 6000); }   // special ready
