@@ -82,6 +82,7 @@ export class LocalServer {
         special: pick(['storm', 'bubble', 'frog']), char: pick(chars),
         hat: Math.random() < 0.5 ? pick(['cap', 'beanie', 'bucket', 'headphones', 'goggles', 'visor', 'horns']) : null,
         outfit: Math.random() < 0.3 ? pick(['midnight', 'snow', 'camo', 'neon', 'sunset']) : null,
+        pet: Math.random() < 0.7 ? pick(['dog', 'cat', 'bunny', 'chick', 'pig', 'penguin', 'fox', 'panda', 'koala', 'crab', 'bee', 'hog']) : null,
       } });
     }
     this.match = new Match({ mode, stageId, players, seconds, career, countdown: passiveBots ? 0 : career ? 3 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });

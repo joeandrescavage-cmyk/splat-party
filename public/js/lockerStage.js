@@ -66,7 +66,7 @@ export function mountLockerStage(canvas, { team = '#ff2fa0', accent = '#c6ff00' 
         if (disposed || my !== token) return;
         const old = pup;
         pup = buildModelPuppet(scene, { char: look.char, teamColor: team, gear: look.main, id: 'L' + my, material: mat,
-          hat: look.hat || null, recolor: look.outfit ? ITEMS['outfit:' + look.outfit]?.colors : undefined });
+          hat: look.hat || null, recolor: look.outfit ? ITEMS['outfit:' + look.outfit]?.colors : undefined, pet: look.pet || null, petSide: -1 });
         pup.ring.setEnabled(false);
         old?.dispose();
         pose = celebrate ? 'emote-yes' : 'idle';

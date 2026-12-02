@@ -5,6 +5,7 @@
 /* global BABYLON */
 import { Kit } from './materials.js';
 import { buildGear, buildSwimForm, shopHat, holidayHat } from './puppet3d.js';
+import { makePet } from './pets3d.js';
 const B = BABYLON;
 
 export const KID_CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'finn', 'cole', 'jax', 'mika'];
@@ -131,7 +132,7 @@ function makeSockets(scene, root) {
  * Build a character. Same return shape as the old puppets (root, tilt, body,
  * newtNode, subNode, limbs, parts...) plus `anim(name, speed)` to switch animations.
  */
-export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, recolor, tune = {}, gauge: wantGauge = false }) {
+export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, recolor, tune = {}, gauge: wantGauge = false, pet = null, petSide = 1 }) {
   const M = scene._models;
   const cid = KID_CHARS.includes(char) ? char : 'kai';
   const root = new B.TransformNode('pup' + id, scene);
@@ -238,12 +239,18 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const body = meshes[0] || null;
   const parts = [...meshes, ...extras.filter(Boolean), ring, newtMesh, subMesh].filter(Boolean);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
-  return { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, groups, gauge, model: true, seed: hashStr(id + char),
+  let dead = false;
+  const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, groups, gauge, model: true, seed: hashStr(id + char),
+    pet: null,
     dispose() {
+      dead = true; out.pet?.dispose();
       if (aimObs) scene.onAfterAnimationsObservable.remove(aimObs);
       sockets.dispose();
       for (const g of inst.animationGroups) g.dispose();
       for (const m of meshes) m.material?.dispose(false, false);
       root.dispose(false, false);
     } };
+  // The pet loads on its own and trots after the kid.
+  if (pet) makePet(scene, pet, root, { id, side: petSide }).then(p => { if (dead) p?.dispose(); else out.pet = p; }).catch(() => {});
+  return out;
 }

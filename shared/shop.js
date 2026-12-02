@@ -5,9 +5,9 @@
 // Everyone starts with the Squirt Pistol, the Roller, the Paint Balloon and the
 // Paint Storm. Characters are free. Everything else is bought.
 
-export const STARTER = ['main:pistol', 'main:roller', 'sub:balloon', 'special:storm'];
+export const STARTER = ['main:pistol', 'main:roller', 'sub:balloon', 'special:storm', 'pet:dog'];
 
-// cat: weapons | abilities | perks | hats | outfits
+// cat: weapons | abilities | perks | hats | outfits | pets
 export const CATALOG = [
   // Weapons (main gear)
   { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Paint Brush', icon: '🖌️', desc: 'Fast flicks and quick trails.' },
@@ -42,6 +42,31 @@ export const CATALOG = [
   { id: 'outfit:neon',     cat: 'outfits', price: 900,  name: 'Neon Rush', icon: '💚', desc: 'Loud and bright.', colors: { top: '#39ff88', pants: '#1b1b22', inner: '#ff3fa4' } },
   { id: 'outfit:sunset',   cat: 'outfits', price: 900,  name: 'Sunset', icon: '🌅', desc: 'Orange and purple.', colors: { top: '#ff8a3c', pants: '#5a2d82', inner: '#ffd23f' } },
   { id: 'outfit:gold',     cat: 'outfits', price: 4000, name: 'Gold Drip', icon: '🏆', desc: 'Shiny gold. Flex.', colors: { top: '#e8b923', pants: '#2a2116', inner: '#fff1b8' } },
+  // Pets: a cube pet that follows you around. Just for looks. Everyone starts with the dog.
+  { id: 'pet:dog', cat: 'pets', price: 0, name: 'Dog', icon: '🐶', desc: 'Your loyal sidekick. Free for everyone.' },
+  { id: 'pet:cat', cat: 'pets', price: 400, name: 'Cat', icon: '🐱', desc: 'Pretends not to care. Follows you everywhere.' },
+  { id: 'pet:bunny', cat: 'pets', price: 500, name: 'Bunny', icon: '🐰', desc: 'Hops along at full speed.' },
+  { id: 'pet:chick', cat: 'pets', price: 400, name: 'Chick', icon: '🐥', desc: 'Tiny, yellow, fearless.' },
+  { id: 'pet:pig', cat: 'pets', price: 450, name: 'Pig', icon: '🐷', desc: 'Loves a muddy puddle.' },
+  { id: 'pet:penguin', cat: 'pets', price: 700, name: 'Penguin', icon: '🐧', desc: 'Built for water fights.' },
+  { id: 'pet:fox', cat: 'pets', price: 800, name: 'Fox', icon: '🦊', desc: 'Quick and a little sneaky.' },
+  { id: 'pet:panda', cat: 'pets', price: 900, name: 'Panda', icon: '🐼', desc: 'Chill. Very, very chill.' },
+  { id: 'pet:koala', cat: 'pets', price: 700, name: 'Koala', icon: '🐨', desc: 'Would rather be napping.' },
+  { id: 'pet:monkey', cat: 'pets', price: 650, name: 'Monkey', icon: '🐵', desc: 'Up to something.' },
+  { id: 'pet:crab', cat: 'pets', price: 600, name: 'Crab', icon: '🦀', desc: 'Scuttles sideways to keep up.' },
+  { id: 'pet:fish', cat: 'pets', price: 750, name: 'Fish', icon: '🐟', desc: 'Happiest when everything is wet.' },
+  { id: 'pet:parrot', cat: 'pets', price: 850, name: 'Parrot', icon: '🦜', desc: 'Repeats every callout.' },
+  { id: 'pet:bee', cat: 'pets', price: 650, name: 'Bee', icon: '🐝', desc: 'Buzzes along beside you.' },
+  { id: 'pet:cow', cat: 'pets', price: 500, name: 'Cow', icon: '🐮', desc: 'Moo.' },
+  { id: 'pet:hog', cat: 'pets', price: 550, name: 'Hedgehog', icon: '🦔', desc: 'Small, round, spiky.' },
+  { id: 'pet:beaver', cat: 'pets', price: 600, name: 'Beaver', icon: '🦫', desc: 'Knows a thing or two about water.' },
+  { id: 'pet:caterpillar', cat: 'pets', price: 450, name: 'Caterpillar', icon: '🐛', desc: 'Slow? Never.' },
+  { id: 'pet:deer', cat: 'pets', price: 900, name: 'Deer', icon: '🦌', desc: 'Graceful, even in a water fight.' },
+  { id: 'pet:elephant', cat: 'pets', price: 1400, name: 'Elephant', icon: '🐘', desc: 'Comes with its own water cannon.' },
+  { id: 'pet:giraffe', cat: 'pets', price: 1300, name: 'Giraffe', icon: '🦒', desc: 'Sees every ambush coming.' },
+  { id: 'pet:lion', cat: 'pets', price: 1800, name: 'Lion', icon: '🦁', desc: 'King of the backyard.' },
+  { id: 'pet:tiger', cat: 'pets', price: 1800, name: 'Tiger', icon: '🐯', desc: 'Stripes and swagger.' },
+  { id: 'pet:polar', cat: 'pets', price: 3000, name: 'Polar Bear', icon: '🐻‍❄️', desc: 'The coolest pet on the block.' },
 ];
 
 export const ITEMS = Object.fromEntries(CATALOG.map(i => [i.id, i]));
@@ -59,7 +84,7 @@ export function rarityOf(id) {
 }
 export const SHOP_TABS = [
   { id: 'weapons', name: 'Weapons' }, { id: 'abilities', name: 'Abilities' }, { id: 'perks', name: 'Perks' },
-  { id: 'hats', name: 'Hats' }, { id: 'outfits', name: 'Outfits' },
+  { id: 'hats', name: 'Hats' }, { id: 'outfits', name: 'Outfits' }, { id: 'pets', name: 'Pets' },
 ];
 
 /** Perk effects (applied by the server's match simulation). */
@@ -85,6 +110,7 @@ export function enforceOwnership(loadout, owned) {
   if (l.hat && !ownsItem(owned, 'hat:' + l.hat)) l.hat = null;
   if (l.outfit && !ownsItem(owned, 'outfit:' + l.outfit)) l.outfit = null;
   if (l.perk && !ownsItem(owned, 'perk:' + l.perk)) l.perk = null;
+  if (l.pet && !ownsItem(owned, 'pet:' + l.pet)) l.pet = 'dog';
   return l;
 }
 

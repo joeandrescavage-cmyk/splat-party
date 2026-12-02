@@ -1337,6 +1337,7 @@ export class Game {
     const p = buildModelPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
       hat: info.hat, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors, gauge: id === this.myId,
+      pet: this.quality === 'low' ? null : info.pet,
     });
     const parts = p.parts;
     // Characters are always drawn (no off-screen culling guesses = no flicker).

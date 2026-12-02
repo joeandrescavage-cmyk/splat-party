@@ -139,7 +139,7 @@ export const ABILITY = {
 export const maxHpFor = c => CHARACTERS[c]?.maxHp || PLAYER.maxHp;
 export const inkMaxFor = c => ABILITY.inkMax[c] || PLAYER.inkMax;
 
-export const DEFAULT_LOADOUT = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' };
+export const DEFAULT_LOADOUT = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai', pet: 'dog' };
 
 export function sanitizeLoadout(l) {
   l = l || {};
@@ -152,6 +152,8 @@ export function sanitizeLoadout(l) {
     hat: typeof l.hat === 'string' && /^[a-z]{2,16}$/.test(l.hat) ? l.hat : null,
     outfit: typeof l.outfit === 'string' && /^[a-z]{2,16}$/.test(l.outfit) ? l.outfit : null,
     perk: typeof l.perk === 'string' && /^[a-z]{2,16}$/.test(l.perk) ? l.perk : null,
+    // A pet that follows you (cosmetic). '' means none.
+    pet: l.pet === '' ? '' : typeof l.pet === 'string' && /^[a-z]{2,16}$/.test(l.pet) ? l.pet : DEFAULT_LOADOUT.pet,
   };
 }
 

@@ -79,7 +79,7 @@ export class Match {
       const p = {
         id: idx + 1, name: pl.name, team, bot: !!pl.bot, conn: pl.conn || null,
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
-        hat: pl.loadout.hat || null, outfit: pl.loadout.outfit || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
+        hat: pl.loadout.hat || null, outfit: pl.loadout.outfit || null, pet: pl.loadout.pet || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
@@ -833,7 +833,7 @@ export class Match {
       events: this.events.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
-        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, main: p.main, char: p.char, hat: p.hat, outfit: p.outfit,
+        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, main: p.main, char: p.char, hat: p.hat, outfit: p.outfit, pet: p.pet,
         medals: Object.keys(medals).filter(k => medals[k].includes(p.id)),
       })),
     };
@@ -858,7 +858,7 @@ export class Match {
       you: forPlayer.id,
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot, main: p.main, sub: p.sub, special: p.special, char: p.char,
-        hat: p.hat, outfit: p.outfit, perk: p.perk,
+        hat: p.hat, outfit: p.outfit, pet: p.pet, perk: p.perk,
       })),
     };
   }

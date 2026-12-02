@@ -16,6 +16,7 @@ const MAINS = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'];
 const SUBS = ['balloon', 'beetle', 'sprinkler'];
 const SPS = ['storm', 'bubble', 'frog'];
 const BOT_HATS = ['cap', 'beanie', 'bucket', 'headphones', 'goggles', 'visor', 'horns'];
+const BOT_PETS = ['dog', 'cat', 'bunny', 'chick', 'pig', 'penguin', 'fox', 'panda', 'koala', 'monkey', 'crab', 'parrot', 'bee', 'cow', 'hog', 'beaver'];
 const BOT_OUTFITS = ['midnight', 'snow', 'camo', 'neon', 'sunset'];
 const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika', 'finn', 'cole', 'jax'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -305,7 +306,8 @@ export class Matchmaker {
       do name = pick(BOT_NAMES); while (usedNames.has(name) && usedNames.size < BOT_NAMES.length);
       usedNames.add(name);
       return { conn: null, bot: true, name, loadout: { main: pick(MAINS), sub: pick(SUBS), special: pick(SPS), char: pick(CHARS),
-        hat: Math.random() < 0.5 ? pick(BOT_HATS) : null, outfit: Math.random() < 0.3 ? pick(BOT_OUTFITS) : null } };
+        hat: Math.random() < 0.5 ? pick(BOT_HATS) : null, outfit: Math.random() < 0.3 ? pick(BOT_OUTFITS) : null,
+        pet: Math.random() < 0.7 ? pick(BOT_PETS) : null } };
     };
     const slots = [];
     for (const t of [0, 1]) for (let i = 0; i < per; i++) {

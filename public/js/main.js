@@ -270,7 +270,7 @@ function startPreview() {
     loadCharModels(scene, [want.char, ...others], [want.gear, 'soaker', 'tank']).then(() => {
       if (scene.isDisposed) return;
       p = buildModelPuppet(scene, { char: want.char, teamColor: TEAM, gear: want.gear, id: 1, material: mat, outfit,
-        hat: S.loadout.hat, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors });
+        hat: S.loadout.hat, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors, pet: S.loadout.pet || null, petSide: -1 });
       p.ring.setEnabled(false);
       others.forEach((c, i) => {
         const q = buildModelPuppet(scene, { char: c, teamColor: TEAM, gear: i ? 'tank' : 'soaker', id: 2 + i, material: mat, outfit });
@@ -305,6 +305,7 @@ const LOCKER_TABS = [
   { id: 'perk', name: 'Perk', hint: 'One small boost.' },
   { id: 'hat', name: 'Hat', hint: 'Tap one to try it on.' },
   { id: 'outfit', name: 'Outfit', hint: 'Tap one to try it on.' },
+  { id: 'pet', name: 'Pet', hint: 'A buddy that follows you around. Just for looks.' },
 ];
 const STARTER_ICON = { pistol: '💧', roller: '🧽', balloon: '🎈', storm: '⛈️' };
 let lockerTab = 'char';
@@ -313,8 +314,8 @@ function lockerItems(kind) {
   if (kind === 'char') return Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, color: CHAR_COLORS[id] }));
   const src = { main: MAINS, sub: SUBS, special: SPECIALS }[kind];
   if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨' }));
-  const cat = { perk: 'perks', hat: 'hats', outfit: 'outfits' }[kind];
-  return [{ id: '', name: 'None', desc: kind === 'perk' ? 'No boost.' : 'Keep it simple.', icon: '✖️' },
+  const cat = { perk: 'perks', hat: 'hats', outfit: 'outfits', pet: 'pets' }[kind];
+  return [{ id: '', name: 'None', desc: kind === 'perk' ? 'No boost.' : kind === 'pet' ? 'Go solo.' : 'Keep it simple.', icon: '✖️' },
     ...CATALOG.filter(i => i.cat === cat).map(i => ({ id: i.id.split(':')[1], name: i.name, desc: i.desc, key: i.id, icon: i.icon, colors: i.colors }))];
 }
 const lockerOwned = it => !it.key || owns(it.key);
@@ -349,7 +350,7 @@ function renderLocker() {
       <b>${esc(it.name)}</b>${it.tag ? `<span class="ab">${esc(it.tag)}</span>` : ''}<small>${esc(it.desc)}</small>
       ${on ? '<span class="lk-eq">✔ Equipped</span>' : have ? '' : `<span class="lock">🔒 ${(ITEMS[it.key]?.price || 0).toLocaleString()} 💰</span>`}</button>`;
   }).join('');
-  const visual = ['char', 'main', 'hat', 'outfit'].includes(kind);
+  const visual = ['char', 'main', 'hat', 'outfit', 'pet'].includes(kind);
   const canHover = matchMedia('(hover: hover)').matches;
   let hoverT = null;
   for (const b of $$('#locker-grid .lk-card')) {
@@ -363,7 +364,7 @@ function renderLocker() {
       if (lockerOwned(it)) {
         audio.click(); audio.ding?.();
         S.tryOn = null;
-        S.loadout = sanitizeLoadout({ ...S.loadout, [kind]: it.id || null }); saveLoadout();
+        S.loadout = sanitizeLoadout({ ...S.loadout, [kind]: kind === 'pet' ? it.id : it.id || null }); saveLoadout();
         lockerStageShow({ celebrate: true, rarity: RARITY[it.key ? rarityOf(it.key) : 'common'].color });
       } else if (visual) {
         audio.click();
@@ -412,7 +413,7 @@ function renderShop(tab = shopTab) {
       const it = ITEMS[b.dataset.buy];
       // Equip it right away.
       const [kind, id] = it.id.split(':');
-      const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit' }[kind];
+      const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit', pet: 'pet' }[kind];
       S.loadout = sanitizeLoadout({ ...S.loadout, [slot]: id }); saveLoadout();
       renderShop();
       revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to splat.' }, { sound: () => audio.fanfare?.(true) });

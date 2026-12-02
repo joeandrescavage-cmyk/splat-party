@@ -18,7 +18,7 @@ export function seasonInfo(d = new Date()) {
 }
 
 /** Reward at each tier (1-based). Milestones give gear; the rest give Splat Cash. */
-const MILESTONES = { 3: 'hat:cap', 6: 'outfit:camo', 9: 'hat:beanie', 12: 'outfit:neon', 15: 'hat:goggles', 18: 'outfit:sunset', 21: 'hat:headphones', 24: 'outfit:midnight', 27: 'hat:horns', 30: 'hat:crown' };
+const MILESTONES = { 3: 'hat:cap', 5: 'pet:chick', 6: 'outfit:camo', 9: 'hat:beanie', 10: 'pet:penguin', 12: 'outfit:neon', 15: 'hat:goggles', 18: 'outfit:sunset', 20: 'pet:fox', 21: 'hat:headphones', 24: 'outfit:midnight', 25: 'pet:panda', 27: 'hat:horns', 30: 'hat:crown' };
 export function passReward(tier) {
   if (MILESTONES[tier]) return { item: MILESTONES[tier], cash: 150 + tier * 20 };   // the cash is paid instead if you already own the item
   return { cash: 80 + tier * 10 };
