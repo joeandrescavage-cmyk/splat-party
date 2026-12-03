@@ -199,9 +199,12 @@ export function createSocial({ db, mm, log }) {
     const now = Date.now();
     const banned = v.muted_until === -1;
     const muted = banned || v.muted_until > now;
-    // Any logged-in player may use party voice chat (friends only); moderation
-    // strikes and moderator mutes/bans still apply.
-    const allowed = true, reason = null;
+    // Party voice chat (friends only) needs an age answer: 13 or older, or under 13 with parent
+    // consent. There is no parent-consent flow yet, and players can never set parent_ok themselves,
+    // so under-13 accounts simply can't use voice. Moderator bans and strike mutes still apply.
+    const ageOk = v.age_group === '13plus' || (v.age_group === 'under13' && v.parent_ok === 1);
+    const allowed = ageOk && !banned;
+    const reason = !v.age_group ? 'age' : !ageOk ? 'parent' : banned ? 'banned' : muted ? 'muted' : null;
     return { allowed, reason, canTalk: allowed && !muted, mutedUntil: v.muted_until, banned, strikes: v.strikes };
   }
 

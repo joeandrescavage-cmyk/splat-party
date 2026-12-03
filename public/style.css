@@ -1442,3 +1442,9 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
   left: auto; bottom: auto;
 }
 #hud.touch-on .hud-bottom { bottom: max(10px, env(safe-area-inset-bottom)); gap: 10px; }
+
+/* Sign-up: "Are you 13 or older?" */
+.age-q { border: 0; padding: 0; margin: 4px 0 6px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.age-q[hidden] { display: none; }
+.age-q legend { float: left; font-weight: 800; margin-right: 6px; }
+.age-q label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }

@@ -67,6 +67,7 @@ const db = openDb(DATA_DIR);
 const backups = env('BACKUPS', '1') === '0' ? null : startBackups({ db, dataDir: DATA_DIR, log, keepDays: Number(env('BACKUP_KEEP_DAYS', 14)) });
 const auth = createAuth({
   db, log, cookieSecure: COOKIE_SECURE, trustProxy: TRUST_PROXY,
+  registerPerMin: Number(env('REGISTER_PER_MIN', '5')) || 5,   // sign-ups per IP per minute (tests raise it)
   publicUrl: env('PUBLIC_URL', '').replace(/\/$/, ''),
   google: { clientId: env('GOOGLE_CLIENT_ID', ''), clientSecret: env('GOOGLE_CLIENT_SECRET', '') },
 });

@@ -13,7 +13,7 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`); if (!cond) failures++; };
 
 const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, BOT_FILL_SECONDS: '1', MATCH_SECONDS: '3', COUNTDOWN_SECONDS: '2', DRAIN_SECONDS: '1' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, BOT_FILL_SECONDS: '1', MATCH_SECONDS: '3', COUNTDOWN_SECONDS: '2', DRAIN_SECONDS: '1', REGISTER_PER_MIN: '20' },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 await new Promise((res, rej) => {
@@ -21,10 +21,10 @@ await new Promise((res, rej) => {
   srv.on('exit', c => rej(new Error('server exited ' + c)));
 });
 
-async function register(username) {
+async function register(username, age = '13plus') {
   const r = await fetch(`${BASE}/api/register`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username, password: 'correct-horse-9' }),
+    body: JSON.stringify({ username, password: 'correct-horse-9', age }),
   });
   const cookie = r.headers.get('set-cookie')?.split(';')[0];
   return { status: r.status, cookie, body: await r.json() };
@@ -63,6 +63,7 @@ try {
   ok(b.status === 200 && b.cookie, 'register user B');
   ok((await register('Coral_Fan')).status === 409, 'duplicate username rejected');
   ok((await register('xXsh1tXx')).status === 400, 'bad-word username rejected');
+  ok((await register('NoAgeKid', null)).status === 400, 'sign-up without the 13+ answer is rejected');
   const me = await (await fetch(`${BASE}/api/me`, { headers: { cookie: a.cookie } })).json();
   ok(me.user?.username === 'Coral_Fan', '/api/me returns the logged-in user');
   // A malformed cookie must not crash the server (HTTP or WebSocket).
@@ -132,6 +133,23 @@ try {
   A.send({ t: 'voiceStrike', cat: 'profanity', word: 'test' });
   const struck = await A.wait(m => m.t === 'voiceStatus' && m.struck, 3000, 'strike');
   ok(!struck.canTalk && struck.mutedUntil > Date.now(), 'a banned word mutes voice (10 minutes on the first strike)');
+
+  console.log('Voice age gate');
+  const kid = await register('LilDarter', 'under13');
+  ok(kid.status === 200, 'under-13 account can sign up and play');
+  const K = new Client(kid.cookie); await K.open;
+  K.send({ t: 'voiceSetup' });
+  const kst = await K.wait(m => m.t === 'voiceStatus', 3000, 'kid voice status');
+  ok(kst.allowed === false && kst.reason === 'parent' && !kst.canTalk, 'under-13 without parent consent: voice not allowed (reason "parent")');
+  K.send({ t: 'voiceSetup', age: '13plus' });
+  const kst2 = await K.wait(m => m.t === 'voiceStatus', 3000, 'kid voice status 2');
+  ok(kst2.allowed === false, 'the age answer is set once and cannot be changed by the player');
+  K.send({ t: 'voiceOn' });
+  const kOn = await K.wait(m => m.t === 'voiceStatus', 3000, 'voiceOn refused');
+  ok(kOn.allowed === false && kOn.reason === 'parent', 'voiceOn is refused for an under-13 account');
+  const adultSt = await (async () => { const C = new Client(a.cookie); await C.open; C.send({ t: 'voiceSetup' }); const m = await C.wait(x => x.t === 'voiceStatus', 3000, 'adult status'); C.close(); return m; })();
+  ok(adultSt.allowed === true, '13+ account may use voice chat');
+  K.close();
 
   console.log('Blocking');
   A.send({ t: 'leave' }); B.send({ t: 'leave' });
@@ -205,7 +223,7 @@ try {
 
   console.log('Leaderboard');
   const lb = await (await fetch(`${BASE}/api/leaderboard`)).json();
-  ok(lb.top.length === 2 && lb.top[0].xp > 0, 'leaderboard lists players by XP');
+  ok(lb.top.length === 3 && lb.top[0].xp > 0, 'leaderboard lists players by XP');
 
   A.close(); B.close();
 } catch (e) {

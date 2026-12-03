@@ -116,6 +116,7 @@ async function refreshMe() {
   try {
     const r = await (await fetch('/api/me', { cache: 'no-store' })).json();
     S.user = r.user; S.googleEnabled = r.googleEnabled; S.history = r.history || [];
+    if (r.needsAge && !S.askedAge) { S.askedAge = true; setTimeout(ageModal, 400); }
     if (S.user?.loadout) S.loadout = sanitizeLoadout(S.user.loadout);
     S.loadout = enforceOwnership(S.loadout, S.user?.owned || null);
   } catch {}
@@ -143,6 +144,9 @@ function authModal(tab = 'login') {
     <form id="auth-form">
       <input name="username" placeholder="Username" autocomplete="username" maxlength="16" required>
       <input name="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" maxlength="128" required>
+      <fieldset class="age-q" hidden><legend>Are you 13 or older?</legend>
+        <label><input type="radio" name="age" value="13plus"> Yes</label>
+        <label><input type="radio" name="age" value="under13"> No</label></fieldset>
       <div class="err"></div>
       <button id="auth-go">Log in</button>
       <p class="hint">Pick a username that isn't your real name. We never ask for your email.</p>
@@ -153,6 +157,7 @@ function authModal(tab = 'login') {
       body.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
       body.querySelector('#auth-go').textContent = t === 'login' ? 'Log in' : 'Create account';
       body.querySelector('[name=password]').autocomplete = t === 'login' ? 'current-password' : 'new-password';
+      body.querySelector('.age-q').hidden = t === 'login';
     };
     setTab(tab);
     body.querySelectorAll('.tabs button').forEach(b => (b.onclick = () => setTab(b.dataset.t)));
@@ -162,8 +167,9 @@ function authModal(tab = 'login') {
       const fd = new FormData(e.target);
       const err = body.querySelector('.err');
       err.textContent = '';
+      if (mode === 'register' && !fd.get('age')) { err.textContent = 'Please answer: are you 13 or older?'; return; }
       try {
-        const r = await fetch(`/api/${mode}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: fd.get('username'), password: fd.get('password') }) });
+        const r = await fetch(`/api/${mode}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: fd.get('username'), password: fd.get('password'), age: fd.get('age') || undefined }) });
         const j = await r.json();
         if (!r.ok) { err.textContent = j.error || 'Something went wrong.'; return; }
         closeModal();
@@ -172,6 +178,20 @@ function authModal(tab = 'login') {
         toast(mode === 'login' ? `Welcome back, ${S.user.username}!` : `Welcome to Splat Party, ${S.user.username}!`, 'friend');
         saveLoadout();
       } catch { err.textContent = 'Could not reach the server.'; }
+    };
+  });
+}
+
+/** One question, asked once, for accounts that never answered it (Google sign-in, older accounts). */
+function ageModal() {
+  modal(`
+    <h2>Quick question</h2>
+    <p>Are you 13 or older?</p>
+    <div class="row"><button data-age="13plus">Yes</button><button data-age="under13" class="secondary">No</button></div>
+    <p class="hint">We only use this to keep voice chat safe. We don't ask for your birthday, email or real name.</p>`, body => {
+    for (const b of body.querySelectorAll('[data-age]')) b.onclick = async () => {
+      try { await fetch('/api/age', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ age: b.dataset.age }) }); } catch {}
+      closeModal(); net.send({ t: 'voiceSetup' });
     };
   });
 }

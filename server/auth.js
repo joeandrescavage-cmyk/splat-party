@@ -62,7 +62,7 @@ export function publicProfile(user) {
   };
 }
 
-export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUrl }) {
+export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUrl, registerPerMin = 5 }) {
   // Simple fixed-window rate limiter per IP for auth endpoints.
   const hits = new Map();
   const limited = (ip, max = 10) => {
@@ -119,7 +119,7 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
 
     if (p === '/api/me' && req.method === 'GET') {
       const u = userFromRequest(req);
-      json(res, 200, { user: publicProfile(u), history: u ? db.history(u.id) : [], googleEnabled });
+      json(res, 200, { user: publicProfile(u), history: u ? db.history(u.id) : [], googleEnabled, needsAge: !!u && !db.voice(u.id).age_group });
       return true;
     }
     if (p === '/api/leaderboard' && req.method === 'GET') {
@@ -134,9 +134,10 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
 
     if (p === '/api/register' && req.method === 'POST') {
       if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
-      if (limited(ipOf(req), 5)) return json(res, 429, { error: 'Too many attempts. Wait a minute.' }), true;
-      const { username, password } = await readBody(req);
+      if (limited(ipOf(req), registerPerMin)) return json(res, 429, { error: 'Too many attempts. Wait a minute.' }), true;
+      const { username, password, age } = await readBody(req);
       const bad = validUsername(username);
+      if (age !== '13plus' && age !== 'under13') return json(res, 400, { error: 'Please answer: are you 13 or older?' }), true;
       if (bad) return json(res, 400, { error: bad }), true;
       if (typeof password !== 'string' || password.length < 8 || password.length > 128)
         return json(res, 400, { error: 'Passwords need at least 8 characters.' }), true;
@@ -144,9 +145,22 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
       let id;
       try { id = db.createUser(username, await hashPassword(password)); }
       catch { return json(res, 409, { error: 'That username is taken.' }), true; }
+      db.setVoice(id, { ...db.voice(id), age_group: age });   // the only personal detail we keep, set once
       startSession(req, res, id);
       log.info(`user registered id=${id}`);
       json(res, 200, { user: publicProfile(db.userById(id)) });
+      return true;
+    }
+    // Accounts made with Google (or before the age question existed) answer it once, after sign-in.
+    if (p === '/api/age' && req.method === 'POST') {
+      if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
+      const u = userFromRequest(req);
+      if (!u) return json(res, 401, { error: 'Log in first.' }), true;
+      const { age } = await readBody(req);
+      if (age !== '13plus' && age !== 'under13') return json(res, 400, { error: 'Pick one.' }), true;
+      const v = db.voice(u.id);
+      if (!v.age_group) db.setVoice(u.id, { ...v, age_group: age });   // set once; changing it later needs a moderator
+      json(res, 200, { ok: true });
       return true;
     }
     if (p === '/api/login' && req.method === 'POST') {

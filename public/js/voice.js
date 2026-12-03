@@ -42,6 +42,13 @@ export class Voice {
     const s = this.status;
     let body;
     if (!s) body = '<p class="hint">Loading...</p>';
+    else if (s.reason === 'age') body = `
+        <p>Before you use voice chat: are you 13 or older?</p>
+        <div class="row"><button data-v="age13">Yes</button><button data-v="ageU13" class="secondary">No</button></div>
+        <p class="hint">We only keep the answer. No birthday, email or real name.</p>`;
+    else if (s.reason === 'parent') body = `
+        <p>🔒 Voice chat is for players 13 and older. You can still play, make parties and use quick chat with your friends!</p>`;
+    else if (s.reason === 'banned') body = '<p>🚫 Voice chat is turned off on your account.</p>';
     else {
       const muted = s.banned ? '🚫 Voice chat is turned off on your account.' : s.mutedUntil > Date.now() ? `🔇 Muted until ${new Date(s.mutedUntil).toLocaleTimeString()}` : '';
       const peers = [...this.peers.values()];
@@ -65,6 +72,7 @@ export class Voice {
     for (const b of box.querySelectorAll('[data-v]')) {
       const v = b.dataset.v;
       if (v === 'on') b.onclick = () => this.turnOn();
+      if (v === 'age13' || v === 'ageU13') b.onclick = () => this.net.send({ t: 'voiceSetup', age: v === 'age13' ? '13plus' : 'under13' });
       if (v === 'off') b.onclick = () => this.turnOff();
       if (v === 'help') { b.onclick = e => { e.preventDefault(); this.onHelp?.(); }; continue; }
       if (v === 'ptt') {
