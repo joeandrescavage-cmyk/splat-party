@@ -23,6 +23,10 @@ export const MODES = {
              desc: 'Get tagged and you turn swampy. Stay untagged to the buzzer.' },
   quack:   { name: 'Duck Heist', short: 'Heist', perTeam: 4, w: 212, h: 152, rules: 'confirm', target: 30, icon: '🦆',
              desc: 'Tagged players drop a rubber duck. Steal it to score.' },
+  hill:    { name: 'Hill Yeah', short: 'Hill', perTeam: 4, w: 212, h: 152, rules: 'hill', target: 75, icon: '👑',
+             desc: 'Hog the glowing circle to score. It moves, so keep up.' },
+  ladder:  { name: 'Hand-Me-Downs', short: 'Ladder', perTeam: 3, w: 168, h: 116, rules: 'ffa', ladder: true, target: 13, icon: '🪜',
+             desc: 'No teams. Every 2 tags you get handed the next blaster. Finish the pile first.' },
   // Size presets for practice duels, training and tests (not in matchmaking).
   // Roughly the same floor per player in every mode (bigger teams, bigger maps).
   '1v1': { name: '1v1 Me', perTeam: 1, w: 128, h: 88, rules: 'tdm', target: 12, hidden: true },
@@ -51,6 +55,13 @@ export const STREAK = {
 };
 // The Giant Soaker streak: a long, fast, free stream.
 export const GIANT_SOAKER = { name: 'The Big One', kind: 'shot', cooldown: 2, cost: 0, speed: 10.5, range: 260, spread: 0.05, damage: 24, splash: 2.2, trail: true, moveMul: 0.95, proj: 'stream' };
+// Hill Yeah: the team with more kids inside the circle scores a point a second. The circle moves.
+export const HILL = { radius: 56, moveEvery: 40 * TICK_RATE, spots: [0.5, 0.2, 0.8, 0.5, 0.8, 0.2] };
+// Hand-Me-Downs: everyone climbs the same pile of blasters, two tags a rung; one tag with the last one wins.
+export const LADDER = ['pistol', 'tank', 'bubbler', 'bucket', 'soaker', 'brush', 'roller'];
+export const LADDER_TAGS = 2;
+// Tied at the buzzer in a team mode: sudden death, next point wins.
+export const OVERTIME_SECONDS = 45;
 // Quack Attack: rubber ducks float where kids got soaked.
 export const DUCK = { life: 25 * TICK_RATE, radius: 18 };
 
@@ -84,9 +95,9 @@ export const PLAYER = {
 // Rain is never dark: a soft grey-blue sky, puddles that last longer, and rain sounds.
 //   dry: how much longer spilled water lasts (puddles you can slide through).
 export const WEATHER = {
-  sun:    { name: 'Golden Hour', icon: '🌅', weight: 6, dry: 1 },
-  rain:   { name: 'Neon Rain',  icon: '🌧️', weight: 3, dry: 1.6, sky: '#b4cbdc', light: 0.8, rate: 1 },
-  shower: { name: 'Sunset Drizzle', icon: '🌦️', weight: 2, dry: 1.3, rate: 0.45, rainbow: true },
+  sun:    { name: 'Golden Hour', icon: '🌅', weight: 10, dry: 1 },
+  rain:   { name: 'Neon Rain',  icon: '🌧️', weight: 2, dry: 1.6, sky: '#b4cbdc', light: 0.8, rate: 1 },
+  shower: { name: 'Sunset Drizzle', icon: '🌦️', weight: 1.5, dry: 1.3, rate: 0.45, rainbow: true },
 };
 export function pickWeather(theme, rnd = Math.random) {
   if (theme === 'christmas' || theme === 'newyear') return 'sun';     // holiday levels keep their own look

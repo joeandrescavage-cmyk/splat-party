@@ -2,7 +2,7 @@
 import { CareerDirector } from './career.js';
 import {
   TICK_RATE, SNAPSHOT_EVERY, CELL, MATCH_SECONDS, FINAL_MINUTE, RESPAWN_TICKS, JUDGE_SECONDS,
-  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, ZOMBIE, DUCK, STREAKS, STREAK, GIANT_SOAKER, maxHpFor, inkMaxFor, WEATHER, pickWeather,
+  MODES, PLAYER, COLOR_PAIRS, MAINS, SUBS, SPECIALS, ABILITY, LIQUIDS, ZOMBIE, DUCK, HILL, LADDER, LADDER_TAGS, OVERTIME_SECONDS, STREAKS, STREAK, GIANT_SOAKER, maxHpFor, inkMaxFor, WEATHER, pickWeather,
 } from './config.js';
 import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
@@ -34,6 +34,7 @@ export class Match {
     this.mode = mode;
     const m = MODES[mode];
     this.rules = career ? 'career' : (m.rules || 'tdm');
+    this.ladder = !career && !!m.ladder;
     const stage = buildStage(stageId, m.w, m.h);
     this.stage = stageById(stageId);
     this.world = {
@@ -71,9 +72,14 @@ export class Match {
     if (Math.random() < 0.5) this.colors = [this.colors[1], this.colors[0]];
     this.duration = (seconds || MATCH_SECONDS) * TICK_RATE;
     // Reaching the target ends the match early. Scaled to the match length (party leaders can pick it).
-    this.target = m.target ? Math.max(5, Math.round(m.target * (seconds || MATCH_SECONDS) / MATCH_SECONDS)) : 0;
+    this.target = m.target ? (m.ladder ? m.target : Math.max(5, Math.round(m.target * (seconds || MATCH_SECONDS) / MATCH_SECONDS))) : 0;
     this.scores = [0, 0];
     this.ducks = []; this.nextDuck = 1;
+    if (this.rules === 'hill') {
+      // The circle hops between spots on the centre line, so both crews are always the same run away.
+      this.hillSpots = HILL.spots.map(f => this.floorNear(0.5, f)).filter(Boolean);
+      this.hill = { i: 0, x: this.hillSpots[0].x, y: this.hillSpots[0].y, r: HILL.radius, t: -1 };
+    }
     this.tick = 0;
     // countdown (5,4,3,2,1,GO! with everyone frozen) -> play -> judging -> done
     this.cdLeft = Math.max(0, Math.round(countdown * TICK_RATE));
@@ -96,7 +102,7 @@ export class Match {
       else if (this.rules === 'ffa') team = idx % 2;           // only picks a colour and a side to start on
       const p = {
         id: idx + 1, name: pl.name, team, squad: this.rules === 'ffa' ? 100 + idx : team, bot: !!pl.bot, conn: pl.conn || null,
-        main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
+        main: this.ladder ? LADDER[0] : pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
         hat: null, outfit: pl.loadout.outfit || null, wrap: pl.loadout.wrap || null, pet: pl.loadout.pet || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
@@ -141,7 +147,7 @@ export class Match {
     const teams = [0, 1].map(t => this.players.filter(p => p.team === t));
     const humans = teams.map(ps => ps.filter(p => !p.bot).length);
     if (!humans[0] && !humans[1]) return;
-    if (this.rules !== 'tdm' && this.rules !== 'confirm') return;
+    if (this.rules !== 'tdm' && this.rules !== 'confirm' && this.rules !== 'hill') return;
     const goal = this.target || 40;
     for (const t of [0, 1]) {
       if (humans[t] > 0 || !humans[1 - t]) continue;                       // only teams made entirely of bots, facing people
@@ -178,8 +184,11 @@ export class Match {
     }
   }
 
-  centerFloor() {
-    const w = this.world, cx = w.w / 2, cy = w.h / 2;
+  centerFloor() { return this.floorNear(0.5, 0.5); }
+
+  /** The nearest open floor cell (with a little room round it) to a spot given as fractions of the map. */
+  floorNear(fx, fy) {
+    const w = this.world, cx = w.w * fx, cy = w.h * fy;
     let best = null, bd = Infinity;
     for (let y = 1; y < w.h - 1; y++) for (let x = 1; x < w.w - 1; x++) {
       const i = y * w.w + x;
@@ -428,7 +437,7 @@ export class Match {
     this.chargeFor(attacker, Math.min(amount, target.hp));
     target.hp -= amount;
     target.lastHurt = this.tick;
-    if (attacker && amount >= 3 && (target._hitT || 0) + 4 <= this.tick) { target._hitT = this.tick; this.events.push({ e: 'hit', k: attacker.id, v: target.id }); }
+    if (attacker && amount >= 3 && (target._hitT || 0) + 4 <= this.tick) { target._hitT = this.tick; this.events.push({ e: 'hit', k: attacker.id, v: target.id, d: Math.round(amount) }); }
     if (target.hp <= 0) this.splat(target, attacker);
   }
 
@@ -507,7 +516,16 @@ export class Match {
   scoreSoak(target, attacker) {
     const r = this.rules, foe = attacker && attacker.squad !== target.squad;
     if (r === 'tdm' && foe) this.scores[attacker.team]++;
-    else if (r === 'ffa' && foe) { if (this.target && attacker.splats >= this.target) this.endMatch(); return; }
+    else if (r === 'ffa' && foe) {
+      if (this.ladder) {
+        // Hand-Me-Downs: every couple of tags you're handed the next blaster on the pile.
+        const main = LADDER[Math.min(LADDER.length - 1, Math.floor(attacker.splats / LADDER_TAGS))];
+        if (main !== attacker.main) { attacker.main = main; attacker.cooldown = 8; this.events.push({ e: 'regun', p: attacker.id, main, n: LADDER.indexOf(main) }); }
+      }
+      if (this.target && attacker.splats >= this.target) this.endMatch();
+      return;
+    }
+    else if (r === 'hill') return;                                    // only holding the circle scores
     else if (r === 'confirm') {
       // The duck pops out where they got soaked; it floats there until someone grabs it.
       const d = { id: this.nextDuck++, x: target.x, y: target.y, t: target.team, life: DUCK.life };
@@ -544,6 +562,24 @@ export class Match {
         if (this.target && this.scores[p.team] >= this.target) this.endMatch();
         break;
       }
+    }
+  }
+
+  /** Hill Yeah: the team with more kids standing in the circle holds it and scores a point a second. */
+  stepHill() {
+    const h = this.hill;
+    if (this.tick > 0 && this.tick % HILL.moveEvery === 0 && this.duration - this.tick > 8 * TICK_RATE) {
+      h.i = (h.i + 1) % this.hillSpots.length;
+      const s = this.hillSpots[h.i];
+      if (s.x !== h.x || s.y !== h.y) { h.x = s.x; h.y = s.y; h.t = -1; this.events.push({ e: 'hill', x: h.x, y: h.y, t: -1, mv: 1 }); }
+    }
+    const n = [0, 0];
+    for (const p of this.players) if (p.alive && Math.hypot(p.x - h.x, p.y - h.y) <= h.r) { n[p.team]++; if (this.tick % TICK_RATE === 0) p.hillTime = (p.hillTime || 0) + 1; }
+    const t = n[0] > n[1] ? 0 : n[1] > n[0] ? 1 : n[0] ? -2 : -1;      // -2 = contested, -1 = empty
+    if (t !== h.t) { h.t = t; this.events.push({ e: 'hill', x: h.x, y: h.y, t }); }
+    if (t >= 0 && this.tick % TICK_RATE === 0) {
+      this.scores[t]++;
+      if (this.target && this.scores[t] >= this.target) this.endMatch();
     }
   }
 
@@ -659,8 +695,17 @@ export class Match {
     if (!this.career) this.stepCans();
     if (this.ducks.length) this.stepDucks();
     if (this.rules === 'infected') this.stepInfected();
+    if (this.hill) this.stepHill();
 
-    if (this.tick >= this.duration) this.endMatch();
+    // Tied at the buzzer in a team mode: sudden death. The next point wins it.
+    if (this.overtime && this.scores[0] !== this.scores[1]) this.endMatch();
+    if (this.tick >= this.duration) {
+      const team = this.rules === 'tdm' || this.rules === 'confirm' || this.rules === 'hill';
+      if (team && !this.overtime && this.scores[0] === this.scores[1] && this.scores[0] > 0) {   // a dead 0-0 lobby just ends
+        this.overtime = true; this.duration += OVERTIME_SECONDS * TICK_RATE;
+        this.events.push({ e: 'overtime' });
+      } else this.endMatch();
+    }
     if (this.state === 'play' && this.tick % SNAPSHOT_EVERY === 0) this.broadcastSnapshot();
   }
 
@@ -1034,7 +1079,7 @@ export class Match {
       events: this.events.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
-        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, ducks: p.ducks, saves: p.saves, zombie: !!p.zombie, bestStreak: p.bestStreak,
+        painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, ducks: p.ducks, saves: p.saves, hill: p.hillTime || 0, zombie: !!p.zombie, bestStreak: p.bestStreak,
         main: p.main, char: p.char, hat: p.hat, outfit: p.outfit, pet: p.pet, place: place.get(p.id),
         won: wonBy(p), draw: r !== 'ffa' && r !== 'infected' && winner === -1,
         medals: Object.keys(medals).filter(k => medals[k].includes(p.id)),
@@ -1049,6 +1094,8 @@ export class Match {
       matchId: this.id, mode: this.mode, rules: this.rules, target: this.target,
       ducks: this.ducks.map(d => [d.id, Math.round(d.x), Math.round(d.y), d.t]),
       item: this.itemDef, itemSpot: this.itemSpot,
+      hill: this.hill ? { x: this.hill.x, y: this.hill.y, r: this.hill.r, t: this.hill.t } : undefined,
+      ladder: this.ladder ? LADDER : undefined, overtime: this.overtime || undefined,
       stage: { id: this.stage.id, name: this.stage.name, theme: this.stage.theme },
       outfit: this.outfit,
       w: this.world.w, h: this.world.h, cell: CELL,

@@ -216,7 +216,7 @@ function refreshHome() {
 }
 
 // ---- The big Play button: one tap into a match. The chips under it pick the mode (remembered).
-const modeSub = m => `${m === 'ffa' ? `${MODES[m].perTeam * 2} players · no teams` : `${MODES[m].perTeam}v${MODES[m].perTeam}`} · 3 min`;
+const modeSub = m => `${MODES[m].rules === 'ffa' ? `${MODES[m].perTeam * 2} players · no teams` : `${MODES[m].perTeam}v${MODES[m].perTeam}`} · 3 min`;
 const isRookie = () => store.get('sp_played', 0) < 1;
 // First-timers go straight into Crew Clash, the easiest mode to understand; the featured mode comes later.
 function playMode() { const m = store.get('sp_mode', null); return PUBLIC_MODES.includes(m) ? m : isRookie() ? DEFAULT_MODE : (weekInfo().featured || DEFAULT_MODE); }
@@ -597,7 +597,7 @@ function resultTitle(rules, won, draw, me, sc, myTeam) {
 function resultScore(rules, sc, myTeam, colors, me, n) {
   if (rules === 'ffa') return `You placed <b>#${me?.place || '?'}</b> of ${n} with <b>${me?.splats || 0}</b> tags`;
   if (rules === 'infected') return `<b style="color:${colors[0]}">${sc[0]}</b> untagged · <b style="color:#7bd34a">${sc[1]}</b> swamped`;
-  return `<b style="color:${colors[myTeam]}">${sc[myTeam]}</b> <span>–</span> <b style="color:${colors[1 - myTeam]}">${sc[1 - myTeam]}</b>${rules === 'confirm' ? ' ducks' : ' tags'}`;
+  return `<b style="color:${colors[myTeam]}">${sc[myTeam]}</b> <span>–</span> <b style="color:${colors[1 - myTeam]}">${sc[1 - myTeam]}</b>${rules === 'confirm' ? ' ducks' : rules === 'hill' ? ' hill points' : ' tags'}`;
 }
 
 function showResults(endMsg, game, conn) {
@@ -628,7 +628,7 @@ function showResults(endMsg, game, conn) {
       const list = res.players.filter(p => (t === 0 ? !p.zombie : p.zombie)).sort(byScore);
       return `<div class="res-team" style="border-color:${t === 0 ? colors[0] : zc}"><b>${t === 0 ? `Untagged: ${list.length}` : `Swamp: ${list.length}`}</b>${list.map(row).join('') || '<p class="hint">Nobody!</p>'}</div>`;
     }
-    return `<div class="res-team" style="border-color:${colors[t]}"><b>${t === myTeam ? 'Your team' : 'Other team'}: ${scores[t]}${rules === 'confirm' ? ' 🦆' : ' tags'}</b>${res.players.filter(p => p.team === t).sort(byScore).map(row).join('')}</div>`;
+    return `<div class="res-team" style="border-color:${colors[t]}"><b>${t === myTeam ? 'Your team' : 'Other team'}: ${scores[t]}${rules === 'confirm' ? ' 🦆' : rules === 'hill' ? ' 👑' : ' tags'}</b>${res.players.filter(p => p.team === t).sort(byScore).map(row).join('')}</div>`;
   };
   let xp = '';
   if (prog) {

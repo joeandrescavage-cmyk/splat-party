@@ -1,7 +1,7 @@
 // Game modes: Team Soak, Every Kid for Themselves, Soggy Zombies, Quack Attack.
 import assert from 'node:assert';
 import { Match } from '../shared/match.js';
-import { MODES, ZOMBIE, DUCK, PLAYER, STREAK, WEATHER, pickWeather } from '../shared/config.js';
+import { MODES, ZOMBIE, DUCK, PLAYER, STREAK, WEATHER, pickWeather, HILL, LADDER, LADDER_TAGS, TICK_RATE, OVERTIME_SECONDS } from '../shared/config.js';
 
 console.log('Modes');
 const ok = n => console.log('  ✓ ' + n);
@@ -98,6 +98,48 @@ const soak = (m, v, by) => { v.spawnShield = 0; m.damage(v, 999, by); };
   assert.ok(wet.dryTicks > dry.dryTicks && dry.dryTicks === PLAYER.dryTicks);
   assert.strictEqual(wet.initMessage(wet.players[0]).weather, 'rain');
   ok('Weather: random each match, rain keeps puddles longer, holiday levels stay sunny');
+}
+{ // Hill Yeah: holding the circle scores a point a second; tags don't; contested scores nothing; it moves.
+  const m = mk('hill'), a = m.players[0], b = m.players.find(p => p.team === 1);
+  assert.ok(m.hill && m.initMessage(a).hill.r === HILL.radius);
+  soak(m, b, a); assert.deepStrictEqual(m.scores, [0, 0], 'tags alone do not score');
+  for (const p of m.players) { p.x = 20; p.y = 20; }
+  a.x = m.hill.x; a.y = m.hill.y;
+  for (let i = 0; i < TICK_RATE * 3; i++) m.stepHill(), m.tick++;
+  assert.strictEqual(m.scores[0], 3); assert.strictEqual(m.hill.t, 0);
+  b.alive = true; b.x = m.hill.x; b.y = m.hill.y;
+  for (let i = 0; i < TICK_RATE * 2; i++) m.stepHill(), m.tick++;
+  assert.strictEqual(m.scores[0], 3, 'contested: nobody scores'); assert.strictEqual(m.hill.t, -2);
+  const was = { x: m.hill.x, y: m.hill.y };
+  m.tick = HILL.moveEvery; m.stepHill();
+  assert.ok(m.hill.x !== was.x || m.hill.y !== was.y, 'the circle moves');
+  assert.strictEqual(m.hill.x, m.hillSpots[1].x);
+  b.x = 20; a.x = m.hill.x; a.y = m.hill.y; m.scores[0] = m.target - 1; m.tick = HILL.moveEvery + TICK_RATE; m.stepHill();
+  assert.strictEqual(m.state, 'judging'); assert.strictEqual(m.result.winner, 0);
+  ok('Hill Yeah: holding the circle scores, contested does not, the circle moves, first to the target wins');
+}
+{ // Hand-Me-Downs: everyone starts on the same blaster and climbs the pile; one tag with the last one wins.
+  const m = mk('ladder'), [a, b] = m.players;
+  assert.ok(m.players.every(p => p.main === LADDER[0]));
+  assert.strictEqual(m.target, (LADDER.length - 1) * LADDER_TAGS + 1);
+  const tag = () => { b.alive = true; b.hp = 100; soak(m, b, a); };
+  tag(); assert.strictEqual(a.main, LADDER[0]);
+  tag(); assert.strictEqual(a.main, LADDER[1]);
+  assert.ok(m.events.some(e => e.e === 'regun' && e.p === a.id && e.main === LADDER[1]));
+  while (a.splats < m.target - 1) tag();
+  assert.strictEqual(a.main, LADDER[LADDER.length - 1]); assert.strictEqual(m.state, 'play');
+  tag(); assert.strictEqual(m.state, 'judging'); assert.deepStrictEqual(m.result.top, [a.id]);
+  ok('Hand-Me-Downs: two tags a blaster, the last blaster needs one, first through the pile wins');
+}
+{ // Overtime: a tie at the buzzer in a team mode goes to sudden death; the next point wins.
+  const m = mk('soak'), a = m.players[0], b = m.players.find(p => p.team === 1);
+  m.scores = [3, 3]; m.tick = m.duration - 1; const d0 = m.duration; m.step();
+  assert.ok(m.overtime && m.state === 'play'); assert.strictEqual(m.duration, d0 + OVERTIME_SECONDS * TICK_RATE);
+  soak(m, b, a); m.step();
+  assert.strictEqual(m.state, 'judging'); assert.strictEqual(m.result.winner, 0);
+  const m2 = mk('soak'); m2.scores = [3, 3]; m2.tick = m2.duration - 1; m2.step(); m2.tick = m2.duration - 1; m2.step();
+  assert.strictEqual(m2.state, 'judging'); assert.strictEqual(m2.result.winner, -1);
+  ok('Overtime: tied at the buzzer means sudden death, next point wins; still tied after that is a draw');
 }
 void PLAYER;
 console.log('All mode checks passed');

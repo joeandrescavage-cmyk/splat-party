@@ -20,6 +20,7 @@ import { TouchControls } from './touch.js';
 const B = BABYLON;
 const PI = Math.PI;
 export const QUICK_CHAT = ['👍 Nice!', '🆘 Help!', '👉 This way!', '📦 Need ammo!', '⚠️ Watch out!', '😄 GG!'];
+const POP_WORDS = ['POW!', 'BONK!', 'THWACK!', 'ZAP!', 'SPLAT!', 'OOF!', 'BOOM!', 'YEET!', 'WHAM!', 'RIP!'];
 const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
@@ -169,7 +170,7 @@ export class Game {
     this.charMat = toonMaterial(scene, 'charMat');
     // Character and blaster models load in the background (ready well before the countdown ends).
     this.modelsReady = false;
-    loadCharModels(scene, this.init.players.map(p => p.char), this.init.players.map(p => p.main)).then(() => { this.modelsReady = true; }).catch(err => console.error('models failed to load', err));
+    loadCharModels(scene, this.init.players.map(p => p.char), [...this.init.players.map(p => p.main), ...(this.init.ladder || [])]).then(() => { this.modelsReady = true; }).catch(err => console.error('models failed to load', err));
 
     // Camera.
     const cam = new B.UniversalCamera('cam', new B.Vector3(this.w / 2, 27, -this.h / 2 - 27), scene);
@@ -207,6 +208,7 @@ export class Game {
     for (const [id, x, y, t] of this.init.ducks || []) this.addDuck(id, x, y, t);
     this.setupInteractives();
     this.setupLandmarks();
+    if (this.init.hill) this.setupHill(this.init.hill);
     try { this.autoFire = JSON.parse(localStorage.getItem('sp_autofire')) === true; } catch { this.autoFire = false; }
     if (this.init.career) this.setupCareer();
     // Aim line for touch players: shows exactly where you're aiming.
@@ -1070,8 +1072,15 @@ export class Game {
           // Quick multi-splats get their own callout.
           const now = performance.now(); this.splatRun = now - (this.lastSplatAt || 0) < 4500 ? (this.splatRun || 1) + 1 : 1; this.lastSplatAt = now;
           const run = ['', '', 'DOUBLE TAG!', 'TRIPLE TAG!', 'MEGA TAG!'][this.splatRun] || (this.splatRun > 4 ? 'NEON RAMPAGE!' : '');
-          this.banner(run || `TAGGED ${v ? v.name.toUpperCase() : ''}!`, run ? 'final' : 'good');
+          // Payback: you just tagged whoever tagged you last. First tag of the match gets a shout too.
+          const payback = !run && this.nemesis && this.nemesis === e.v;
+          if (payback) this.nemesis = 0;
+          const first = !run && !payback && !this.anyTag;
+          this.banner(run || (payback ? `PAYBACK! ${v ? v.name.toUpperCase() : ''} GOT SERVED` : first ? 'FIRST TAG! YOU STARTED IT' : `TAGGED ${v ? v.name.toUpperCase() : ''}!`), run || payback || first ? 'final' : 'good');
+          this.popText(e.v, POP_WORDS[Math.floor(Math.random() * POP_WORDS.length)], 'word');
         }
+        this.anyTag = true;
+        if (e.v === this.myId && e.k) this.nemesis = e.k;
         if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'darts'})` : '';
         if (e.v === this.myId) { this.flash('splatted'); pad.rumble(420, 1, 0.8); }
         break;
@@ -1145,6 +1154,9 @@ export class Game {
         break;
       }
       case 'infect': this.onInfect(e); break;
+      case 'regun': this.onRegun(e); break;
+      case 'hill': this.onHill(e); break;
+      case 'overtime': this.overtime = true; this.banner('⚡ OVERTIME! NEXT POINT WINS', 'final'); this.audio?.fanfare(true); pad.rumble(400, 0.9, 0.9); break;
       case 'streak': {
         const p = info(e.p), s = STREAKS.find(x => x.k === e.k); if (!p || !s) break;
         if (e.p === this.myId) {
@@ -1171,6 +1183,7 @@ export class Game {
         if (e.k === this.myId) {
           const now = performance.now(); this.hitCombo = now - (this.lastHitAt || 0) < 700 ? (this.hitCombo || 0) + 1 : 1; this.lastHitAt = now;
           this.audio?.hit(this.hitCombo); this.hitMarker(false);
+          if (e.d) this.popText(e.v, e.d, e.d >= 60 ? 'num big' : 'num');
         }
         else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); pad.rumble(90, 0.5, 0.3); }
         break;
@@ -1728,6 +1741,18 @@ export class Game {
     return view;
   }
 
+  /** A comic-book pop at a player's head: damage numbers when you land a dart, a word when you tag them out. */
+  popText(id, text, cls) {
+    const tag = this.nameTags?.get(id); if (!tag || tag._sx === undefined || tag.style.display === 'none') return;
+    const el = document.createElement('div');
+    el.className = 'pop-text ' + cls; el.textContent = text;
+    const j = cls === 'word' ? 0 : (Math.random() - 0.5) * 46;
+    el.style.left = `${tag._sx + j}px`; el.style.top = `${tag._sy - 18}px`;
+    el.style.setProperty('--rot', `${(Math.random() - 0.5) * 24}deg`);
+    this.hudEls.tags.appendChild(el);
+    setTimeout(() => el.remove(), cls === 'word' ? 900 : 650);
+  }
+
   setTag(id, view, x, y, pb, info, mine) {
     let tag = this.nameTags.get(id);
     if (!view) { if (tag) tag.style.display = 'none'; return; }
@@ -2026,7 +2051,8 @@ export class Game {
     const t = this.init.target;
     switch (this.rules) {
       case 'career': return 'Splat City: roam free. Do the mission, hunt golden cans, or just blast around!';
-      case 'ffa': return `Lone Wolf. No teams, no friends. First to ${t} tags.`;
+      case 'ffa': return this.init.ladder ? `Hand-Me-Downs. Every 2 tags you get the next blaster. First through all ${this.init.ladder.length} wins.` : `Lone Wolf. No teams, no friends. First to ${t} tags.`;
+      case 'hill': return `Hill Yeah. Stand in the glowing circle to score. It moves. First to ${t}.`;
       case 'infected': return 'Swamp Things. Stay untagged. Get tagged and you turn swampy.';
       case 'confirm': return `Duck Heist. Tagged players drop a duck. Steal theirs. First to ${t}.`;
       default: return `Crew Clash. Your crew vs theirs. First to ${t} tags.`;
@@ -2061,7 +2087,7 @@ export class Game {
     } else if (this.rules === 'infected') {
       const dry = sc[0], z = sc[1]; max = Math.max(1, dry + z);
       if (this.myTeam === 1) { a = z; b = dry; la = 'Swamp'; lb = 'Untagged'; } else { a = dry; b = z; la = 'Untagged'; lb = 'Swamp'; }
-    } else { a = sc[this.myTeam] || 0; b = sc[1 - this.myTeam] || 0; la = this.rules === 'confirm' ? '🦆 Us' : 'Us'; lb = this.rules === 'confirm' ? '🦆 Them' : 'Them'; }
+    } else { a = sc[this.myTeam] || 0; b = sc[1 - this.myTeam] || 0; const ic = this.rules === 'confirm' ? '🦆 ' : this.rules === 'hill' ? '👑 ' : ''; la = ic + 'Us'; lb = ic + 'Them'; }
     const set = (el, v, label) => {
       el.querySelector('i').style.width = `${Math.min(100, v / max * 100)}%`;
       el.querySelector('b').textContent = this.rules === 'infected' || this.rules === 'ffa' && !this.init.target ? v : `${v}/${max}`;
@@ -2088,13 +2114,80 @@ export class Game {
   /** A big announcer call (banner + a little sting). */
   announce(text, kind) { this.banner(text, kind); this.audio?.blip?.(); }
 
+  /** Drop a player's 3D character so it gets rebuilt (new team colour or a new blaster in their hands). */
+  rebuildPuppet(id) {
+    const view = this.puppets.get(id);
+    if (view) { try { view.p.dispose(); view.shadow.dispose(); view.bubble.dispose(); view.glow.dispose(); } catch { /* ignore */ } this.puppets.delete(id); }
+    const tag = this.nameTags?.get(id); if (tag) { tag.remove(); this.nameTags.delete(id); }
+  }
+
+  /** Hand-Me-Downs: someone climbed a rung and got handed the next blaster. */
+  onRegun(e) {
+    const inf = this.infos.get(e.p), g = MAINS[e.main]; if (!inf || !g) return;
+    inf.main = e.main; this.rebuildPuppet(e.p);
+    const of = this.init.ladder?.length || 7, last = e.n === of - 1;
+    if (e.p === this.myId) {
+      this.me.main = e.main;
+      this.banner(last ? `🪜 LAST ONE: ${g.name.toUpperCase()}. ONE TAG WINS!` : `🪜 ${g.name.toUpperCase()} · BLASTER ${e.n + 1}/${of}`, last ? 'final' : 'good');
+      this.toast(g.desc); this.audio?.fanfare(last); pad.rumble(200, 0.6, 0.6);
+    } else {
+      this.feed(`${inf.name} got handed the ${g.name} (${e.n + 1}/${of})`, 1);
+      if (last) this.banner(`${inf.name.toUpperCase()} IS ON THE LAST BLASTER!`, 'bad');
+    }
+  }
+
+  /** Hill Yeah: the scoring circle. A glowing ring, a soft disc and a tall beam you can see from anywhere. */
+  setupHill(h) {
+    const s = this.scene, r = h.r * U;
+    const node = new B.TransformNode('hill', s);
+    const mat = new B.StandardMaterial('hillMat', s); mat.disableLighting = true; mat.alpha = 0.9;
+    const soft = new B.StandardMaterial('hillSoft', s); soft.disableLighting = true; soft.alpha = 0.16; soft.backFaceCulling = false;
+    const ring = B.MeshBuilder.CreateTorus('hillRing', { diameter: r * 2, thickness: 0.45, tessellation: 56 }, s);
+    ring.scaling.y = 0.3; ring.position.y = 0.1; ring.material = mat; ring.parent = node;
+    const disc = B.MeshBuilder.CreateDisc('hillDisc', { radius: r, tessellation: 48 }, s);
+    disc.rotation.x = Math.PI / 2; disc.position.y = 0.06; disc.material = soft; disc.parent = node;
+    const wall = B.MeshBuilder.CreateCylinder('hillWall', { diameter: r * 2, height: 2.2, tessellation: 48, cap: B.Mesh.NO_CAP }, s);
+    wall.position.y = 1.1; wall.material = soft; wall.parent = node;
+    const beam = B.MeshBuilder.CreateCylinder('hillBeam', { diameterTop: 0.5, diameterBottom: 1.4, height: 60, tessellation: 10, cap: B.Mesh.NO_CAP }, s);
+    beam.position.y = 30; beam.material = soft; beam.parent = node;
+    const crown = B.MeshBuilder.CreateTorus('hillCrown', { diameter: 3.2, thickness: 0.5, tessellation: 5 }, s);
+    crown.position.y = 9; crown.material = mat; crown.parent = node;
+    for (const m of [ring, disc, wall, beam, crown]) m.isPickable = false;
+    this.hillView = { node, mat, soft, crown, ring, x: h.x, y: h.y, r: h.r, t: h.t, moved: 0 };
+    node.position.set(toX(h.x), 0, toZ(h.y));
+    let tm = 0;
+    const obs = s.onBeforeRenderObservable.add(() => {
+      const v = this.hillView, dt = s.getEngine().getDeltaTime() / 1000; tm += dt;
+      const flash = v.t === -2 ? (Math.sin(tm * 14) > 0 ? 1 : 0) : -1;             // contested: strobe between both crews' colours
+      const hex = v.t >= 0 ? this.colors[v.t] : flash === 1 ? this.colors[0] : flash === 0 ? this.colors[1] : '#ffffff';
+      const col = B.Color3.FromHexString(hex);
+      v.mat.emissiveColor = col; v.soft.emissiveColor = col;
+      v.soft.alpha = 0.14 + Math.sin(tm * 3) * 0.04;
+      v.crown.rotation.y = tm * 1.4; v.crown.position.y = 9 + Math.sin(tm * 2) * 0.5;
+      v.moved = Math.max(0, v.moved - dt); const pop = 1 + v.moved * 0.6;         // it pops when it lands somewhere new
+      v.ring.scaling.set(pop, 0.3, pop);
+    });
+    this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
+  }
+
+  onHill(e) {
+    const v = this.hillView; if (!v) return;
+    const was = v.t; v.t = e.t;
+    if (e.mv) {
+      v.x = e.x; v.y = e.y; v.node.position.set(toX(e.x), 0, toZ(e.y)); v.moved = 0.6;
+      this.banner('👑 THE HILL MOVED! FOLLOW THE BEAM', 'item'); this.audio?.fanfare(true);
+      return;
+    }
+    if (e.t === this.myTeam && was !== e.t) { this.feed('We hold the hill. Stay in it!', this.myTeam); this.audio?.blip?.(); }
+    else if (e.t === 1 - this.myTeam && was !== e.t) { this.feed('They hold the hill. Kick them out!', 1 - this.myTeam); }
+    else if (e.t === -2) this.feed('Hill contested!', this.myTeam);
+  }
+
   /** Soggy Zombies: someone turned. Rebuild their character green (and you, if it's you). */
   onInfect(e) {
     const inf = this.infos.get(e.v); if (!inf) return;
     inf.team = 1; inf.squad = 1; inf.zombie = true; inf.main = e.main || inf.main;
-    const view = this.puppets.get(e.v);
-    if (view) { try { view.p.dispose(); view.shadow.dispose(); view.bubble.dispose(); view.glow.dispose(); } catch { /* ignore */ } this.puppets.delete(e.v); }
-    const tag = this.nameTags?.get(e.v); if (tag) { tag.remove(); this.nameTags.delete(e.v); }
+    this.rebuildPuppet(e.v);
     const k = e.k ? this.infos.get(e.k) : null;
     if (e.v === this.myId) {
       this.myTeam = 1; this.me.team = 1; this.me.main = inf.main;
@@ -2228,6 +2321,10 @@ export class Game {
       const mex = this.me.x / CELL, mey = this.me.y / CELL, ya = this.yaw ?? 0;
       this.mapCtx.strokeStyle = '#fff'; this.mapCtx.lineWidth = 1.5;
       this.mapCtx.beginPath(); this.mapCtx.moveTo(mex, mey); this.mapCtx.lineTo(mex + Math.cos(ya) * 8, mey + Math.sin(ya) * 8); this.mapCtx.stroke();
+      if (this.hillView) {
+        const h = this.hillView, c = this.mapCtx;
+        c.strokeStyle = h.t >= 0 ? this.colors[h.t] : '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(h.x / CELL, h.y / CELL, h.r / CELL, 0, 7); c.stroke();
+      }
       if (this.item) { this.mapCtx.fillStyle = '#ffd23f'; this.mapCtx.fillRect(this.item[0] / CELL - 2, this.item[1] / CELL - 2, 4, 4); }
       if (last && !this.me.alive) {      // choosing where to drop: teammates get a ring, your pick a bright one
         for (const [id, p] of last.players) { const inf = this.infos.get(id); if (id === this.myId || inf.team !== this.myTeam || p.life <= 0) continue;

@@ -30,7 +30,7 @@ export function showTitle({ onPlay, hat } = {}) {
       <div class="title-logo"><span>SPLAT</span><span>PARTY</span></div>
       <div class="title-tag">SUN DOWN. TOYS UP. DARTS OUT.</div>
       <button class="title-play">▶ PLAY</button>
-      <div class="title-sub">Free · Plays in your browser · Crew Clash, Lone Wolf, Swamp Things, Duck Heist</div>
+      <div class="title-sub">Free · Plays in your browser · 6 modes · Crew Clash, Hill Yeah, Hand-Me-Downs and more</div>
     </div>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas');

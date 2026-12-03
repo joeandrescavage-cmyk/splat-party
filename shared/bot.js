@@ -107,6 +107,12 @@ export class BotBrain {
       for (const s of m.stations) { if (s.t >= 0 && s.t !== p.team) continue; const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < sd) { sd = d; st = s; } }
       if (st) { this.target = { x: st.x, y: st.y }; this.planPath(); return; }
     }
+    // Hill Yeah: most of the time, get in (or near) the circle.
+    if (m.hill && Math.random() < 0.72) {
+      const an = Math.random() * Math.PI * 2, d = Math.random() * m.hill.r * 0.8;
+      this.target = { x: m.hill.x + Math.cos(an) * d, y: m.hill.y + Math.sin(an) * d };
+      if (this.passable(this.target)) { this.planPath(); return; }
+    }
     // Hunting: head for an opponent (roughly where they are), or roam the middle of the map.
     const foes = m.players.filter(q => q.alive && q.squad !== p.squad);
     if (foes.length && Math.random() < 0.6) {
