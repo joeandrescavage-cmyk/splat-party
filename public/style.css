@@ -1461,3 +1461,8 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 .res-pass .pass-bar { margin: 0; }
 .res-more { margin-top: 8px; }
 .res-more > summary { cursor: pointer; font-weight: 700; font-size: 13px; opacity: .75; padding: 4px 0; }
+
+/* Party invite: who can use the link, and a fresh link. */
+.invite-opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.invite-opts[hidden] { display: none; }
+#party-code { letter-spacing: .06em; }

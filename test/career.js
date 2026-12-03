@@ -44,7 +44,7 @@ ok('solo: mission completes and pays, golden cans appear, locked district refuse
 mm.removeEverywhere(p1);
 
 // Co-op: a party of two shares a crew; a party of three is refused. Unlocked districts load their own level.
-const lobby = mm.createLobby(p1, '2v2'); mm.joinLobby(p2, lobby.code);
+const lobby = mm.createLobby(p1, '2v2'); mm.joinLobby(p2, lobby.invite.code);
 mm.startCareer(p1, first, 1);
 m = p1.state.match;
 assert.equal(m.stage.id, 'warehouse'); assert.equal(m.career.ci, 1);
@@ -53,7 +53,7 @@ m.players.find(p => p.conn === p2).painted += 20000; for (let i = 0; i < 150; i+
 assert.ok(paid.includes('warehouse-1'));
 ok('co-op: two players share missions on the same crew');
 mm.removeEverywhere(p1); mm.removeEverywhere(p2);
-const l3 = mm.createLobby(p1, '4v4'); mm.joinLobby(p2, l3.code); const p3 = mk('Cy'); mm.joinLobby(p3, l3.code);
+const l3 = mm.createLobby(p1, '4v4'); mm.joinLobby(p2, l3.invite.code); const p3 = mk('Cy'); mm.joinLobby(p3, l3.invite.code);
 mm.startCareer(p1, [], 0);
 assert.ok(!l3.match); assert.ok(p1.sent.some(x => x.t === 'error'));
 ok('parties of three or more are told career is for 1-2 players');

@@ -166,7 +166,7 @@ export function createSocial({ db, mm, log }) {
     if (st?.code && mm.lobbies.has(st.code)) {
       const lobby = mm.lobbies.get(st.code);
       if (lobby.queued) return err(client, `${friend.username}'s party is searching for a match. Try again in a moment!`);
-      mm.joinLobby(client, st.code);
+      mm.joinLobby(client, st.code, { trusted: true });   // friendship checked above
       if (lobby.match) client.send({ t: 'toast', msg: `You joined ${friend.username}'s party. They're mid-match, so hang tight!`, kind: 'party' });
       return;
     }
@@ -178,6 +178,7 @@ export function createSocial({ db, mm, log }) {
       sendToUser(friendId, { t: 'toast', msg: `${me.username} is waiting for you in a party. You'll join after this match.`, kind: 'party' });
       client.send({ t: 'toast', msg: `Waiting for ${friend.username}. They'll join your party when their match ends.`, kind: 'party' });
     } else {
+      lobby.invited.add(friendId);
       sendToUser(friendId, { t: 'invite', from: me.username, fromId: me.id, code: lobby.code });
       client.send({ t: 'toast', msg: `Invite sent to ${friend.username}!`, kind: 'party' });
     }
@@ -189,6 +190,7 @@ export function createSocial({ db, mm, log }) {
     if (!areFriends(me.id, friendId)) return;
     let lobby = mm.lobbyOf(client);
     if (!lobby) lobby = mm.createLobby(client, 'soak');
+    lobby.invited.add(friendId);   // lets this friend join by the party's private id
     sendToUser(friendId, { t: 'invite', from: me.username, fromId: me.id, code: lobby.code });
     client.send({ t: 'toast', msg: 'Invite sent!', kind: 'party' });
   }
@@ -317,11 +319,17 @@ export function createSocial({ db, mm, log }) {
     return true;
   }
 
+  /** Matchmaker hook: is this player a friend of someone in the party? (friends-only invites) */
+  function friendOfMember(client, lobby) {
+    if (!client.user) return false;
+    return lobby.members.some(m => m.user && areFriends(client.user.id, m.user.id));
+  }
+
   /** Matchmaker hook: blocked players can't share a party. */
   function canShareParty(client, lobby) {
     if (!client.user) return true;
     return !lobby.members.some(m => m.user && db.isBlocked(client.user.id, m.user.id));
   }
 
-  return { canShareParty, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, online };
+  return { canShareParty, friendOfMember, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, online };
 }

@@ -123,7 +123,12 @@
             <button id="party-career" class="big secondary">🌆 Splat City Co-op <small>career missions, 2 players</small></button>
           </div>
         </div>
-        <p><button id="party-invite" class="secondary">🔗 Copy invite link</button> <span class="hint">Send it to a friend. One tap and they're in your party.</span></p>
+        <div class="invite-box">
+          <p><button id="party-invite" class="secondary">🔗 Copy invite link</button> <span class="hint" id="invite-note">Send it to a friend. One tap and they're in your party.</span></p>
+          <p class="invite-opts" id="invite-opts"><span class="hint">Who can use the link:</span>
+            <span class="seg" id="opt-access"><button class="mode-pick" data-a="friends">Friends only</button><button class="mode-pick" data-a="link">Anyone with the link</button></span>
+            <button class="small ghost" id="invite-renew">New link</button></p>
+        </div>
         <div class="voice-box" id="voice-box"></div>
       </section>
 

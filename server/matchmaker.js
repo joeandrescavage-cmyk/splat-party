@@ -11,6 +11,7 @@ import { MODES, DEFAULT_MODE, COUNTDOWN_SECONDS, CAREER_SECONDS, LAUNCH_PLAYLIST
 const playable = mode => !!MODES[mode] && MODES[mode].rules !== 'career';
 import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/career.js';
 import { pickStage, currentRotation, STAGES } from '../shared/stages.js';
+import crypto from 'node:crypto';
 import { Match } from '../shared/match.js';
 import { matchmakingModes } from '../shared/season.js';
 
@@ -24,6 +25,9 @@ const BOT_OUTFITS = ['midnight', 'snow', 'camo', 'neon', 'sunset'];
 const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika', 'finn', 'cole', 'jax'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const displayName = c => (c.user ? c.user.username : c.name);
+const INVITE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I: easy to read out and type
+const INVITE_MS = 30 * 60 * 1000;                          // invite links work for 30 minutes
+const JOIN_PER_MIN = 10;                                   // join attempts per connection per minute (twice that per address)
 
 /** Three stages to vote on while waiting: holiday stages first, then the rotation, then a wildcard. */
 export function voteOptions(now = Date.now()) {
@@ -57,6 +61,8 @@ export class Matchmaker {
     // queue entries are groups: { clients: [...], party: lobby|null, at }
     this.queues = Object.fromEntries(Object.keys(MODES).map(m => [m, { groups: [], since: 0, options: [], votes: new Map() }]));
     this.lobbies = new Map(); // code -> lobby
+    this.invites = new Map(); // invite code -> lobby
+    this.joinByIp = new Map(); // address -> recent join attempt times
     this.matches = new Set();
     this.draining = false;
   }
@@ -185,22 +191,95 @@ export class Matchmaker {
   }
 
   // ------------------------------------------------------------ parties
+  // A party has two codes:
+  //   lobby.code         its private id (16 random characters), known only to members and to friends
+  //                      it was sent to; joining by it needs a friend invite (lobby.invited).
+  //   lobby.invite.code  the shareable invite (10 characters, no look-alike letters), good for
+  //                      INVITE_MS; the leader can make a new one, which cancels the old one.
+  // lobby.access: 'link' (anyone with the invite) or 'friends' (only friends of someone inside).
+  // Under-13 accounts start friends-only.
   createLobby(client, mode) {
     if (!playable(mode)) mode = DEFAULT_MODE;
     this.removeEverywhere(client);
     let code;
-    do code = Math.random().toString(36).slice(2, 7).toUpperCase(); while (this.lobbies.has(code));
-    const lobby = { code, mode, host: client, members: [client], match: null, queued: null, waitFor: new Set(), created: Date.now(), seconds: 180, bots: true };
+    do code = crypto.randomBytes(12).toString('base64url'); while (this.lobbies.has(code));
+    const lobby = { code, mode, host: client, members: [client], match: null, queued: null, waitFor: new Set(), created: Date.now(), seconds: 180, bots: true,
+      invited: new Set(), access: this.defaultAccess?.(client) || 'link', invite: null };
     this.lobbies.set(code, lobby);
+    this.newInvite(lobby);
     this.setState(client, { where: 'lobby', code });
     this.broadcastLobby(lobby);
     return lobby;
   }
 
-  joinLobby(client, code) {
-    code = String(code || '').toUpperCase().slice(0, 8);
-    const lobby = this.lobbies.get(code);
+  /** Make a fresh invite code for a party (the old one stops working at once). */
+  newInvite(lobby) {
+    if (lobby.invite) this.invites.delete(lobby.invite.code);
+    let code;
+    do code = Array.from(crypto.randomBytes(10), b => INVITE_ABC[b % INVITE_ABC.length]).join(''); while (this.invites.has(code));
+    lobby.invite = { code, expires: Date.now() + INVITE_MS };
+    this.invites.set(code, lobby);
+  }
+
+  /** Stop searching but stay in your party (a party member pressed Cancel in the queue). */
+  unqueue(client) {
+    const s = client.state;
+    if (s?.where !== 'queue') return;
+    this.removeFromQueue(client);
+    const lobby = s.code ? this.lobbies.get(s.code) : null;
+    if (lobby && lobby.members.includes(client)) { this.setState(client, { where: 'lobby', code: lobby.code }); this.broadcastLobby(lobby); }
+    else { this.setState(client, null); client.send({ t: 'menu' }); }
+  }
+
+  /** Party leader: new invite link, or who may use it. */
+  setInvite(client, { renew, access } = {}) {
+    const lobby = this.lobbyOf(client);
+    if (!lobby || lobby.host !== client) return;
+    if (access === 'link' || access === 'friends') lobby.access = access;
+    if (renew) this.newInvite(lobby);
+    this.broadcastLobby(lobby);
+  }
+
+  /** Too many join attempts from this connection or address in the last minute? */
+  joinLimited(client) {
+    const now = Date.now(), cut = now - 60000;
+    client.joinTries = (client.joinTries || []).filter(t => t > cut); client.joinTries.push(now);
+    if (this.joinByIp.size > 5000) for (const [k, v] of this.joinByIp) if (!v.some(t => t > cut)) this.joinByIp.delete(k);
+    const ip = client.ip || '?', list = (this.joinByIp.get(ip) || []).filter(t => t > cut); list.push(now); this.joinByIp.set(ip, list);
+    return client.joinTries.length > JOIN_PER_MIN || list.length > JOIN_PER_MIN * 2;
+  }
+
+  /**
+   * Join a party with a code a player typed, a link, or an accepted friend invite.
+   * trusted: an internal call that already checked the player may join (e.g. joining a friend).
+   */
+  joinLobby(client, rawCode, { trusted = false } = {}) {
+    let lobby = null;
+    if (trusted) lobby = this.lobbies.get(rawCode);
+    else {
+      if (this.joinLimited(client)) {
+        this.log?.warn?.(`join rate limit ip=${client.ip || '?'} user=${client.user?.id || 'guest'}`);
+        return client.send({ t: 'error', msg: 'Too many tries. Wait a minute and try again.' });
+      }
+      const raw = String(rawCode || '').slice(0, 40);
+      const byId = this.lobbies.get(raw);
+      if (byId && client.user && byId.invited.has(client.user.id)) lobby = byId;      // accepted a friend's invite
+      else {
+        const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const inv = this.invites.get(code);
+        if (!inv) {
+          client.joinMisses = (client.joinMisses || 0) + 1;
+          if (client.joinMisses % 5 === 0) this.log?.warn?.(`join misses=${client.joinMisses} ip=${client.ip || '?'} user=${client.user?.id || 'guest'}`);
+          return client.send({ t: 'error', msg: 'That invite code didn\'t work. Check it, or ask for a new link.' });
+        }
+        if (inv.invite.expires < Date.now()) return client.send({ t: 'error', msg: 'That invite link has expired. Ask your friend for a new one.' });
+        if (inv.access === 'friends' && !inv.members.includes(client) && !(this.friendOfMember?.(client, inv)))
+          return client.send({ t: 'error', msg: 'That party is friends only. Add someone in it as a friend first.' });
+        lobby = inv;
+      }
+    }
     if (!lobby) return client.send({ t: 'error', msg: 'That party no longer exists.' });
+    const code = lobby.code;
     if (lobby.members.includes(client)) return lobby;
     if (lobby.members.length >= 8) return client.send({ t: 'error', msg: 'That party is full.' });
     if (lobby.queued) return client.send({ t: 'error', msg: 'That party is searching for a match. Try again in a moment.' });
@@ -210,6 +289,7 @@ export class Matchmaker {
     if (client.user) lobby.waitFor.delete(client.user.id);
     // Joining mid-match: you wait in the party until the match ends.
     this.setState(client, { where: 'lobby', code });
+    for (const c of lobby.members) if (c !== client) c.send({ t: 'toast', msg: `🎉 ${displayName(client)} joined your party!`, kind: 'party' });
     this.broadcastLobby(lobby);
     return lobby;
   }
@@ -270,6 +350,7 @@ export class Matchmaker {
     const m = lobby.match;
     return {
       t: 'lobby', code: lobby.code, mode: lobby.mode, queued: lobby.queued, seconds: lobby.seconds || 180, bots: lobby.bots !== false,
+      invite: lobby.invite ? { code: lobby.invite.code, expires: lobby.invite.expires } : null, access: lobby.access, now: Date.now(),
       inMatch: m ? { stage: m.stage.name, mode: m.mode, secondsLeft: Math.ceil(Math.max(0, m.duration - m.tick) / 30) } : null,
       players: lobby.members.map(c => ({
         name: displayName(c), host: c === lobby.host, char: c.loadout?.char, account: !!c.user,
@@ -290,7 +371,7 @@ export class Matchmaker {
 
   leaveLobby(client, lobby) {
     lobby.members = lobby.members.filter(c => c !== client);
-    if (!lobby.members.length) { this.lobbies.delete(lobby.code); return; }
+    if (!lobby.members.length) { this.lobbies.delete(lobby.code); if (lobby.invite) this.invites.delete(lobby.invite.code); return; }
     if (lobby.host === client) lobby.host = lobby.members.find(c => c.state?.where !== 'match') || lobby.members[0];
     this.broadcastLobby(lobby);
   }
@@ -365,7 +446,7 @@ export class Matchmaker {
       if (!lobby.waitFor.has(client.user.id) || lobby.match || lobby.queued) continue;
       lobby.waitFor.delete(client.user.id);
       const host = displayName(lobby.host);
-      if (this.joinLobby(client, lobby.code)) {
+      if (this.joinLobby(client, lobby.code, { trusted: true })) {
         client.send({ t: 'toast', msg: `${host} was waiting for you, so you joined their party!`, kind: 'party' });
         return true;
       }

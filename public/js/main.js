@@ -476,7 +476,7 @@ $('#btn-play').onclick = () => {
 };
 $('#btn-board').onclick = () => { audio.click(); showBoard(); };
 $('#btn-party').onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); saveLoadout(); net.send({ t: 'create', mode: DEFAULT_MODE }); };
-$('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Party code" maxlength="8" style="text-transform:uppercase" required><button>Join</button></form>`, b => {
+$('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Invite code (e.g. ABCDE-FGHJK)" maxlength="16" style="text-transform:uppercase" autocomplete="off" required><button>Join</button></form>`, b => {
   b.querySelector('#jf').onsubmit = e => { e.preventDefault(); saveLoadout(); net.send({ t: 'join', code: new FormData(e.target).get('c') }); closeModal(); };
 });
 $('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hint">Plays right in your browser. No waiting, no pressure.</p>
@@ -541,7 +541,7 @@ function showQueue(mode) {
   $('#queue-overlay').classList.remove('hidden');
 }
 function hideQueue() { S.queue = null; $('#queue-overlay').classList.add('hidden'); clearInterval(S.queueTimer); }
-$('#queue-cancel').onclick = () => { net.send({ t: S.party ? 'leave' : 'cancel' }); hideQueue(); if (S.party) net.send({ t: 'joinParty', code: S.party.code }); };
+$('#queue-cancel').onclick = () => { net.send({ t: S.party ? 'unqueue' : 'cancel' }); hideQueue(); };
 net.on('queued', m => {
   if ($('#queue-overlay').classList.contains('hidden')) showQueue(m.mode);
   $('#queue-count').textContent = `${m.count} of ${m.need} players found`;
@@ -749,7 +749,14 @@ function showParty() {
   const p = S.party;
   if (!p) return show('home');
   show('party');
-  $('#party-code').textContent = p.code;
+  // The heading shows the invite code (grouped for reading out); the party's own id stays private.
+  const ic = p.invite?.code || '';
+  $('#party-code').textContent = ic ? `${ic.slice(0, 5)}-${ic.slice(5)}` : '';
+  const mins = p.invite ? Math.max(0, Math.round((p.invite.expires - (p.now || Date.now())) / 60000)) : 0;
+  $('#invite-note').textContent = p.access === 'friends' ? `Friends only: only your friends can join with it. Works for ${mins} more min.` : `Anyone with the link can join. Works for ${mins} more min.`;
+  $('#invite-opts').hidden = !p.isHost;
+  for (const b of $$('#opt-access button')) { b.classList.toggle('on', b.dataset.a === p.access); b.onclick = () => net.send({ t: 'invite', access: b.dataset.a }); }
+  $('#invite-renew').onclick = () => { net.send({ t: 'invite', renew: true }); toast('New invite link made. The old one no longer works.', 'party'); };
   $('#party-members').innerHTML = p.players.map(pl => `<div class="member ${pl.playing ? 'playing' : ''}">
     <b>${esc(pl.name)}</b><br><span class="tag">${pl.host ? '👑 Leader' : ''}${pl.playing ? ' 🎮 In a match' : ''}</span>
     <br><small class="hint">${esc(CHARACTERS[pl.char]?.name || '')}</small>
@@ -1180,14 +1187,21 @@ async function shareInvite(code) {
     else { await navigator.clipboard.writeText(url); toast('🔗 Invite link copied! Paste it to a friend.', 'party'); }
   } catch { modal(`<h2>Invite link</h2><p>Copy this and send it to a friend:</p><input value="${url}" readonly style="width:100%" onfocus="this.select()">`); }
 }
-$('#party-invite').onclick = () => { if (S.party) shareInvite(S.party.code); };
+$('#party-invite').onclick = () => {
+  const inv = S.party?.invite; if (!inv) return;
+  if (inv.expires - (S.party.now || Date.now()) > 60000) return shareInvite(inv.code);
+  // Expired (or about to): make a fresh link first, then share it.
+  let done = false;
+  const off = net.on('lobby', m => { if (done || !m.invite || m.invite.code === inv.code) return; done = true; off?.(); shareInvite(m.invite.code); });
+  net.send({ t: 'invite', renew: true });
+};
 /** Results screen: invite a friend. Makes a party first if you're not in one. */
 function inviteFromResults(mode) {
   clearInterval(S.resTimer); S.resTimer = null; $('#res-cd')?.remove();
-  if (S.party) return shareInvite(S.party.code);
+  if (S.party?.invite) return shareInvite(S.party.invite.code);
   saveLoadout();
   let done = false;
-  const off = net.on('lobby', m => { if (done) return; done = true; off?.(); shareInvite(m.code); });
+  const off = net.on('lobby', m => { if (done || !m.invite) return; done = true; off?.(); shareInvite(m.invite.code); });
   net.send({ t: 'create', mode: PUBLIC_MODES.includes(mode) ? mode : DEFAULT_MODE });
 }
 {
@@ -1195,6 +1209,6 @@ function inviteFromResults(mode) {
   if (code && !OFFLINE) {
     history.replaceState(null, '', location.pathname);
     let done = false;
-    net.on('welcome', () => { if (done) return; done = true; setTimeout(() => { saveLoadout(); net.send({ t: 'join', code: code.toUpperCase().slice(0, 8) }); }, 300); });
+    net.on('welcome', () => { if (done) return; done = true; setTimeout(() => { saveLoadout(); net.send({ t: 'join', code: code.slice(0, 20) }); }, 300); });
   }
 }

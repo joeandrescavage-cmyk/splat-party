@@ -159,7 +159,7 @@ try {
   A.send({ t: 'blockName', username: 'ShelbyCan' });
   await A.wait(m => m.t === 'toast' && /Blocked ShelbyCan/.test(m.msg), 3000, 'block toast');
   ok(true, 'A blocked B by username');
-  B.send({ t: 'join', code: pa.code });
+  B.send({ t: 'join', code: pa.invite.code });
   const berr = await B.wait(m => m.t === 'error', 3000, 'blocked join error');
   ok(/can't join/.test(berr.msg), 'blocked player cannot join the party');
   const fl = await A.wait(m => m.t === 'friends' && m.blocked.some(b => b.username === 'ShelbyCan'), 3000, 'blocked list');

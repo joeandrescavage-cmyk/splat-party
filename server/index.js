@@ -125,6 +125,9 @@ const mm = new Matchmaker({
 });
 social = createSocial({ db, mm, log });
 mm.canShareParty = social.canShareParty;
+mm.friendOfMember = social.friendOfMember;
+// Parties made by under-13 accounts start friends-only (invite links only work for friends).
+mm.defaultAccess = c => (c.user && db.voice(c.user.id).age_group === 'under13' ? 'friends' : 'link');
 const startedAt = Date.now();
 let draining = false;
 
@@ -213,8 +216,9 @@ const wss = new WebSocketServer({
 wss.on('connection', (ws, req) => {
   let user = null;
   try { user = auth.userFromRequest(req); } catch (err) { console.warn('auth on connect failed:', err.message); }   // a bad cookie or DB hiccup: join as a guest
+  const ip = (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
   const client = {
-    ws, user, name: user ? user.username : sanitizeName(''),
+    ws, user, ip, name: user ? user.username : sanitizeName(''),
     loadout: enforceOwnership(sanitizeLoadout(user?.loadout), user?.stats?.owned || null), state: null,
     msgCount: 0, msgWindow: Date.now(),
     send(obj) {
@@ -258,8 +262,10 @@ wss.on('connection', (ws, req) => {
       case 'queue': mm.enqueue(client, String(msg.mode)); break;
       case 'vote': mm.vote(client, String(msg.stage)); break;
       case 'cancel': case 'leave': mm.removeEverywhere(client); client.send({ t: 'menu' }); break;
+      case 'unqueue': mm.unqueue(client); break;
       case 'create': mm.createLobby(client, String(msg.mode)); break;
       case 'join': mm.joinLobby(client, msg.code); break;
+      case 'invite': mm.setInvite(client, { renew: msg.renew === true, access: msg.access }); break;
       case 'mode': mm.setLobbyMode(client, String(msg.mode)); break;
       case 'start': mm.startLobby(client, msg.versus === true); break;
       case 'lobbyOpt': mm.setLobbyOptions(client, { seconds: Number(msg.seconds) || undefined, bots: typeof msg.bots === 'boolean' ? msg.bots : undefined }); break;
