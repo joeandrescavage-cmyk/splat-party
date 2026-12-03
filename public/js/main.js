@@ -351,7 +351,7 @@ function stopPreview() { if (preview) { window.removeEventListener('resize', pre
 const owns = id => ownsItem(S.user?.owned || null, id);
 // The Locker: a big 3D stage with your character, tabs for each slot, rarity-colored cards.
 // Hover (or tap) to try things on; owned items equip with a cheer, others link to the Shop.
-const BIND_LABELS = { up: 'Forward', down: 'Back', left: 'Left', right: 'Right', jump: 'Jump / climb', swim: 'Sprint', dash: 'Sugar Rush', sub: 'Secondary', special: 'Special', fire2: 'Shoot (key)', map: 'Map' };
+const BIND_LABELS = { up: 'Forward', down: 'Back', left: 'Left', right: 'Right', jump: 'Jump / climb', swim: 'Sprint', dash: 'Sugar Rush', sub: 'Secondary', special: 'Special', fire2: 'Shoot (key)', reload: 'Reload', map: 'Map' };
 const LOCKER_TABS = [
   { id: 'char', name: 'Character', hint: 'Characters are free. Each one has a small ability.' },
   { id: 'main', name: 'Blaster', hint: 'Your main dart blaster.' },
@@ -995,7 +995,7 @@ $('#btn-settings').onclick = () => {
     <h3>Graphics</h3>
     <select id="st-q"><option value="auto">Auto (recommended)${q === 'auto' ? ` · ${detectQuality()}` : ''}</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (older Chromebooks)</option></select>
     <h3>Controls</h3>
-    <p class="hint">Click the game to lock the mouse · Move WASD (forward/back, sidestep) · Turn with the mouse or ←/→ · Shoot left-click · Aim hold right-click · Jump Space (hold at a wall to climb) · Sprint hold Shift · Sugar Rush F · Secondary Q or middle-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
+    <p class="hint">Click the game to lock the mouse · Move WASD (forward/back, sidestep) · Turn with the mouse or ←/→ · Shoot left-click · Aim hold right-click · Jump Space (hold at a wall to climb) · Sprint hold Shift · Reload R · Sugar Rush F · Secondary Q or middle-click · Special E · Big map M/Tab. Gamepads and touch work too.</p>
     <div class="stats">${Object.keys(DEFAULT_BINDS).map(k => `<label class="stat"><small class="hint">${k}</small><input data-bind="${k}" value="${esc(binds[k] === ' ' ? 'space' : binds[k])}" maxlength="10" style="width:100%"></label>`).join('')}</div>
     <button id="st-save">Save</button>`, b => {
     b.querySelector('#st-q').value = q;
@@ -1173,19 +1173,19 @@ const HELP = {
     </ul>
     <ul>
       <li><b>Hit meter:</b> every dart that hits you fills it. When it's full you're tagged out and sit out a few seconds. Stay out of trouble for a moment and you shake it off.</li>
-      <li><b>Dart mag:</b> reloads slowly by itself, and fast at an <b>ammo crate</b> by your base or out on the map.</li>
+      <li><b>Dart mag:</b> every blaster holds a mag of darts (the counter at the bottom). Press <b>R</b> to reload; an empty mag reloads by itself. You can't shoot while reloading, and an <b>ammo crate</b> by your base or out on the map reloads twice as fast.</li>
       <li><b>Sprint</b> to get around (you can't shoot while sprinting). <b>Sugar Rush</b> for a quick burst of speed. Hold <b>Jump</b> against a low wall to <b>climb</b> it.</li>
       <li><b>Aim</b> over your shoulder for careful shots. Your <b>special</b> fills up as you hit people. <b>Power-ups</b> appear in the middle of each level twice a match.</li>
       <li>Earn <b>XP</b> and <b>Splat Cash</b> every match. Spend cash in the <b>Splat Shop</b> on blasters, pets and outfits.</li>
     </ul>`],
   controls: ['Controls', `
     <h3>Keyboard and mouse</h3>
-    <p>Click the game to aim with the mouse. <kbd>W A S D</kbd> move · <kbd>Left-click</kbd> shoot · hold <kbd>Right-click</kbd> aim over the shoulder · <kbd>Space</kbd> jump (hold against a wall to climb) · hold <kbd>Shift</kbd> sprint · <kbd>F</kbd> Sugar Rush · <kbd>Q</kbd> or middle-click throw your secondary · <kbd>E</kbd> special · <kbd>M</kbd> big map · hold <kbd>V</kbd> talk · <kbd>1</kbd>–<kbd>6</kbd> quick chat to your team.</p>
+    <p>Click the game to aim with the mouse. <kbd>W A S D</kbd> move · <kbd>Left-click</kbd> shoot · hold <kbd>Right-click</kbd> aim over the shoulder · <kbd>Space</kbd> jump (hold against a wall to climb) · hold <kbd>Shift</kbd> sprint · <kbd>R</kbd> reload · <kbd>F</kbd> Sugar Rush · <kbd>Q</kbd> or middle-click throw your secondary · <kbd>E</kbd> special · <kbd>M</kbd> big map · hold <kbd>V</kbd> talk · <kbd>1</kbd>–<kbd>6</kbd> quick chat to your team.</p>
     <h3>Phone or tablet</h3>
-    <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps (hold it against a wall to climb), hold <b>SPRINT</b> to run, tap <b>RUSH</b> for a Sugar Rush. <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Tap 💬 for quick chat to your team. Turn your phone sideways and tap for full screen.</p>
+    <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps (hold it against a wall to climb), hold <b>SPRINT</b> to run, tap <b>RUSH</b> for a Sugar Rush, tap the dart counter to reload (an empty mag reloads by itself). <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Tap 💬 for quick chat to your team. Turn your phone sideways and tap for full screen.</p>
     <h3>Controller</h3>
     <p>Works with most wired and wireless controllers on PC, phone or console. Pair it, then press any button.</p>
-    <p><b>Left stick</b> move · <b>right stick</b> turn · <b>RT</b> shoot · <b>LT</b> aim · <b>left stick click</b> or <b>LB</b> sprint · <b>A</b> jump (hold to climb) · <b>B</b> or <b>X</b> Sugar Rush · <b>RB</b> secondary · <b>Y</b> or <b>right stick click</b> special · <b>D-pad</b> quick chat · <b>View</b> map · <b>Menu</b> leave. Controller sensitivity is in Settings.</p>
+    <p><b>Left stick</b> move · <b>right stick</b> turn · <b>RT</b> shoot · <b>LT</b> aim · <b>left stick click</b> or <b>LB</b> sprint · <b>A</b> jump (hold to climb) · <b>X</b> reload · <b>B</b> Sugar Rush · <b>RB</b> secondary · <b>Y</b> or <b>right stick click</b> special · <b>D-pad</b> quick chat · <b>View</b> map · <b>Menu</b> leave. Controller sensitivity is in Settings.</p>
     <p>In menus: <b>D-pad</b> or left stick moves, <b>A</b> selects, <b>B</b> goes back. While waiting to respawn, <b>D-pad left/right</b> picks a teammate to land beside.</p>
     <p class="hint">You can change keys in Settings ⚙️.</p>`],
   voice: ['Voice chat', `

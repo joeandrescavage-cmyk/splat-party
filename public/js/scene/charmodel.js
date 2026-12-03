@@ -412,6 +412,19 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     }
   });
   anim('idle');
+  // Legs vs upper body: the hips turn toward where the kid is actually going and the spine turns
+  // back by the same amount, so the chest and blaster stay on the aim. Strafing while shooting
+  // then shows legs running sideways instead of a forward run cycle gliding sideways ("sliding").
+  let legYaw = 0;
+  const hipBone = nodes.Hips, spineBone = nodes.Spine || nodes.Chest, upAx = new B.Vector3();
+  const legObs = hipBone && spineBone ? scene.onAfterAnimationsObservable.add(() => {
+    if (Math.abs(legYaw) < 0.01) return;
+    root.computeWorldMatrix(true);
+    B.Vector3.TransformNormalToRef(B.Axis.Y, root.getWorldMatrix(), upAx); upAx.normalize();
+    hipBone.computeWorldMatrix(true); hipBone.rotate(upAx, legYaw, B.Space.WORLD);
+    spineBone.computeWorldMatrix(true); spineBone.rotate(upAx, -legYaw, B.Space.WORLD);
+  }) : null;
+  const legs = yaw => { legYaw = Math.max(-1.5, Math.min(1.5, yaw || 0)); };
   // Aim while running: legs keep the run cycle, the gun arm holds the aiming pose from "shoot".
   const armBones = ['RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'].map(n => nodes[n]).filter(Boolean);
   const aimPose = new Map();
@@ -540,12 +553,13 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const parts = [...meshes, ...extras.filter(Boolean), ring, newtMesh, subMesh].filter(Boolean);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
   let dead = false;
-  const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, groups, gauge, marker, model: true, seed: hashStr(id + char),
+  const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, legs, groups, animNow: () => current,  gauge, marker, model: true, seed: hashStr(id + char),
     hand: handF,                                    // the gun hand (world position = where darts leave the blaster)
     pet: null,
     dispose() {
       dead = true; out.pet?.dispose();
       if (aimObs) scene.onAfterAnimationsObservable.remove(aimObs);
+      if (legObs) scene.onAfterAnimationsObservable.remove(legObs);
       scene.onBeforeAnimationsObservable.remove(blendObs);
       sockets.dispose();
       for (const g of inst.animationGroups) g.dispose();

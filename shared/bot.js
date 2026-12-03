@@ -374,14 +374,14 @@ export class BotBrain {
     if (this.handicap > 0 && (m.tick + p.id * 17) % 90 < this.handicap * 17) return;
 
     const g = MAINS[p.main];
-    // Darts: head for an ammo crate when the mag runs low.
-    if (p.ink < 12 && !this.refilling) { this.refilling = true; this.pickTarget(true); }
-    if (this.refilling && p.ink > 85) { this.refilling = false; this.pickTarget(false); }
+    // Darts: reload (R) when the mag is low and nobody's in sight; an empty mag reloads by itself.
+    this.refilling = false;
 
     const spotted = this.nearestEnemy(g.kind === 'roller' ? 150 : g.range + 40);
     if (spotted && spotted.id === this.seenId) this.seenT++;
     else { this.seenId = spotted ? spotted.id : 0; this.seenT = 0; }
     const enemy = spotted && this.seenT >= this.reaction ? spotted : null;
+    if (!spotted && p.ink < p.inkMax * 0.4) inp.r = true;
 
     if (!this.target || --this.repath <= 0) this.pickTarget(this.refilling);
 

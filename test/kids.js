@@ -101,6 +101,29 @@ try {
   K.send({ t: 'friendAdd', username: 'GrownUp' });
   ok(/Ask a parent/.test(await err(K, 'after withdraw')), 'a withdrawn approval switches friends off again');
 
+  // Parties: a parent allows them, the kid hosts one, then the parent withdraws. Within one sweep
+  // the kid is out, the party's invite is dead, and host actions are refused.
+  admin('consent', 'MayaSmith2015', 'parties');
+  K.send({ t: 'create', mode: '2v2' });
+  let kl = await K.wait(m => m.t === 'lobby' && m.invite, 3000, 'kid party with permission');
+  ok(!!kl.invite?.code, 'with parties approved, the kid can host a party');
+  K.send({ t: 'invite', access: 'link' });                                     // kid parties start friends-only
+  kl = await K.wait(m => m.t === 'lobby' && m.access === 'link', 3000, 'open to link');
+  A.send({ t: 'join', code: kl.invite.code });
+  await A.wait(m => m.t === 'lobby' && m.players?.length === 2, 3000, 'adult joins kid party');
+  admin('consent-withdraw', 'MayaSmith2015');
+  const ended = await K.wait(m => m.t === 'error' && /Parties are off on your account now/.test(m.msg), 3000, 'kid removed by sweep').catch(() => null);
+  ok(!!ended, 'withdrawing permission takes the kid out of the party within one sweep');
+  ok(!!(await A.wait(m => m.t === 'toast' && /party ended/i.test(m.msg), 3000, 'adult told').catch(() => null)), 'the other members are told the party ended');
+  const C = await connect(await register('Bystander', '13plus')); await C.wait(m => m.t === 'welcome');
+  C.send({ t: 'join', code: kl.invite.code });
+  ok(/isn't valid/.test(await err(C, 'dead invite')), 'the old invite code no longer works');
+  K.msgs.length = 0;                                                            // forget earlier matches' messages
+  K.send({ t: 'queueParty', mode: '2v2' }); K.send({ t: 'start' });
+  const after = await K.wait(m => m.t === 'start' || m.t === 'queued', 1200, 'nothing starts').catch(() => null);
+  ok(!after, 'the kid can\'t queue or start a party match any more');
+  C.close();
+
   // No age answer counts as a kid account too.
   const nc = await register('NoAnswerYet', '13plus');
   execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', `import('./server/db.js').then(({ openDb }) => { const db = openDb(process.env.DATA_DIR); const u = db.userByName('NoAnswerYet'); db.setVoice(u.id, { ...db.voice(u.id), age_group: null }); db.close(); })`], { env: { ...process.env, DATA_DIR: dataDir } });

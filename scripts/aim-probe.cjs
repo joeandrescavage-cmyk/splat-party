@@ -50,9 +50,9 @@ const BASE = process.argv[2] || 'http://127.0.0.1:3000';
         // Stand a target there (a stand-in body the aim ray can touch), then read what the game sends.
         const fx = Math.cos(g.yaw), fy = Math.sin(g.yaw), sd = P ? P.side : 0;
         const tgt = { p: { root: { isEnabled: () => true, position: { x: px + fx * D - fy * sd, y: z0, z: -(py + fy * D + fx * sd) } } } };
-        g.puppets.set(-1, tgt);
+        g.puppets.set(-1, tgt); g.infos.set(-1, { team: 1 - g.myTeam });
         g.state = 'play'; const inp = g.readInput(); g.state = 'probe';
-        g.puppets.delete(-1);
+        g.puppets.delete(-1); g.infos.delete(-1);
         const pt = inp.pt, aYaw = inp.a, dYaw = aYaw - g.yaw;
         let h = null, floor = false;
         for (let u = 1.25; u <= D; u += 0.05) { h = 1.8 + Math.tan(pt) * u - 0.0016 * u * u; if (h < 0.2) { floor = true; break; } }
@@ -68,11 +68,31 @@ const BASE = process.argv[2] || 'http://127.0.0.1:3000';
         rows.push({ ads, D, lockWouldSave: !hit2 && lock, camPitch: +pitch.toFixed(3), sentPitch: pt, dartH: fl ? 'floor' : +hh.toFixed(2), sideMiss: +miss.toFixed(2), hit: hit2 });
       }
     }
+    // A teammate standing in front of an enemy: the aim must go to the enemy behind (darts pass
+    // through teammates), and with no enemy, to whatever is behind the teammate.
+    const mate = [];
+    {
+      g.mouse.right = false; g.aiming = false; g.pitch = -0.2;   // crosshair on a chest about 10 cells out g.state = 'play'; for (let i = 0; i < 4; i++) g.updateCamera(1); g.state = 'probe';
+      const md = g.meDraw(), px = md.x / CELL, py = md.y / CELL, z0 = md.z || 0, fx = Math.cos(g.yaw), fy = Math.sin(g.yaw);
+      const k = g.engine.getRenderWidth() / (g.canvas.clientWidth || 1), r = g.canvas.getBoundingClientRect();
+      const ray = g.scene.createPickingRay((g.xhairX - r.left) * k, (g.xhairY - r.top) * k, B.Matrix.Identity(), g.cam);
+      const onRay = D => { for (let t = 0; t < 120; t += 0.02) { const x = ray.origin.x + ray.direction.x * t, y = -(ray.origin.z + ray.direction.z * t); if ((x - px) * fx + (y - py) * fy >= D) return { x, y, h: ray.origin.y + ray.direction.y * t - z0 }; } };
+      let chestD = 14; for (let D = 3; D < 21; D += 0.25) { const q = onRay(D); if (q && q.h <= 1.8) { chestD = D; break; } }   // where the crosshair sits on a chest
+      const put = (id, D, team) => { const q = onRay(D); g.puppets.set(id, { p: { root: { isEnabled: () => true, position: { x: q.x, y: z0, z: -q.y } } } }); g.infos.set(id, { team }); return q; };
+      put(-1, chestD / 2, g.myTeam); const foe = put(-2, chestD, 1 - g.myTeam);
+      g.state = 'play'; let sol = g.aimSolve(); g.state = 'probe';
+      mate.push({ case: 'teammate in front of an enemy', aimAt: sol ? +Math.hypot(sol.x / CELL - px, sol.y / CELL - py).toFixed(1) : null, enemyAt: +Math.hypot(foe.x - px, foe.y - py).toFixed(1), ok: !!sol && Math.hypot(sol.x / CELL - foe.x, sol.y / CELL - foe.y) < 0.5 });
+      g.puppets.delete(-2); g.infos.delete(-2);
+      g.state = 'play'; sol = g.aimSolve(); g.state = 'probe';
+      mate.push({ case: 'teammate in front, nothing behind', aimAt: sol ? +Math.hypot(sol.x / CELL - px, sol.y / CELL - py).toFixed(1) : null, enemyAt: null, ok: !sol || Math.hypot(sol.x / CELL - px, sol.y / CELL - py) > 7 });
+      g.puppets.delete(-1); g.infos.delete(-1);
+    }
     g.state = 'play';
-    return rows;
+    return { rows, mate };
   });
-  console.table(out);
-  const hips = out.filter(r => !r.ads), ads = out.filter(r => r.ads);
-  console.log(`hip fire: ${hips.filter(r => r.hit).length}/${hips.length} distances hit · aiming: ${ads.filter(r => r.hit).length}/${ads.length}`);
+  console.table(out.rows); console.table(out.mate);
+  const hips = out.rows.filter(r => !r.ads), ads = out.rows.filter(r => r.ads);
+  console.log(`hip fire: ${hips.filter(r => r.hit).length}/${hips.length} distances hit · aiming: ${ads.filter(r => r.hit).length}/${ads.length} · teammate cases: ${out.mate.filter(m => m.ok).length}/${out.mate.length}`);
+  process.exitCode = out.rows.every(r => r.hit) && out.mate.every(m => m.ok) ? 0 : 1;
   await b.close();
 })();

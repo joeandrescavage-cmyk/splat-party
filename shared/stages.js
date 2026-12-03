@@ -15,7 +15,7 @@ export const STAGES = [
   {
     id: 'warehouse', name: 'Holy Crate', theme: 'warehouse',
     blurb: 'A toy store after closing. Shelves to climb, boxes to hide behind, crates on crates on crates.',
-    interactives: [{ t: 'pad', c: [0.29, 0.56] }, { t: 'barrel', c: [0.44, 0.33] }, { t: 'strip', r: [0.07, 0.90, 0.28, 0.035] }, { t: 'belt', r: [0.27, 0.465, 0.46, 0.03], dir: 'e' }],
+    interactives: [{ t: 'pad', c: [0.29, 0.56] }, { t: 'barrel', c: [0.44, 0.33] }, { t: 'strip', r: [0.07, 0.90, 0.28, 0.035] }],
     shapes: [
       { p: 'platform', r: [0.16, 0.14, 0.16, 0.22], ramps: ['e', 's'] },
       { p: 'platform', r: [0.17, 0.15, 0.07, 0.11], hgt: 8.4 },
@@ -363,7 +363,6 @@ export function buildStage(id, w, h) {
   const upper = new Float32Array(w * h);
   const grate = new Uint8Array(w * h);      // bridge cells a swimmer drops through
   const strip = new Uint8Array(w * h);      // speed strips: swimmers go faster here
-  const belt = new Int8Array(w * h);        // conveyor belts: 1 east, 2 west, 3 south, 4 north
   const interactives = [];
   const props = [];
   let curH = 3;
@@ -487,7 +486,7 @@ export function buildStage(id, w, h) {
       for (const side of s.ramps || []) addRamp(x0, y0, bw, bh, side, H, s.base || 0);
     }
   }
-  // ---- Interactive things: bounce pads, paint barrels, speed strips, conveyor belts, the plaza totem.
+  // ---- Interactive things: bounce pads, paint barrels, speed strips, the plaza totem.
   {
     const free = (cx, cy, r) => {
       for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
@@ -508,17 +507,17 @@ export function buildStage(id, w, h) {
     const OPPD = { e: 2, w: 1, s: 4, n: 3 }, CODE = { e: 1, w: 2, s: 3, n: 4 };
     let nid = 1;
     for (const it of stage.interactives || []) {
-      if (it.r) {                                     // floor zones: strips and belts
+      if (it.r) {                                     // floor zones: speed strips
         const x0 = Math.round(it.r[0] * w), y0 = Math.round(it.r[1] * h), x1 = Math.round((it.r[0] + it.r[2]) * w), y1 = Math.max(y0 + 2, Math.round((it.r[1] + it.r[3]) * h));
         const dir = it.dir || ((x1 - x0) >= (y1 - y0) ? 'e' : 's');
         for (const [a0, b0, a1, b1, code] of [[x0, y0, x1, y1, CODE[dir]], [w - x1, h - y1, w - x0, h - y0, OPPD[dir]]]) {
           for (let y = b0; y < b1; y++) for (let x = a0; x < a1; x++) {
             if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || edge[y * w + x]) continue;
-            if (it.t === 'strip') strip[y * w + x] = 1; else belt[y * w + x] = code;
+            strip[y * w + x] = 1;
           }
           interactives.push({ id: nid++, t: it.t, x: a0, y: b0, w: a1 - a0, h: b1 - b0, dir: Object.keys(CODE).find(k => CODE[k] === code) });
         }
-        reserve(x0, y0, x1, y1);                        // keep scattered props off strips and belts
+        reserve(x0, y0, x1, y1);                        // keep scattered props off strips
         continue;
       }
       const solo = it.t === 'totem', r = it.t === 'pad' ? 2 : it.t === 'totem' ? 2 : 1.6;
@@ -658,5 +657,5 @@ export function buildStage(id, w, h) {
   };
   if (outline) { merge(i => edge[i] && rim[i], false); merge(i => edge[i] && !rim[i], true); }
   else merge(i => edge[i]);
-  return { w, h, walls, heights, upper, grate, strip, belt, interactives, nests, props, edgeBlocks };
+  return { w, h, walls, heights, upper, grate, strip, interactives, nests, props, edgeBlocks };
 }

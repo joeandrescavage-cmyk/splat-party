@@ -484,7 +484,12 @@ export class Audio {
   squeak() { this.squelch(0, 0.07, 0.12, 1800, 3200, 5); }
   chime() { [783.99, 1174.66, 1567.98].forEach((f, i) => this.pluck(f, i * 0.07, 0.05, 0.9)); this.whoosh(0, 0.3, 0.03, 2000, 6000); }   // special ready
   ding() { this.pluck(1567.98, 0, 0.045, 0.7); }
-  lowInk() { this.tone(300, 0.1, 'sine', 0.06, 0, null, 220); this.tone(300, 0.1, 'sine', 0.06, 0.14, null, 220); this.tick(0, 0.03); this.tick(0.14, 0.03); }
+  // Dart reload: the plastic mag pops out (clack + slide), a few darts rattle in, then it snaps home.
+  reloadStart() {
+    this.tick(0, 0.1, 2600); this.tone(520, 0.05, 'square', 0.035, 0, null, 300); this.hiss(0.09, 0.03, 1800, 0.03);
+    for (let i = 0; i < 3; i++) { this.tick(0.16 + i * 0.09, 0.05, 3400 + i * 300); this.tone(760 + i * 60, 0.025, 'triangle', 0.02, 0.16 + i * 0.09); }
+  }
+  reloadDone() { this.tick(0, 0.12, 2200); this.tone(260, 0.06, 'square', 0.05, 0, null, 160); this.sub(0, 140, 70, 0.06, 0.08); this.tick(0.07, 0.07, 4200); }
   sparkle() { for (let i = 0; i < 6; i++) this.pluck(1319 + i * 196, i * 0.045, 0.028, 0.5); }
   respawn() { this.whoosh(0, 0.35, 0.07, 300, 3600); this.pluck(784, 0.25, 0.05, 0.8); this.sub(0.25, 130, 60, 0.2, 0.16); }
 

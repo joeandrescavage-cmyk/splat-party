@@ -31,6 +31,7 @@ const INVITE_MS = 30 * 60 * 1000;                          // invite links work 
 const INVITE_BAD = 'That invite isn\'t valid. Ask your friend for a new link.';
 const REJOIN_MS = 20000;   // how long a dropped player's match slot waits for them
 const KID_PARTIES = 'Parties are off on kid accounts. Ask a parent to turn them on. You can still play matches with everyone!';
+const KID_PARTY_ENDED = 'Parties are off on your account now, so you left the party. You can still play matches with everyone!';
 const JOIN_PER_MIN = 10;                                   // join attempts per connection per minute (twice that per address)
 
 /** Three stages to vote on while waiting: holiday stages first, then the rotation, then a wildcard. */
@@ -87,10 +88,55 @@ export class Matchmaker {
     this.addGroup(mode, [client], null);
   }
 
+  /**
+   * The party this client leads, if they may still lead one. Every host action asks here, so a kid
+   * whose party permission was withdrawn can't keep running the party they already had.
+   */
+  hostLobby(client) {
+    const lobby = this.lobbyOf(client);
+    if (!lobby || lobby.host !== client) return null;
+    if (this.canParty && !this.canParty(client)) { this.revokeParty(client); return null; }
+    return lobby;
+  }
+
+  /**
+   * Take a player who may no longer be in parties out of theirs (a parent withdrew permission).
+   * A party they led ends (its invite stops working); a party they were in gets a fresh invite code,
+   * since they knew the old one. Everyone is told. A match already running finishes normally.
+   */
+  revokeParty(client) {
+    const lobby = this.lobbyOf(client);
+    if (!lobby || !lobby.members.includes(client)) return false;
+    if (lobby.queued) for (const c of lobby.members.slice()) if (c.state?.where === 'queue') { this.removeFromQueue(c); break; }   // the whole party stops searching
+    const host = lobby.host === client;
+    const out = host ? lobby.members.slice() : [client];
+    for (const c of out) {
+      lobby.members = lobby.members.filter(x => x !== c);
+      if (c.state?.where === 'match') c.state.code = null;               // finish this match, then back to the menu
+      else { this.setState(c, null); c.send({ t: 'menu' }); }
+      c.send(c === client ? { t: 'error', msg: KID_PARTY_ENDED } : { t: 'toast', msg: 'The party ended.', kind: 'party' });
+    }
+    if (host || !lobby.members.length) {
+      this.lobbies.delete(lobby.code);
+      if (lobby.invite) this.invites.delete(lobby.invite.code);
+    } else {
+      this.newInvite(lobby);
+      for (const c of lobby.members) c.send({ t: 'toast', msg: `${displayName(client)} left the party.`, kind: 'party' });
+      this.broadcastLobby(lobby);
+    }
+    return true;
+  }
+
+  /** Every few seconds: anyone in a party who may no longer be (permission withdrawn) leaves it. */
+  sweepParties() {
+    if (!this.canParty) return;
+    for (const lobby of [...this.lobbies.values()]) for (const c of lobby.members.slice()) if (!this.canParty(c)) this.revokeParty(c);
+  }
+
   /** Party leader queues the whole party. */
   queueParty(client, mode) {
-    const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
+    const lobby = this.hostLobby(client);
+    if (!lobby || lobby.match || lobby.queued) return;
     if (!playable(mode)) return;
     if (LAUNCH_PLAYLIST.on && !matchmakingModes().includes(mode)) return client.send({ t: 'error', msg: `${MODES[mode].name} is in Practice and private parties for now. Start a private match instead.` });
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
@@ -240,8 +286,8 @@ export class Matchmaker {
 
   /** Party leader: new invite link, or who may use it. */
   setInvite(client, { renew, access } = {}) {
-    const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client) return;
+    const lobby = this.hostLobby(client);
+    if (!lobby) return;
     if (access === 'link' || access === 'friends') lobby.access = access;
     if (renew) this.newInvite(lobby);
     this.broadcastLobby(lobby);
@@ -304,16 +350,16 @@ export class Matchmaker {
   }
 
   setLobbyMode(client, mode) {
-    const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client || !playable(mode) || lobby.match || lobby.queued) return;
+    const lobby = this.hostLobby(client);
+    if (!lobby || !playable(mode) || lobby.match || lobby.queued) return;
     lobby.mode = mode;
     this.broadcastLobby(lobby);
   }
 
   /** Party leader's options for private matches: match length (2, 3 or 5 minutes) and bots on/off. */
   setLobbyOptions(client, { seconds, bots } = {}) {
-    const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
+    const lobby = this.hostLobby(client);
+    if (!lobby || lobby.match || lobby.queued) return;
     if ([120, 180, 300].includes(seconds)) lobby.seconds = seconds;
     if (typeof bots === 'boolean') lobby.bots = bots;
     this.broadcastLobby(lobby);
@@ -321,8 +367,8 @@ export class Matchmaker {
 
   /** Private match with just the party (+ bots). */
   startLobby(client, versus = false) {
-    const lobby = this.lobbyOf(client);
-    if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
+    const lobby = this.hostLobby(client);
+    if (!lobby || lobby.match || lobby.queued) return;
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     const per = MODES[lobby.mode].perTeam;
     if (lobby.members.length > per * 2) return client.send({ t: 'error', msg: 'Too many players for that mode.' });
@@ -341,8 +387,9 @@ export class Matchmaker {
   /** Career mode: Splat City. Solo, or co-op with a party of two. */
   startCareer(client, guestDone, chapter) {
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
-    const lobby = this.lobbyOf(client);
+    let lobby = this.lobbyOf(client);
     let crew = [client];
+    if (lobby && lobby.host === client && this.canParty && lobby.members.some(c => !this.canParty(c))) { this.sweepParties(); lobby = this.lobbyOf(client); }
     if (lobby) {
       if (lobby.host !== client || lobby.match || lobby.queued) return;
       if (lobby.members.length > 2) return client.send({ t: 'error', msg: 'Splat City is for 1 or 2 players. Start a private match for bigger parties.' });

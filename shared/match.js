@@ -40,7 +40,7 @@ export class Match {
     this.world = {
       w: stage.w, h: stage.h, walls: stage.walls, heights: stage.heights, upper: stage.upper,
       ramps: (stage.props || []).filter(pr => pr.p === 'ramp'),   // bots use these to get up onto decks and bridges
-      grate: stage.grate, strip: stage.strip, belt: stage.belt,
+      grate: stage.grate, strip: stage.strip,
       pads: (stage.interactives || []).filter(it => it.t === 'pad').map(it => ({ id: it.id, x: it.x * CELL, y: it.y * CELL, r: it.r * CELL })),
       paint: new Uint8Array(stage.w * stage.h),
       wetT: new Int16Array(stage.w * stage.h),       // ticks until each wet cell dries
@@ -106,7 +106,7 @@ export class Match {
         main: this.ladder ? LADDER[0] : pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
         hat: null, outfit: pl.loadout.outfit || null, wrap: pl.loadout.wrap || null, pet: pl.loadout.pet || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
-        hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
+        hp: PLAYER.maxHp, ink: PLAYER.inkMax, reload: 0, reloadT: 1, charge: 0, alive: true, respawn: 0,
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
         input: blankInput(),
         prevSb: false, prevSp: false, prevF: false,
@@ -198,7 +198,7 @@ export class Match {
         const c = this.cans[i];
         if (Math.hypot(p.x - c.x, p.y - c.y) > 16 + PLAYER.radius) continue;
         this.cans.splice(i, 1);
-        p.ink = p.inkMax; p.charge = Math.min(PLAYER.specialCells, p.charge + PLAYER.specialCells * 0.08);
+        p.ink = p.inkMax; p.reload = 0; p.charge = Math.min(PLAYER.specialCells, p.charge + PLAYER.specialCells * 0.08);
         this.events.push({ e: 'canGot', id: c.id, p: p.id });
       }
     }
@@ -317,7 +317,7 @@ export class Match {
     const ang = (mates / 4) * Math.PI * 2;
     p.x = (n.x + 0.5) * CELL + Math.cos(ang) * 14;
     p.y = (n.y + 0.5) * CELL + Math.sin(ang) * 14;
-    p.hp = p.maxHp; p.ink = p.inkMax; p.alive = true; p.form = 0; p.z = 0; p.vz = 0;
+    p.hp = p.maxHp; p.ink = p.inkMax; p.reload = 0; p.alive = true; p.form = 0; p.z = 0; p.vz = 0;
     p.frog = 0; p.bubble = 0; p.spawnShield = 60;
     // Free-for-all and zombies have no home bases: everyone starts spread around the map.
     if (this.world.openNests && !drop) { const s0 = this.safeSpot(p); if (s0) { p.x = s0.x; p.y = s0.y; } }
@@ -347,7 +347,7 @@ export class Match {
       mx: num(msg.mx, -1, 1), my: num(msg.my, -1, 1), a: num(msg.a, -10, 10),
       d: num(msg.d, 0, 1000),
       pt: typeof msg.pt === 'number' ? num(msg.pt, -0.7, 0.9) : null,   // aim pitch (radians, up is positive); null = automatic
-      f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp, ds: !!msg.ds, j: !!msg.j,
+      f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp, ds: !!msg.ds, j: !!msg.j, r: !!msg.r,
       seq: Math.max(0, Math.floor(num(msg.s, 0, 1e9))),
     };
     // Inputs are queued and consumed one per tick so client prediction matches.
@@ -412,7 +412,7 @@ export class Match {
     for (const s of this.stations) if (Math.hypot(p.x - s.x, p.y - s.y) < PLAYER.stationRadius && (p.z || 0) < 1.5) return s;
     return null;
   }
-  /** Where the refill stations go: one hose at each base, and sprinklers out on each side (mirrored). */
+  /** Where the ammo crates go: a depot at each base, and ammo drops out on each side (mirrored). */
   placeStations() {
     const w = this.world, out = [];
     this.nests.forEach((n, t) => out.push({ id: out.length, k: 'hose', t, x: (n.x + 0.5) * CELL, y: (n.y + 0.5) * CELL + NEST_RADIUS * CELL * 0.55 }));
@@ -751,20 +751,22 @@ export class Match {
       p.inTokens = Math.min(6, (p.inTokens ?? 3) + 1);
       if (p.inQ.length > 12) p.inQ.splice(0, p.inQ.length - 12);
       // A backlog that sticks around is pure input lag: the bucket hands out one input a tick, so a
-      // queue built up at the start (or after a hiccup) never drained, and every move and shot landed
-      // 6+ ticks late. If more than 2 inputs have been waiting for half a second, drop the oldest
-      // extras (no extra movement, so still no speed hack), keeping any jump/secondary/special press.
+      // queue built up at the start, after a hiccup, or by a client clock running a hair fast never
+      // drained, and every move and shot landed 6+ ticks late. If more than 2 inputs have been
+      // waiting for half a second, drop the oldest one every 5 ticks until it's back to 2. One input
+      // at a time keeps each correction on the player's screen under 3 px (invisible once smoothed);
+      // no extra movement, so still no speed hack. Any jump/secondary/special press is kept.
       p.backlogT = p.inQ.length > 2 ? (p.backlogT || 0) + 1 : 0;
       if (p.backlogT >= 15) {
-        const drop = p.inQ.splice(0, p.inQ.length - 1), keep = p.inQ[0];
-        keep.sb = keep.sb || drop.some(m => m.sb); keep.sp = keep.sp || drop.some(m => m.sp); keep.j = keep.j || drop.some(m => m.j);
-        p.backlogT = 0;
+        const [old] = p.inQ.splice(0, 1), next = p.inQ[0];
+        next.sb = next.sb || old.sb; next.sp = next.sp || old.sp; next.j = next.j || old.j; next.r = next.r || old.r;
+        p.backlogT = 10;
       }
       while (p.inQ.length && p.inTokens >= 1 && moves.length < 4) { moves.push(p.inQ.shift()); p.inTokens--; }
       if (moves.length) {
         // Never lose a sub/special press from any input in the batch.
         const last = moves[moves.length - 1];
-        last.sb = moves.some(m => m.sb); last.sp = moves.some(m => m.sp);
+        last.sb = moves.some(m => m.sb); last.sp = moves.some(m => m.sp); last.r = moves.some(m => m.r);
         p.input = last;
       }
     }
@@ -799,18 +801,28 @@ export class Match {
         if (q.alive && q.squad !== p.squad && Math.hypot(q.x - p.x, q.y - p.y) < ABILITY.stingRange) this.damage(q, ABILITY.stingDps, p, p.x, p.y);
     }
 
-    // Water tank: refills slowly a moment after you stop shooting, fast at a hose or sprinkler.
+    // Dart reload: empty, R, or a long pause starts it; no firing until it's done, then the mag is
+    // full. An ammo crate reloads twice as fast (and tops you up as soon as you stop shooting there).
     const surge = this.surge() ? 1.2 : 1;
     if (inp.f && p.form !== 1) p.lastShot = this.tick;
     const station = this.stationAt(p);
-    if (station) {
-      if (p.ink < p.inkMax && (p._refillT || 0) + 20 <= this.tick) { p._refillT = this.tick; this.events.push({ e: 'refill', p: p.id, s: station.id }); }
-      p.ink = Math.min(p.inkMax, p.ink + PLAYER.stationRefill);
-    } else if (this.tick - (p.lastShot || -99) > PLAYER.inkRegenDelay) p.ink = Math.min(p.inkMax, p.ink + PLAYER.inkRegenImp * surge);
-    if (p.buff?.effect === 'ink') p.ink = p.inkMax;
+    const gm = MAINS[p.main], full = p.ink >= p.inkMax - 1e-6;
+    if (p.reload > 0) {
+      p.reload -= (station ? PLAYER.stationReloadMul : 1) * surge;
+      if (p.reload <= 0) { p.reload = 0; p.ink = p.inkMax; this.events.push({ e: 'reload', p: p.id, s: 0 }); }
+    } else if (!full && p.giant <= 0 && p.frog <= 0) {
+      const next = gm.kind === 'roller' ? (Math.hypot(p.vx, p.vy) > 0.5 ? gm.cost : gm.flickCost) : gm.cost;
+      const idle = this.tick - (p.lastShot || -999);
+      if (inp.r || (station && idle > 10) || p.ink < next - 1e-6 || idle > PLAYER.reloadIdle) {
+        p.reload = p.reloadT = gm.reload || 45;
+        this.events.push({ e: 'reload', p: p.id, s: 1 });
+      }
+    }
+    inp.r = false;                                                  // one press, one reload
+    if (p.buff?.effect === 'ink') { p.ink = p.inkMax; p.reload = 0; }
     if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
 
-    if (p.giant > 0) { p.giant--; p.ink = p.inkMax; }
+    if (p.giant > 0) { p.giant--; p.ink = p.inkMax; p.reload = 0; }
     if (p.frog > 0) { if (p.cooldown > 0) p.cooldown--; this.stepFrog(p); }
     else {
       // Reload and trigger run once per input received, exactly like movement, so the shooter's own
@@ -832,6 +844,7 @@ export class Match {
   }
 
   fireMain(p) {
+    if (p.reload > 0 && p.giant <= 0) return;                       // reloading: the trigger does nothing
     const g = p.giant > 0 ? GIANT_SOAKER : MAINS[p.main];
     if (g.kind === 'roller') {
       const moving = Math.hypot(p.vx, p.vy) > 0.5;
@@ -1218,11 +1231,11 @@ export class Match {
       viewer.conn.send({
         t: 's', k: this.tick, l: left, fm: left <= FINAL_MINUTE * TICK_RATE ? 1 : 0, st: this.state, cd: this.cdLeft, sc,
         ack: me.lastSeq,
-        me: [Math.round(me.ink / me.inkMax * 100), Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
+        me: [Math.round(me.ink / me.inkMax * 1e4) / 100, Math.round(me.charge / PLAYER.specialCells * 100), me.cooldown, me.spawnShield > 0 ? 1 : 0,
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
              me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000,
              Math.round((me.kx || 0) * 1000) / 1000, Math.round((me.ky || 0) * 1000) / 1000, me.padCd || 0,
-             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0, me.streak, Math.ceil(me.giant / TICK_RATE), Math.round((me.mvx || 0) * 1e4) / 1e4, Math.round((me.mvy || 0) * 1e4) / 1e4],
+             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0, me.streak, Math.ceil(me.giant / TICK_RATE), Math.round((me.mvx || 0) * 1e4) / 1e4, Math.round((me.mvy || 0) * 1e4) / 1e4, me.reload > 0 ? Math.max(1, Math.round((1 - me.reload / (me.reloadT || 1)) * 100)) : 0, me.inkMax],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev, ob,
       });

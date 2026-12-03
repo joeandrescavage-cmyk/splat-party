@@ -40,7 +40,6 @@ export const JUMP = { vel: 0.62, gravity: 0.055, fallMul: 1.35, step: 0.7 };   /
 // Bounce pads throw you high enough to reach a deck or a bridge, and forward the way you're heading.
 export const PAD = { vz: 1.08, push: 3.4, cd: 20 };
 export const STRIP_MUL = 1.5;      // slick water strips: everyone runs (and slides) faster along them
-export const BELT = 1.15;          // conveyor push, pixels per tick (walking is 2.9)
 
 /** Height of the surface at a cell (0 = floor). */
 export function groundAt(world, i) { return world.walls[i] ? (world.heights ? world.heights[i] : 99) : 0; }
@@ -128,7 +127,7 @@ export function stepMovement(world, p, input) {
 function stepHorizontal(world, p, input) {
   let mx = input.mx || 0, my = input.my || 0;
   const len = Math.hypot(mx, my);
-  // Pushes that aren't from your stick: a bounce-pad launch, and conveyor belts underfoot.
+  // Pushes that aren't from your stick: a bounce-pad launch.
   const ci0 = cellIndex(world, p.x, p.y);
   let ex = p.kx || 0, ey = p.ky || 0;
   if (ex || ey) {
@@ -136,7 +135,6 @@ function stepHorizontal(world, p, input) {
     const k = air ? 0.965 : 0.7; p.kx = ex * k; p.ky = ey * k;
     if (Math.abs(p.kx) + Math.abs(p.ky) < 0.05) { p.kx = 0; p.ky = 0; }
   }
-  if (world.belt && ci0 >= 0 && world.belt[ci0] && (p.z || 0) < 0.35) { const c = world.belt[ci0]; ex += c === 1 ? BELT : c === 2 ? -BELT : 0; ey += c === 3 ? BELT : c === 4 ? -BELT : 0; }
   // Sugar Rush: you keep going the way you started, but can still steer a fair bit (it's running, not gliding).
   if (p.dashT > 0 && p.slx !== undefined) {
     const k = len > 0.01 ? 0.45 : 0;
@@ -160,6 +158,17 @@ function stepHorizontal(world, p, input) {
   let ox = p.mvx || 0, oy = p.mvy || 0;
   // Starting from (nearly) still: step off at 60% pace, then ease the rest of the way.
   if (Math.hypot(ox, oy) < speed * 0.6) { ox = dx * 0.6; oy = dy * 0.6; }
+  if (acc < 1) {
+    // Split what you're carrying into "along where you want to go" and "sideways to it". Sideways
+    // drift dies off fast (strafes and turns bite instead of floating), and anything carrying you
+    // backwards is braked hard, so turning round never feels like sliding through.
+    const ux = dx / (speed || 1), uy = dy / (speed || 1);
+    let along = ox * ux + oy * uy;
+    const sx = ox - along * ux, sy = oy - along * uy;
+    if (along < 0) along *= 0.32;                                  // reversing: the stop brake
+    const side = 0.45;                                             // sideways speed kept per tick
+    ox = along * ux + sx * side; oy = along * uy + sy * side;
+  }
   p.mvx = ox + (dx - ox) * acc; p.mvy = oy + (dy - oy) * acc;
   p.vx = p.mvx; p.vy = p.mvy;
   slide(world, p, p.mvx + ex, p.mvy + ey);

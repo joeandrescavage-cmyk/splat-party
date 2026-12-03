@@ -8,7 +8,7 @@ const STEPS = [
   { key: 'aim', title: 'Aim over your shoulder', text: 'Hold <kbd>Right-click</kbd> to zoom in over your shoulder for careful shots.', touch: 'Drag on the right side while you shoot to aim. (On a controller, hold LT.)' },
   { key: 'swim', title: 'Sprint', text: 'Hold <kbd>Shift</kbd> to sprint. You can\'t shoot while sprinting, so let go when the fight starts.', touch: 'Hold the 🏃 SPRINT button while you move.' },
   { key: 'dash', title: 'Sugar Rush!', text: 'Press <kbd>F</kbd> while moving for a Sugar Rush: a quick burst of top speed for a few steps. Great for ducking behind cover.', touch: 'Tap the 🍭 RUSH button while you move.' },
-  { key: 'refill', title: 'Reload your darts', text: 'Your dart mag is almost empty (bar at the bottom). It reloads slowly by itself, or fast in the ring by an <b>ammo crate</b>. Go reload!', touch: 'Walk into the ring by an ammo crate to reload fast.' },
+  { key: 'refill', title: 'Reload your darts', text: 'Your dart mag is almost empty (counter at the bottom). Press <b>R</b> to reload. You can\'t shoot while you reload, and it\'s twice as fast in the ring by an <b>ammo crate</b>.', touch: 'Tap the dart counter at the bottom to reload. An empty mag reloads by itself.' },
   { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
   { key: 'climb', title: 'Climb', text: 'Walk into a tall box or low wall and <b>hold</b> <kbd>Space</kbd> to climb up on top.', touch: 'Walk into a tall box and hold ⤴️ JUMP to climb it.' },
   { key: 'sub', title: 'Throw your secondary', text: 'Press <kbd>Q</kbd> or <kbd>Middle-click</kbd> to throw your secondary (a foam grenade to start).', touch: 'Tap the 💣 SUB button.' },

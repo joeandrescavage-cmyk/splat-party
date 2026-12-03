@@ -142,6 +142,9 @@ mm.canShareParty = social.canShareParty;
 mm.friendOfMember = social.friendOfMember;
 mm.defaultAccess = social.defaultAccess;
 mm.canParty = social.canParty;
+// Parent withdrew party permission? Within one sweep the kid is out of the party (same pace as voice).
+const partySweep = setInterval(() => mm.sweepParties(), Number(env('VOICE_SWEEP_MS', '5000')) || 5000);
+partySweep.unref?.();
 const startedAt = Date.now();
 let draining = false;
 

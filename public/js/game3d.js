@@ -162,7 +162,7 @@ export class Game {
     // the server used, so visuals line up exactly with the collision walls.
     const built = buildStage(st.id, this.w, this.h);
     this.world.heights = built.heights; this.world.upper = built.upper;
-    this.world.grate = built.grate; this.world.strip = built.strip; this.world.belt = built.belt;
+    this.world.grate = built.grate; this.world.strip = built.strip;
     this.world.pads = built.interactives.filter(it => it.t === 'pad').map(it => ({ id: it.id, x: it.x * CELL, y: it.y * CELL, r: it.r * CELL }));
     this.interactives = built.interactives;
     const info = { w: this.w, h: this.h, walls: this.world.walls, nests: this.init.nests, props: built.props, edgeBlocks: built.edgeBlocks, theme: this.init.stage.theme || st.theme, weather: this.init.weather || 'sun' };
@@ -725,7 +725,7 @@ export class Game {
     const glow = (hex, a = 1) => { const m = new B.StandardMaterial('glow' + hex, s); m.emissiveColor = B.Color3.FromHexString(hex); m.disableLighting = true; m.alpha = a; return m; };
     const metal = new B.StandardMaterial('padMetal', s); metal.diffuseColor = new B.Color3(0.2, 0.22, 0.28); metal.specularColor = new B.Color3(0.4, 0.4, 0.45);
     const gold = glow('#ffd23f'), cream = glow('#fff3c4', 0.9);
-    // Floor zones (speed strips, belts): a scrolling texture on a flat strip, seen through with paint under it.
+    // Floor zones (speed strips): a scrolling texture on a flat strip, seen through with paint under it.
     const zoneTex = (kind) => {
       const t = new B.DynamicTexture('zone' + kind, { width: 128, height: 64 }, s, true), c = t.getContext();
       c.clearRect(0, 0, 128, 64);
@@ -734,8 +734,8 @@ export class Game {
       t.update(); t.hasAlpha = true; t.wrapU = B.Texture.WRAP_ADDRESSMODE;
       return t;
     };
-    const strips = list.filter(it => it.t === 'strip' || it.t === 'belt');
-    for (const kind of ['strip', 'belt']) {
+    const strips = list.filter(it => it.t === 'strip');
+    for (const kind of ['strip']) {
       const zs = strips.filter(z => z.t === kind); if (!zs.length) continue;
       const tex = zoneTex(kind), m = new B.StandardMaterial('zoneMat' + kind, s);
       m.diffuseTexture = tex; m.emissiveTexture = tex; m.opacityTexture = tex; m.disableLighting = true; m.alpha = kind === 'strip' ? 0.55 : 0.9; m.zOffset = -2;
@@ -1055,11 +1055,11 @@ export class Game {
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
-    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh, meStreak, meGiant, meMvx, meMvy] = m.me;
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh, meStreak, meGiant, meMvx, meMvy, meReload, meInkMax] = m.me;
     this.me.streak = meStreak || 0; this.me.giantSecs = meGiant || 0;
     if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
-    if (ink >= 100 && this.me.ink < 97 && this.me.form === 1) this.audio?.ding();
-    if (ink < 15 && this.me.ink >= 15) this.audio?.lowInk();
+    this.me.ink = ink; this.me.inkMax = meInkMax || 100;
+    this.syncAmmo(m.ack, ink, meReload || 0);
     this.me.ink = ink; this.me.charge = charge; this.me.shield = shield; this.me.buffSecs = buffSecs;
     this.me.speedMul = speedMul || 1; this.me.slowed = !!slowed;
     this.item = m.it;
@@ -1146,7 +1146,9 @@ export class Game {
       }
       case 'career': this.career = e; this.renderCareer(); break;
       case 'can': this.addCan(e.id, e.x, e.y); break;
-      case 'refill': if (e.p === this.myId) this.audio?.bubble?.(); break;
+      case 'reload':                                   // my own are predicted (predictFire); others' are heard nearby
+        if (e.p !== this.myId) { const v = this.puppets.get(e.p); if (v) { if (e.s) v.reloadAt = performance.now(); else v.reloadAt = 0; } }
+        break;
       case 'canGot': {
         const c = this.cans?.get(e.id);
         if (c) { this.burst(this.myTeam, c.x, c.y, 40, 1.5, 1.4); c.node.dispose(false, false); this.cans.delete(e.id); }
@@ -1245,7 +1247,7 @@ export class Game {
   setupInput() {
     this.keys = new Set();
     this.mouse = { x: 0, y: 0, down: false, right: false };
-    this.edge = { sb: false, sp: false };
+    this.edge = { sb: false, sp: false, r: false };
     const binds = this.binds = loadBinds();
     const kd = e => {
       if (e.target.tagName === 'INPUT') return;
@@ -1253,6 +1255,7 @@ export class Game {
       this.keys.add(k);
       if (k === binds.sub) this.edge.sb = true;
       if (k === binds.special) this.edge.sp = true;
+      if (k === binds.reload) this.edge.r = true;
       if (k === 'tab' || k === binds.map) { e.preventDefault(); this.hudEls.map.classList.add('big'); }
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     };
@@ -1291,7 +1294,7 @@ export class Game {
     };
     const mu = e => { if (e.pointerType === 'touch') return; if (e.button === 0) this.mouse.down = false; if (e.button === 2) this.mouse.right = false; };
     const cm = e => e.preventDefault();
-    const blur = () => { this.keys.clear(); this.mouse.down = false; };
+    const blur = () => { this.keys.clear(); this.mouse.down = false; this.mouse.right = false; };   // alt-tab never leaves you stuck aiming or firing
     window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
     this.canvas.addEventListener('pointermove', mm); this.canvas.addEventListener('pointerdown', md);
     window.addEventListener('pointerup', mu); this.canvas.addEventListener('contextmenu', cm);
@@ -1366,7 +1369,8 @@ export class Game {
       sprint = sprint || gp.held[10] || gp.held[4];
       ads = ads || gp.held[6];
       jump = jump || gp.held[0];
-      dash = dash || gp.held[1] || gp.held[2];
+      dash = dash || gp.held[1];
+      if (gp.hit[2]) this.edge.r = true;                                 // X / Square: reload
       if (gp.hit[5]) this.edge.sb = true;
       if (gp.hit[3] || gp.hit[11]) this.edge.sp = true;
       if (pad.active) this.usingMouse = false;
@@ -1398,8 +1402,8 @@ export class Game {
     this.me.pt = this.pitch;
     const sendPt = sol ? sol.pitch : this.pitch;
     this.me.aimPt = sendPt;
-    const inp = { t: 'in', s: ++this.seq, mx, my, a: Math.round(aimAng * 1e4) / 1e4, d: dist, pt: Math.round(sendPt * 1000) / 1000, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
-    this.edge.sb = false; this.edge.sp = false;
+    const inp = { t: 'in', s: ++this.seq, mx, my, a: Math.round(aimAng * 1e4) / 1e4, d: dist, pt: Math.round(sendPt * 1000) / 1000, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp, r: !!this.edge.r };
+    this.edge.sb = false; this.edge.sp = false; this.edge.r = false;
     return inp;
   }
 
@@ -1423,12 +1427,11 @@ export class Game {
     const o = ray.origin, d = ray.direction;
     const mx = me.x / CELL, my = me.y / CELL, fx = Math.cos(this.yaw), fy = Math.sin(this.yaw);
     const maxR = this.myRange() / CELL;
-    // Bodies you can see (drawn positions: aim at what's on screen).
-    const bodies = [];
-    for (const [id, v] of this.puppets) {
-      if (id === this.myId || !v.p?.root?.isEnabled()) continue;
-      const pr = v.p.root.position; bodies.push({ x: pr.x, y: -pr.z, z: pr.y });
-    }
+    // Enemies you can see (alive, shown; drawn positions, so you aim at what's on screen). Teammates
+    // don't count: darts fly through them on the server, so the aim looks past them to what's behind.
+    const bodies = this.drawnEnemies().map(q => ({ x: q.x / CELL, y: q.y / CELL, z: q.z }));
+    // The server's hit size: within PLAYER.radius + 3 px across, and 2.6 above or below chest height.
+    const BR = (PLAYER.radius + 3) / CELL, B_LO = 1.8 - 2.6, B_HI = 1.8 + 2.6;
     let hit = null;
     for (let t = 0, step = 0.25; t < 160; t += step) {
       const wx = o.x + d.x * t, wy = o.y + d.y * t, sx = wx, sy = -(o.z + d.z * t);
@@ -1440,7 +1443,7 @@ export class Game {
       if (ci < 0) { hit = { x: sx, y: sy, h: wy, R }; break; }
       if (wy <= Math.min(groundAt(w, ci), 20) + 0.05 || (w.upper && w.upper[ci] && wy <= w.upper[ci] && wy >= w.upper[ci] - 0.6)) { hit = { x: sx, y: sy, h: Math.max(wy, 0.4), R }; break; }
       // A body under the crosshair (or just over its head, up close): aim at its middle.
-      const b = bodies.find(b => Math.hypot(b.x - sx, b.y - sy) < 1.4 && wy > b.z && wy < b.z + 5);
+      const b = bodies.find(b => Math.hypot(b.x - sx, b.y - sy) < BR && wy > b.z + B_LO && wy < b.z + B_HI);
       if (b) { hit = { x: b.x, y: b.y, h: Math.max(b.z + 1, Math.min(b.z + 3, wy)), R: Math.hypot(b.x - mx, b.y - my) }; break; }
     }
     if (!hit || hit.R < 2.2) return null;                           // right on top of you: plain camera aim
@@ -1656,6 +1659,20 @@ export class Game {
       view.ry = lerpAng(prevRy, ry, 1 - Math.exp(-dt * (aimingTurn ? 22 : 11)));
       view.turnRate = lerp(view.turnRate || 0, Math.atan2(Math.sin(view.ry - prevRy), Math.cos(view.ry - prevRy)) / Math.max(dt, 1e-3), Math.min(1, dt * 8));
       view.p.root.rotation.y = view.ry;
+      // Legs head where you're going while the chest stays on the aim. Going mostly backwards, the
+      // legs face forward and the run cycle plays in reverse (a back-pedal), never a sideways glide.
+      if (view.p.legs) {
+        const wrap = v => Math.atan2(Math.sin(v), Math.cos(v));
+        let goal = 0, back = false;
+        if (moving && (view.spd || 0) > 12 && !view.air && form === 0) {
+          const rel = wrap(Math.atan2(Math.cos(mvAng), -Math.sin(mvAng)) - view.ry);
+          back = Math.abs(rel) > 1.75 && (view.back ? true : Math.abs(rel) > 1.95);
+          goal = back ? wrap(rel - Math.PI) : rel;
+        }
+        view.back = back;
+        view.legYaw = lerpAng(view.legYaw || 0, goal, 1 - Math.exp(-dt * 12));
+        view.p.legs(view.legYaw);
+      }
       // Velocity relative to where we're facing: forward/back and sideways (px/s, smoothed).
       const vxNow = (x - (view.px ?? x)) / Math.max(dt, 1e-3), vyNow = (y - (view.py ?? y)) / Math.max(dt, 1e-3);
       view.vxs = lerp(view.vxs || 0, Math.abs(vxNow) > 400 ? 0 : vxNow, Math.min(1, dt * 10));
@@ -1668,6 +1685,8 @@ export class Game {
       const t = this.time + id;
       view.jaw = lerp(view.jaw || 0, (mine ? this.isFiring() : pb.firing) ? 0.5 + 0.25 * Math.sin(t * 28) : 0, Math.min(1, dt * 14));
       view.p.jawPivot.rotation.x = view.jaw;
+      view.reloading = mine ? !!(this.reloadSeq || this.me.reloadPct > 0) && !(this.me.giantSecs > 0)
+        : !!view.reloadAt && performance.now() - view.reloadAt < 2200;
       this.animateBody(view, info, imp, moving, mine ? this.isFiring() : !!pb.firing, dt, t, view.spd || 0);
       // Hit: a quick white flash and a squish (cheap: an overlay colour on the body meshes).
       if (view.hitT > 0 || view.flashOn) {
@@ -1793,13 +1812,16 @@ export class Game {
         // Gait from smoothed ground speed, with a little slack so it never flickers between cycles.
         const g = view.gait || 0;
         view.gait = speed > (g === 2 ? 30 : 40) ? 2 : speed > (g ? 6 : 12) ? 1 : 0;
-        if (view.gait === 2) p.anim('sprint', RUN_RATE(speed));
-        else if (view.gait === 1) p.anim('walk', WALK_RATE(speed));
+        const dir = view.back ? -1 : 1;                                      // back-pedal: the cycle runs backwards
+        if (view.gait === 2) p.anim('sprint', dir * RUN_RATE(speed));
+        else if (view.gait === 1) p.anim('walk', dir * WALK_RATE(speed));
         else if (firing) p.anim('holding-right-shoot', 1.4);
         else p.anim('idle');
       }
       view.recoil = Math.max(0, (view.recoil || 0) - dt * 7);
-      p.aim?.((firing || view.holdAim || view.recoil > 0.05) && !view.air, view.aimPt + view.recoil * 0.22);   // each shot kicks the blaster up
+      // Reloading: blaster tipped down across the body with a little shake as the darts go in.
+      if (view.reloading) p.aim?.(!view.air, -0.62 + Math.sin(t * 15) * 0.07);
+      else p.aim?.((firing || view.holdAim || view.recoil > 0.05) && !view.air, view.aimPt + view.recoil * 0.22);   // each shot kicks the blaster up
     }
     // Walk phase advances with actual ground speed (px/s), so steps match movement.
     const pace = moving ? Math.min(1.6, speed / 90) : 0;
@@ -2050,10 +2072,45 @@ export class Game {
     const me = this.me, g = MAINS[me.main];
     if ((this.fireCd || 0) > 0) this.fireCd--;
     else this.fireCd = 0;
-    const can = g && g.kind === 'shot' && me.alive && !(me.giantSecs > 0) && !me.frog && me.form !== 1 && inp.f && this.fireCd <= 0 && (me.ink ?? 100) >= g.cost;
-    if (can) { this.fireCd = g.cooldown; this.spawnLocalDart(inp, g); }
+    // Reload, predicted the way the server runs it (shared/match.js): R, an empty mag, or a long
+    // pause starts one, and the trigger does nothing until the server says it's done. So my screen
+    // never draws darts the server won't fire, and never waits a round trip to block the trigger.
+    const giant = me.giantSecs > 0, costP = g ? (g.cost || 0) * 100 / (me.inkMax || 100) : 0;
+    if (inp.f && me.form !== 1) this.lastShotSeq = inp.s;
+    const idle = inp.s - (this.lastShotSeq ?? inp.s);
+    const ammo = this.ammo ?? me.ink ?? 100;
+    if (g && !giant && !me.frog && me.alive && !this.reloadSeq && !(me.reloadPct > 0) && ammo < 99.99
+        && (inp.r || (g.kind !== 'roller' && ammo < costP - 1e-6) || idle > PLAYER.reloadIdle)) this.startReload(inp.s);
+    const reloading = !giant && (!!this.reloadSeq || me.reloadPct > 0);
+    const can = g && g.kind === 'shot' && me.alive && !giant && !me.frog && me.form !== 1 && inp.f && this.fireCd <= 0 && !reloading && (giant || ammo >= costP - 1e-6);
+    if (can) {
+      this.fireCd = g.cooldown; this.spawnLocalDart(inp, g);
+      this.ammo = ammo - costP;
+      (this.ammoLog ||= new Map()).set(inp.s, costP);
+      if (this.ammoLog.size > 120) this.ammoLog.delete(this.ammoLog.keys().next().value);
+    }
     (this.cdLog ||= new Map()).set(inp.s, this.fireCd);
     if (this.cdLog.size > 120) this.cdLog.delete(this.cdLog.keys().next().value);
+  }
+
+  /** A reload begins on my screen at input #seq (the server starts it on the same input). */
+  startReload(seq) {
+    this.reloadSeq = seq;
+    this.me.reloadPct = 1;
+    this.audio?.reloadStart?.();
+    const v = this.puppets.get(this.myId); if (v) v.reloadAt = performance.now();
+  }
+
+  /** Server ammo at the input it last processed, minus the darts my screen fired since. */
+  syncAmmo(ack, ink, reloadPct) {
+    const was = this.me.reloadPct || 0;
+    if (this.reloadSeq && ack >= this.reloadSeq) this.reloadSeq = 0;        // the server has caught up
+    if (!this.reloadSeq) this.me.reloadPct = reloadPct;
+    if (was > 0 && !this.me.reloadPct && !this.reloadSeq) this.audio?.reloadDone?.();
+    const log = this.ammoLog || new Map();
+    for (const k of log.keys()) if (k <= ack) log.delete(k);
+    let spent = 0; for (const v of log.values()) spent += v;
+    this.ammo = Math.max(0, ink - spent);
   }
 
   /** The server's cooldown at the input it last processed; nudge mine if we've drifted apart. */
@@ -2369,7 +2426,7 @@ export class Game {
       <div class="banner"></div>
       <div class="center-msg"></div>
       <div class="hud-bottom">
-        <div class="ink"><div class="ink-fill"></div><span>DARTS</span></div>
+        <div class="ammo" role="button" aria-label="Darts left. Tap to reload."><div class="ammo-num"><b>0</b><small>/0</small></div><div class="ammo-bar"><i></i></div><span class="ammo-tip">DARTS</span></div>
         <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
         <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🍭</b><span>RUSH</span></div>
         <div class="buff"></div>
@@ -2386,12 +2443,13 @@ export class Game {
     this.hudEls = {
       timer: q('.timer'), tags: q('.tags'), feed: q('.feed'), banner: q('.banner'), center: q('.center-msg'),
       race: q('.race'), raceMe: q('.race .me'), raceThem: q('.race .them'), dots: h.querySelectorAll('.team-dot'),
-      ink: q('.ink-fill'), inkBox: q('.ink'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
+      ammoN: q('.ammo-num b'), ammoOf: q('.ammo-num small'), ammoFill: q('.ammo-bar i'), ammoTip: q('.ammo-tip'), inkBox: q('.ammo'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
       streak: q('.streak'), streakPips: h.querySelectorAll('.streak span'), streakN: q('.streak b'),
       map: q('.minimap'), hurt: q('.hurt'), xhair: q('.xhair'), hitmark: q('.hitmark'), dmgdir: q('.dmgdir'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
     this.hudEls.inkBox.style.setProperty('--team', '#ffd23f');   // the dart magazine
+    this.hudEls.inkBox.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); if (this.edge) this.edge.r = true; });   // tap the counter to reload
     this.hudEls.special.style.setProperty('--team', this.colors[this.myTeam]);
     setTimeout(() => this.hudEls.tip?.classList.add('hide'), 6000);
     this.mapCtx = this.hudEls.map.getContext('2d');
@@ -2630,10 +2688,27 @@ export class Game {
       const s = Math.ceil(this.left / TICK_RATE);
       if (s !== this.lastCount) { this.lastCount = s; e.center.textContent = s; e.center.className = 'center-msg count'; this.audio?.blip(); }
     }
-    e.ink.style.height = `${this.me.ink}%`;
+    // Dart counter: darts left / mag, a bar with one notch per dart (or per few, for big drums),
+    // and while reloading the bar sweeps back up.
+    const gm = MAINS[this.me.main], giant = this.me.giantSecs > 0, frog = !!this.me.frog;
+    const costP = gm ? (gm.kind === 'roller' ? gm.flickCost : gm.cost) * 100 / (this.me.inkMax || 100) : 1;
+    const magN = Math.max(1, Math.floor(100 / costP + 1e-6)), ammoP = Math.max(0, Math.min(100, this.ammo ?? this.me.ink ?? 100));
+    const left = giant || frog ? magN : Math.floor(ammoP / costP + 1e-6);
+    const reloading = !giant && !frog && !!(this.reloadSeq || this.me.reloadPct > 0);
+    const low = !reloading && !giant && left <= Math.max(1, Math.ceil(magN * 0.25));
+    if (e.ammoState !== `${left}/${magN}/${reloading}/${low}`) {
+      e.ammoState = `${left}/${magN}/${reloading}/${low}`;
+      e.ammoN.textContent = reloading ? '···' : giant || frog ? '∞' : String(left);
+      e.ammoOf.textContent = reloading || giant || frog ? '' : `/${magN}`;
+      e.inkBox.style.setProperty('--notch', `${100 / Math.min(magN, 12)}%`);
+      e.inkBox.classList.toggle('reloading', reloading);
+      e.inkBox.classList.toggle('low', low);
+      e.ammoTip.textContent = reloading ? 'RELOADING' : low ? (this.hud?.classList.contains('touch-on') ? 'TAP: RELOAD' : `${(this.binds?.reload || 'r').toUpperCase()}: RELOAD`) : 'DARTS';
+    }
+    const fillP = reloading ? Math.max(0, Math.min(100, this.me.reloadPct || 0)) : giant || frog ? 100 : left / magN * 100;
+    e.ammoFill.style.width = `${fillP}%`;
     const gv = this.puppets.get(this.myId)?.p.gauge;
-    if (gv) { const f = Math.max(0.04, Math.min(1, this.me.ink / 100)); gv.scaling.y = f; gv.position.y = gv.metadata.base - (1 - f) * gv.metadata.h / 2; }
-    e.inkBox.classList.toggle('low', this.me.ink < 20);
+    if (gv) { const f = Math.max(0.04, Math.min(1, fillP / 100)); gv.scaling.y = f; gv.position.y = gv.metadata.base - (1 - f) * gv.metadata.h / 2; }
     const full = this.me.charge >= 100;
     e.spFg.style.strokeDashoffset = `${97.4 * (1 - this.me.charge / 100)}`;
     e.special.classList.toggle('full', full);
@@ -2873,7 +2948,7 @@ export class Game {
 }
 
 // Key bindings (saved per device; remappable in Settings).
-export const DEFAULT_BINDS = { up: 'w', down: 's', left: 'a', right: 'd', jump: ' ', swim: 'shift', dash: 'f', sub: 'q', special: 'e', fire2: 'g', map: 'm' };
+export const DEFAULT_BINDS = { up: 'w', down: 's', left: 'a', right: 'd', jump: ' ', swim: 'shift', dash: 'f', sub: 'q', special: 'e', fire2: 'g', map: 'm', reload: 'r' };
 export function loadBinds() {
   try {
     const saved = JSON.parse(localStorage.getItem('sp_binds') || '{}');

@@ -82,5 +82,30 @@ console.log('Game feel');
   ok(Math.abs(top - oldTop) < 0.4, `jump height unchanged (${top.toFixed(2)} vs ${oldTop.toFixed(2)})`);
   ok(air - up < up, `the fall (${((air - up) / TICK_RATE).toFixed(2)} s) is quicker than the rise (${(up / TICK_RATE).toFixed(2)} s)`);
 }
+{
+  // 5. Dart reload (Round 11): a mag of darts, then a reload you can't shoot through.
+  const m = make(), p = m.players[0], g = MAINS.pistol;
+  m.stationAt = () => null; m.surge = () => false;                     // away from the crates, not the final minute
+  p.ink = p.inkMax; p.cooldown = 0; p.reload = 0;
+  const seen = new Set(), shots = () => { let n = 0; for (const x of m.projectiles) if (x.owner === p && !seen.has(x.id)) { seen.add(x.id); n++; } return n; };
+  let fired = 0, seq = 1000, t = 0;
+  for (; t < 400 && !p.reload; t++) { m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0, f: true }); m.step(); fired += shots(); }
+  ok(fired === g.mag, `the Spitfire fires its whole mag, ${g.mag} darts, then reloads by itself (fired ${fired})`);
+  ok(m.events.some(e => e.e === 'reload' && e.s === 1) || p.reload > 0, 'an empty mag starts a reload');
+  let during = 0, ticks = 0;
+  while (p.reload > 0 && ticks < 200) { m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0, f: true }); m.step(); ticks++; const n = shots(); if (p.reload > 0) during += n; }
+  ok(during === 0, 'holding the trigger during the reload fires nothing');
+  ok(Math.abs(ticks - g.reload) <= 2 && p.ink >= p.inkMax - g.cost - 1e-9, `the reload takes ${(ticks / TICK_RATE).toFixed(2)} s and fills the mag`);
+  // R reloads a part-empty mag; an ammo crate does it twice as fast.
+  p.ink = p.inkMax / 2; m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0, r: true }); m.step();
+  ok(p.reload > 0, 'R starts a reload with a part-empty mag');
+  const st = { id: 0 }; m.stationAt = () => st; let tc = 0;
+  while (p.reload > 0 && tc < 200) { m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0 }); m.step(); tc++; }
+  ok(tc <= Math.ceil(g.reload / 2) + 1, `at an ammo crate it takes ${(tc / TICK_RATE).toFixed(2)} s`);
+  // Shooting at your own ammo crate doesn't keep interrupting you with reloads.
+  p.ink = p.inkMax; p.cooldown = 0; fired = 0;
+  for (let i = 0; i < 12; i++) { m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0, f: true }); m.step(); fired += shots(); }
+  ok(fired >= 4 && !p.reload, `firing while standing at an ammo crate keeps firing (${fired} darts in 12 ticks)`);
+}
 console.log(failures ? `${failures} check(s) failed` : 'All game-feel checks passed');
 process.exit(failures ? 1 : 0);

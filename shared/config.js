@@ -95,10 +95,12 @@ export const PLAYER = {
   // hp is how dry you are: 100 = bone dry, 0 = soaked (out until you respawn).
   regenDelay: 75,          // ticks without getting hit before you start drying off
   regenRate: 1.5,
-  inkMax: 100,             // the water tank
-  inkRegenImp: 0.42,       // slow refill while not shooting
-  inkRegenDelay: 12,       // ticks after your last shot before the tank refills
-  stationRefill: 3.2,      // standing at a hose or sprinkler fills the tank fast
+  // Darts: each blaster has a magazine (MAINS[k].mag darts; ammo is kept as a percentage so subs,
+  // perks and Deep Pockets scale with it). Empty, R, or a long pause starts a reload: no firing for
+  // MAINS[k].reload ticks, then the mag is full. An ammo crate reloads twice as fast.
+  inkMax: 100,             // a full mag
+  reloadIdle: 75,          // ticks without shooting before a part-empty mag reloads by itself
+  stationReloadMul: 2,     // reload speed at an ammo crate
   stationRadius: 34,       // pixels
   specialCells: 1400,      // special gauge size; filled by soaking people (see chargePerHp)
   chargePerHp: 4.2,        // gauge per point of water you land on an opponent
@@ -151,42 +153,45 @@ export const COLOR_PAIRS = [
 export const MAINS = {
   pistol: {
     name: 'Spitfire', desc: 'Rapid-fire dart pistol. Short range, zero chill.',
-    kind: 'shot', cooldown: 3, cost: 0.7, speed: 14.5, range: 170, spread: 0.12,
+    kind: 'shot', cooldown: 3, mag: 36, reload: 36, speed: 14.5, range: 170, spread: 0.12,
     damage: 30, splash: 1.5, trail: true, moveMul: 1, proj: 'shot',
   },
   soaker: {
     name: 'Longshot', desc: 'One heavy dart, slow and far. Ruin someone\'s day from across the room.',
-    kind: 'shot', cooldown: 17, cost: 5, speed: 15, range: 330, spread: 0.02,
+    kind: 'shot', cooldown: 17, mag: 6, reload: 45, speed: 15, range: 330, spread: 0.02,
     damage: 78, splash: 4.6, blast: 36, blastDamage: 35, trail: true, moveMul: 0.9, proj: 'blob',
   },
   tank: {
     name: 'Hailstorm', desc: 'Drum-fed, full-auto, mid-range stream of darts. Eats ammo.',
-    kind: 'shot', cooldown: 2, cost: 1.05, speed: 16, range: 205, spread: 0.06,
+    kind: 'shot', cooldown: 2, mag: 50, reload: 54, speed: 16, range: 205, spread: 0.06,
     damage: 16, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
     name: 'Bulldozer', desc: 'Push a rolling foam barricade that sprays a wide lane. Stand still to fire a fan.',
-    kind: 'roller', cooldown: 13, cost: 0.13, flickCost: 4.5, width: 3.8, rollDamage: 11,
+    kind: 'roller', cooldown: 13, reload: 45, cost: 0.13, flickCost: 4.5, width: 3.8, rollDamage: 11,
     speed: 13, range: 110, damage: 45, splash: 2.2, moveMul: 0.92, fan: 5, fanStep: 0.16, proj: 'shot',
   },
   brush: {
     name: 'Fan Hammer', desc: 'Fan darts at close range while you sprint. Quick, loud, rude.',
-    kind: 'roller', cooldown: 6, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
+    kind: 'roller', cooldown: 6, reload: 36, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
     speed: 14.5, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
   },
   bubbler: {
     name: 'Mega Puff', desc: 'Big slow foam balls that drift around, then pop into a spray of darts.',
-    kind: 'shot', cooldown: 8, cost: 2.6, speed: 4.4, range: 210, spread: 0.3,
+    kind: 'shot', cooldown: 8, mag: 12, reload: 42, speed: 4.4, range: 210, spread: 0.3,
     damage: 24, splash: 2.6, moveMul: 1, proj: 'bubble',
   },
   bucket: {
     name: 'Lobster', desc: 'Lob dart bombs over walls. Nowhere is safe.',
-    kind: 'lob', cooldown: 13, cost: 5, speed: 7, range: 160,
+    kind: 'lob', cooldown: 13, mag: 6, reload: 45, speed: 7, range: 160,
     damage: 60, splash: 5, blast: 38, blastDamage: 60, moveMul: 0.95, proj: 'lob',
   },
 };
 
 // Sub gear ----------------------------------------------------------------
+// Each dart costs 1/mag of a full mag.
+for (const g of Object.values(MAINS)) if (g.mag) g.cost = 100 / g.mag;
+
 export const SUBS = {
   balloon: { name: 'Foam Grenade', desc: 'Bounces off walls, then bursts into darts.', cost: 65, fuse: 45, speed: 6, radius: 6, damage: 100 },
   beetle:  { name: 'Crab Drone', desc: 'A wind-up crab that scuttles forward and pops a dart burst near enemies.', cost: 60, life: 100, speed: 3.2, radius: 5, damage: 90 },

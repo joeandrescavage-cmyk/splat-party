@@ -151,7 +151,7 @@ function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CE
   assert.ok(/edgeBlocks:\s*built\.edgeBlocks/.test(src), 'game3d.js does not pass edgeBlocks to the level renderer');
   ok('the match screen draws every border piece of the level');
 }
-// Interactive things: bounce pads, speed strips, conveyor belts, grates, paint barrels, the totem.
+// Interactive things: bounce pads, speed strips, grates, paint barrels, the totem.
 {
   const { Match } = await import('../shared/match.js');
   const lo = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' };
@@ -167,10 +167,6 @@ function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CE
     const sx = (i % w.w + 0.5) * CELL, sy = (Math.floor(i / w.w) + 0.5) * CELL, run = () => { const p = pl({ x: sx, y: sy, form: 0 }); for (let t = 0; t < 3; t++) stepMovement(w, p, { mx: 1, my: 0 }); return p.x - sx; };
     const fast = run(), save = w.strip; w.strip = new Uint8Array(save.length); const slow = run(); w.strip = save;
     assert.ok(fast > slow * 1.4, `speed strip: ${fast.toFixed(1)} vs ${slow.toFixed(1)}`); }
-  // Belt: standing still, it carries you along.
-  { const m = mk('warehouse'), w = m.world; let i = -1; for (let k = 0; k < w.belt.length; k++) { if (w.belt[k] !== 1) continue; const x = (k % w.w + 0.5) * CELL, y = (Math.floor(k / w.w) + 0.5) * CELL; if (!collides(w, pl({ x, y }), x, y) && !collides(w, pl({ x, y }), x + 40, y)) { i = k; break; } }
-    const p = pl({ x: (i % w.w + 0.5) * CELL, y: (Math.floor(i / w.w) + 0.5) * CELL }), x0 = p.x;
-    for (let t = 0; t < 30; t++) stepMovement(w, p, { mx: 0, my: 0 }); assert.ok(p.x - x0 > 20, 'conveyor belt did not carry a player'); }
   // Grate: everyone stands on it (sprinting too).
   { const m = mk('docks'), w = m.world, i = w.grate.findIndex(v => v), at = { x: (i % w.w + 0.5) * CELL, y: (Math.floor(i / w.w) + 0.5) * CELL, z: 6 };
     const walker = pl({ ...at }), sprinter = pl({ ...at, form: 1 });
@@ -188,7 +184,7 @@ function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CE
     assert.equal(o.capTeam, s.team); const before = m.world.paint.reduce((a, v) => a + (v === s.team + 1), 0);
     for (let t = 0; t < 15 * 30; t++) m.stepObjects();
     assert.ok(m.world.paint.reduce((a, v) => a + (v === s.team + 1), 0) - before > 100, 'sprinkler barely painted'); assert.equal(o.capTeam, -1, 'totem did not reset'); }
-  ok('bounce pads, speed strips, belts, grates, paint barrels and the plaza totem all work');
+  ok('bounce pads, speed strips, grates, paint barrels and the plaza totem all work');
 }
 // Bots use height: told to reach a deck, a bot walks the floor to a ramp (or climbs a side, holding
 // Jump) and gets up there; told to go back to the floor, it steps off. Line of sight follows height.
