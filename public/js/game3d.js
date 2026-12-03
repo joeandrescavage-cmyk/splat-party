@@ -193,9 +193,8 @@ export class Game {
       m.specularColor = new B.Color3(0.6, 0.6, 0.6);
       return m;
     });
-    // Water (or snow, slime, soda) with a hint of team color, so you can still tell whose shot is whose.
-    const liq = B.Color3.FromHexString((LIQUIDS[this.world.liquid] || LIQUIDS.water).color);
-    this.fxColors = this.colors.map(c => B.Color3.Lerp(liq, B.Color3.FromHexString(c), 0.28).toHexString());
+    // Foam darts and pops in full team colour, so you always know whose shot is whose.
+    this.fxColors = this.colors.slice();
     this.buildProjectileTemplates();
     this.particles = this.fxColors.map((c, i) => this.makeParticles(c, i));
     this.puppets = new Map();
@@ -222,8 +221,9 @@ export class Game {
   /** One puddle cell. `wet` (0..1) shrinks the puddle as it dries. */
   setPaintTexel(i, v, wet = 1) {
     const o = i * 4;
-    this.paintData[o] = v ? Math.round(255 * (0.4 + 0.6 * wet)) : 0;
-    this.paintData[o + 1] = 0;
+    const ch = v === 2 ? 1 : 0;                                        // team 1 in red, team 2 in green: the floor glows in team colours
+    this.paintData[o + ch] = v ? Math.round(255 * (0.4 + 0.6 * wet)) : 0;
+    this.paintData[o + 1 - ch] = 0;
     this.paintData[o + 2] = 0;
     this.paintData[o + 3] = v ? 255 : 0;
   }
@@ -237,7 +237,7 @@ export class Game {
       if (!P[i] || this.world.nest[i] || !at[i]) continue;
       const left = life - (now - at[i]);
       if (left > fade) continue;
-      const o = i * 4, r = Math.round(255 * (0.4 + 0.6 * Math.max(0, left / fade)));
+      const o = i * 4 + (P[i] === 2 ? 1 : 0), r = Math.round(255 * (0.4 + 0.6 * Math.max(0, left / fade)));
       if (this.paintData[o] !== r) { this.paintData[o] = r; dirty = true; }
     }
     if (dirty) this.paintDirty = true;
@@ -713,13 +713,12 @@ export class Game {
     this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
   }
   /**
-   * Refill stations: a garden hose on a reel at each base and sprinklers out on the map.
-   * Stand in the ring to fill your tank fast. The sprinklers spin and spray all match long.
+   * Ammo stations: a crate depot at each base and ammo drops out on the map.
+   * Stand in the ring to reload fast.
    */
   setupStations() {
     const s = this.scene, list = this.init.stations || [];
     if (!list.length) return;
-    const liquid = LIQUIDS[this.world.liquid] || LIQUIDS.water;
     const R = PLAYER.stationRadius / CELL;
     this.stationViews = [];
     for (const st of list) {
@@ -728,43 +727,44 @@ export class Game {
       const k = new Kit(s, null);
       let head = null;
       if (st.k === 'hose') {
-        // Hose reel: a little cart with a green coil and a brass nozzle on a hook.
-        const team = this.colors[st.t] || '#3fae6a';
-        k.box('#d8dde6', 2.6, 0.3, 1.6, [0, 0.15, 0]);
-        k.box(team, 0.25, 2.6, 0.25, [-1.1, 1.3, 0]); k.box(team, 0.25, 2.6, 0.25, [1.1, 1.3, 0]);
-        k.cyl('#3fbf4f', 2.1, 2.1, 1.6, [0, 2.0, 0], [0, 0, Math.PI / 2], 18);
-        k.cyl('#2c9a3b', 2.25, 2.25, 0.18, [0.86, 2.0, 0], [0, 0, Math.PI / 2], 18); k.cyl('#2c9a3b', 2.25, 2.25, 0.18, [-0.86, 2.0, 0], [0, 0, Math.PI / 2], 18);
-        k.cyl('#ffd23f', 0.32, 0.22, 0.9, [1.45, 2.5, 0.35], [0.4, 0, 0], 10);
+        // Base ammo depot: a stack of toy crates in the team colour with foam darts poking out.
+        const team = this.colors[st.t] || '#ff2e88';
+        k.box(team, 2.6, 1.3, 1.8, [0, 0.65, 0]);
+        k.box('#ffd23f', 2.7, 0.18, 1.9, [0, 1.3, 0]);
+        k.box('#1d0b38', 1.5, 1.0, 1.3, [0.3, 1.9, 0.05], [0, 0.25, 0]);
+        k.box(team, 1.6, 0.14, 1.4, [0.3, 2.45, 0.05], [0, 0.25, 0]);
+        for (let d = 0; d < 6; d++) { const x = -0.9 + (d % 3) * 0.32, z = -0.3 + Math.floor(d / 3) * 0.5; k.cyl(d % 2 ? '#ff2e88' : '#19e3d1', 0.22, 0.22, 0.9, [x, 1.75, z], null, 8); k.sphere('#ffd23f', 0.28, [x, 2.2, z], null, 8); }
       } else {
-        // Lawn sprinkler: yellow base, blue post; the head spins.
-        k.cyl('#ffd23f', 2.0, 2.3, 0.35, [0, 0.17, 0], null, 18);
-        k.cyl('#3d8bff', 0.32, 0.32, 1.7, [0, 1.15, 0], null, 10);
+        // Ammo drop: a neon pad with a post; a bundle of darts spins on top.
+        k.cyl('#1d0b38', 2.2, 2.4, 0.3, [0, 0.15, 0], null, 18);
+        k.cyl('#ffd23f', 2.0, 2.0, 0.08, [0, 0.32, 0], null, 18);
+        k.cyl('#9b5cff', 0.3, 0.3, 1.6, [0, 1.1, 0], null, 10);
       }
       const mesh = k.merge('stationMesh' + st.id, this.charMat); mesh.parent = node;
       if (st.k !== 'hose') {
         const hk = new Kit(s, null);
-        hk.cyl('#ff5a8c', 0.7, 0.7, 0.4, [0, 0, 0], null, 12);
-        hk.box('#ff5a8c', 2.2, 0.18, 0.22, [0, 0, 0]);
-        hk.cyl('#ffffff', 0.18, 0.18, 0.3, [1.1, 0.12, 0], null, 8); hk.cyl('#ffffff', 0.18, 0.18, 0.3, [-1.1, 0.12, 0], null, 8);
-        head = hk.merge('stationHead' + st.id, this.charMat); head.parent = node; head.position.y = 2.05;
+        hk.box('#ff8a3d', 1.4, 0.8, 1.0, [0, 0, 0]);
+        hk.box('#ffd23f', 1.46, 0.12, 1.06, [0, 0.4, 0]);
+        for (let d = 0; d < 3; d++) { hk.cyl(['#ff2e88', '#19e3d1', '#ffffff'][d], 0.2, 0.2, 0.8, [-0.35 + d * 0.35, 0.7, 0], null, 8); hk.sphere('#ffd23f', 0.26, [-0.35 + d * 0.35, 1.1, 0], null, 8); }
+        head = hk.merge('stationHead' + st.id, this.charMat); head.parent = node; head.position.y = 2.3;
       }
       // The refill ring on the floor.
       const ring = B.MeshBuilder.CreateTorus('stationRing' + st.id, { diameter: R * 2, thickness: 0.22, tessellation: 40 }, s);
-      const rm = new B.StandardMaterial('stationRingMat' + st.id, s); rm.emissiveColor = B.Color3.FromHexString(liquid.color); rm.disableLighting = true; rm.alpha = 0.75;
+      const rm = new B.StandardMaterial('stationRingMat' + st.id, s); rm.emissiveColor = B.Color3.FromHexString(st.k === 'hose' ? (this.colors[st.t] || '#ffd23f') : '#ffd23f'); rm.disableLighting = true; rm.alpha = 0.85;
       ring.material = rm; ring.parent = node; ring.position.y = 0.08; ring.isPickable = false;
-      // A constant spray of droplets.
-      const cap = this.quality === 'low' ? 60 : 180;
-      const ps = new B.ParticleSystem('stationSpray' + st.id, cap, s);
+      // A few neon sparkles drifting up out of the ring.
+      const cap = this.quality === 'low' ? 16 : 40;
+      const ps = new B.ParticleSystem('stationSpark' + st.id, cap, s);
       ps.particleTexture = this.blobTex;
-      const c = B.Color3.FromHexString(liquid.color);
-      ps.color1 = new B.Color4(c.r, c.g, c.b, 0.9); ps.color2 = new B.Color4(1, 1, 1, 0.9); ps.colorDead = new B.Color4(c.r, c.g, c.b, 0);
-      ps.minSize = 0.18; ps.maxSize = 0.45; ps.minLifeTime = 0.5; ps.maxLifeTime = 0.9;
-      ps.gravity = new B.Vector3(0, -24, 0);
-      ps.emitter = new B.Vector3(node.position.x + (st.k === 'hose' ? 1.6 : 0), st.k === 'hose' ? 2.6 : 2.2, node.position.z + (st.k === 'hose' ? 0.6 : 0));
-      ps.minEmitPower = st.k === 'hose' ? 5 : 7; ps.maxEmitPower = st.k === 'hose' ? 8 : 10;
-      ps.direction1 = st.k === 'hose' ? new B.Vector3(0.4, 0.5, 0.6) : new B.Vector3(-1, 0.9, -1);
-      ps.direction2 = st.k === 'hose' ? new B.Vector3(0.8, 0.9, 1) : new B.Vector3(1, 1.4, 1);
-      ps.emitRate = st.k === 'hose' ? (this.quality === 'low' ? 10 : 30) : (this.quality === 'low' ? 25 : 70);
+      ps.color1 = new B.Color4(1, 0.82, 0.25, 0.9); ps.color2 = new B.Color4(0.1, 0.89, 0.82, 0.9); ps.colorDead = new B.Color4(1, 0.18, 0.53, 0);
+      ps.minSize = 0.12; ps.maxSize = 0.28; ps.minLifeTime = 0.8; ps.maxLifeTime = 1.4;
+      ps.gravity = new B.Vector3(0, 2, 0);
+      ps.emitter = new B.Vector3(node.position.x, 0.4, node.position.z);
+      ps.minEmitBox = new B.Vector3(-R * 0.8, 0, -R * 0.8); ps.maxEmitBox = new B.Vector3(R * 0.8, 0, R * 0.8);
+      ps.minEmitPower = 0.5; ps.maxEmitPower = 1.5;
+      ps.direction1 = new B.Vector3(-0.1, 1, -0.1); ps.direction2 = new B.Vector3(0.1, 1, 0.1);
+      ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+      ps.emitRate = this.quality === 'low' ? 6 : 16;
       ps.start();
       this.stationViews.push({ st, node, head, ring, ps });
     }
@@ -772,7 +772,7 @@ export class Game {
     const obs = s.onBeforeRenderObservable.add(() => {
       t += s.getEngine().getDeltaTime() / 1000;
       for (const v of this.stationViews) {
-        if (v.head) v.head.rotation.y = t * 5 + v.st.id;
+        if (v.head) { v.head.rotation.y = t * 1.6 + v.st.id; v.head.position.y = 2.3 + Math.sin(t * 2 + v.st.id) * 0.15; }
         v.ring.scaling.setAll(1 + Math.sin(t * 3 + v.st.id) * 0.03);
       }
     });
@@ -1371,7 +1371,7 @@ export class Game {
       view.air = pz > surf + 0.25;
 
       // Belly slides leave a wake of rings across wet ground.
-      if (form === 2 && ci >= 0 && this.world.paint[ci] && (view.spd || 0) > 60) {
+      if (false) {          // no wet wakes with foam darts
         view.wakeT = (view.wakeT || 0) + dt;
         if (view.wakeT >= 0.08) { view.wakeT = 0; this.wake(info.team, x, y, surf); }
       }
@@ -1428,7 +1428,7 @@ export class Game {
         view.fpx = x; view.fpy = y;
         if (view.stepAcc > 12) {
           view.stepAcc = 0; view.foot = !view.foot;
-          if (ci >= 0 && this.world.paint[ci]) this.footprint(x, y, surf, view.mvAng ?? ang, view.foot ? 1 : -1);
+          if (false) this.footprint(x, y, surf, view.mvAng ?? ang, view.foot ? 1 : -1);
         }
       }
       // Muzzle spray particles for anyone firing.
@@ -1899,7 +1899,7 @@ export class Game {
       map: q('.minimap'), hurt: q('.hurt'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
-    this.hudEls.inkBox.style.setProperty('--team', (LIQUIDS[this.world.liquid] || LIQUIDS.water).color);   // the tank holds water, whatever your team
+    this.hudEls.inkBox.style.setProperty('--team', '#ffd23f');   // the dart magazine
     this.hudEls.special.style.setProperty('--team', this.colors[this.myTeam]);
     setTimeout(() => this.hudEls.tip?.classList.add('hide'), 6000);
     this.mapCtx = this.hudEls.map.getContext('2d');

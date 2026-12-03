@@ -27,7 +27,7 @@ export function mountLockerStage(canvas, { team = POOL, accent = SUN } = {}) {
     const pt = new B.DynamicTexture('lpt', { width: 512, height: 512 }, scene, true), g = pt.getContext();
     drawBeachPad(g, 512); void team;
     pt.update();
-    const pm = new B.StandardMaterial('lpm', scene); pm.diffuseTexture = pt; pm.emissiveColor = new B.Color3(0.35, 0.35, 0.35); pm.specularPower = 64;
+    const pm = new B.StandardMaterial('lpm', scene); pm.diffuseTexture = pt; pm.emissiveTexture = pt; pm.emissiveColor = new B.Color3(0.7, 0.7, 0.7); pm.specularPower = 64;
     pod.material = pm;
     const ring = B.MeshBuilder.CreateTorus('lring', { diameter: 8.6, thickness: 0.2, tessellation: 64 }, scene);
     const rm = new B.StandardMaterial('lrm', scene); rm.emissiveColor = B.Color3.FromHexString(accent); rm.disableLighting = true; ring.material = rm;

@@ -1,8 +1,8 @@
-"""Summer skins for the playable kids (Kenney "Animated Characters: Protagonists", CC0).
+"""80s skins for the playable kids (Kenney "Animated Characters: Protagonists", CC0).
 
 Each character starts from one of Kenney's skins (face + hair), then gets its own
-hair colour, skin tone and summer outfit: a printed shirt (short sleeves), board
-shorts and bright sneakers. Run from the repo root:
+hair colour, skin tone and an 80s outfit: satin team-style jackets, hypercolour
+tees, colour-block windbreakers, track suits, acid-wash denim and high-tops (no logos). Run from the repo root:
 
     python3 tools/kids/make-skins.py
 
@@ -79,26 +79,86 @@ SHORTS = {
     'hstripes': lambda d, b, c: stripes(d, b, c, 30, vertical=False),
 }
 
-# char: (base skin, hair, tone, shirt style + colours, shorts style + colours, shoes)
+# ---- 80s wardrobe -------------------------------------------------------------
+# Sheet layout (Kenney protagonists): torso 152..490 x 490..1024 (waist at the bottom),
+# sleeves 0..152 and 490..640 x 490..1024 (cuffs at the bottom), legs 611..1024 x 764..1024.
+TORSO, SLEEVES, LEGS = (152, 490, 490, 1024), [(0, 490, 152, 1024), (490, 490, 640, 1024)], (611, 764, 1024, 1024)
+
+
+def shade(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+def sheen(im, box, strength=0.22):
+    """Satin shine: a soft lighter band down the middle of a panel."""
+    x0, y0, x1, y1 = box; a = np.array(im).astype(np.float32)
+    xs = np.linspace(-1, 1, x1 - x0); band = np.exp(-(xs / 0.35) ** 2) * strength
+    a[y0:y1, x0:x1, :3] += (255 - a[y0:y1, x0:x1, :3]) * band[None, :, None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def gradient(im, box, cols, seed=1):
+    """Hypercolour: a wavy diagonal blend through the colours, like heat-dyed fabric."""
+    x0, y0, x1, y1 = box; w, h = x1 - x0, y1 - y0
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    t = (xx / w * 0.6 + yy / h * 0.9 + 0.08 * np.sin(xx / 23 + seed) + 0.06 * np.sin(yy / 31 + seed * 2)) / 1.5
+    t = np.clip(t, 0, 0.999) * (len(cols) - 1); i = t.astype(int); f = (t - i)[..., None]
+    C = np.array(cols, dtype=np.float32); out = C[i] * (1 - f) + C[np.minimum(i + 1, len(cols) - 1)] * f
+    a = np.array(im); a[y0:y1, x0:x1, :3] = out.astype(np.uint8); return Image.fromarray(a)
+
+
+def acid(im, box, base, seed=3):
+    """Acid-wash denim: light mottled blotches over the base blue."""
+    x0, y0, x1, y1 = box; r = random.Random(seed)
+    d = ImageDraw.Draw(im); d.rectangle(box, fill=base)
+    for _ in range(140):
+        cx, cy, rr = r.randint(x0, x1), r.randint(y0, y1), r.randint(6, 26)
+        d.ellipse([cx - rr, cy - rr * .6, cx + rr, cy + rr * .6], fill=shade(base, 1.25 + r.random() * .35))
+    for x in range(x0, x1, 4): d.line([x, y0, x, y1], fill=shade(base, .93), width=1)
+    return im
+
+
+def colorblock(d, box, cols):
+    """Windbreaker panels: three bold diagonal blocks."""
+    x0, y0, x1, y1 = box; w, h = x1 - x0, y1 - y0
+    d.rectangle(box, fill=cols[0])
+    d.polygon([(x0, y0 + h * .38), (x1, y0 + h * .2), (x1, y0 + h * .62), (x0, y0 + h * .8)], fill=cols[1])
+    d.polygon([(x0, y0 + h * .8), (x1, y0 + h * .62), (x1, y0 + h * .7), (x0, y0 + h * .88)], fill=cols[2])
+
+
+def ribbing(d, box, col):
+    x0, y0, x1, y1 = box; d.rectangle(box, fill=col)
+    for x in range(x0, x1, 8): d.line([x, y0, x, y1], fill=shade(col, .82), width=2)
+
+
+def two_stripes(d, box, col, at=0.5):
+    x0, y0, x1, y1 = box; cx = int(x0 + (x1 - x0) * at)
+    d.rectangle([cx - 15, y0, cx - 7, y1], fill=col); d.rectangle([cx + 7, y0, cx + 15, y1], fill=col)
+
+
+# char: (base skin, hair, tone, top, legs, shoes)
+#   top:  ('satin', body, sleeves, trim) | ('hyper', c1, c2, c3) | ('wind', c1, c2, c3, sleeves) | ('track', body, stripe)
+#   legs: ('acid', blue) | ('track', body, stripe) | ('bike', colour) | ('plain', colour)
+#   shoes: (main, accent): high-tops
 KIDS = {
-    'kai':   ('skater-masculine.png', '#1c1412', 'tan',   ('flowers', '#20bebe', '#ff5a8c', '#ffffff', '#ffaa3c'), ('stripes', '#ffcd32', '#ff783c'), '#ff5078'),
-    'rook':  ('adventurer.png',       '#9aa0a8', 'light', ('hstripes', '#2d3a5a', '#f2f2f2'), ('plain', '#c8a66a'), '#ffffff'),
-    'nova':  ('skater-feminine.png',  '#ff7a2a', 'light', ('plain', '#ffd23f', '#ff8a3c'), ('flowers', '#2a3c8c', '#78dcff', '#ffffff'), '#ff8a3c'),
-    'juno':  ('skater-feminine.png',  '#141018', 'peach', ('stripes', '#ffffff', '#2878e6'), ('flowers', '#ff78aa', '#ffffff', '#ffe65a'), '#3cc8ff'),
-    'zuri':  ('skater-feminine.png',  '#120c0c', 'deep',  ('dots', '#8a5cff', '#ffffff'), ('plain', '#ffd23f'), '#ffffff'),
-    'dex':   ('skater-masculine.png', '#6a3d22', 'light', ('plain', '#f0c070', '#c0392b'), ('hstripes', '#2b6cb0', '#ffffff'), '#c0392b'),
-    'sage':  ('criminal-masculine.png', '#141012', 'brown', ('flowers', '#222228', '#e8443c', '#ffffff'), ('plain', '#e8443c'), '#222228'),
-    'atlas': ('adventurer.png',       '#e0651e', 'peach', ('plain', '#ff6a3c', '#ffffff'), ('stripes', '#1e3c78', '#2b5aa8'), '#ffd23f'),
-    'luna':  ('cyborg-feminine.png',  '#3a7bff', 'light', ('hstripes', '#4f8ef0', '#bfe3ff'), ('plain', '#1c2a5a'), '#bfe3ff'),
-    'finn':  ('skater-masculine.png', '#f2cf6a', 'light', ('plain', '#3fae6a', '#ffffff'), ('flowers', '#ff8a3c', '#ffffff', '#ffd23f'), '#ffffff'),
-    'cole':  ('criminal-masculine.png', '#5a3418', 'tan', ('stripes', '#4f7fe0', '#ffffff'), ('plain', '#1c2a5a'), '#ffffff'),
-    'jax':   ('skater-feminine.png',  '#c98a4a', 'brown', ('flowers', '#7f86a8', '#ffffff', '#ffd23f'), ('plain', '#2d2d3a'), '#ff5078'),
-    'mika':  ('skater-feminine.png',  '#e8743c', 'peach', ('plain', '#2a2a36', '#e8743c'), ('stripes', '#ff5a8c', '#ffd23f'), '#ffd23f'),
+    'kai':   ('skater-masculine.png', '#1c1412', 'tan',   ('satin', '#2a1150', '#ff2e88', '#ffd23f'), ('acid', '#4f7fb8'), ('#ffffff', '#ff2e88')),
+    'rook':  ('adventurer.png',       '#9aa0a8', 'light', ('track', '#2a1150', '#19e3d1'), ('track', '#2a1150', '#19e3d1'), ('#ffffff', '#19e3d1')),
+    'nova':  ('skater-feminine.png',  '#ff7a2a', 'light', ('hyper', '#ff2e88', '#ff8a3d', '#ffe66d'), ('bike', '#19e3d1'), ('#ff2e88', '#ffffff')),
+    'juno':  ('skater-feminine.png',  '#141018', 'peach', ('wind', '#19e3d1', '#9b5cff', '#ff2e88', '#9b5cff'), ('acid', '#5a8cc8'), ('#ffffff', '#9b5cff')),
+    'zuri':  ('skater-feminine.png',  '#120c0c', 'deep',  ('hyper', '#19e3d1', '#5aa0ff', '#9b5cff'), ('plain', '#ff2e88'), ('#ffd23f', '#1d0b38')),
+    'dex':   ('skater-masculine.png', '#6a3d22', 'light', ('satin', '#e8343c', '#ffffff', '#1c2a5a'), ('acid', '#4a78b0'), ('#e8343c', '#ffffff')),
+    'sage':  ('criminal-masculine.png', '#141012', 'brown', ('satin', '#16141c', '#16141c', '#ff2e88'), ('plain', '#2a2a36'), ('#ff2e88', '#16141c')),
+    'atlas': ('adventurer.png',       '#e0651e', 'peach', ('wind', '#ff8a3d', '#19e3d1', '#ffffff', '#1c2a5a'), ('track', '#1c2a5a', '#ff8a3d'), ('#ffd23f', '#1c2a5a')),
+    'luna':  ('cyborg-feminine.png',  '#3a7bff', 'light', ('hyper', '#3a7bff', '#c06bff', '#ff6fb5'), ('acid', '#5f8fc4'), ('#3a7bff', '#ffffff')),
+    'finn':  ('skater-masculine.png', '#f2cf6a', 'light', ('track', '#19b8a8', '#ffffff'), ('track', '#19b8a8', '#ffffff'), ('#ffffff', '#19b8a8')),
+    'cole':  ('criminal-masculine.png', '#5a3418', 'tan', ('satin', '#1c2a5a', '#ffd23f', '#ffd23f'), ('acid', '#4f7fb8'), ('#ffffff', '#1c2a5a')),
+    'jax':   ('skater-feminine.png',  '#c98a4a', 'brown', ('wind', '#ff2e88', '#ffd23f', '#9b5cff', '#ff2e88'), ('bike', '#16141c'), ('#ff2e88', '#ffd23f')),
+    'mika':  ('skater-feminine.png',  '#e8743c', 'peach', ('hyper', '#ff8a3d', '#ff2e88', '#7a3cff'), ('plain', '#22202c'), ('#ffd23f', '#ff2e88')),
 }
 
 
 def make(char, spec):
-    src, hair, tone, shirt, shorts, shoes = spec
+    src, hair, tone, top, legs, shoes = spec
     im = Image.open(SRC + src).convert('RGBA')
     arr = np.array(im)
     # Skin tone over the whole sheet (face, arms, legs), hair only in the head area.
@@ -108,14 +168,45 @@ def make(char, spec):
     im = Image.fromarray(arr).convert('RGB')
     d = ImageDraw.Draw(im)
     skin = im.getpixel((330, 420))
-    for x0, x1 in [(0, 152), (490, 640)]: d.rectangle([x0, 490, x1, 1024], fill=skin)      # bare arms
     d.rectangle([825, 135, 1024, 520], fill=skin); d.rectangle([640, 600, 1024, 760], fill=skin)   # no gloves
-    SHIRT[shirt[0]](d, (152, 490, 490, 1024), tuple(hexc(c) for c in shirt[1:]))
-    SHORTS[shorts[0]](d, (611, 764, 1024, 1024), tuple(hexc(c) for c in shorts[1:]))
-    d.rectangle([611, 900, 1024, 1024], fill=skin)                                        # shorts, not trousers
+    kind, *c = top; c = [hexc(x) for x in c]
+    if kind == 'satin':                        # satin team-style jacket: shiny body, contrast sleeves, ribbed collar/cuffs/waist
+        d.rectangle(TORSO, fill=c[0])
+        for b in SLEEVES: d.rectangle(b, fill=c[1])
+        im = sheen(im, TORSO); [im := sheen(im, b, 0.16) for b in SLEEVES]; d = ImageDraw.Draw(im)
+        ribbing(d, (TORSO[0], TORSO[1], TORSO[2], TORSO[1] + 22), c[2]); ribbing(d, (TORSO[0], TORSO[3] - 40, TORSO[2], TORSO[3]), c[2])
+        for b in SLEEVES: ribbing(d, (b[0], b[3] - 34, b[2], b[3]), c[2])
+        mx = (TORSO[0] + TORSO[2]) // 2
+        for y in range(TORSO[1] + 50, TORSO[3] - 50, 64): d.ellipse([mx - 7, y - 7, mx + 7, y + 7], fill=(235, 235, 240))   # snaps
+    elif kind == 'hyper':                      # hypercolour tee, short sleeves
+        im = gradient(im, TORSO, c, seed=len(char)); d = ImageDraw.Draw(im)
+        for b in SLEEVES: d.rectangle(b, fill=skin)
+        d.rectangle((TORSO[0], TORSO[1], TORSO[2], TORSO[1] + 14), fill=shade(c[0], .85))
+    elif kind == 'wind':                       # colour-block windbreaker
+        colorblock(d, TORSO, c[:3])
+        for b in SLEEVES: colorblock(d, b, [c[3], c[1], c[2]])
+        for b in SLEEVES: d.rectangle((b[0], b[3] - 26, b[2], b[3]), fill=shade(c[3], .7))
+        d.rectangle((TORSO[0], TORSO[3] - 26, TORSO[2], TORSO[3]), fill=shade(c[0], .7))
+    elif kind == 'track':                      # track jacket with two stripes down the sleeves
+        d.rectangle(TORSO, fill=c[0])
+        for b in SLEEVES: d.rectangle(b, fill=c[0]); two_stripes(d, b, c[1])
+        mx = (TORSO[0] + TORSO[2]) // 2; d.rectangle([mx - 3, TORSO[1], mx + 3, TORSO[3]], fill=(220, 220, 228))       # zip
+        d.rectangle((TORSO[0], TORSO[1], TORSO[2], TORSO[1] + 20), fill=c[1])
+    kind, *c = legs; c = [hexc(x) for x in c]
+    if kind == 'acid': im = acid(im, LEGS, c[0], seed=len(char)); d = ImageDraw.Draw(im)
+    elif kind == 'track':
+        d.rectangle(LEGS, fill=c[0])
+        for at in (0.18, 0.62): two_stripes(d, LEGS, c[1], at)
+    elif kind == 'bike':                       # bike shorts with a neon side stripe, bare knees
+        d.rectangle(LEGS, fill=c[0]); d.rectangle([611, 870, 1024, 1024], fill=skin)
+        for x in (700, 900): d.rectangle([x - 5, 764, x + 5, 870], fill=(255, 255, 255))
+    else: d.rectangle(LEGS, fill=c[0])
     d.rectangle([640, 135, 824, 523], fill=(214, 232, 242))
-    for o in (0, 175):                                                                    # sneakers
-        d.polygon([(668, 150 + o), (800, 150 + o), (760, 290 + o), (700, 290 + o)], fill=hexc(shoes))
+    main, accent = hexc(shoes[0]), hexc(shoes[1])
+    for o in (0, 175):                                                                    # high-tops
+        d.polygon([(668, 150 + o), (800, 150 + o), (760, 290 + o), (700, 290 + o)], fill=main)
+        d.polygon([(668, 150 + o), (800, 150 + o), (795, 175 + o), (673, 175 + o)], fill=accent)      # padded collar
+        d.ellipse([715, 200 + o, 755, 240 + o], fill=accent)                                          # ankle patch
         d.polygon([(690, 270 + o), (770, 270 + o), (760, 298 + o), (700, 298 + o)], fill=(250, 250, 250))
     im.resize((512, 512), Image.LANCZOS).save(OUT + char + '.png', optimize=True)
 

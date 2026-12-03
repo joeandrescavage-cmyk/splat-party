@@ -41,21 +41,17 @@ export function showTitle({ onPlay, hat } = {}) {
     const prevDetail = Kit.detail; Kit.detail = 1.4;
     const mat = toonMaterial(scene, 'titleMat');
 
-    // Ground: a sunny lawn with water puddles splashed across it.
+    // Ground: a night boulevard. Dark asphalt with a glowing neon grid running to the horizon.
     const ground = B.MeshBuilder.CreateGround('g', { width: 120, height: 80 }, scene);
     const gt = new B.DynamicTexture('gt', { width: 1024, height: 512 }, scene, true), g = gt.getContext();
-    g.fillStyle = '#7fd35a'; g.fillRect(0, 0, 1024, 512);
-    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 900; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(40,120,30,.18)' : 'rgba(220,255,160,.16)'; g.fillRect(rnd() * 1024, rnd() * 512, 2, 6); }   // grass flecks
-    for (let y = 0; y < 512; y += 64) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, y, 1024, 32); }                                        // mowing stripes
-    for (let i = 0; i < 40; i++) {
-      const x = rnd() * 1024, y = rnd() * 512, r = 16 + rnd() * 42;
-      g.fillStyle = i % 4 ? 'rgba(80,190,255,.75)' : 'rgba(200,240,255,.8)';
-      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-      for (let k = 0; k < 6; k++) { const a = rnd() * 7, d = r * (0.8 + rnd() * 0.7); g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.15 + rnd() * 0.25), 0, 7); g.fill(); }
-    }
+    const bg = g.createLinearGradient(0, 0, 0, 512); bg.addColorStop(0, '#1a0b33'); bg.addColorStop(1, '#2a0f45');
+    g.fillStyle = bg; g.fillRect(0, 0, 1024, 512);
+    g.shadowBlur = 14;
+    for (let x = 0; x <= 1024; x += 64) { g.shadowColor = g.strokeStyle = 'rgba(255,46,136,.9)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
+    for (let y = 0; y <= 512; y += 64) { g.shadowColor = g.strokeStyle = 'rgba(25,227,209,.85)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
+    g.shadowBlur = 0;
     gt.update();
-    const gm = new B.StandardMaterial('gm', scene); gm.diffuseTexture = gt; gm.specularColor = new B.Color3(0.25, 0.25, 0.25); gm.emissiveColor = new B.Color3(0.25, 0.25, 0.25);
+    const gm = new B.StandardMaterial('gm', scene); gm.diffuseTexture = gt; gm.specularColor = new B.Color3(0.1, 0.1, 0.1); gm.emissiveTexture = gt; gm.emissiveColor = new B.Color3(0.9, 0.9, 0.9); gm.disableLighting = true;
     ground.material = gm; ground.position.z = 14;
 
     new B.DirectionalLight('d', new B.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;
@@ -71,12 +67,15 @@ export function showTitle({ onPlay, hat } = {}) {
     }).catch(err => console.warn('title models unavailable', err));
     Kit.detail = prevDetail;
 
-    // Paint shots flying toward (and past) the camera.
+    // Foam darts flying toward (and past) the camera.
     const shots = [];
-    const shotMats = ['#7fe3ff', '#ffffff'].map((c, i) => { const m = new B.StandardMaterial('sm' + i, scene); m.emissiveColor = B.Color3.FromHexString(c); m.disableLighting = true; m.alpha = 0.85; return m; });
+    const shotMats = COLORS.map((c, i) => { const m = new B.StandardMaterial('sm' + i, scene); m.emissiveColor = B.Color3.FromHexString(c); m.disableLighting = true; return m; });
+    const tipMat = new B.StandardMaterial('tip', scene); tipMat.emissiveColor = B.Color3.FromHexString('#ff2e88'); tipMat.disableLighting = true;
     for (let i = 0; i < 26; i++) {
-      const m = B.MeshBuilder.CreateSphere('s' + i, { diameter: 0.55, segments: 6 }, scene);
-      m.setEnabled(false); shots.push({ m, life: 0, v: new B.Vector3() });
+      const body = B.MeshBuilder.CreateCylinder('s' + i, { diameter: 0.26, height: 1.3, tessellation: 8 }, scene);
+      body.rotation.x = Math.PI / 2; body.bakeCurrentTransformIntoVertices();
+      const tip = B.MeshBuilder.CreateSphere('t' + i, { diameter: 0.4, segments: 6 }, scene); tip.position.z = 0.65; tip.material = tipMat; tip.parent = body;
+      body.setEnabled(false); shots.push({ m: body, life: 0, v: new B.Vector3() });
     }
     let next = 0, t = 0, shotT = 0;
     const fire = () => {
@@ -85,7 +84,7 @@ export function showTitle({ onPlay, hat } = {}) {
       sh.m.material = shotMats[s.q.team];
       sh.m.position.set(s.q.x + 0.7 * s.q.s, 3.1 * s.q.s, s.q.z - 1.2);
       sh.v.set((Math.random() - 0.5) * 7 - s.q.x * 0.25, 2.5 + Math.random() * 3.5, -(13 + Math.random() * 8));
-      sh.life = 1.4; sh.m.setEnabled(true); sh.m.scaling.setAll(0.7 + Math.random() * 0.9);
+      sh.life = 1.4; sh.m.setEnabled(true); sh.m.scaling.setAll(0.8 + Math.random() * 0.5);
     };
 
     const frame = () => {
@@ -95,8 +94,8 @@ export function showTitle({ onPlay, hat } = {}) {
       shotT -= dt; if (shotT <= 0) { fire(); shotT = 0.09 + Math.random() * 0.12; }
       for (const sh of shots) {
         if (sh.life <= 0) continue;
-        sh.life -= dt; sh.v.y -= 9 * dt;
-        sh.m.position.addInPlace(sh.v.scale(dt));
+        sh.life -= dt; sh.v.y -= 4 * dt;
+        sh.m.position.addInPlace(sh.v.scale(dt)); sh.m.lookAt(sh.m.position.add(sh.v));
         if (sh.life <= 0 || sh.m.position.y < 0.1) { sh.life = 0; sh.m.setEnabled(false); }
       }
       // The floor scrolls so the squad looks like it's charging forward; the camera sways.

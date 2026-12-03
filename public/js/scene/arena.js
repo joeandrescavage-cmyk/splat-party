@@ -238,7 +238,7 @@ function wallTexture(scene, theme, lengthUnits) {
         break;
       case 'bowling': case 'rink': case 'arcade': case 'newyear': {  // neon signs
         const cols = theme === 'newyear' ? ['#ff3fa4', '#48e5ff', '#ffd23f', '#9b5de5'] : ['#ffffff', '#ffd23f', '#ff5fa2', '#7ad3ff'];
-        const words = { bowling: ['STRIKE!', 'SURF', 'SNACKS', 'LANES'], rink: ['SKATE', 'SPLASH', 'ROLL', 'SUNNY'], arcade: ['HI SCORE', 'PLAY', 'BOARDWALK', 'ICE CREAM'], newyear: ['PARTY', 'CHEERS', '★', 'MIDNIGHT'] }[theme];
+        const words = { bowling: ['STRIKE!', 'NEON', 'SNACKS', 'LANES'], rink: ['SKATE', 'NEON', 'ROLL', 'RADICAL'], arcade: ['HI SCORE', 'PLAY', 'TOTALLY', 'ARCADE'], newyear: ['PARTY', 'CHEERS', '★', 'MIDNIGHT'] }[theme];
         const word = words[(x / step) % 4 | 0];
         if (theme === 'newyear') { c.shadowColor = cols[(x / step) % 4 | 0]; c.shadowBlur = 16; c.strokeStyle = c.shadowColor; c.lineWidth = 5; c.font = 'bold 34px sans-serif'; c.strokeText(word, x, 90); c.shadowBlur = 0; }
         else { c.font = 'bold 30px sans-serif'; const tw = c.measureText(word).width; c.fillStyle = cols[(x / step) % 4 | 0]; c.fillRect(x - 10, 56, tw + 20, 46); c.fillStyle = '#222'; c.fillText(word, x, 90); }
@@ -315,8 +315,8 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
   }
 
-  // ---- Water layer (1 texel per cell; R = how wet). Everyone's water looks the same.
-  const wetCols = [liquid.color, liquid.color];
+  // ---- Neon hit marks (1 texel per cell; R = team 1, G = team 2, value = how fresh).
+  const wetCols = [colors[0], colors[1]];
   const paintData = new Uint8Array(w * h * 4);
   const paintTex = B.RawTexture.CreateRGBATexture(paintData, w, h, scene, false, false, B.Texture.BILINEAR_SAMPLINGMODE);
   paintTex.wrapU = paintTex.wrapV = B.Texture.CLAMP_ADDRESSMODE;
@@ -477,22 +477,37 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   for (const f of surroundTicks) live.push({ tick: f });
 
   // ---- Lights & sky
-  scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(T.sky), 1);
+  scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(T0.sky === '#0f1a33' || T0.sky === '#05030c' ? T.sky : '#ff9a5e'), 1);
   const hemi = new B.HemisphericLight('hemi', new B.Vector3(-0.3, 1, -0.4), scene);
   hemi.intensity = 0.8 * (W.light ? 1.06 : 1);                  // overcast: flatter, softer light but just as bright
   hemi.diffuse = new B.Color3(...T.light);
   hemi.groundColor = new B.Color3(0.3, 0.34, 0.48);             // cool fill from below
   const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
-  sun.intensity = 0.62 * (W.light || 1); sun.diffuse = W.light ? new B.Color3(0.92, 0.95, 1) : new B.Color3(1, 0.93, 0.82);   // warm sun (cooler under clouds)
+  sun.intensity = 0.62 * (W.light || 1); sun.diffuse = W.light ? new B.Color3(0.95, 0.9, 1) : new B.Color3(1, 0.86, 0.74);   // low golden sun (cooler under clouds)
+  hemi.groundColor = new B.Color3(0.36, 0.28, 0.52);            // purple dusk fill from below
 
-  // Gradient sky dome: deeper color overhead fading to a pale horizon (one draw call).
+  // Sky dome. Night themes keep their own colour; everything else plays at sunset: deep purple
+  // overhead, magenta into orange at the horizon, and a big striped sun low in the sky (one draw call).
+  const dusk = T0.sky !== '#0f1a33' && T0.sky !== '#05030c';
   {
     const sky = B.Color3.FromHexString(T.sky), white = new B.Color3(1, 1, 1);
     const top = new B.Color3(sky.r * 0.6, sky.g * 0.78, Math.min(1, sky.b * 1.04 + 0.03)), horizon = B.Color3.Lerp(sky, white, sky.r + sky.g + sky.b > 1.2 ? 0.42 : 0.16);
-    const st = new B.DynamicTexture('skyTex', { width: 4, height: 256 }, scene, false), sc = st.getContext();
+    const st = new B.DynamicTexture('skyTex', { width: 512, height: 256 }, scene, false), sc = st.getContext();
     const gr = sc.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, top.toHexString()); gr.addColorStop(0.48, horizon.toHexString()); gr.addColorStop(1, horizon.toHexString());
-    sc.fillStyle = gr; sc.fillRect(0, 0, 4, 256); st.update(false);
+    if (dusk) {
+      const wet = !!W.sky;
+      gr.addColorStop(0, wet ? '#3b2d5c' : '#2a1052'); gr.addColorStop(0.26, wet ? '#6a4a7e' : '#6b1f86');
+      gr.addColorStop(0.4, wet ? '#b56a8a' : '#e8457f'); gr.addColorStop(0.47, wet ? '#e8a07a' : '#ffa25a'); gr.addColorStop(1, wet ? '#e8a07a' : '#ffb86b');
+    } else { gr.addColorStop(0, top.toHexString()); gr.addColorStop(0.48, horizon.toHexString()); gr.addColorStop(1, horizon.toHexString()); }
+    sc.fillStyle = gr; sc.fillRect(0, 0, 512, 256);
+    if (dusk) {
+      const cx = 140, cy = 108, r = 26;
+      const sg = sc.createLinearGradient(0, cy - r, 0, cy + r); sg.addColorStop(0, '#fff07a'); sg.addColorStop(1, '#ff4f8b');
+      sc.save(); sc.shadowColor = 'rgba(255,90,140,.9)'; sc.shadowBlur = 18; sc.fillStyle = sg; sc.beginPath(); sc.arc(cx, cy, r, 0, 7); sc.fill(); sc.restore();
+      // Cut the classic stripes through the lower half by repainting the sky over them.
+      for (let i = 0; i < 4; i++) { const y = cy + 4 + i * 6; sc.fillStyle = gr; sc.fillRect(cx - r - 2, y, r * 2 + 4, 1.5 + i * 0.6); }
+    }
+    st.update(false);
     const dome = B.MeshBuilder.CreateSphere('skyDome', { diameter: 1000, segments: 16, sideOrientation: B.Mesh.BACKSIDE }, scene);
     const dm = new B.StandardMaterial('skyMat', scene);
     dm.emissiveTexture = st; dm.diffuseColor = B.Color3.Black(); dm.specularColor = B.Color3.Black(); dm.disableLighting = true; dm.fogEnabled = false;

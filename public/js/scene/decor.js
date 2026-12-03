@@ -125,7 +125,7 @@ function drawChalkboard(c) {
   c.fillStyle = '#2f4f3f'; c.fillRect(0, 0, W, H);
   for (let i = 0; i < 300; i++) { c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(Math.random() * W, Math.random() * H, 20, 2); }
   c.fillStyle = '#f4f4f0'; c.font = '28px "Comic Sans MS", cursive'; c.fillText('LAST DAY! Happy summer!!', 20, 44);
-  c.font = '24px "Comic Sans MS", cursive'; c.fillText('Water fight @ 3:00', 30, 100); c.fillText('Homework: none!!', 30, 150);
+  c.font = '24px "Comic Sans MS", cursive'; c.fillText('Dart war @ 3:00', 30, 100); c.fillText('Homework: none!!', 30, 150);
   c.strokeStyle = '#ffd23f'; c.lineWidth = 3;                  // doodle of Coral
   c.beginPath(); c.ellipse(400, 140, 50, 38, 0, 0, 7); c.stroke();
   c.beginPath(); c.moveTo(350, 140); c.lineTo(320, 115); c.lineTo(320, 165); c.closePath(); c.stroke();

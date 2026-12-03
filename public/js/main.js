@@ -242,7 +242,7 @@ function renderLoadoutSummary() {
 }
 
 // The home screen's hero stage: your character on a beach-ball pool float with two
-// crewmates behind, drifting water droplets and a slow camera sway.
+// crewmates behind, drifting neon confetti and a slow camera sway.
 let preview = null;
 function startPreview() {
   stopPreview();
@@ -268,15 +268,15 @@ function startPreview() {
     drawBeachPad(g, 512);
     let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     pt.update();
-    const pm = new B.StandardMaterial('pm', scene); pm.diffuseTexture = pt; pm.emissiveColor = new B.Color3(0.35, 0.35, 0.35); pm.specularPower = 64;
+    const pm = new B.StandardMaterial('pm', scene); pm.diffuseTexture = pt; pm.emissiveTexture = pt; pm.emissiveColor = new B.Color3(0.7, 0.7, 0.7); pm.specularPower = 64;
     pod.material = pm;
     const glow = B.MeshBuilder.CreateTorus('glow', { diameter: 10.2, thickness: 0.22, tessellation: 64 }, scene);
     const gm = new B.StandardMaterial('gm', scene); gm.emissiveColor = B.Color3.FromHexString(TEAM2); gm.disableLighting = true; glow.material = gm; glow.position.y = 0.02;
-    // Drifting water droplets and bubbles.
-    const blobs = [];
+    // Drifting neon confetti.
+    const blobs = [], CONF = [AQUA, POOL, SUN, '#ff8a3d'];
     for (let i = 0; i < 14; i++) {
-      const m = B.MeshBuilder.CreateSphere('b' + i, { diameter: 0.35 + rnd() * 0.5, segments: 8 }, scene);
-      const bm = new B.StandardMaterial('bm' + i, scene); bm.emissiveColor = B.Color3.FromHexString(i % 3 ? AQUA : '#ffffff'); bm.disableLighting = true; bm.alpha = 0.7; m.material = bm;
+      const sz = 0.25 + rnd() * 0.3, m = B.MeshBuilder.CreateBox('b' + i, { width: sz, height: sz * 0.25, depth: sz * 1.6 }, scene);
+      const bm = new B.StandardMaterial('bm' + i, scene); bm.emissiveColor = B.Color3.FromHexString(CONF[i % 4]); bm.disableLighting = true; m.material = bm;
       blobs.push({ m, a: rnd() * 7, r: 4 + rnd() * 5, y: rnd() * 9, v: 0.5 + rnd() * 0.9 });
     }
     let p = null, t = 0; const crew = [];
@@ -296,7 +296,7 @@ function startPreview() {
     engine.runRenderLoop(() => {
       const dt = engine.getDeltaTime() / 1000; t += dt;
       if (p) { p.root.rotation.y = Math.PI + Math.sin(t * 0.6) * 0.7; p.anim(Math.floor(t / 4) % 3 === 1 ? 'holding-right-shoot' : Math.floor(t / 4) % 3 === 2 ? 'emote-yes' : 'idle'); }
-      for (const b of blobs) { b.y += b.v * dt; if (b.y > 10) b.y = -0.5; b.m.position.set(Math.cos(b.a + t * 0.2) * b.r, b.y, Math.sin(b.a + t * 0.2) * b.r * 0.6 + 1); }
+      for (const b of blobs) { b.y += b.v * dt; if (b.y > 10) b.y = -0.5; b.m.position.set(Math.cos(b.a + t * 0.2) * b.r, b.y, Math.sin(b.a + t * 0.2) * b.r * 0.6 + 1); b.m.rotation.set(t * b.v * 1.7 + b.a, t * 0.9 + b.a, t * b.v); }
       glow.scaling.setAll(1 + Math.sin(t * 2.2) * 0.015);
       cam.alpha = -Math.PI / 2 + Math.sin(t * 0.35) * 0.12;
       scene.render();
