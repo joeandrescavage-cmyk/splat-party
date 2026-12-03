@@ -124,7 +124,9 @@ const soak = (m, v, by) => { v.spawnShield = 0; m.damage(v, 999, by); };
   assert.strictEqual(m.target, (LADDER.length - 1) * LADDER_TAGS + 1);
   const tag = () => { b.alive = true; b.hp = 100; soak(m, b, a); };
   tag(); assert.strictEqual(a.main, LADDER[0]);
+  a.ink = a.inkMax / 2; a.reload = 20; a.reloadT = 45;                 // half a mag and mid-reload when the step-up lands
   tag(); assert.strictEqual(a.main, LADDER[1]);
+  assert.ok(a.ink === a.inkMax && a.reload === 0, 'the new blaster comes with a full mag and no reload');
   assert.ok(m.events.some(e => e.e === 'regun' && e.p === a.id && e.main === LADDER[1]));
   while (a.splats < m.target - 1) tag();
   assert.strictEqual(a.main, LADDER[LADDER.length - 1]); assert.strictEqual(m.state, 'play');

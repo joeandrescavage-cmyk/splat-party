@@ -62,3 +62,21 @@ ok('featured mode and win streaks pay more; a match feeds the pass and the weekl
   } finally { LAUNCH_PLAYLIST.on = was; }
   ok('launch playlist: off by default; on, it narrows matchmaking modes and the stage rotation');
 }
+{
+  // Private matches (Joe's call, Round 13): XP and half cash, nothing toward the pass or challenges,
+  // and no effect on the win streak.
+  const line = { painted: 300, splats: 6, deaths: 2, specials: 1, won: true, draw: false, mode: 'soak', stage: 'homeroom', main: 'pistol', medals: ['mvp'] };
+  const base = { ...emptyStats(), streak: 2, bestStreak: 2 };
+  const day = '2027-01-12';
+  const pub = applyMatch(base, line, day), priv = applyMatch(base, { ...line, private: true }, day);
+  assert.ok(priv.xpGained > 0);
+  assert.ok(priv.cashGained > 0 && priv.cashGained <= Math.ceil(pub.cashGained / 2) + 1, `private cash ${priv.cashGained} vs public ${pub.cashGained}`);
+  assert.equal(priv.passPts, 0); assert.deepEqual(priv.passRewards, []);
+  assert.deepEqual(priv.stats.pass, base.pass, 'pass points changed');
+  assert.deepEqual(priv.stats.weekly, base.weekly, 'weekly progress changed');
+  assert.deepEqual(priv.stats.daily, base.daily, 'daily progress changed');
+  assert.equal(priv.stats.streak, 2, 'a private win counted toward the win streak');
+  assert.equal(applyMatch(base, { ...line, won: false, private: true }, day).stats.streak, 2, 'a private loss reset the win streak');
+  assert.ok(pub.passPts > 0 && pub.stats.streak === 3);
+  ok('private matches: XP and half cash; no pass points, weekly or daily progress, win streak untouched');
+}

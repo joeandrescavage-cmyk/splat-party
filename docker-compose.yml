@@ -16,6 +16,8 @@ services:
       - TURN_URL=${TURN_URL:-}
       - TURN_USER=${TURN_USER:-}
       - TURN_PASS=${TURN_PASS:-}
+      # Voice chat kill switch: VOICE_ENABLED=0 turns party voice off for everyone (then restart).
+      - VOICE_ENABLED=${VOICE_ENABLED:-1}
       - EVENT_TIMEZONE=${EVENT_TIMEZONE:-America/New_York}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
       # Launch playlist (see README): LAUNCH_PLAYLIST=1 narrows public matchmaking.

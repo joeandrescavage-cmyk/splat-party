@@ -8,6 +8,7 @@ export const FINAL_MINUTE = 60;
 export const CAREER_SECONDS = 20 * 60;      // one career visit
 export const COUNTDOWN_SECONDS = 5;        // 5, 4, 3, 2, 1, GO! before every match
 export const RESPAWN_TICKS = 5 * TICK_RATE;   // five-second countdown: pick a teammate on the map to land beside, or drop somewhere safe
+export const RESULTS_SECONDS = 30;        // the results screen counts down this long before the next match (Joe, Round 13)
 export const JUDGE_SECONDS = 4;           // the final whistle: a moment to see the final score before the podium
 export const GALLONS_PER_CELL = 0.25;     // spilled paint is reported in gallons
 

@@ -98,6 +98,14 @@ try {
   assert.equal(party({}), 'link');
   ok('parties start friends-only unless the account said 13+ (no answer counts as under 13)');
 
+  console.log('Voice kill switch');
+  const off = createSocial({ db, mm: { lobbies: new Map() }, log: { info() {}, warn() {} }, voiceSweepMs: 60000, voiceEnabled: false });
+  const adult = mk('13plus');
+  assert.equal(social.voiceStatus(adult.user.id).allowed, true);
+  const st = off.voiceStatus(adult.user.id);
+  assert.equal(st.allowed, false); assert.equal(st.reason, 'off');
+  ok('VOICE_ENABLED=0 turns voice off for everyone, 13+ included');
+
   console.log('Guest Splat City progress');
   const g = { name: 'Guest1', sent: [], send(m) { this.sent.push(m); }, loadout: { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' } };
   const done30 = MISSIONS.slice(0, 30).map(m => m.id);

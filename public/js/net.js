@@ -75,14 +75,24 @@ export class LocalServer {
     // ?lag=120 (ms round trip) fakes a network for testing game feel: half each way, with a little jitter.
     const lagQ = Number(new URLSearchParams(location.search).get('lag')) || 0;
     this.half = lagQ / 2;
-    // Like TCP, messages never overtake each other: each one is due no earlier than the last.
-    const due = { in: 0, out: 0 };
-    this.delay = (dir = 'out') => {
-      if (!this.half) return 0;
-      const now = performance.now(); due[dir] = Math.max(due[dir], now + this.half * (0.85 + Math.random() * 0.3));
-      return due[dir] - now;
+    // Like TCP, messages never overtake each other: each direction is one queue, each message due no
+    // earlier than the one before, and one timer delivers them strictly in order. (A timer per message
+    // looked the same, but a busy or throttled tab fires those timers out of order.)
+    const lanes = { in: { q: [], due: 0, t: null }, out: { q: [], due: 0, t: null } };
+    const pump = lane => {
+      lane.t = null;
+      const now = performance.now();
+      while (lane.q.length && lane.q[0][0] <= now) lane.q.shift()[1]();
+      if (lane.q.length) lane.t = setTimeout(() => pump(lane), Math.max(0, lane.q[0][0] - now));
     };
-    const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : setTimeout(() => this.emit(m.t, m), this.delay())) };
+    this.later = (dir, fn) => {
+      if (!this.half) return fn();
+      const lane = lanes[dir], now = performance.now();
+      lane.due = Math.max(lane.due, now + this.half * (0.85 + Math.random() * 0.3));
+      lane.q.push([lane.due, fn]);
+      if (!lane.t) lane.t = setTimeout(() => pump(lane), lane.due - now);
+    };
+    const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : this.half ? this.later('out', () => this.emit(m.t, m)) : setTimeout(() => this.emit(m.t, m), 0)) };
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const players = [{ conn, name, loadout }];
     const names = ['Night Shift', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Pixel Pete', 'Pinball', 'Joystick', 'Slingshot', 'Night Owl', 'Crush Hour', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'].sort(() => Math.random() - 0.5);
@@ -101,6 +111,7 @@ export class LocalServer {
     if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = blankInput(p.a); };
     this.timer = null;
     if (manual) window.__splatLocal = this;
+    window.__splatPractice = this;                     // for the browser checks in scripts/ (end a match early, etc.)
     setTimeout(() => {
       conn.send(this.match.initMessage(this.match.players[0]));
       if (manual) return;
@@ -119,7 +130,7 @@ export class LocalServer {
   }
   get me() { return this.match.players[0]; }
   send(obj) {
-    if (this.half && obj.t === 'in') { const o = obj; setTimeout(() => this.match?.setInput(1, o), this.delay('in')); return; }
+    if (this.half && obj.t === 'in') { const o = obj; this.later('in', () => this.match?.setInput(1, o)); return; }
     if (obj.t === 'in') this.match.setInput(1, obj);
     else if (obj.t === 'qc') this.match.events.push({ e: 'qc', p: 1, i: obj.i });
     else if (obj.t === 'tp') this.match.teleport(1, obj.id);

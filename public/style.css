@@ -1089,8 +1089,32 @@ body.q-low .lb-panel, body.q-low .card, body.q-low .modal-box, body.q-low #topba
 .pod-card.me { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime); }
 .pod-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-bottom: 2px; }
 .pod-card em { display: inline-block; margin: 3px 2px 0; padding: 2px 8px; border-radius: 999px; background: rgba(255,201,60,.16); color: #ffc93c; font-style: normal; font-size: 11px; font-weight: 800; }
-.next-cd { text-align: center; margin: 12px 0 4px; font-weight: 700; color: var(--mute); }
-.next-cd b { color: var(--lime); font-variant-numeric: tabular-nums; font-size: 18px; }
+/* Results: the actions live in a bar pinned to the bottom of the screen (always visible, no scrolling);
+   the podium, team lists and XP scroll behind it. */
+#results-body { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.res-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(18,8,40,.97) 70%, rgba(18,8,40,0)); }
+.res-bar-in { max-width: 860px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.res-bar button { min-height: 48px; }
+.res-bar #res-again, .res-bar #res-party { min-width: 210px; font-size: 22px; }
+.next-cd { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--mute); }
+.next-cd b { color: var(--lime); font-variant-numeric: tabular-nums; font-size: 20px; }
+.res-private { text-align: center; margin: 10px auto; max-width: 640px; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.08); font-weight: 600; }
+@media (max-width: 560px) {
+  .res-bar #res-again, .res-bar #res-party { flex: 1 1 100%; min-width: 0; min-height: 54px; }
+  .res-bar-in { gap: 6px; }
+  .res-bar #res-home, .res-bar #res-invite, .res-bar #res-stay { padding: 6px 12px; font-size: 15px; }
+  .res-bar #res-invite .lbl { display: none; }
+  .next-cd { font-size: 14px; gap: 6px; white-space: nowrap; }
+  #results-body { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 460px) {          /* phone held sideways: one row, compact */
+  .res-bar { padding-top: 6px; }
+  .res-bar-in { flex-wrap: nowrap; }
+  .res-bar #res-again, .res-bar #res-party { flex: 0 1 auto; min-width: 170px; font-size: 18px; }
+  .verdict h1 { font-size: 38px; margin: 2px 0; }
+  #results-body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
 /* ---- Party options ---- */
 .party-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
 .party-opts .seg { display: inline-flex; gap: 4px; }

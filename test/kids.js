@@ -101,16 +101,33 @@ try {
   K.send({ t: 'friendAdd', username: 'GrownUp' });
   ok(/Ask a parent/.test(await err(K, 'after withdraw')), 'a withdrawn approval switches friends off again');
 
-  // Parties: a parent allows them, the kid hosts one, then the parent withdraws. Within one sweep
-  // the kid is out, the party's invite is dead, and host actions are refused.
-  admin('consent', 'MayaSmith2015', 'parties');
+  // Voice (Round 13): a parent can allow it, but voice is friends-only, so it needs friends too.
+  admin('consent', 'MayaSmith2015', 'voice');
+  K.msgs.length = 0; K.send({ t: 'voiceOn' });
+  ok((await K.wait(m => m.t === 'voiceStatus', 3000, 'voice only')).allowed === false, 'voice approved without friends: still no voice (no one to talk to)');
+  admin('consent', 'MayaSmith2015', 'friends,voice');
+  K.msgs.length = 0; K.send({ t: 'voiceOn' }); K.send({ t: 'voiceSetup' });
+  ok((await K.wait(m => m.t === 'voiceStatus', 3000, 'voice+friends')).allowed === true, 'voice and friends approved: the kid can turn voice on');
+  K.msgs.length = 0;
+  admin('consent-withdraw', 'MayaSmith2015');
+  ok(!!(await K.wait(m => m.t === 'voiceStatus' && m.allowed === false, 3000, 'voice cut').catch(() => null)), 'withdrawing approval cuts voice within one sweep');
+
+  // Parties: a parent allows them (with friends), the kid hosts one. It stays friends-only: the kid
+  // can't open it to anyone with the link, a guest can't get in, a friend can. Then the parent
+  // withdraws: within one sweep the kid is out, the party's invite is dead, host actions are refused.
+  admin('consent', 'MayaSmith2015', 'friends,parties');
   K.send({ t: 'create', mode: '2v2' });
   let kl = await K.wait(m => m.t === 'lobby' && m.invite, 3000, 'kid party with permission');
-  ok(!!kl.invite?.code, 'with parties approved, the kid can host a party');
-  K.send({ t: 'invite', access: 'link' });                                     // kid parties start friends-only
-  kl = await K.wait(m => m.t === 'lobby' && m.access === 'link', 3000, 'open to link');
+  ok(!!kl.invite?.code && kl.access === 'friends', 'with parties approved, the kid can host a party, and it starts friends-only');
+  K.send({ t: 'invite', access: 'link' });
+  ok(/stay friends-only/.test(await err(K, 'kid opens to link')), 'a kid host can\'t switch their party to "anyone with the link"');
+  const G = await connect(''); await G.wait(m => m.t === 'welcome');
+  G.send({ t: 'join', code: kl.invite.code });
+  ok(/isn't valid/.test(await err(G, 'guest into kid party')), 'a guest with the link can\'t join a kid\'s party');
+  G.close();
   A.send({ t: 'join', code: kl.invite.code });
-  await A.wait(m => m.t === 'lobby' && m.players?.length === 2, 3000, 'adult joins kid party');
+  await A.wait(m => m.t === 'lobby' && m.players?.length === 2, 3000, 'friend joins kid party');
+  ok(true, 'a friend of the kid can join with the link');
   admin('consent-withdraw', 'MayaSmith2015');
   const ended = await K.wait(m => m.t === 'error' && /Parties are off on your account now/.test(m.msg), 3000, 'kid removed by sweep').catch(() => null);
   ok(!!ended, 'withdrawing permission takes the kid out of the party within one sweep');

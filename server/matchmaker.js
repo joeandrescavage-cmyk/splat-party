@@ -31,6 +31,7 @@ const INVITE_MS = 30 * 60 * 1000;                          // invite links work 
 const INVITE_BAD = 'That invite isn\'t valid. Ask your friend for a new link.';
 const REJOIN_MS = 20000;   // how long a dropped player's match slot waits for them
 const KID_PARTIES = 'Parties are off on kid accounts. Ask a parent to turn them on. You can still play matches with everyone!';
+const KID_LINK_OFF = 'Parties on kid accounts stay friends-only: only your friends can join with the link.';
 const KID_PARTY_ENDED = 'Parties are off on your account now, so you left the party. You can still play matches with everyone!';
 const JOIN_PER_MIN = 10;                                   // join attempts per connection per minute (twice that per address)
 
@@ -288,7 +289,10 @@ export class Matchmaker {
   setInvite(client, { renew, access } = {}) {
     const lobby = this.hostLobby(client);
     if (!lobby) return;
-    if (access === 'link' || access === 'friends') lobby.access = access;
+    // A kid host's party stays friends-only (Joe's call, Round 13): only 13+ hosts and guests can
+    // open a party to anyone with the link.
+    if (access === 'link' && this.defaultAccess?.(client) === 'friends') client.send({ t: 'error', msg: KID_LINK_OFF });
+    else if (access === 'link' || access === 'friends') lobby.access = access;
     if (renew) this.newInvite(lobby);
     this.broadcastLobby(lobby);
   }
@@ -429,6 +433,7 @@ export class Matchmaker {
     lobby.members = lobby.members.filter(c => c !== client);
     if (!lobby.members.length) { this.lobbies.delete(lobby.code); if (lobby.invite) this.invites.delete(lobby.invite.code); return; }
     if (lobby.host === client) lobby.host = lobby.members.find(c => c.state?.where !== 'match') || lobby.members[0];
+    if (lobby.host && this.defaultAccess?.(lobby.host) === 'friends') lobby.access = 'friends';   // a kid took over: friends-only
     this.broadcastLobby(lobby);
   }
 

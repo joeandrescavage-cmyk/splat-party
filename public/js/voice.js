@@ -48,7 +48,8 @@ export class Voice {
         <p>Are you 13 or older?</p>
         <div class="row"><button data-v="age13" class="secondary">Yes</button><button data-v="ageU13" class="secondary">No</button></div>`;
     else if (s.reason === 'parent') body = `
-        <p>🔒 Voice chat is for players 13 and older. You can still play, make parties and use quick chat with your friends!</p>`;
+        <p>🔒 Voice chat is off on kid accounts. A parent can turn it on (together with friends, since you only talk with friends). You can still play and use quick chat!</p>`;
+    else if (s.reason === 'off') body = '<p>🔇 Voice chat is switched off on this server right now. Quick chat still works.</p>';
     else if (s.reason === 'banned') body = '<p>🚫 Voice chat is turned off on your account.</p>';
     else {
       const muted = s.banned ? '🚫 Voice chat is turned off on your account.' : s.mutedUntil > Date.now() ? `🔇 Muted until ${new Date(s.mutedUntil).toLocaleTimeString()}` : '';

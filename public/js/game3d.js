@@ -3,8 +3,8 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
-import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, WEATHER, ABILITY, maxHpFor } from '/shared/config.js';
-import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex, shotRoll } from '/shared/sim.js';
+import { CELL, TICK_RATE, FINAL_MINUTE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, WEATHER, ABILITY, maxHpFor } from '/shared/config.js';
+import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex, shotRoll, stepTrigger, INK_EPS } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
@@ -1055,11 +1055,11 @@ export class Game {
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
-    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh, meStreak, meGiant, meMvx, meMvy, meReload, meInkMax] = m.me;
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh, meStreak, meGiant, meMvx, meMvy, meReload, meInkMax, meInkRaw, meRl, meRlT, meLastShot] = m.me;
     this.me.streak = meStreak || 0; this.me.giantSecs = meGiant || 0;
     if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
-    this.me.ink = ink; this.me.inkMax = meInkMax || 100;
-    this.syncAmmo(m.ack, ink, meReload || 0);
+    this.me.ink = ink; this.me.inkMax = meInkMax || 100; this.me.reloadPct = meReload || 0;
+    this.trigSrv = { ink: meInkRaw ?? (ink * (meInkMax || 100) / 100), reload: meRl || 0, reloadT: meRlT || 1, lastShot: meLastShot, cooldown: m.me[2] || 0 };
     this.me.ink = ink; this.me.charge = charge; this.me.shield = shield; this.me.buffSecs = buffSecs;
     this.me.speedMul = speedMul || 1; this.me.slowed = !!slowed;
     this.item = m.it;
@@ -1088,9 +1088,9 @@ export class Game {
         this.me.slx = meSlx || 0; this.me.sly = meSly || 0; this.me.slideHalf = meSlh || 0; this.me.jHold = meJh || 0; this.me.mvx = meMvx || 0; this.me.mvy = meMvy || 0;
         this.me.z = meZ || 0; this.me.vz = meVz || 0; this.me.prevJ = false;
         this.pending = this.pending.filter(p => p.s > m.ack);
-        this.syncFireCd(m.ack, m.me[2]);
         this.me.prevDs = false;
         for (const p of this.pending) this.predictStep(p);
+        if (this.trigSrv) this.syncTrigger(m.ack, this.trigSrv);
         if (this.havePos && wasAlive) {
           // Smooth out the correction instead of snapping.
           const dx = before.x - this.me.x, dy = before.y - this.me.y;
@@ -1685,7 +1685,7 @@ export class Game {
       const t = this.time + id;
       view.jaw = lerp(view.jaw || 0, (mine ? this.isFiring() : pb.firing) ? 0.5 + 0.25 * Math.sin(t * 28) : 0, Math.min(1, dt * 14));
       view.p.jawPivot.rotation.x = view.jaw;
-      view.reloading = mine ? !!(this.reloadSeq || this.me.reloadPct > 0) && !(this.me.giantSecs > 0)
+      view.reloading = mine ? (this.trig ? this.trig.reload > 0 : this.me.reloadPct > 0) && !(this.me.giantSecs > 0)
         : !!view.reloadAt && performance.now() - view.reloadAt < 2200;
       this.animateBody(view, info, imp, moving, mine ? this.isFiring() : !!pb.firing, dt, t, view.spd || 0);
       // Hit: a quick white flash and a squish (cheap: an overlay colour on the body meshes).
@@ -2070,58 +2070,53 @@ export class Game {
   /** One input tick: fire a predicted dart when the server will too (same cooldown and ink rules). */
   predictFire(inp) {
     const me = this.me, g = MAINS[me.main];
-    if ((this.fireCd || 0) > 0) this.fireCd--;
-    else this.fireCd = 0;
-    // Reload, predicted the way the server runs it (shared/match.js): R, an empty mag, or a long
-    // pause starts one, and the trigger does nothing until the server says it's done. So my screen
-    // never draws darts the server won't fire, and never waits a round trip to block the trigger.
-    const giant = me.giantSecs > 0, costP = g ? (g.cost || 0) * 100 / (me.inkMax || 100) : 0;
-    if (inp.f && me.form !== 1) this.lastShotSeq = inp.s;
-    const idle = inp.s - (this.lastShotSeq ?? inp.s);
-    const ammo = this.ammo ?? me.ink ?? 100;
-    if (g && !giant && !me.frog && me.alive && !this.reloadSeq && !(me.reloadPct > 0) && ammo < 99.99
-        && (inp.r || (g.kind !== 'roller' && ammo < costP - 1e-6) || idle > PLAYER.reloadIdle)) this.startReload(inp.s);
-    const reloading = !giant && (!!this.reloadSeq || me.reloadPct > 0);
-    const can = g && g.kind === 'shot' && me.alive && !giant && !me.frog && me.form !== 1 && inp.f && this.fireCd <= 0 && !reloading && (giant || ammo >= costP - 1e-6);
-    if (can) {
-      this.fireCd = g.cooldown; this.spawnLocalDart(inp, g);
-      this.ammo = ammo - costP;
-      (this.ammoLog ||= new Map()).set(inp.s, costP);
-      if (this.ammoLog.size > 120) this.ammoLog.delete(this.ammoLog.keys().next().value);
-    }
-    (this.cdLog ||= new Map()).set(inp.s, this.fireCd);
-    if (this.cdLog.size > 120) this.cdLog.delete(this.cdLog.keys().next().value);
+    const t = this.trig ||= { ink: 100, reload: 0, reloadT: 1, lastShot: null, cooldown: 0 };
+    if (!g || !me.alive) return;
+    // Same rules, same order as the server (stepTrigger in shared/sim.js), one input at a time: so
+    // my screen draws exactly the darts the server fires and starts and ends reloads on the same
+    // inputs. Snapshots rewind this to the server's state and replay the inputs since (syncTrigger).
+    const o = this.trigOpts(g);
+    (this.trigO ||= new Map()).set(inp.s, o);
+    if (this.trigO.size > 120) this.trigO.delete(this.trigO.keys().next().value);
+    const wasReloading = t.reload > 0;
+    const ev = this.runTrigger(t, inp, o, g, true);
+    if (ev === 1) { this.audio?.reloadStart?.(); }
+    else if (ev === 2) this.audio?.reloadDone?.();
+    // Pulling the trigger on an empty or reloading blaster: a dry click, so you know without looking.
+    if (inp.f && !this.prevTrig && (wasReloading || t.reload > 0) && !o.free) this.audio?.dry?.();
+    this.prevTrig = !!inp.f;
   }
 
-  /** A reload begins on my screen at input #seq (the server starts it on the same input). */
-  startReload(seq) {
-    this.reloadSeq = seq;
-    this.me.reloadPct = 1;
-    this.audio?.reloadStart?.();
-    const v = this.puppets.get(this.myId); if (v) v.reloadAt = performance.now();
+  /** What the trigger rules need to know about this input (kept so it can be replayed). */
+  trigOpts(g) {
+    const me = this.me;
+    const station = (this.init.stations || []).some(st => Math.hypot(me.x - st.x, me.y - st.y) < PLAYER.stationRadius) && (me.z || 0) < 1.5;
+    const surge = !this.init.career && this.state === 'play' && this.left <= FINAL_MINUTE * TICK_RATE;
+    const free = me.giantSecs > 0 || !!me.frog || (me.buffSecs > 0 && this.init.item?.effect === 'ink');
+    // Rollers and lobbers aren't drawn ahead of the server: for them this just mirrors its state.
+    return { station, rate: (station ? PLAYER.stationReloadMul : 1) * (surge ? 1.2 : 1), free, form: me.form, predict: g.kind === 'shot' && !(me.giantSecs > 0) && !me.frog };
   }
 
-  /** Server ammo at the input it last processed, minus the darts my screen fired since. */
-  syncAmmo(ack, ink, reloadPct) {
-    const was = this.me.reloadPct || 0;
-    if (this.reloadSeq && ack >= this.reloadSeq) this.reloadSeq = 0;        // the server has caught up
-    if (!this.reloadSeq) this.me.reloadPct = reloadPct;
-    if (was > 0 && !this.me.reloadPct && !this.reloadSeq) this.audio?.reloadDone?.();
-    const log = this.ammoLog || new Map();
-    for (const k of log.keys()) if (k <= ack) log.delete(k);
-    let spent = 0; for (const v of log.values()) spent += v;
-    this.ammo = Math.max(0, ink - spent);
+  runTrigger(t, inp, o, g, live) {
+    if (!o.predict) return 0;
+    return stepTrigger(t, inp, {
+      g, inkMax: this.me.inkMax || 100, now: inp.s, rate: o.rate, station: o.station, form: o.form, free: o.free, next: g.cost,
+      fire: () => {
+        if (t.cooldown > 0 || (t.ink < g.cost - INK_EPS && !o.free)) return;
+        if (!o.free) t.ink = Math.max(0, t.ink - g.cost);
+        t.cooldown = g.cooldown;
+        if (live) this.spawnLocalDart(inp, g);
+      },
+    });
   }
 
-  /** The server's cooldown at the input it last processed; nudge mine if we've drifted apart. */
-  syncFireCd(ack, cd) {
-    if (!this.cdLog || typeof cd !== 'number') return;
-    const mine = this.cdLog.get(ack);
-    for (const k of this.cdLog.keys()) if (k <= ack) this.cdLog.delete(k);
-    if (mine === undefined || mine === cd) return;
-    const d = cd - mine;
-    this.fireCd = Math.max(0, this.fireCd + d);
-    for (const [k, v] of this.cdLog) this.cdLog.set(k, Math.max(0, v + d));
+  /** Server trigger state at the input it last processed; replay my inputs since then. */
+  syncTrigger(ack, st) {
+    const g = MAINS[this.me.main];
+    const t = this.trig = { ink: st.ink, reload: st.reload, reloadT: st.reloadT || 1, lastShot: st.lastShot, cooldown: st.cooldown || 0 };
+    if (!g) return;
+    for (const k of (this.trigO || new Map()).keys()) if (k <= ack) this.trigO.delete(k);
+    for (const p of this.pending) { const o = this.trigO?.get(p.s); if (o) this.runTrigger(t, p, o, g, false); }
   }
 
   /** A server dart of mine (fired on input #seq) just showed up: the predicted dart for that input, if any. */
@@ -2559,6 +2554,7 @@ export class Game {
     const of = this.init.ladder?.length || 7, last = e.n === of - 1;
     if (e.p === this.myId) {
       this.me.main = e.main;
+      this.trig = { ink: this.me.inkMax || 100, reload: 0, reloadT: 1, lastShot: null, cooldown: 8 }; this.trigO?.clear();   // a full mag of the new blaster
       this.banner(last ? `🪜 LAST ONE: ${g.name.toUpperCase()}. ONE TAG WINS!` : `🪜 ${g.name.toUpperCase()} · BLASTER ${e.n + 1}/${of}`, last ? 'final' : 'good');
       this.toast(g.desc); this.audio?.fanfare(last); pad.rumble(200, 0.6, 0.6);
     } else {
@@ -2692,9 +2688,12 @@ export class Game {
     // and while reloading the bar sweeps back up.
     const gm = MAINS[this.me.main], giant = this.me.giantSecs > 0, frog = !!this.me.frog;
     const costP = gm ? (gm.kind === 'roller' ? gm.flickCost : gm.cost) * 100 / (this.me.inkMax || 100) : 1;
-    const magN = Math.max(1, Math.floor(100 / costP + 1e-6)), ammoP = Math.max(0, Math.min(100, this.ammo ?? this.me.ink ?? 100));
+    const tr = gm?.kind === 'shot' && this.trig ? this.trig : null;     // my predicted mag (shot blasters)
+    const magN = Math.max(1, Math.floor(100 / costP + 1e-6));
+    const ammoP = Math.max(0, Math.min(100, tr ? tr.ink * 100 / (this.me.inkMax || 100) : this.me.ink ?? 100));
     const left = giant || frog ? magN : Math.floor(ammoP / costP + 1e-6);
-    const reloading = !giant && !frog && !!(this.reloadSeq || this.me.reloadPct > 0);
+    const reloading = !giant && !frog && (tr ? tr.reload > 0 : this.me.reloadPct > 0);
+    const rlPct = tr ? (1 - tr.reload / (tr.reloadT || 1)) * 100 : this.me.reloadPct || 0;
     const low = !reloading && !giant && left <= Math.max(1, Math.ceil(magN * 0.25));
     if (e.ammoState !== `${left}/${magN}/${reloading}/${low}`) {
       e.ammoState = `${left}/${magN}/${reloading}/${low}`;
@@ -2705,7 +2704,7 @@ export class Game {
       e.inkBox.classList.toggle('low', low);
       e.ammoTip.textContent = reloading ? 'RELOADING' : low ? (this.hud?.classList.contains('touch-on') ? 'TAP: RELOAD' : `${(this.binds?.reload || 'r').toUpperCase()}: RELOAD`) : 'DARTS';
     }
-    const fillP = reloading ? Math.max(0, Math.min(100, this.me.reloadPct || 0)) : giant || frog ? 100 : left / magN * 100;
+    const fillP = reloading ? Math.max(0, Math.min(100, rlPct)) : giant || frog ? 100 : left / magN * 100;
     e.ammoFill.style.width = `${fillP}%`;
     const gv = this.puppets.get(this.myId)?.p.gauge;
     if (gv) { const f = Math.max(0.04, Math.min(1, fillP / 100)); gv.scaling.y = f; gv.position.y = gv.metadata.base - (1 - f) * gv.metadata.h / 2; }

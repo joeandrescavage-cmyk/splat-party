@@ -7,7 +7,7 @@ import { permissionsFor, ASK_PARENT } from './permissions.js';
 const MAX_FRIENDS = 200;
 const MAX_PENDING = 30;
 
-export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
+export function createSocial({ db, mm, log, voiceSweepMs = 5000, voiceEnabled = true }) {
   const online = new Map();     // userId -> Set<client>
   const byCid = new Map();      // connection id -> client
   let nextCid = 1;
@@ -220,9 +220,10 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     const muted = banned || v.muted_until > now;
     // Party voice chat (friends only): 13+ accounts, or a kid account whose parent turned voice on
     // (see permissions.js). Moderator bans and strike mutes still apply on top.
+    // VOICE_ENABLED=0 on the server switches voice off for everyone at once (the sweep cuts live calls).
     const ageOk = perms(userId).voice;
-    const allowed = ageOk && !banned;
-    const reason = banned ? 'banned' : !v.age_group ? 'age' : !ageOk ? 'parent' : muted ? 'muted' : null;
+    const allowed = voiceEnabled && ageOk && !banned;
+    const reason = !voiceEnabled ? 'off' : banned ? 'banned' : !v.age_group ? 'age' : !ageOk ? 'parent' : muted ? 'muted' : null;
     return { allowed, reason, canTalk: allowed && !muted, mutedUntil: v.muted_until, banned, strikes: v.strikes };
   }
 

@@ -12,6 +12,7 @@
 //   consent <username> <list>   record a parent's approval for a kid account. <list> is any of
 //                               friends,parties,voice (comma-separated), e.g. "friends,parties".
 //                               Only what's listed is turned on. Takes effect within seconds.
+//                               Voice needs friends too (voice is friends-only): "friends,voice".
 //   consent-withdraw <username> a parent withdrew approval: friends, parties and voice go off
 import { openDb } from '../server/db.js';
 import { permissionsFor } from '../server/permissions.js';
@@ -31,6 +32,7 @@ switch (cmd) {
     const u = user(), want = String(b || '').split(',').map(x => x.trim()).filter(Boolean);
     const bad = want.filter(x => !['friends', 'parties', 'voice'].includes(x));
     if (!want.length || bad.length) { console.error('List what the parent allowed: friends, parties, voice (comma-separated).'); process.exit(1); }
+    if (want.includes('voice') && !want.includes('friends')) console.warn('Note: voice chat is friends-only, so voice stays off until friends is approved too ("friends,voice").');
     if (!permissionsFor(db, u.id).cabined) console.warn('Note: this account said it is 13 or older, so it is not a kid account. Saved anyway.');
     db.setConsent(u.id, { status: 'granted', method: 'moderator', granted_at: Date.now(), withdrawn_at: null,
       allow_friends: want.includes('friends'), allow_parties: want.includes('parties'), allow_voice: want.includes('voice') });

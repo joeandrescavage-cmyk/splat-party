@@ -101,7 +101,7 @@ function saveResults(match, res) {
     const won = line.won ?? res.winner === p.team, draw = line.draw ?? res.winner === -1;
     const prog = applyMatch(user.stats, {
       painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials,
-      won, draw, mode: res.mode, stage: res.stage, main: line.main, private: match.isPrivate, events: res.events,
+      won, draw, mode: res.mode, stage: res.stage, main: line.main, private: match.isPrivate && !match.career, events: res.events,   // Splat City keeps full rewards
       medals: line.medals,
     });
     db.saveStats(user.id, prog.stats);
@@ -137,7 +137,7 @@ const mm = new Matchmaker({
     }
   },
 });
-social = createSocial({ db, mm, log, voiceSweepMs: Number(env('VOICE_SWEEP_MS', '5000')) || 5000 });
+social = createSocial({ db, mm, log, voiceSweepMs: Number(env('VOICE_SWEEP_MS', '5000')) || 5000, voiceEnabled: !/^(0|false|off|no)$/i.test(env('VOICE_ENABLED', '1')) });
 mm.canShareParty = social.canShareParty;
 mm.friendOfMember = social.friendOfMember;
 mm.defaultAccess = social.defaultAccess;

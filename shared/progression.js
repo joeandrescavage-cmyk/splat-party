@@ -102,7 +102,7 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
   if (line.won) { xp += XP_RULES.win; breakdown.push(['Victory', XP_RULES.win]); }
   else if (line.draw) { xp += XP_RULES.draw; breakdown.push(['Draw', XP_RULES.draw]); }
   if (line.medals?.length) { const v = line.medals.length * XP_RULES.medal; xp += v; breakdown.push(['Medals', v]); }
-  if (line.won && s.lastWinDay !== today) {
+  if (line.won && s.lastWinDay !== today && !line.private) {
     const v = Math.round(xp * XP_RULES.firstWinBonus); xp += v; breakdown.push(['First win of the day', v]);
     s.lastWinDay = today;
   }
@@ -114,13 +114,16 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
   s.turf += line.painted;
   s.splats += line.splats;
   s.deaths += line.deaths;
+  // Private matches (Joe's call, Round 13): XP and half cash only. No Splat Pass points, no weekly
+  // or daily challenge progress, and they don't touch your win streak or the featured-mode bonus.
+  const pub = !line.private;
   if (line.won) {
-    s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak);
+    s.wins++; if (pub) { s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); }
     if (!s.mainsWon.includes(line.main)) s.mainsWon.push(line.main);
     if (!s.modesWon.includes(line.mode)) s.modesWon.push(line.mode);
     s.modeWins[line.mode] = (s.modeWins[line.mode] || 0) + 1;
   } else {
-    s.streak = 0;
+    if (pub) s.streak = 0;
     if (line.draw) s.draws++; else s.losses++;
   }
   if (!s.stages.includes(line.stage)) s.stages.push(line.stage);
@@ -136,15 +139,15 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
     if (a.check(s, line)) { s.awards.push(a.id); newAwards.push(a.id); }
   }
   // Featured mode and win streaks pay extra cash.
-  const bonus = matchBonuses(line, s.streak, now);
+  const bonus = pub ? matchBonuses(line, s.streak, now) : { mul: 1, notes: [] };
   cashGained = Math.round(cashGained * bonus.mul);
   s.cash = (s.cash || 0) + cashGained;
-  const dailyDone = applyDaily(s, line, today);
+  const dailyDone = pub ? applyDaily(s, line, today) : [];
   // Splat Pass points: the XP you earned, more in the featured mode, doubled at the weekend.
-  let passPts = xp * (!line.private && line.mode === featuredMode(now) ? 1.5 : 1) * (isWeekend(now) ? 2 : 1);
-  const weeklyDone = applyWeekly(s, { painted: line.painted, splats: line.splats, matches: 1, specials: line.specials || 0, medals: line.medals?.length || 0,
+  let passPts = pub ? xp * (line.mode === featuredMode(now) ? 1.5 : 1) * (isWeekend(now) ? 2 : 1) : 0;
+  const weeklyDone = !pub ? [] : applyWeekly(s, { painted: line.painted, splats: line.splats, matches: 1, specials: line.specials || 0, medals: line.medals?.length || 0,
     wins: line.won ? 1 : 0, featuredWins: line.won && !line.private && line.mode === featuredMode(now) ? 1 : 0 }, now);
   for (const c of weeklyDone) passPts += c.pts;
-  const passRewards = addPassPoints(s, passPts, now);
-  return { cashGained, dailyDone, weeklyDone, passRewards, passPts: Math.round(passPts), cashBonus: bonus.notes, stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
+  const passRewards = pub ? addPassPoints(s, passPts, now) : [];
+  return { private: !pub, cashGained, dailyDone, weeklyDone, passRewards, passPts: Math.round(passPts), cashBonus: bonus.notes, stats: s, xpGained: xp, levelBefore, levelAfter: s.level, newAwards, breakdown };
 }

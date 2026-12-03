@@ -2,7 +2,7 @@
 // the input backlog that used to add a permanent delay, fast darts vs thin walls, and the jump arc.
 // Run: node test/feel.js
 import { Match } from '../shared/match.js';
-import { shotRoll, stepVertical, JUMP } from '../shared/sim.js';
+import { shotRoll, stepVertical, JUMP, stepTrigger } from '../shared/sim.js';
 import { MAINS, TICK_RATE } from '../shared/config.js';
 
 let failures = 0;
@@ -106,6 +106,72 @@ console.log('Game feel');
   p.ink = p.inkMax; p.cooldown = 0; fired = 0;
   for (let i = 0; i < 12; i++) { m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0, f: true }); m.step(); fired += shots(); }
   ok(fired >= 4 && !p.reload, `firing while standing at an ammo crate keeps firing (${fired} darts in 12 ticks)`);
+}
+{
+  // 6. Inputs arriving in a bunch (Round 13): the server runs trigger and reload per input, in order,
+  // with the same rules as the shooter's screen (stepTrigger), so both see the same darts and reloads.
+  const run = (batches, main = 'pistol') => {
+    const m = make(), p = m.players[0], g = MAINS[main];
+    p.main = main; m.stationAt = () => null; m.surge = () => false;
+    p.ink = p.inkMax * 0.3; p.cooldown = 0; p.reload = 0; p.lastShot = undefined;
+    const c = { ink: p.ink, reload: 0, reloadT: 1, lastShot: undefined, cooldown: 0 };
+    const srv = [], cli = [], seen = new Set();
+    let seq = 5000;
+    for (const batch of batches) {
+      const ids = [];
+      for (const b of batch) {
+        const mv = { s: ++seq, mx: 0, my: 0, a: 0, pt: 0, f: !!b.f, r: !!b.r };
+        ids.push(mv.s); m.setInput(1, mv);
+        const ev = stepTrigger(c, { f: mv.f, r: mv.r }, { g, inkMax: p.inkMax, now: mv.s, rate: 1, station: false, form: 0, free: false, next: g.cost,
+          fire: () => { if (c.cooldown > 0 || c.ink < g.cost - 1e-6) return; c.ink = Math.max(0, c.ink - g.cost); c.cooldown = g.cooldown; cli.push('dart@' + mv.s); } });
+        if (ev === 1) cli.push('reload@' + mv.s);
+      }
+      p.inTokens = 6; m.events = [];
+      m.step();
+      for (const x of m.projectiles) if (x.owner === p && !seen.has(x.id)) { seen.add(x.id); srv.push('dart@' + x.seq); }
+      if (m.events.some(e => e.e === 'reload' && e.p === p.id && e.s === 1)) srv.push('reload@' + p.lastSeq + '?');
+    }
+    return { srv, cli, p };
+  };
+  const F = { f: true }, R = { r: true }, N = {};
+  const a = run([[F, F, R], [N, N, N, N]]);
+  const darts = l => l.filter(x => x.startsWith('dart')).join(' ');
+  ok(darts(a.srv) === darts(a.cli) && darts(a.cli).split(' ').length === 1, `[fire, fire, reload] in one bunch: same darts on both (${darts(a.cli)}; the 2nd input is inside the reload time)`);
+  ok(a.p.reload > 0, 'and the reload still starts on the 3rd input');
+  const b = run([[R, F], [F, F]]);
+  ok(darts(b.srv) === darts(b.cli) && darts(b.cli) === '', `[reload, fire]: no darts on either (${darts(b.cli) || 'none'})`);
+  const many = Array.from({ length: 48 }, () => F), bunches = Array.from({ length: 12 }, (_, i) => many.slice(i * 4, i * 4 + 4));
+  const c2 = run(bunches);
+  ok(darts(c2.srv) === darts(c2.cli), `firing until empty in bunches of 4: same darts (${darts(c2.cli).split(' ').length})`);
+  ok(c2.p.reload > 0 && c2.cli.some(x => x.startsWith('reload')), 'and both start the reload on the input that emptied the mag');
+  for (const main of ['soaker', 'tank', 'bubbler']) {
+    const r = run(bunches, main);
+    ok(darts(r.srv) === darts(r.cli), `${MAINS[main].name}: server and screen agree in bunches (${darts(r.cli).split(' ').filter(Boolean).length} darts)`);
+  }
+}
+{
+  // 7. Reload edge cases (Round 13): giant blaster, Mecha-Frog, sprint, Sugar Rush, death and respawn.
+  const mk = () => { const m = make(), p = m.players[0]; m.stationAt = () => null; m.surge = () => false; p.cooldown = 0; return { m, p }; };
+  let seq = 9000;
+  const tick = (m, mv = {}) => { m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0, ...mv }); m.step(); };
+  { const { m, p } = mk(); p.ink = 10; p.reload = 30; p.reloadT = 36; p.giant = 60; tick(m, { f: true });
+    ok(p.reload === 0 && p.ink === p.inkMax, 'the giant blaster cancels a reload and never runs dry'); }
+  { const { m, p } = mk(); p.ink = 10; p.reload = 30; p.frog = 60; tick(m);
+    ok(p.reload === 0 && p.ink === p.inkMax, 'riding the Mecha-Frog: no reload, full mag'); }
+  { const { m, p } = mk(); p.ink = 0; p.reload = 10; p.reloadT = 36; p.form = 1;
+    for (let i = 0; i < 12; i++) tick(m, { n: true, mx: 1 });
+    ok(p.reload === 0 && p.ink === p.inkMax, 'a reload keeps going while you sprint'); }
+  { const { m, p } = mk(); p.ink = 0; p.reload = 10; p.reloadT = 36; p.form = 2; p.rushT = 20;
+    for (let i = 0; i < 12; i++) tick(m);
+    ok(p.reload === 0 && p.ink === p.inkMax, 'and during a Sugar Rush'); }
+  { const { m, p } = mk(); p.ink = 3; p.reload = 20; p.reloadT = 36; m.spawn(p, true);
+    ok(p.reload === 0 && p.ink === p.inkMax, 'respawning gives a full mag and no reload'); }
+  for (const main of ['pistol', 'soaker', 'tank', 'bubbler', 'bucket']) {
+    const { m, p } = mk(); p.main = main; p.ink = p.inkMax; const g = MAINS[main]; let fired = 0; const seen = new Set();
+    for (let i = 0; i < 400 && !p.reload; i++) { tick(m, { f: true, d: 80 }); for (const x of m.projectiles) if (x.owner === p && !seen.has(x.id)) { seen.add(x.id); fired++; } }
+    let t = 0; while (p.reload > 0 && t < 200) { tick(m); t++; }
+    ok(fired === g.mag && Math.abs(t - g.reload) <= 1 && p.ink === p.inkMax, `${g.name}: ${fired}/${g.mag} darts, then a ${(t / TICK_RATE).toFixed(1)} s reload`);
+  }
 }
 console.log(failures ? `${failures} check(s) failed` : 'All game-feel checks passed');
 process.exit(failures ? 1 : 0);

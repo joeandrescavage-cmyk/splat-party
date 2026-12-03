@@ -489,6 +489,7 @@ export class Audio {
     this.tick(0, 0.1, 2600); this.tone(520, 0.05, 'square', 0.035, 0, null, 300); this.hiss(0.09, 0.03, 1800, 0.03);
     for (let i = 0; i < 3; i++) { this.tick(0.16 + i * 0.09, 0.05, 3400 + i * 300); this.tone(760 + i * 60, 0.025, 'triangle', 0.02, 0.16 + i * 0.09); }
   }
+  dry() { this.tick(0, 0.09, 3000); this.tone(1400, 0.02, 'square', 0.025, 0, null, 900); }   // empty / reloading: a hollow plastic click
   reloadDone() { this.tick(0, 0.12, 2200); this.tone(260, 0.06, 'square', 0.05, 0, null, 160); this.sub(0, 140, 70, 0.06, 0.08); this.tick(0.07, 0.07, 4200); }
   sparkle() { for (let i = 0; i < 6; i++) this.pluck(1319 + i * 196, i * 0.045, 0.028, 0.5); }
   respawn() { this.whoosh(0, 0.35, 0.07, 300, 3600); this.pluck(784, 0.25, 0.05, 0.8); this.sub(0.25, 130, 60, 0.2, 0.16); }

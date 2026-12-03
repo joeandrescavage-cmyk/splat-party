@@ -280,3 +280,45 @@ export function lineBlocked(world, x0, y0, x1, y1) {
  * blankInput() gives every key a safe default, so nothing reads `undefined`.
  */
 export const blankInput = (a = 0) => ({ mx: 0, my: 0, a, pt: null, d: 120, f: false, n: false, ds: false, j: false, sb: false, sp: false, seq: 0 });
+
+// ---------------------------------------------------------------- trigger & reload
+/**
+ * One input's worth of trigger and reload, run in input order by the server (shared/match.js) and
+ * by the shooter's own screen (public/js/game3d.js predictFire), so both agree on every dart and
+ * every reload even when inputs arrive in a bunch.
+ *   s: { ink, reload, reloadT, lastShot, cooldown }  (the player on the server; a copy on the client)
+ *   mv: the input ({ f, r })
+ *   o: { g: the main's gear, inkMax, now: input clock (seq; ticks for bots), rate: reload speed this
+ *        input (ammo crate x2, final minute x1.2), station: standing at an ammo crate, form,
+ *        free: giant / frog / unlimited-ammo buff (no mag), next: cost of the next shot,
+ *        fire(): try to fire (spends ink, sets cooldown) and return true if it did }
+ * Order: (1) cooldown and reload tick down, (2) the trigger tries to fire, (3) a reload starts if
+ * R was pressed, the mag can't pay for the next dart, or it's been idle a while.
+ * Returns 1 when a reload started, 2 when one finished, else 0.
+ */
+// Ammo is a float (each dart is 1/mag of the mag), so 6 x (100/6) can come out a hair under 100.
+// Every "can I afford this dart?" check uses the same slack, so the server, the reload rule and the
+// shooter's screen never disagree about the last dart.
+export const INK_EPS = 1e-6;
+
+export function stepTrigger(s, mv, o) {
+  if (s.cooldown > 0) s.cooldown--;
+  let ev = 0;
+  if (o.free) { s.reload = 0; }
+  else if (s.reload > 0) {
+    s.reload -= o.rate;
+    if (s.reload <= 1e-9) { s.reload = 0; s.ink = o.inkMax; ev = 2; }
+  }
+  if (mv.f && o.form !== 1) {
+    s.lastShot = o.now;
+    if (o.free || !(s.reload > 0)) o.fire();
+  }
+  if (!o.free && !(s.reload > 0) && s.ink < o.inkMax - INK_EPS) {
+    const idle = o.now - (s.lastShot ?? -1e9);
+    if (mv.r || (o.station && idle > 10) || s.ink < o.next - INK_EPS || idle > PLAYER.reloadIdle) {
+      s.reload = s.reloadT = o.g.reload || 45;
+      ev = 1;
+    }
+  }
+  return ev;
+}

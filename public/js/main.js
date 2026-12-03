@@ -1,6 +1,6 @@
 // Menus, accounts, friends, parties, results: everything outside the match.
 /* global BABYLON */
-import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, PUBLIC_MODES, LAUNCH_PLAYLIST, DEFAULT_MODE, TICK_RATE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS } from '/shared/config.js';
+import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, PUBLIC_MODES, LAUNCH_PLAYLIST, DEFAULT_MODE, TICK_RATE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS, RESULTS_SECONDS } from '/shared/config.js';
 const modeName = m => MODES[m]?.name || m;
 import { STAGES, stageById, currentRotation } from '/shared/stages.js';
 import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel, applyMatch, emptyStats } from '/shared/progression.js';
@@ -743,17 +743,20 @@ function showResults(endMsg, game, conn) {
     </div>
     ${podium}
     <div class="res-players">${teamBlock(myTeam)}${teamBlock(1 - myTeam)}</div>
+    ${prog?.private ? '<p class="res-private">🔒 Private match: XP and half cash. Splat Pass and challenges count in public matches.</p>' : ''}
     ${xp}
-    <div class="row" style="justify-content:center;margin-top:16px">
-      ${S.party ? '<button id="res-party" class="big">🎉 Back to Party</button>' : `<button id="res-again" class="big">${res.mode === 'career' ? '🌆 Next Visit' : '▶ Play Again'}</button>`}
-      <button id="res-home" class="big secondary">🏠 Home</button>
-    </div>
-    ${!isLocal ? '<div class="row" style="justify-content:center;margin-top:8px"><button id="res-invite" class="secondary">🔗 Invite a friend</button></div>' : ''}
-    ${auto ? `<div class="next-cd" id="res-cd">${S.party ? 'Back to your party' : 'Next match'} in <b>10</b> <button class="small ghost" id="res-stay">Stay here</button></div>` : ''}`;
+    <div class="res-bar">
+      <div class="res-bar-in">
+        ${S.party ? '<button id="res-party" class="big">🎉 Back to Party</button>' : `<button id="res-again" class="big">${res.mode === 'career' ? '🌆 Next Visit' : '▶ Play Again'}</button>`}
+        <button id="res-home" class="secondary">🏠 Home</button>
+        ${!isLocal ? '<button id="res-invite" class="secondary" aria-label="Invite a friend">🔗<span class="lbl"> Invite</span></button>' : ''}
+        ${auto ? `<div class="next-cd" id="res-cd"><span>${S.party ? 'Back to your party' : 'Next match'} in <b>${RESULTS_SECONDS}</b></span><button class="secondary" id="res-stay">Stay here</button></div>` : ''}
+      </div>
+    </div>`;
   show('results');
   if (ranked.length && detectQuality() !== 'low') S.podiumOff = mountPodium($('#res-podium'), ranked.map(p => ({ char: p.char || 'kai', hat: p.hat, outfit: p.outfit, main: p.main, color: colors[p.team] })));
   if (auto) {
-    let left = 10;
+    let left = RESULTS_SECONDS;
     S.resTimer = setInterval(() => {
       if (revealOpen()) return;
       left--; const b = $('#res-cd b'); if (b) b.textContent = left;
@@ -761,7 +764,7 @@ function showResults(endMsg, game, conn) {
       clearInterval(S.resTimer); S.resTimer = null;
       if (S.party) showParty(); else $('#res-again')?.click();
     }, 1000);
-    $('#res-stay').onclick = () => { clearInterval(S.resTimer); S.resTimer = null; $('#res-cd')?.remove(); };
+    $('#res-stay').onclick = () => { clearInterval(S.resTimer); S.resTimer = null; $('#res-cd').innerHTML = '<span>Staying here. Play when you\'re ready.</span>'; };
   }
   if (prog?.passRewards?.length) { const pr = prog.passRewards; setTimeout(() => { if (!$('#results').classList.contains('hidden')) revealPass(pr); }, 4200); }
   for (const b of $$('.addf')) b.onclick = () => { if (kidOff('friends')) return kidNote('friends'); net.send({ t: 'friendAdd', username: b.dataset.name }); b.disabled = true; b.textContent = 'Sent'; };
@@ -798,7 +801,11 @@ function showParty() {
   const mins = p.invite ? Math.max(0, Math.round((p.invite.expires - (p.now || Date.now())) / 60000)) : 0;
   $('#invite-note').textContent = p.access === 'friends' ? `Friends only: only your friends can join with it. Works for ${mins} more min.` : `Anyone with the link can join. Works for ${mins} more min.`;
   $('#invite-opts').hidden = !p.isHost;
-  for (const b of $$('#opt-access button')) { b.classList.toggle('on', b.dataset.a === p.access); b.onclick = () => net.send({ t: 'invite', access: b.dataset.a }); }
+  const kidHost = !!(S.user && S.account?.cabined);                  // kid parties stay friends-only (server enforces it too)
+  for (const b of $$('#opt-access button')) {
+    b.classList.toggle('on', b.dataset.a === p.access); b.onclick = () => net.send({ t: 'invite', access: b.dataset.a });
+    b.disabled = kidHost && b.dataset.a === 'link'; b.title = b.disabled ? 'Parties on kid accounts stay friends-only.' : '';
+  }
   $('#invite-renew').onclick = () => { net.send({ t: 'invite', renew: true }); toast('New invite link made. The old one no longer works.', 'party'); };
   $('#party-members').innerHTML = p.players.map(pl => `<div class="member ${pl.playing ? 'playing' : ''}">
     <b>${esc(pl.name)}</b><br><span class="tag">${pl.host ? '👑 Leader' : ''}${pl.playing ? ' 🎮 In a match' : ''}</span>
@@ -883,7 +890,7 @@ function kidWelcome() {
   store.set(key, true);
   setTimeout(() => modal(`<h2>🧸 Your kid account</h2>
     <p>You can play <b>everything</b>: every mode, Splat City, the Splat Pass, the shop and the locker.</p>
-    <p>Friends, parties and voice chat stay off until a parent turns them on.</p>
+    <p>Friends, parties and voice chat stay off until a parent turns them on. If parties are on, only your friends can join them.</p>
     <p class="hint">Other players see you as <b>${esc(S.account?.publicName || '')}</b>. You still log in with your own username.</p>
     <div class="row"><button id="kid-ok">Let's play!</button></div>`, b => { b.querySelector('#kid-ok').onclick = closeModal; }), 600);
 }
@@ -1177,6 +1184,7 @@ const HELP = {
       <li><b>Sprint</b> to get around (you can't shoot while sprinting). <b>Sugar Rush</b> for a quick burst of speed. Hold <b>Jump</b> against a low wall to <b>climb</b> it.</li>
       <li><b>Aim</b> over your shoulder for careful shots. Your <b>special</b> fills up as you hit people. <b>Power-ups</b> appear in the middle of each level twice a match.</li>
       <li>Earn <b>XP</b> and <b>Splat Cash</b> every match. Spend cash in the <b>Splat Shop</b> on blasters, pets and outfits.</li>
+      <li><b>Private matches</b> with your party give XP and half cash. Splat Pass points and challenges only count in public matches (Splat City counts in full).</li>
     </ul>`],
   controls: ['Controls', `
     <h3>Keyboard and mouse</h3>
@@ -1200,6 +1208,7 @@ const HELP = {
     <h3>Good to know</h3>
     <ul>
       <li>Only <b>friends in your party</b> can hear you. Strangers never can.</li>
+      <li>Kid accounts (under 13): voice is off unless a parent turns on both <b>voice</b> and <b>friends</b>.</li>
       <li>Talking needs <b>Chrome or Edge</b> (computer, Chromebook or Android). On iPhone you can listen but may not be able to talk.</li>
       <li>A safety filter listens for bad words while you talk. Bad words or sharing phone numbers and addresses gets you muted for a while.</li>
       <li>Voice is never recorded.</li>
@@ -1210,6 +1219,7 @@ const HELP = {
       <li>Don't use your real name as your username, and never share your address, school, phone number or password.</li>
       <li><b>Block</b> anyone from the Friends list, the Party screen or the results screen. Blocked players can't talk to you, invite you or join your party.</li>
       <li><b>Report</b> players who are being mean. We review every report.</li>
+      <li>Kid accounts: a parent decides on friends, parties and voice, and can switch any of them off again. Kids' parties are friends-only.</li>
       <li>Parents: see our <a href="/privacy" target="_blank">Privacy Policy</a> or email <a href="mailto:support@splatparty.io">support@splatparty.io</a>.</li>
     </ul>`],
 };

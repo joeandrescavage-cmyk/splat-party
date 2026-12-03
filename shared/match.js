@@ -7,7 +7,7 @@ import {
 import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
 import {
-  buildNestGrid, cellIndex, paintUnder, stepMovement, stepMoveState, ejectFromWalls, isSubmerged, collides, blankInput, shotRoll,
+  buildNestGrid, cellIndex, paintUnder, stepMovement, stepMoveState, ejectFromWalls, isSubmerged, collides, blankInput, shotRoll, stepTrigger, INK_EPS,
 } from './sim.js';
 import { BotBrain } from './bot.js';
 import { PERKS } from './shop.js';
@@ -544,7 +544,12 @@ export class Match {
       if (this.ladder) {
         // Hand-Me-Downs: every couple of tags you're handed the next blaster on the pile.
         const main = LADDER[Math.min(LADDER.length - 1, Math.floor(attacker.splats / LADDER_TAGS))];
-        if (main !== attacker.main) { attacker.main = main; attacker.cooldown = 8; this.events.push({ e: 'regun', p: attacker.id, main, n: LADDER.indexOf(main) }); }
+        if (main !== attacker.main) {
+          // A new blaster comes with a full mag of its own: never half of the old one, never the old reload.
+          attacker.main = main; attacker.cooldown = 8;
+          attacker.ink = attacker.inkMax; attacker.reload = 0; attacker.reloadT = 0;
+          this.events.push({ e: 'regun', p: attacker.id, main, n: LADDER.indexOf(main) });
+        }
       }
       if (this.target && attacker.splats >= this.target) this.endMatch();
       return;
@@ -759,14 +764,14 @@ export class Match {
       p.backlogT = p.inQ.length > 2 ? (p.backlogT || 0) + 1 : 0;
       if (p.backlogT >= 15) {
         const [old] = p.inQ.splice(0, 1), next = p.inQ[0];
-        next.sb = next.sb || old.sb; next.sp = next.sp || old.sp; next.j = next.j || old.j; next.r = next.r || old.r;
+        next.sb = next.sb || old.sb; next.sp = next.sp || old.sp; next.j = next.j || old.j; next.r = next.r || old.r;   // never the trigger: that dart was fired on the dropped input
         p.backlogT = 10;
       }
       while (p.inQ.length && p.inTokens >= 1 && moves.length < 4) { moves.push(p.inQ.shift()); p.inTokens--; }
       if (moves.length) {
         // Never lose a sub/special press from any input in the batch.
         const last = moves[moves.length - 1];
-        last.sb = moves.some(m => m.sb); last.sp = moves.some(m => m.sp); last.r = moves.some(m => m.r);
+        last.sb = moves.some(m => m.sb); last.sp = moves.some(m => m.sp);
         p.input = last;
       }
     }
@@ -801,38 +806,29 @@ export class Match {
         if (q.alive && q.squad !== p.squad && Math.hypot(q.x - p.x, q.y - p.y) < ABILITY.stingRange) this.damage(q, ABILITY.stingDps, p, p.x, p.y);
     }
 
-    // Dart reload: empty, R, or a long pause starts it; no firing until it's done, then the mag is
-    // full. An ammo crate reloads twice as fast (and tops you up as soon as you stop shooting there).
-    const surge = this.surge() ? 1.2 : 1;
-    if (inp.f && p.form !== 1) p.lastShot = this.tick;
-    const station = this.stationAt(p);
-    const gm = MAINS[p.main], full = p.ink >= p.inkMax - 1e-6;
-    if (p.reload > 0) {
-      p.reload -= (station ? PLAYER.stationReloadMul : 1) * surge;
-      if (p.reload <= 0) { p.reload = 0; p.ink = p.inkMax; this.events.push({ e: 'reload', p: p.id, s: 0 }); }
-    } else if (!full && p.giant <= 0 && p.frog <= 0) {
-      const next = gm.kind === 'roller' ? (Math.hypot(p.vx, p.vy) > 0.5 ? gm.cost : gm.flickCost) : gm.cost;
-      const idle = this.tick - (p.lastShot || -999);
-      if (inp.r || (station && idle > 10) || p.ink < next - 1e-6 || idle > PLAYER.reloadIdle) {
-        p.reload = p.reloadT = gm.reload || 45;
-        this.events.push({ e: 'reload', p: p.id, s: 1 });
-      }
-    }
-    inp.r = false;                                                  // one press, one reload
-    if (p.buff?.effect === 'ink') { p.ink = p.inkMax; p.reload = 0; }
     if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
-
     if (p.giant > 0) { p.giant--; p.ink = p.inkMax; p.reload = 0; }
-    if (p.frog > 0) { if (p.cooldown > 0) p.cooldown--; this.stepFrog(p); }
+    if (p.frog > 0) { if (p.cooldown > 0) p.cooldown--; p.reload = 0; this.stepFrog(p); }
     else {
-      // Reload and trigger run once per input received, exactly like movement, so the shooter's own
-      // screen (which draws the dart the moment they fire) fires on the same input with the same
-      // aim and spread, even when inputs arrive in a bunch. Bots have one input a tick.
+      // Trigger and reload run once per input received, in order, exactly like movement and with
+      // the same rules as the shooter's own screen (stepTrigger in shared/sim.js): it draws the dart
+      // the moment they fire, so both must agree on every dart and every reload, even when inputs
+      // arrive in a bunch. Empty mag, R, or a long pause starts a reload; no firing until it's done.
+      // An ammo crate reloads twice as fast (and tops you up as soon as you stop shooting there).
+      const gm = MAINS[p.main], station = !!this.stationAt(p);
+      const rate = (station ? PLAYER.stationReloadMul : 1) * (this.surge() ? 1.2 : 1);
+      const free = p.giant > 0 || p.buff?.effect === 'ink';
       for (const mv of moves) {
-        if (p.cooldown > 0) p.cooldown--;
-        if (p.form !== 1 && mv.f) { p.input = mv; p.a = mv.a; p.spawnShield = 0; this.fireMain(p); }
+        const now = p.bot ? this.tick : mv.seq;
+        const next = gm.kind === 'roller' ? (Math.hypot(p.vx, p.vy) > 0.5 ? gm.cost : gm.flickCost) : gm.cost;
+        const ev = stepTrigger(p, mv, {
+          g: gm, inkMax: p.inkMax, now, rate, station, form: p.form, free, next,
+          fire: () => { p.input = mv; p.a = mv.a; p.spawnShield = 0; this.fireMain(p); },
+        });
+        if (ev) this.events.push({ e: 'reload', p: p.id, s: ev === 1 ? 1 : 0 });
       }
       p.input = inp; p.a = inp.a;
+      if (free) { p.ink = p.inkMax; p.reload = 0; }
     }
 
     if (p.bubble > 0) p.bubble--;
@@ -844,11 +840,10 @@ export class Match {
   }
 
   fireMain(p) {
-    if (p.reload > 0 && p.giant <= 0) return;                       // reloading: the trigger does nothing
     const g = p.giant > 0 ? GIANT_SOAKER : MAINS[p.main];
     if (g.kind === 'roller') {
       const moving = Math.hypot(p.vx, p.vy) > 0.5;
-      if (moving && p.ink >= g.cost) {
+      if (moving && p.ink >= g.cost - INK_EPS) {
         p.ink -= g.cost;
         const ang = Math.atan2(p.vy, p.vx);
         const fx = p.x + Math.cos(ang) * 12, fy = p.y + Math.sin(ang) * 12;
@@ -859,7 +854,7 @@ export class Match {
         }
         return;
       }
-      if (!moving && !p.zombie && p.cooldown <= 0 && p.ink >= g.flickCost) {   // zombies can't flick: they have to catch you
+      if (!moving && !p.zombie && p.cooldown <= 0 && p.ink >= g.flickCost - INK_EPS) {   // zombies can't flick: they have to catch you
         p.ink -= g.flickCost;
         p.cooldown = g.cooldown;
         const half = (g.fan - 1) / 2;
@@ -867,8 +862,8 @@ export class Match {
       }
       return;
     }
-    if (p.cooldown > 0 || p.ink < g.cost) return;
-    p.ink -= g.cost;
+    if (p.cooldown > 0 || p.ink < g.cost - INK_EPS) return;
+    p.ink = Math.max(0, p.ink - g.cost);
     p.cooldown = g.cooldown;
     if (g.kind === 'lob') {
       const range = g.range * this.rangeMul(p);
@@ -1235,7 +1230,8 @@ export class Match {
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
              me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000,
              Math.round((me.kx || 0) * 1000) / 1000, Math.round((me.ky || 0) * 1000) / 1000, me.padCd || 0,
-             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0, me.streak, Math.ceil(me.giant / TICK_RATE), Math.round((me.mvx || 0) * 1e4) / 1e4, Math.round((me.mvy || 0) * 1e4) / 1e4, me.reload > 0 ? Math.max(1, Math.round((1 - me.reload / (me.reloadT || 1)) * 100)) : 0, me.inkMax],
+             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0, me.streak, Math.ceil(me.giant / TICK_RATE), Math.round((me.mvx || 0) * 1e4) / 1e4, Math.round((me.mvy || 0) * 1e4) / 1e4, me.reload > 0 ? Math.max(1, Math.round((1 - me.reload / (me.reloadT || 1)) * 100)) : 0, me.inkMax,
+             Math.round(me.ink * 1000) / 1000, Math.round((me.reload || 0) * 1000) / 1000, me.reloadT || 0, me.lastShot ?? null],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev, ob,
       });

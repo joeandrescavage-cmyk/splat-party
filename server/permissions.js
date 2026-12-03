@@ -22,7 +22,8 @@ export function permissionsFor(db, userId) {
     cabined: true,
     friends: ok && !!c.allow_friends,
     parties: ok && !!c.allow_parties,
-    voice: ok && !!c.allow_voice,
+    // Voice is friends-only, so a kid needs the parent to allow both: voice without friends is no voice.
+    voice: ok && !!c.allow_voice && !!c.allow_friends,
     publicName: db.safeName(userId),
   };
 }
