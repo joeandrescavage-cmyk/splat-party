@@ -388,10 +388,17 @@ export class Game {
   makeParticles(color, team) {
     const cap = { low: 250, medium: 600, high: 1200, ultra: 2500 }[this.quality] || 600;
     const ps = new B.ParticleSystem('paint' + team, cap, this.scene);
-    ps.particleTexture = this.blobTex;
+    // Bits of foam, not droplets: little tumbling chips in the team colour, some white like dart tips.
+    if (!this.chipTex) {
+      const ct = new B.DynamicTexture('chipTex', { width: 32, height: 32 }, this.scene, true), g = ct.getContext();
+      g.clearRect(0, 0, 32, 32); g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(4, 10, 24, 12, 5) : g.rect(4, 10, 24, 12); g.fill();
+      ct.hasAlpha = true; ct.update(); this.chipTex = ct;
+    }
+    ps.particleTexture = this.chipTex;
+    ps.minInitialRotation = 0; ps.maxInitialRotation = Math.PI * 2; ps.minAngularSpeed = -9; ps.maxAngularSpeed = 9;
     const c = B.Color3.FromHexString(color);
     ps.color1 = new B.Color4(c.r, c.g, c.b, 1);
-    ps.color2 = new B.Color4(Math.min(1, c.r * 1.2), Math.min(1, c.g * 1.2), Math.min(1, c.b * 1.2), 1);
+    ps.color2 = new B.Color4(1, 0.97, 0.9, 1);
     ps.colorDead = new B.Color4(c.r, c.g, c.b, 0);
     ps.minSize = 0.3; ps.maxSize = 0.9;
     ps.minLifeTime = 0.25; ps.maxLifeTime = 0.6;

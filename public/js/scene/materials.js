@@ -69,7 +69,7 @@ export function blobTexture(scene, name, inner = 'rgba(0,0,0,0.55)', outer = 'rg
 }
 
 // ---------------------------------------------------------------------------
-// Goo paint shader. The paint grid is a tiny RGBA texture (1 texel per cell,
+// Spent-dart shader (it used to draw paint, hence the names). The hit grid is a tiny RGBA texture (1 texel per cell,
 // R = team A, G = team B). Bilinear filtering + a smoothstep threshold turns
 // the blocky grid into round, blobby puddles; a gradient-derived normal gives
 // it a wet, glossy look. The same shader coats props ("inflate" pushes it
@@ -115,36 +115,54 @@ vec4 soft(vec2 uv) {
 }
 float height(vec2 uv) { vec4 p = texture2D(paintTex, uv); return max(p.r, p.g); }
 
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// One layer of spent foam darts lying on a surface: the plane is cut into tiles and each tile holds one
+// dart with its own angle and nudge. On the floor a dart shows whole wherever its own tile has been hit.
+// Returns premultiplied-style (rgb, alpha).
+vec4 dartLayer(vec2 p, vec2 off, vec4 frag, float onFloor) {
+  const float T = 2.0;
+  vec2 g = p / T + off, id = floor(g);
+  float h = hash(id + off * 7.0), h2 = hash(id + 3.7 + off * 3.0);
+  if (h2 < 0.12) return vec4(0.0);                                   // a few gaps, so it never looks like wallpaper
+  vec2 c = (id + 0.5 + (vec2(h2, fract(h2 * 7.3)) - 0.5) * 0.3 - off) * T;
+  vec4 pc = onFloor > 0.5 ? texture2D(paintTex, vec2(c.x, -c.y) / gridSize) : frag;
+  float m = max(pc.r, pc.g);
+  if (m < 0.3) return vec4(0.0);
+  vec3 body = pc.r >= pc.g ? colA : colB;
+  float a = h * 6.2832, cs = cos(a), sn = sin(a);
+  vec2 d = (p - c) / 1.3, q = vec2(cs * d.x + sn * d.y, -sn * d.x + cs * d.y);
+  float sdB = length(q - vec2(clamp(q.x, -0.5, 0.3), 0.0)) - 0.13;   // foam body
+  float sdT = length(q - vec2(0.42, 0.0)) - 0.17;                    // rubber tip
+  float sd = min(sdB, sdT);
+  float alpha = 1.0 - smoothstep(0.03, 0.06, sd);                    // includes a dark outline
+  if (alpha <= 0.0) return vec4(0.0);
+  float inside = 1.0 - smoothstep(-0.02, 0.01, sd);
+  float round = 0.72 + 0.28 * (1.0 - clamp(abs(q.y) / 0.13, 0.0, 1.0));
+  vec3 col = sdT < sdB ? vec3(1.0, 0.96, 0.9) * (0.8 + 0.2 * (1.0 - clamp(length(q - vec2(0.38, -0.04)) / 0.17, 0.0, 1.0)))
+                       : body * round * 1.15 + vec3(0.12) * step(abs(q.x + 0.42), 0.03);   // a little band near the tail
+  col = mix(vec3(0.08, 0.02, 0.17), col, inside);
+  return vec4(col, alpha * smoothstep(0.3, 0.4, m));
+}
+
 void main() {
   vec3 sp = vWorld - vNormal * sampleIn;
   vec2 uv = vec2(sp.x, -sp.z) / gridSize;
   vec4 p = soft(uv);
-  float a = smoothstep(0.36, 0.5, p.r);
-  float b = smoothstep(0.36, 0.5, p.g);
-  float cover = max(a, b);
-  // On props, paint only coats the sides (the climbable walls), not the tops.
-  // On objects: paint shows on the sides and on top surfaces you can stand on, just not underneath.
-  cover *= mix(1.0, max(smoothstep(0.35, 0.65, 1.0 - abs(vNormal.y)), step(0.5, vNormal.y)), sidesOnly);
-  if (cover < 0.02) discard;
-  vec3 base = p.r >= p.g ? colA : colB;
-
-  // Normal from the paint "height" field -> glossy wet blobs.
-  // Slope from two single reads ahead of the point (6 texture reads in all, was 25).
-  vec2 e = vec2(0.6) / gridSize;
-  float hc = max(p.r, p.g);
-  float hx = (height(uv + vec2(e.x, 0.0)) - hc) * 2.0;
-  float hy = (height(uv + vec2(0.0, e.y)) - hc) * 2.0;
-  // On objects, the paint's surface also tilts up and down so stairs and crate sides catch the light.
-  vec3 bump = mix(vec3(-hx, 0.0, hy) * 2.2, vec3(-hx * 2.2, hy * 1.4, hy * 2.2), sidesOnly);
-  vec3 n = normalize(vNormal + bump);
-  vec3 L = normalize(vec3(-0.35, 1.0, 0.45));
-  vec3 V = normalize(cameraPos - vWorld);
-  // Neon dart marks: a flat, softly lit team glow with a brighter tube-light edge and a slow pulse.
-  float diff = 0.78 + 0.22 * max(dot(n, L), 0.0);
-  float edge = smoothstep(0.02, 0.3, cover) * (1.0 - smoothstep(0.35, 0.85, cover));
-  float pulse = 0.92 + 0.08 * sin(time * 2.2 + vWorld.x * 0.15 + vWorld.z * 0.11);
-  vec3 col = base * diff * pulse * 1.15 + base * edge * 0.9 + vec3(edge * 0.25);   // a touch hot so warm colors don't go muddy
-  gl_FragColor = vec4(col, max(cover * 0.75 * opacity, edge * 0.95));   // dense enough that orange stays orange on the dark night floors
+  float cover = max(smoothstep(0.36, 0.5, p.r), smoothstep(0.36, 0.5, p.g));
+  // On objects: darts show on the sides and on top surfaces you can stand on, just not underneath.
+  float flatTop = step(0.5, vNormal.y);
+  cover *= mix(1.0, max(smoothstep(0.35, 0.65, 1.0 - abs(vNormal.y)), flatTop), sidesOnly);
+  // The plane the darts lie on: the floor (or a top), else the wall face.
+  float onFloor = max(1.0 - sidesOnly, flatTop);
+  vec2 pl = onFloor > 0.5 ? vec2(sp.x, sp.z) : (abs(vNormal.x) > abs(vNormal.z) ? vec2(sp.z, sp.y) : vec2(sp.x, sp.y));
+  float useFloorTex = 1.0 - sidesOnly;                               // on objects, use this pixel's own coverage
+  vec4 a = dartLayer(pl, vec2(0.0), p, useFloorTex);
+  vec4 b = dartLayer(pl, vec2(0.5, 0.37), p, useFloorTex);
+  vec4 d = a.a >= b.a ? a : b;
+  float alpha = d.a * mix(1.0, cover, sidesOnly) * opacity;
+  if (alpha < 0.02) discard;
+  gl_FragColor = vec4(d.rgb, alpha);
 }`;
 
 export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0, sampleIn = 0, name = 'goo', opacity = 0.97 } = {}) {
