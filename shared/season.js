@@ -9,7 +9,7 @@ export const PASS_POINTS_PER_TIER = 600;
 export const FEATURED_BONUS = 0.5;        // +50% cash and pass points in the featured mode
 export const STREAK_BONUS = { perWin: 0.1, max: 0.5 };   // +10% cash per win in a row, up to +50%
 
-const SEASON_NAMES = ['Snow Day', 'Neon Nights', 'Spring Splash', 'April Showers', 'High Tide', 'Summer Blowout', 'Heat Wave', 'Rooftop Rumble', 'Back to School', 'Fright Night', 'Slime Harvest', 'Polar Plunge'];
+const SEASON_NAMES = ['Snow Day', 'Neon Nights', 'Spring Break', 'Arcade Fever', 'High Tide', 'Summer Blowout', 'Heat Wave', 'Rooftop Rumble', 'Back to School', 'Fright Night', 'Slime Harvest', 'Polar Plunge'];
 
 export const seasonId = (d = new Date()) => d.toISOString().slice(0, 7);
 export function seasonInfo(d = new Date()) {
@@ -18,7 +18,7 @@ export function seasonInfo(d = new Date()) {
 }
 
 /** Reward at each tier (1-based). Milestones give gear; the rest give Splat Cash. */
-const MILESTONES = { 3: 'hat:cap', 5: 'pet:chick', 6: 'outfit:camo', 9: 'hat:beanie', 10: 'pet:penguin', 12: 'outfit:neon', 15: 'hat:goggles', 18: 'outfit:sunset', 20: 'pet:fox', 21: 'hat:headphones', 24: 'outfit:midnight', 25: 'pet:panda', 27: 'hat:horns', 30: 'hat:crown' };
+const MILESTONES = { 3: 'pet:bunny', 5: 'pet:chick', 6: 'outfit:camo', 9: 'pet:crab', 10: 'pet:penguin', 12: 'outfit:neon', 15: 'pet:parrot', 18: 'outfit:sunset', 20: 'pet:fox', 21: 'pet:tiger', 24: 'outfit:midnight', 25: 'pet:panda', 27: 'pet:lion', 30: 'outfit:gold' };
 export function passReward(tier) {
   if (MILESTONES[tier]) return { item: MILESTONES[tier], cash: 150 + tier * 20 };   // the cash is paid instead if you already own the item
   return { cash: 80 + tier * 10 };
@@ -56,9 +56,9 @@ export function weekInfo(d = new Date()) {
 }
 
 const WEEKLY_POOL = [
-  { id: 'w-paint', text: 'Splash 60,000 spots of ground', key: 'painted', goal: 60000, cash: 600, pts: 900 },
+  { id: 'w-paint', text: 'Play 30 matches', key: 'matches', goal: 30, cash: 800, pts: 900 },
   { id: 'w-wins', text: 'Win 8 matches', key: 'wins', goal: 8, cash: 700, pts: 900 },
-  { id: 'w-splats', text: 'Soak 60 players', key: 'splats', goal: 60, cash: 600, pts: 900 },
+  { id: 'w-splats', text: 'Tag 60 players', key: 'splats', goal: 60, cash: 600, pts: 900 },
   { id: 'w-play', text: 'Play 15 matches', key: 'matches', goal: 15, cash: 500, pts: 900 },
   { id: 'w-special', text: 'Use your special 25 times', key: 'specials', goal: 25, cash: 500, pts: 900 },
   { id: 'w-medals', text: 'Earn 10 medals', key: 'medals', goal: 10, cash: 600, pts: 900 },

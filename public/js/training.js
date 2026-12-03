@@ -4,16 +4,16 @@ import { CELL } from '/shared/config.js';
 
 const STEPS = [
   { key: 'move', title: 'Move around', text: 'Click the game to lock your mouse. <kbd>W</kbd><kbd>S</kbd> walk forward and back, <kbd>A</kbd><kbd>D</kbd> sidestep, and moving the mouse turns you.', touch: 'Drag your LEFT thumb to move. Swipe on the right side to turn.' },
-  { key: 'paint', title: 'Shoot water', text: 'Hold <kbd>Left-click</kbd> to spray. Splash the floor ahead of you!', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
+  { key: 'paint', title: 'Fire darts', text: 'Hold <kbd>Left-click</kbd> to fire. Pepper the floor ahead of you with darts!', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
   { key: 'aim', title: 'Aim over your shoulder', text: 'Hold <kbd>Right-click</kbd> to zoom in over your shoulder for careful shots.', touch: 'Drag on the right side while you shoot to aim. (On a controller, hold LT.)' },
   { key: 'swim', title: 'Sprint', text: 'Hold <kbd>Shift</kbd> to sprint. You can\'t shoot while sprinting, so let go when the fight starts.', touch: 'Hold the 🏃 SPRINT button while you move.' },
-  { key: 'dash', title: 'Belly slide!', text: 'Press <kbd>F</kbd> while moving to dive into a belly slide. It goes <b>much</b> further on wet ground!', touch: 'Tap the 🛝 SLIDE button while you move.' },
-  { key: 'refill', title: 'Refill your tank', text: 'Your water tank is almost empty (bar at the bottom). It refills slowly by itself, or fast in the ring by a <b>hose</b> or <b>sprinkler</b>. Go fill up!', touch: 'Walk into the ring by a hose or sprinkler to fill up fast.' },
+  { key: 'dash', title: 'Belly slide!', text: 'Press <kbd>F</kbd> while moving to dive into a belly slide. Toys love a good dive.', touch: 'Tap the 🛝 SLIDE button while you move.' },
+  { key: 'refill', title: 'Reload your darts', text: 'Your dart mag is almost empty (bar at the bottom). It reloads slowly by itself, or fast in the ring by an <b>ammo crate</b>. Go reload!', touch: 'Walk into the ring by an ammo crate to reload fast.' },
   { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
   { key: 'climb', title: 'Climb', text: 'Walk into a tall box or low wall and <b>hold</b> <kbd>Space</kbd> to climb up on top.', touch: 'Walk into a tall box and hold ⤴️ JUMP to climb it.' },
-  { key: 'sub', title: 'Throw your secondary', text: 'Press <kbd>Q</kbd> or <kbd>Middle-click</kbd> to throw your secondary (a water balloon to start).', touch: 'Tap the 💣 SUB button.' },
-  { key: 'special', title: 'Use your Special', text: 'Soaking people charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
-  { key: 'splat', title: 'Soak the practice dummy', text: 'Hose this guy until their soak meter fills. Soaked players sit out for a few seconds. Embarrassing.', touch: 'Aim at the dummy and shoot!' },
+  { key: 'sub', title: 'Throw your secondary', text: 'Press <kbd>Q</kbd> or <kbd>Middle-click</kbd> to throw your secondary (a foam grenade to start).', touch: 'Tap the 💣 SUB button.' },
+  { key: 'special', title: 'Use your Special', text: 'Tagging people charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
+  { key: 'splat', title: 'Tag the practice dummy', text: 'Blast this guy until their hit meter fills. Tagged-out players sit out for a few seconds. Embarrassing.', touch: 'Aim at the dummy and shoot!' },
   { key: 'item', title: 'Grab the level item', text: 'Each level has a special item that shows up mid-match. Run over it for a power-up!', touch: 'Run over the glowing item.' },
 ];
 
@@ -106,7 +106,7 @@ export class Training {
     if (this.done) return;
     this.ensureUI(game);
     const s = STEPS[this.i];
-    // Keep training relaxed: plenty of water unless the step is about refilling.
+    // Keep training relaxed: plenty of darts unless the step is about refilling.
     if (s.key !== 'refill' && s.key !== 'sub' && this.me.ink < 30) this.me.ink = 60;
     if (this.check(s.key, inp)) {
       this.el.classList.add('ok');
@@ -124,7 +124,7 @@ export class Training {
       this.done = true;
       this.el.querySelector('.tr-dots').innerHTML = STEPS.map(() => '<i class="ok"></i>').join('');
       this.el.querySelector('.tr-title').textContent = '🎉 You\'re ready!';
-      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>soak everyone, stay dry, talk trash</b>. Refill at hoses and sprinklers, and belly slide on wet ground to get around fast!';
+      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>tag everyone, stay untagged, talk a little trash</b>. Reload at ammo crates, and belly slide to get around fast!';
       this.el.querySelector('.tr-skip').remove();
       this.onDone?.();
       return;

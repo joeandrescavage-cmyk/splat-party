@@ -139,15 +139,26 @@ function stepHorizontal(world, p, input) {
     const k = len > 0.01 ? 0.18 : 0;
     mx = p.slx * (1 - k) + (len > 0.01 ? mx / len : 0) * k; my = p.sly * (1 - k) + (len > 0.01 ? my / len : 0) * k;
   } else if (len < 0.01) {
-    p.vx = 0; p.vy = 0;
-    if (ex || ey) slide(world, p, ex, ey);
+    // Let go of the stick: brake quickly instead of stopping dead.
+    // (mvx/mvy is the eased walking velocity; vx/vy is how far you actually moved this step.)
+    p.mvx = (p.mvx || 0) * 0.45; p.mvy = (p.mvy || 0) * 0.45;
+    if (Math.abs(p.mvx) + Math.abs(p.mvy) < 0.15) { p.mvx = 0; p.mvy = 0; }
+    p.vx = p.mvx; p.vy = p.mvy;
+    if (p.mvx || p.mvy || ex || ey) slide(world, p, p.mvx + ex, p.mvy + ey);
     return;
   }
   const l2 = Math.hypot(mx, my); if (l2 > 1) { mx /= l2; my /= l2; }
   const speed = moveSpeed(world, p, input.f && p.form !== 1);
-  let dx = mx * speed, dy = my * speed;
-  p.vx = dx; p.vy = dy;
-  slide(world, p, dx + ex, dy + ey);
+  const dx = mx * speed, dy = my * speed;
+  // Ease into speed and turns (about a sixth of a second), so motion reads as weight, not twitch.
+  // A belly slide is a burst, so it applies at once.
+  const acc = p.dashT > 0 ? 1 : 0.38;
+  let ox = p.mvx || 0, oy = p.mvy || 0;
+  // Starting from (nearly) still: step off at 60% pace, then ease the rest of the way.
+  if (Math.hypot(ox, oy) < speed * 0.6) { ox = dx * 0.6; oy = dy * 0.6; }
+  p.mvx = ox + (dx - ox) * acc; p.mvy = oy + (dy - oy) * acc;
+  p.vx = p.mvx; p.vy = p.mvy;
+  slide(world, p, p.mvx + ex, p.mvy + ey);
 }
 
 /** Move by (dx, dy), stopping at walls, in small steps. */
@@ -188,7 +199,7 @@ export function stepVertical(world, p, inp) {
   const ml = Math.hypot(inp.mx || 0, inp.my || 0);
   if (p.jHold > 5 && ml > 0.3 && !(p.frog > 0) && !(p.dashT > 0)) {
     // Feel ahead (straight on and to both sides) for the wall you're pushing against.
-    const ux = inp.mx / ml, uy = inp.my / ml, r = PLAYER.radius + 4;
+    const ux = inp.mx / ml, uy = inp.my / ml, r = PLAYER.radius + 6;
     let top = -1;
     for (const side of [0, -0.75, 0.75]) {
       const ai = cellIndex(world, p.x + ux * r - uy * side * PLAYER.radius, p.y + uy * r + ux * side * PLAYER.radius);

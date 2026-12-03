@@ -19,7 +19,7 @@ import { TouchControls } from './touch.js';
 
 const B = BABYLON;
 const PI = Math.PI;
-export const QUICK_CHAT = ['👍 Nice!', '🆘 Help!', '👉 This way!', '💧 Need water!', '⚠️ Watch out!', '😄 GG!'];
+export const QUICK_CHAT = ['👍 Nice!', '🆘 Help!', '👉 This way!', '📦 Need ammo!', '⚠️ Watch out!', '😄 GG!'];
 const U = 1 / CELL;                       // world px -> 3D units
 const toX = x => x * U, toZ = y => -y * U;
 const INTERP_MS = 110;
@@ -279,17 +279,40 @@ export class Game {
       const head = B.MeshBuilder.CreateSphere('pj', { diameter: r * 3.1, segments: 8 }, s);
       const m = B.Mesh.MergeMeshes([body, head], true, true); m.material = this.wetMats[t]; return m;
     };
-    mk('shot', t => jet(t, 0.26, 4.4));
-    mk('stream', t => jet(t, 0.2, 4.0));
+    // Foam darts: a team-coloured foam body, a soft rubber tip and a little stripe. They fly toward +z.
+    this.foamMats = this.fxColors.map((c, i) => {
+      const m = new B.StandardMaterial('foam' + i, s), col = B.Color3.FromHexString(c);
+      m.diffuseColor = col; m.emissiveColor = col.scale(0.35); m.specularColor = new B.Color3(0.05, 0.05, 0.05);
+      return m;
+    });
+    const dart = (t, r, len, tip = '#ffd23f') => {
+      const k = new Kit(s, null);
+      k.cyl(this.fxColors[t], r * 2, r * 2, len, [0, 0, 0], [Math.PI / 2, 0, 0], 10);               // foam body
+      k.sphere(tip, r * 2.25, [0, 0, len / 2], [1, 1, 0.8], 10);                                   // rubber tip
+      k.cyl('#ffffff', r * 2.08, r * 2.08, len * 0.12, [0, 0, -len * 0.18], [Math.PI / 2, 0, 0], 10);   // stripe
+      k.cyl('#1b1b22', r * 1.5, r * 1.5, len * 0.04, [0, 0, -len / 2], [Math.PI / 2, 0, 0], 8);      // hollow back
+      return k.merge('dart', this.charMat);
+    };
+    this.dartTpl = t => dart(t, 0.2, 1.7);
+    mk('shot', t => dart(t, 0.2, 1.7));
+    mk('stream', t => dart(t, 0.17, 1.4, '#ff5a8c'));
     // Bubble Blaster: a big, clear, team-tinted bubble.
     this.bubbleMats = this.fxColors.map((c, i) => {
       const m = new B.StandardMaterial('bubbleMat' + i, s), col = B.Color3.FromHexString(c);
       m.diffuseColor = col; m.emissiveColor = col.scale(0.55); m.specularColor = new B.Color3(1, 1, 1); m.specularPower = 220; m.alpha = 0.5; m.backFaceCulling = false;
       return m;
     });
-    mk('bubble', t => { const m = B.MeshBuilder.CreateSphere('pj', { diameter: 1.9, segments: 12 }, s); m.material = this.bubbleMats[t]; return m; });
-    mk('blob', t => gob(t, 1.9, 2.4, 4));
-    mk('lob', t => gob(t, 1.7, 1.6, 3));
+    // Mega Puff: a big squishy foam ball with a stripe.
+    mk('bubble', t => { const k = new Kit(s, null); k.sphere(this.fxColors[t], 1.9, [0, 0, 0], null, 14); k.torus('#ffffff', 1.9, 0.18, [0, 0, 0], [0.4, 0, 0.3], 18); return k.merge('puff', this.charMat); });
+    // Longshot: one big heavy dart. Lobster: a finned foam rocket.
+    mk('blob', t => dart(t, 0.32, 2.6, '#ff3d3d'));
+    mk('lob', t => {
+      const k = new Kit(s, null);
+      k.cyl(this.fxColors[t], 0.84, 0.84, 1.8, [0, 0, 0], [Math.PI / 2, 0, 0], 10);
+      k.sphere('#ffd23f', 0.95, [0, 0, 0.9], [1, 1, 1.1], 10);
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; k.box('#ffffff', 0.08, 0.7, 0.6, [Math.cos(a) * 0.45, Math.sin(a) * 0.45, -0.7], [0, 0, a]); }
+      return k.merge('rocket', this.charMat);
+    });
     this.setupSplashFx();
     mk('balloon', t => {
       const k = new Kit(s, null);
@@ -485,15 +508,32 @@ export class Game {
   splash(team, x, y, h = 1.2, size = 1, bubbles = false) {
     const ci = cellIndex(this.world, x, y), ground = ci < 0 ? 0 : Math.min(standAt(this.world, ci, h), 20);
     const top = Math.abs(h - ground) < 2.2 ? ground : h;                   // on the floor/top of something, or against a wall
-    this.burst(team, x, y, Math.round(9 * size), top + 0.3, 0.9 * size);
+    this.burst(team, x, y, Math.round(5 * size), top + 0.3, 0.55 * size);
+    this.spentDart(team, x, y, ground);
+    bubbles = false;
     const r = size < 1.2 && (this.ringSkip = !this.ringSkip) ? null : this.rings?.[this.ringN++ % this.rings.length];   // rapid fire: a ring for every other shot
     if (r) { r.t = 0; r.size = size; r.m.material = this.ringMats[team]; r.m.position.set(toX(x), top + 0.12, toZ(y)); r.m.setEnabled(true); }
     const bp = this.bubblePs;
     if (bp && bubbles && this.quality !== 'low') { bp.emitter = new B.Vector3(toX(x), top + 0.2, toZ(y)); bp.manualEmitCount = (bp.manualEmitCount > 0 ? bp.manualEmitCount : 0) + Math.round(3 + size * 3); }
-    if (Math.random() < 0.6) this.glint(toX(x), top + 0.8, toZ(y));
+  }
+  /** A spent foam dart lying where it landed; it fades out after a few seconds. */
+  spentDart(team, x, y, ground) {
+    if (!this.dartTpl || this.quality === 'low' && Math.random() < 0.5) return;
+    this.spent ||= [];
+    const max = { low: 30, medium: 70, high: 120, ultra: 180 }[this.quality] || 70;
+    this.spentTpl ||= this.colors.map((c, t) => { const m = this.dartTpl(t); m.isPickable = false; m.setEnabled(false); return m; });
+    let d = this.spent.length < max ? null : this.spent.shift();
+    if (d && d.team !== team) { d.m.dispose(); d = null; }
+    if (!d) d = { m: this.spentTpl[team].createInstance('spent'), team };
+    d.m.setEnabled(true); d.m.isPickable = false;
+    d.m.position.set(toX(x + (Math.random() - 0.5) * 6), ground + 0.2, toZ(y + (Math.random() - 0.5) * 6));
+    d.m.rotation.set(0, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.3);
+    d.m.scaling.setAll(0.85); d.born = performance.now();
+    this.spent.push(d);
   }
   stepSplashFx() {
     const dt = Math.min(0.05, this.engine.getDeltaTime() / 1000);
+    if (this.spent?.length) { const now = performance.now(); for (const d of this.spent) { const age = (now - d.born) / 1000; if (age > 6) d.m.setEnabled(false); else if (age > 5) d.m.scaling.setAll(0.85 * (6 - age)); } }
     for (const pr of this.prints || []) {
       if (pr.life <= 0) continue;
       pr.life -= dt / 5;                                                   // prints last about five seconds
@@ -881,7 +921,7 @@ export class Game {
     if (m.st === 'judging' && this.state === 'play') this.startJudging();
 
     // My stats.
-    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh, meStreak, meGiant] = m.me;
+    const [ink, charge, , shield, buffSecs, speedMul, slowed, dashT, dashCd, meZ, meVz, meKx, meKy, mePadCd, meSlx, meSly, meSlh, meJh, meStreak, meGiant, meMvx, meMvy] = m.me;
     this.me.streak = meStreak || 0; this.me.giantSecs = meGiant || 0;
     if (charge >= 100 && this.me.charge < 100) this.audio?.chime();
     if (ink >= 100 && this.me.ink < 97 && this.me.form === 1) this.audio?.ding();
@@ -911,7 +951,7 @@ export class Game {
         const before = { x: this.me.x, y: this.me.y };
         this.me.x = meS.x; this.me.y = meS.y; this.me.form = meS.form;
         this.me.dashT = dashT || 0; this.me.dashCd = dashCd || 0; this.me.kx = meKx || 0; this.me.ky = meKy || 0; this.me.padCd = mePadCd || 0;
-        this.me.slx = meSlx || 0; this.me.sly = meSly || 0; this.me.slideHalf = meSlh || 0; this.me.jHold = meJh || 0;
+        this.me.slx = meSlx || 0; this.me.sly = meSly || 0; this.me.slideHalf = meSlh || 0; this.me.jHold = meJh || 0; this.me.mvx = meMvx || 0; this.me.mvy = meMvy || 0;
         this.me.z = meZ || 0; this.me.vz = meVz || 0; this.me.prevJ = false;
         this.pending = this.pending.filter(p => p.s > m.ack);
         this.me.prevDs = false;
@@ -935,15 +975,15 @@ export class Game {
         this.burst(e.t, e.x, e.y, 70, 2, 1.6);
         this.audio?.splat();
         const v = info(e.v), k = info(e.k);
-        if (v) this.feed(k ? `${k.name} soaked ${v.name}` : `${v.name} got soaked`, e.t);
+        if (v) this.feed(k ? `${k.name} tagged ${v.name}` : `${v.name} got tagged out`, e.t);
         if (k && e.k === this.myId) {
           setTimeout(() => this.audio?.voice(k.char), 120); this.hitMarker(true); this.shake = Math.max(this.shake || 0, 0.05);
           // Quick multi-splats get their own callout.
           const now = performance.now(); this.splatRun = now - (this.lastSplatAt || 0) < 4500 ? (this.splatRun || 1) + 1 : 1; this.lastSplatAt = now;
-          const run = ['', '', 'DOUBLE SOAK!', 'TRIPLE SOAK!', 'MEGA SOAK!'][this.splatRun] || (this.splatRun > 4 ? 'TIDAL WAVE!' : '');
-          this.banner(run || `SOAKED ${v ? v.name.toUpperCase() : ''}!`, run ? 'final' : 'good');
+          const run = ['', '', 'DOUBLE TAG!', 'TRIPLE TAG!', 'MEGA TAG!'][this.splatRun] || (this.splatRun > 4 ? 'NEON RAMPAGE!' : '');
+          this.banner(run || `TAGGED ${v ? v.name.toUpperCase() : ''}!`, run ? 'final' : 'good');
         }
-        if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'water'})` : '';
+        if (e.v === this.myId) this.killer = k ? `${k.name} (${MAINS[k.main]?.name || 'darts'})` : '';
         if (e.v === this.myId) { this.flash('splatted'); pad.rumble(420, 1, 0.8); }
         break;
       }
@@ -989,7 +1029,7 @@ export class Game {
       case 'objBack': { const o = this.objViews?.get(e.id); if (o) { o.node.setEnabled(true); o.ghost.setEnabled(false); o.pop = 1; } break; }
       case 'totem': {
         const p = info(e.p), mine = e.t === this.myTeam;
-        this.banner(mine ? 'YOUR TEAM TOOK THE SPRINKLER!' : 'THEY TOOK THE SPRINKLER!', mine ? 'good' : 'bad');
+        this.banner(mine ? 'YOUR TEAM TOOK THE TOTEM!' : 'THEY TOOK THE TOTEM!', mine ? 'good' : 'bad');
         if (p) this.feed(`${p.id === this.myId ? 'You' : p.name} broke the plaza totem`, e.t);
         this.audio?.fanfare(mine);
         break;
@@ -1021,7 +1061,7 @@ export class Game {
         if (e.p === this.myId) {
           this.banner(`${s.icon} ${s.name.toUpperCase()}! · ${e.n} IN A ROW`, 'final');
           this.toast(s.desc); this.audio?.fanfare(true); pad.rumble(300, 0.8, 0.8);
-        } else this.feed(`${p.name} is on a ${e.n}-soak streak: ${s.icon} ${s.name}!`, p.team);
+        } else this.feed(`${p.name} is on a ${e.n}-tag streak: ${s.icon} ${s.name}!`, p.team);
         break;
       }
       case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
@@ -1350,7 +1390,8 @@ export class Game {
       } else view.p.tilt.position.y = 0;
 
       // Sprinting and sliding face where you're going; otherwise you face where you aim.
-      const faceAng = form === 1 || form === 2 ? mvAng : ang;
+      // Face where you run (no moonwalking); turn to aim when shooting or standing still.
+      const faceAng = form === 1 || form === 2 || (moving && !(pb.f || (id === this.myId && this.firingNow))) ? mvAng : ang;
       const ry = Math.atan2(Math.cos(faceAng), -Math.sin(faceAng));
       // Turn smoothly (fast enough that aiming still feels instant) and remember how fast we turned.
       const prevRy = view.ry ?? ry;
@@ -1830,7 +1871,7 @@ export class Game {
         ${this.init.career ? '' : `<div class="race"><div class="rb me"><i></i><span class="rl"></span><b>0</b></div><div class="rb them"><i></i><span class="rl"></span><b>0</b></div></div>`}
         <div class="team-dot" style="background:${this.colors[1 - this.myTeam]}"></div>
       </div>
-      <div class="soak" aria-label="Soak meter"><div class="soak-fill"></div><span>💧 SOAK</span></div>
+      <div class="soak" aria-label="Hit meter"><div class="soak-fill"></div><span>💥 HITS</span></div>
       <div class="goal-tip">${this.goalText()}</div>
       ${this.init.career ? '<div class="career"></div>' : ''}
       <div class="tags"></div>
@@ -1838,11 +1879,11 @@ export class Game {
       <div class="banner"></div>
       <div class="center-msg"></div>
       <div class="hud-bottom">
-        <div class="ink"><div class="ink-fill"></div><span>WATER</span></div>
+        <div class="ink"><div class="ink-fill"></div><span>DARTS</span></div>
         <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
         <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🛝</b><span>SLIDE</span></div>
         <div class="buff"></div>
-        ${`<div class="streak" aria-label="Soak streak">${STREAKS.map(s => `<span data-at="${s.at}" title="${s.at} in a row: ${s.name}"><i>${s.icon}</i><small>${s.at}</small></span>`).join('')}<b></b></div>`}
+        ${`<div class="streak" aria-label="Tag streak">${STREAKS.map(s => `<span data-at="${s.at}" title="${s.at} in a row: ${s.name}"><i>${s.icon}</i><small>${s.at}</small></span>`).join('')}<b></b></div>`}
       </div>
       <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
       <div class="hurt"></div>
@@ -1890,11 +1931,11 @@ export class Game {
   goalText() {
     const t = this.init.target;
     switch (this.rules) {
-      case 'career': return 'Splat City: roam free. Do the mission, hunt golden cans, or just splash around!';
-      case 'ffa': return `Lone Wolf. No teams, no friends. First to ${t} soaks.`;
-      case 'infected': return 'Swamp Things. Stay dry. Get soaked and you turn swampy.';
-      case 'confirm': return `Duck Heist. Soaked players drop a duck. Steal theirs. First to ${t}.`;
-      default: return `Crew Clash. Your crew vs theirs. First to ${t} soaks.`;
+      case 'career': return 'Splat City: roam free. Do the mission, hunt golden cans, or just blast around!';
+      case 'ffa': return `Lone Wolf. No teams, no friends. First to ${t} tags.`;
+      case 'infected': return 'Swamp Things. Stay untagged. Get tagged and you turn swampy.';
+      case 'confirm': return `Duck Heist. Tagged players drop a duck. Steal theirs. First to ${t}.`;
+      default: return `Crew Clash. Your crew vs theirs. First to ${t} tags.`;
     }
   }
 
@@ -1925,7 +1966,7 @@ export class Game {
       a = mine; b = Math.max(0, best); la = 'You'; lb = bestId ? (mine > best ? '2nd: ' : 'Leader: ') + this.infos.get(bestId).name : '';
     } else if (this.rules === 'infected') {
       const dry = sc[0], z = sc[1]; max = Math.max(1, dry + z);
-      if (this.myTeam === 1) { a = z; b = dry; la = 'Swamp'; lb = 'Dry'; } else { a = dry; b = z; la = 'Dry'; lb = 'Swamp'; }
+      if (this.myTeam === 1) { a = z; b = dry; la = 'Swamp'; lb = 'Untagged'; } else { a = dry; b = z; la = 'Untagged'; lb = 'Swamp'; }
     } else { a = sc[this.myTeam] || 0; b = sc[1 - this.myTeam] || 0; la = this.rules === 'confirm' ? '🦆 Us' : 'Us'; lb = this.rules === 'confirm' ? '🦆 Them' : 'Them'; }
     const set = (el, v, label) => {
       el.querySelector('i').style.width = `${Math.min(100, v / max * 100)}%`;
@@ -1947,7 +1988,7 @@ export class Game {
       if (near(a) && !this.saidNearA) { this.saidNearA = true; this.announce(`${this.init.target - a} TO WIN!`, 'good'); }
       if (near(b) && !this.saidNearB) { this.saidNearB = true; this.announce(this.rules === 'ffa' ? `${lb.replace(/^\w+: /, '').toUpperCase()} IS ${this.init.target - b} AWAY!` : `THEY NEED ${this.init.target - b}!`, 'bad'); }
     }
-    if (this.rules === 'infected' && this.myTeam === 0 && a === 1 && !this.saidLast) { this.saidLast = true; this.announce("YOU'RE THE LAST ONE DRY!", 'final'); }
+    if (this.rules === 'infected' && this.myTeam === 0 && a === 1 && !this.saidLast) { this.saidLast = true; this.announce("YOU'RE THE LAST ONE UNTAGGED!", 'final'); }
   }
 
   /** A big announcer call (banner + a little sting). */
@@ -2063,7 +2104,7 @@ export class Game {
     if (!this.me.alive && this.state === 'play') {
       e.center.className = 'center-msg respawn';
       const pick = this.dropTo ? this.infos.get(this.dropTo)?.name : null;
-      e.center.textContent = `${this.killer ? `Soaked by ${this.killer}!` : 'Soaked!'} Dropping in ${this.me.respawn || ''}... ${this.hasMates ? (pick ? `Landing beside ${pick}.` : (pad.active ? 'D-pad left/right picks a teammate to land beside.' : 'Tap a teammate on the map to land beside them.')) : ''}`;
+      e.center.textContent = `${this.killer ? `Tagged out by ${this.killer}!` : 'Tagged out!'} Dropping in ${this.me.respawn || ''}... ${this.hasMates ? (pick ? `Landing beside ${pick}.` : (pad.active ? 'D-pad left/right picks a teammate to land beside.' : 'Tap a teammate on the map to land beside them.')) : ''}`;
       if (this.hasMates) this.hudEls.map.classList.add('big', 'pick');
       this.wasDead = true;
     } else if (this.wasDead) { this.wasDead = false; e.center.textContent = ''; e.center.className = 'center-msg'; }
@@ -2178,10 +2219,10 @@ export class Game {
       if (this.rules === 'ffa') {
         const champ = r.top.includes(this.myId) ? null : this.infos.get(r.top[0]);
         title = champ ? `${champ.name} wins!` : 'You win!';
-        score = `<b>${r.sc[0]}</b><small>soaks</small>`;
+        score = `<b>${r.sc[0]}</b><small>tags</small>`;
       } else if (this.rules === 'infected') {
-        title = r.win === 0 ? (me === 0 ? 'You stayed dry!' : 'The dry ones made it.') : (me === 1 ? 'The swamp got everyone.' : 'Everyone got swamped.');
-        score = `<b style="color:${this.colors[0]}">${r.sc[0]}</b><small>dry</small><s>·</s><b style="color:#7bd34a">${r.sc[1]}</b><small>swamp</small>`;
+        title = r.win === 0 ? (me === 0 ? 'You stayed untagged!' : 'The untagged made it.') : (me === 1 ? 'The swamp got everyone.' : 'Everyone got swamped.');
+        score = `<b style="color:${this.colors[0]}">${r.sc[0]}</b><small>untagged</small><s>·</s><b style="color:#7bd34a">${r.sc[1]}</b><small>swamp</small>`;
       } else {
         title = r.win === -1 ? "It's a tie!" : r.win === me ? 'Your team wins!' : 'The other team wins!';
         score = `<b style="color:${this.colors[me]}">${r.sc[me]}</b><s>–</s><b style="color:${this.colors[1 - me]}">${r.sc[1 - me]}</b>`;

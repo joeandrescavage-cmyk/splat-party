@@ -1,17 +1,24 @@
 // The playable kids: Kenney "Animated Characters: Protagonists" (CC0), one shared
 // skinned model with real animations and a summer skin per character (made by
-// tools/kids/make-skins.py). Each kid carries a toy water blaster (Kenney "Blaster
-// Kit", CC0) or a water tool, a team-colored water tank on the back and a team ring.
+// tools/kids/make-skins.py). Each toy carries a foam-dart blaster (Kenney "Blaster
+// Kit", CC0), a long blaster slung across the back on a team-colored strap, and a team ring.
 /* global BABYLON */
 import { Kit } from './materials.js';
-import { buildGear, buildSwimForm, shopHat, holidayHat } from './puppet3d.js';
+import { buildGear, buildSwimForm, hair as sculptHair } from './puppet3d.js';
 import { makePet } from './pets3d.js';
 const B = BABYLON;
 
 export const KID_CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'finn', 'cole', 'jax', 'mika'];
 export const CHAR_MODELS = Object.fromEntries(KID_CHARS.map(c => [c, c]));     // kept for older callers
 // Which blaster model each gun uses (roller and brush are built in code).
-const BLASTERS = { pistol: 'a', soaker: 'k', tank: 'o', bucket: 'q', bubbler: 'c' };
+const BLASTERS = { pistol: 'i', soaker: 'e', tank: 'a', bucket: 'q', bubbler: 'c', brush: 'm' };
+const SLING = { main: 'e', alt: 'g' };   // the long blaster on the back (the short rifle if you're already holding the long one)
+// Molded toy hair for each character (style, colour matched to their skin), so heads aren't bare domes.
+const HAIR = {
+  kai: ['shaggy', '#2a1f1b'], rook: ['crop', '#a7adb6'], nova: ['highpony', '#ff7a2a'], juno: ['bob', '#221a26'],
+  zuri: ['braids', '#1d1414'], dex: ['messy', '#6a3d22'], sage: ['swoop', '#1f1a1c'], atlas: ['curly', '#e0651e'],
+  luna: ['bobbangs', '#3a7bff'], finn: ['shaggy', '#f2cf6a'], cole: ['crop', '#5a3418'], jax: ['highpony', '#c98a4a'], mika: ['longwavy', '#e8743c'],
+};
 const SCALE = 1.35;                                  // model units -> game units (kids ~5.5 tall)
 const BASE = new URL('../../models/', import.meta.url).href;
 // The model's animations under the names the game asks for.
@@ -61,11 +68,10 @@ export async function loadCharModels(scene, chars = KID_CHARS, gears = Object.ke
       jobs.push(new Promise(r => { if (t.isReady()) r(); else t.onLoadObservable.addOnce(() => r()); setTimeout(r, 8000); }));
     }
   }
-  for (const g of new Set(gears)) {
-    const f = BLASTERS[g];
+  for (const g of new Set([...gears, '_sling', '_slingAlt'])) {
+    const f = g === '_sling' ? SLING.main : g === '_slingAlt' ? SLING.alt : BLASTERS[g];
     if (f && !scene._models.blasters[f]) jobs.push(B.SceneLoader.LoadAssetContainerAsync(BASE + 'blasters/', `blaster-${f}.glb`, scene).then(ct => { for (const m of ct.materials) shine(m, scene); scene._models.blasters[f] = ct; }));
   }
-  jobs.push(loadHats(scene));
   await Promise.all(jobs);
   return scene._models;
 }
@@ -214,14 +220,24 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     return n;
   };
   const extras = [];
-  // Water tank on the back (team color) so teams read instantly from behind.
-  const backNode = attach('Chest', tune.back || [0, 0.15, 0.62]);
+  // A long blaster slung across the back on a team-colored strap (teams read instantly from behind).
+  const backNode = attach('Chest', tune.back || [0, 0.1, 0.5]);
   const kb = new Kit(scene, backNode);
-  kb.cyl(teamColor, 0.85, 0.85, 1.2, [0, 0, 0], null, 12);
-  kb.sphere(teamColor, 0.85, [0, 0.6, 0], [1, 0.5, 1], 10);
-  for (const y of [-0.5, 0.45]) kb.cyl('#aab0bb', 0.93, 0.93, 0.12, [0, y, 0], null, 12);
-  kb.cyl('#aab0bb', 0.28, 0.36, 0.18, [0, 0.9, 0], null, 8);
-  extras.push(kb.merge('tank' + id, material));
+  kb.box(teamColor, 0.26, 2.5, 0.1, [0, -0.1, 0.02], [0, 0, 0.72]);              // strap across the back
+  const front = attach('Chest', [0, 0.1, -0.52]);
+  const kf = new Kit(scene, front);
+  kf.box(teamColor, 0.26, 2.5, 0.1, [0, -0.1, -0.02], [0, 0, -0.72]);            // ...and across the chest
+  kf.box('#ffd23f', 0.42, 0.3, 0.16, [0.18, 0.05, -0.06]);                         // buckle
+  extras.push(kb.merge('strap' + id, material), kf.merge('strapf' + id, material));
+  const slingF = gear === 'soaker' ? SLING.alt : SLING.main, sct = M.blasters[slingF];
+  if (sct) {
+    const sw = new B.TransformNode('sling' + id, scene); sw.parent = backNode;
+    sw.position.set(0.1, 0.25, 0.3); sw.rotation.set(0, 0, 0.72); sw.scaling.setAll((tune.gunScale || 1.6) * 1.3);
+    const up = new B.TransformNode('slingu' + id, scene); up.parent = sw; up.rotation.set(-Math.PI / 2, 0, Math.PI / 2);   // barrel up the strap, side against the back
+    const si = sct.instantiateModelsToScene(n => `${n}_${id}s`, false), sr = si.rootNodes[0];
+    sr.parent = up; sr.rotationQuaternion = null; sr.rotation.set(0, 0, 0);
+    for (const m of sr.getChildMeshes(false)) { m.isPickable = false; extras.push(m); }
+  }
   let gauge = null;
   if (wantGauge) {
     const H = 1.0;
@@ -240,7 +256,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     const bi = M.blasters[BLASTERS[gear]].instantiateModelsToScene(n => `${n}_${id}g`, false);
     const bm = bi.rootNodes[0]; bm.parent = bh; bm.rotationQuaternion = null; bm.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
     for (const m of bm.getChildMeshes(false)) extras.push(m);
-    const kt = new Kit(scene, bh); kt.sphere(teamColor, 0.11, [0, 0.12, 0.05], null, 8);   // little team-colored water bulb
+    const kt = new Kit(scene, bh); kt.sphere(teamColor, 0.09, [0, 0.12, 0.05], null, 8);   // team-colored sight light
     const bulb = kt.merge('bulb' + id, material); if (bulb) extras.push(bulb);
   } else {
     const gn = new B.TransformNode('gn' + id, scene); gn.parent = handF; gn.scaling.setAll(1 / SCALE); gn.rotation.set(-Math.PI / 2, Math.PI, 0);
@@ -248,8 +264,32 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     buildGear(kg, gear, teamColor, [0, 0, 0], kg);
     extras.push(kg.merge('gear' + id, material));
   }
-  // Hat (shop) or holiday hat on the head.
-  if (hat || outfit) {
+  // Molded hair piece on the head.
+  {
+    const hs = HAIR[KID_CHARS.includes(char) ? char : 'kai'];
+    const headNode = attach('Head', tune.head || [0, 0.44, 0.02]); headNode.scaling.setAll((1 / SCALE) * 0.8);
+    const hn = new B.TransformNode('hairn' + id, scene); hn.parent = headNode;
+    hn.position.set(...(tune.hairPos || (hs[0] === 'curly' ? [0, 0.32, -0.2] : [0, 0.02, -0.12]))); hn.scaling.setAll(tune.hairS || 1.36);
+    const kh = new Kit(scene, hn);
+    let seed = [...String(char)].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 2147483647 || 7;
+    const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    sculptHair(kh, { hair: hs[1], style: hs[0] }, R);
+    // Matte, so the hair reads as a molded piece instead of a shiny dome.
+    const hmat = scene._hairMat ||= Object.assign(new B.StandardMaterial('hairMat', scene), { specularColor: new B.Color3(0.08, 0.08, 0.08), specularPower: 12 });
+    const hm = kh.merge('hair' + id, hmat); if (hm) { hm.isPickable = false; extras.push(hm); }
+  }
+  // Team marker: a little coloured triangle floating over your head.
+  {
+    const tri = B.MeshBuilder.CreateCylinder('tri' + id, { diameterTop: 1.15, diameterBottom: 0, height: 0.95, tessellation: 3 }, scene);
+    const tm = new B.StandardMaterial('trim' + id, scene), tc = B.Color3.FromHexString(teamColor);
+    tm.diffuseColor = tc; tm.emissiveColor = tc.scale(0.75); tm.specularColor = B.Color3.Black(); tri.material = tm;
+    tri.parent = root; tri.position.y = 6.55; tri.isPickable = false;
+    tri.enableEdgesRendering(); tri.edgesWidth = 3; tri.edgesColor = new B.Color4(0, 0, 0, 0.8);
+    const spin = scene.onBeforeRenderObservable.add(() => { tri.rotation.y += scene.getEngine().getDeltaTime() * 0.0012; });
+    tri.onDisposeObservable.add(() => scene.onBeforeRenderObservable.remove(spin));
+    extras.push(tri);
+  }
+  if (false) {
     const headNode = attach('Head', tune.head || [0, 0.44, 0.02]); headNode.scaling.setAll((1 / SCALE) * 0.8);
     const kh = new Kit(scene, headNode);
     const hd = !outfit && HAT_MODELS[hat], ct = hd && M.hats?.[hd.f];

@@ -1,5 +1,5 @@
-// Animated title screen: a squad of characters charging at the camera, firing
-// water, with the logo and a big PLAY button. Shown once when the game opens.
+// Animated title screen: a squad of characters charging at the camera, firing darts under a
+// neon sunset, with the logo and a big PLAY button. Shown once when the game opens.
 /* global BABYLON */
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { toonMaterial, Kit } from './scene/materials.js';
@@ -21,7 +21,7 @@ export function showTitle({ onPlay, hat } = {}) {
     <div class="title-sun"></div><div class="title-splat a"></div><div class="title-splat b"></div><div class="title-splat c"></div>
     <div class="title-ui">
       <div class="title-logo"><span>SPLAT</span><span>PARTY</span></div>
-      <div class="title-tag">NOBODY STAYS DRY</div>
+      <div class="title-tag">SUN DOWN. TOYS UP. DARTS OUT.</div>
       <button class="title-play">▶ PLAY</button>
       <div class="title-sub">Free · Plays in your browser · Crew Clash, Lone Wolf, Swamp Things, Duck Heist</div>
     </div>`;

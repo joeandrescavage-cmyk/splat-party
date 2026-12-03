@@ -33,7 +33,7 @@ for (let tick = 0; tick < 900; tick++) {
   if (tick % 2 === 0) {
     // Snapshot: reset to server state at the acked input, replay the rest (what game3d.js does).
     const before = { x: me.x, y: me.y };
-    me.x = sp.x; me.y = sp.y; me.dashT = sp.dashT; me.dashCd = sp.dashCd; me.form = sp.form; me.prevDs = false; me.slx = sp.slx; me.sly = sp.sly; me.slideHalf = sp.slideHalf; me.speedMul = sp.speedMul; me.slowed = sp.slowed;
+    me.x = sp.x; me.y = sp.y; me.dashT = sp.dashT; me.dashCd = sp.dashCd; me.form = sp.form; me.prevDs = false; me.slx = sp.slx; me.sly = sp.sly; me.slideHalf = sp.slideHalf; me.speedMul = sp.speedMul; me.slowed = sp.slowed; me.mvx = sp.mvx; me.mvy = sp.mvy;
     pending = pending.filter(p => p.s > sp.lastSeq);
     for (const p of pending) predict(p);
     const err = Math.hypot(before.x - me.x, before.y - me.y);

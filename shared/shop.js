@@ -2,29 +2,29 @@
 // never with real money). Used by the server (prices, ownership checks) and the
 // browser (shop screen, locker locks).
 //
-// Everyone starts with the Squirt Pistol, the Roller, the Paint Balloon and the
-// Paint Storm. Characters are free. Everything else is bought.
+// Everyone starts with the Spitfire, the Bulldozer, the Foam Grenade and the
+// Dart Storm. Characters are free. Everything else is bought.
 
 export const STARTER = ['main:pistol', 'main:roller', 'sub:balloon', 'special:storm', 'pet:dog'];
 
 // cat: weapons | abilities | perks | hats | outfits | pets
 export const CATALOG = [
   // Weapons (main gear)
-  { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Mop Dog', icon: '🧽', desc: 'Fast flicks and quick wet trails.' },
-  { id: 'main:soaker', cat: 'weapons', price: 1200, name: 'Pump-Action', icon: '💦', desc: 'Big, wet, long-range blobs.' },
-  { id: 'main:tank',   cat: 'weapons', price: 1500, name: 'Hydrant', icon: '🛢️', desc: 'Long steady stream from a backpack tank.' },
-  { id: 'main:bubbler', cat: 'weapons', price: 1400, name: 'Bubble Trouble', icon: '🫧', desc: 'Slow, drifting water bubbles that pop into wide splashes.' },
-  { id: 'main:bucket', cat: 'weapons', price: 1800, name: 'Bucket List', icon: '🪣', desc: 'Lob huge splashes over walls.' },
+  { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Fan Hammer', icon: '🔨', desc: 'Fan darts at close range on the run.' },
+  { id: 'main:soaker', cat: 'weapons', price: 1200, name: 'Longshot', icon: '🎯', desc: 'One slow, heavy dart from way across the map.' },
+  { id: 'main:tank',   cat: 'weapons', price: 1500, name: 'Hailstorm', icon: '🌀', desc: 'Drum-fed, full-auto stream of darts.' },
+  { id: 'main:bubbler', cat: 'weapons', price: 1400, name: 'Mega Puff', icon: '🫧', desc: 'Big drifting foam balls that pop into a spray of darts.' },
+  { id: 'main:bucket', cat: 'weapons', price: 1800, name: 'Lobster', icon: '🦞', desc: 'Lob dart bombs over walls.' },
   // Abilities (sub weapons and specials)
-  { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'Crab Drone', icon: '🦀', desc: 'A wind-up crab that scuttles forward and pops near enemies.' },
-  { id: 'sub:sprinkler',   cat: 'abilities', price: 1000, name: 'Sprinkler', icon: '⛲', desc: 'Drop it and it sprays anyone who comes close.' },
-  { id: 'special:bubble',  cat: 'abilities', price: 1400, name: 'Bubble Wall', icon: '🫧', desc: 'A bubble that blocks shots for a few seconds.' },
-  { id: 'special:frog',    cat: 'abilities', price: 2500, name: 'Mecha-Frog', icon: '🐸', desc: 'Ride a giant robot frog that stomps splashes everywhere.' },
+  { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'Crab Drone', icon: '🦀', desc: 'A wind-up crab that scuttles forward and pops a dart burst near enemies.' },
+  { id: 'sub:sprinkler',   cat: 'abilities', price: 1000, name: 'Dart Trap', icon: '🪤', desc: 'Drop it and it darts anyone who comes close.' },
+  { id: 'special:bubble',  cat: 'abilities', price: 1400, name: 'Foam Wall', icon: '🧱', desc: 'A foam dome that blocks darts for a few seconds.' },
+  { id: 'special:frog',    cat: 'abilities', price: 2500, name: 'Mecha-Frog', icon: '🐸', desc: 'Ride a giant robot frog that stomps everything flat.' },
   // Perks (pick one; small boosts)
   { id: 'perk:swift',   cat: 'perks', price: 1500, name: 'Speed Demon', icon: '🩴', desc: 'Run 6% faster.' },
-  { id: 'perk:bigtank', cat: 'perks', price: 1500, name: 'Extra Tank', icon: '🧴', desc: '10% bigger water tank.' },
+  { id: 'perk:bigtank', cat: 'perks', price: 1500, name: 'Extended Mag', icon: '📦', desc: '10% bigger dart mag.' },
   { id: 'perk:quick',   cat: 'perks', price: 1800, name: 'Quick Bounce', icon: '⏱️', desc: 'Respawn half a second faster.' },
-  { id: 'perk:steady',  cat: 'perks', price: 1800, name: 'Raincoat Era', icon: '🧥', desc: 'Get soaked 8% slower.' },
+  { id: 'perk:steady',  cat: 'perks', price: 1800, name: 'Bubble Wrap', icon: '🧥', desc: 'Get tagged out 8% slower.' },
   { id: 'perk:charger', cat: 'perks', price: 2000, name: 'Hype Meter', icon: '⚡', desc: 'Special fills 8% faster.' },
   // Hats
   { id: 'hat:cap',        cat: 'hats', price: 300,  name: 'Snapback', icon: '🧢', desc: 'Team colors. Worn correctly, for once.' },
@@ -54,22 +54,22 @@ export const CATALOG = [
   { id: 'pet:cat', cat: 'pets', price: 400, name: 'Cat', icon: '🐱', desc: 'Pretends not to care. Follows you everywhere.' },
   { id: 'pet:bunny', cat: 'pets', price: 500, name: 'Bunny', icon: '🐰', desc: 'Hops along at full speed.' },
   { id: 'pet:chick', cat: 'pets', price: 400, name: 'Chick', icon: '🐥', desc: 'Tiny, yellow, fearless.' },
-  { id: 'pet:pig', cat: 'pets', price: 450, name: 'Pig', icon: '🐷', desc: 'Loves a muddy puddle.' },
-  { id: 'pet:penguin', cat: 'pets', price: 700, name: 'Penguin', icon: '🐧', desc: 'Built for water fights.' },
+  { id: 'pet:pig', cat: 'pets', price: 450, name: 'Pig', icon: '🐷', desc: 'Loves a mud bath.' },
+  { id: 'pet:penguin', cat: 'pets', price: 700, name: 'Penguin', icon: '🐧', desc: 'Tuxedo on. Ready to party.' },
   { id: 'pet:fox', cat: 'pets', price: 800, name: 'Fox', icon: '🦊', desc: 'Quick and a little sneaky.' },
   { id: 'pet:panda', cat: 'pets', price: 900, name: 'Panda', icon: '🐼', desc: 'Chill. Very, very chill.' },
   { id: 'pet:koala', cat: 'pets', price: 700, name: 'Koala', icon: '🐨', desc: 'Would rather be napping.' },
   { id: 'pet:monkey', cat: 'pets', price: 650, name: 'Monkey', icon: '🐵', desc: 'Up to something.' },
   { id: 'pet:crab', cat: 'pets', price: 600, name: 'Crab', icon: '🦀', desc: 'Scuttles sideways to keep up.' },
-  { id: 'pet:fish', cat: 'pets', price: 750, name: 'Fish', icon: '🐟', desc: 'Happiest when everything is wet.' },
+  { id: 'pet:fish', cat: 'pets', price: 750, name: 'Fish', icon: '🐟', desc: 'Glows under the neon. Somehow.' },
   { id: 'pet:parrot', cat: 'pets', price: 850, name: 'Parrot', icon: '🦜', desc: 'Repeats every callout.' },
   { id: 'pet:bee', cat: 'pets', price: 650, name: 'Bee', icon: '🐝', desc: 'Buzzes along beside you.' },
   { id: 'pet:cow', cat: 'pets', price: 500, name: 'Cow', icon: '🐮', desc: 'Moo.' },
   { id: 'pet:hog', cat: 'pets', price: 550, name: 'Hedgehog', icon: '🦔', desc: 'Small, round, spiky.' },
-  { id: 'pet:beaver', cat: 'pets', price: 600, name: 'Beaver', icon: '🦫', desc: 'Knows a thing or two about water.' },
+  { id: 'pet:beaver', cat: 'pets', price: 600, name: 'Beaver', icon: '🦫', desc: 'Builds a barricade in seconds flat.' },
   { id: 'pet:caterpillar', cat: 'pets', price: 450, name: 'Caterpillar', icon: '🐛', desc: 'Slow? Never.' },
-  { id: 'pet:deer', cat: 'pets', price: 900, name: 'Deer', icon: '🦌', desc: 'Graceful, even in a water fight.' },
-  { id: 'pet:elephant', cat: 'pets', price: 1400, name: 'Elephant', icon: '🐘', desc: 'Comes with its own water cannon.' },
+  { id: 'pet:deer', cat: 'pets', price: 900, name: 'Deer', icon: '🦌', desc: 'Graceful, even in a dart fight.' },
+  { id: 'pet:elephant', cat: 'pets', price: 1400, name: 'Elephant', icon: '🐘', desc: 'Never forgets who tagged you.' },
   { id: 'pet:giraffe', cat: 'pets', price: 1300, name: 'Giraffe', icon: '🦒', desc: 'Sees every ambush coming.' },
   { id: 'pet:lion', cat: 'pets', price: 1800, name: 'Lion', icon: '🦁', desc: 'King of the backyard.' },
   { id: 'pet:tiger', cat: 'pets', price: 1800, name: 'Tiger', icon: '🐯', desc: 'Stripes and swagger.' },
@@ -91,7 +91,7 @@ export function rarityOf(id) {
 }
 export const SHOP_TABS = [
   { id: 'weapons', name: 'Weapons' }, { id: 'abilities', name: 'Abilities' }, { id: 'perks', name: 'Perks' },
-  { id: 'hats', name: 'Hats' }, { id: 'outfits', name: 'Outfits' }, { id: 'pets', name: 'Pets' },
+{ id: 'outfits', name: 'Outfits' }, { id: 'pets', name: 'Pets' },
 ];
 
 /** Perk effects (applied by the server's match simulation). */

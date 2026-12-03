@@ -24,7 +24,7 @@ for (let i = 0; i < w.walls.length && target < 0; i++) {
 }
 ok(target >= 0, 'found a desk to test with');
 const tx = target % w.w, ty = Math.floor(target / w.w);
-me.x = (tx - 3) * CELL; me.y = (ty + 0.5) * CELL; me.z = 0; me.vz = 0;
+me.x = (tx - 3) * CELL; me.y = (ty + 0.5) * CELL; me.z = 0; me.vz = 0; me.mvx = me.mvy = 0;
 
 console.log('Jumping');
 run(20, () => ({ mx: 1, my: 0 }));
@@ -42,7 +42,7 @@ let L = -1;
 for (let i = 0; i < w.walls.length && L < 0; i++) if (Math.abs(w.heights[i] - 6.3) < 0.01 && [1, 2, 3, 4, 5, 6].every(d => [-1, 0, 1].every(o => !w.walls[i + d * w.w + o]))) L = i;
 ok(L >= 0, 'found lockers to test with');
 const lx = L % w.w, ly = Math.floor(L / w.w);
-me.x = (lx + 0.5) * CELL; me.y = (ly + 3.5) * CELL; me.z = 0;
+me.x = (lx + 0.5) * CELL; me.y = (ly + 3.5) * CELL; me.z = 0; me.mvx = me.mvy = 0;
 run(30, () => ({ mx: 0, my: -1, n: true }));
 ok(me.z === 0 && !w.walls[cellOf(me)], 'walking (or sprinting) into tall lockers does not climb them');
 run(40, () => ({ mx: 0, my: -1, j: true }));

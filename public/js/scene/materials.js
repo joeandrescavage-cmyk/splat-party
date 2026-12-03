@@ -139,17 +139,12 @@ void main() {
   vec3 n = normalize(vNormal + bump);
   vec3 L = normalize(vec3(-0.35, 1.0, 0.45));
   vec3 V = normalize(cameraPos - vWorld);
-  // Soft diffuse, a tighter Blinn highlight and a fresnel rim, plus a slow swell: wet, glossy paint.
-  vec3 H = normalize(L + V);
-  float diff = 0.54 + 0.52 * max(dot(n, L), 0.0);
-  float spec = pow(max(dot(n, H), 0.0), 42.0) * 0.65;
-  float rim = pow(1.0 - max(dot(n, V), 0.0), 2.5) * 0.28;
-  float swell = sin(vWorld.x * 1.7 + vWorld.z * 1.3 + time * 1.9) * 0.03 * cover;
-  float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-  vec3 col = base * (diff + swell) + vec3(spec + rim) + vec3(0.75, 0.88, 1.0) * fres * 0.35;
-  // Darker rim at the puddle edge.
-  col *= mix(0.7, 1.0, smoothstep(0.0, 0.6, cover));
-  gl_FragColor = vec4(col, cover * min(1.0, opacity + spec * 0.8 + fres * 0.25));
+  // Neon dart marks: a flat, softly lit team glow with a brighter tube-light edge and a slow pulse.
+  float diff = 0.78 + 0.22 * max(dot(n, L), 0.0);
+  float edge = smoothstep(0.02, 0.3, cover) * (1.0 - smoothstep(0.35, 0.85, cover));
+  float pulse = 0.92 + 0.08 * sin(time * 2.2 + vWorld.x * 0.15 + vWorld.z * 0.11);
+  vec3 col = base * diff * pulse * 0.95 + base * edge * 0.9 + vec3(edge * 0.25);
+  gl_FragColor = vec4(col, max(cover * 0.5 * opacity, edge * 0.95));
 }`;
 
 export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0, sampleIn = 0, name = 'goo', opacity = 0.97 } = {}) {

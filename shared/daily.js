@@ -4,16 +4,16 @@
 export const DAILY_BONUS = { base: 100, perStreakDay: 25, max: 250 };
 
 const POOL = [
-  { id: 'paint1', text: 'Splash 2,500 spots of ground', key: 'painted', goal: 2500, cash: 120 },
-  { id: 'paint2', text: 'Splash 6,000 spots of ground', key: 'painted', goal: 6000, cash: 220 },
-  { id: 'splat1', text: 'Soak 5 players', key: 'splats', goal: 5, cash: 120 },
-  { id: 'splat2', text: 'Soak 12 players', key: 'splats', goal: 12, cash: 220 },
+  { id: 'paint1', text: 'Earn 4 medals', key: 'medals', goal: 4, cash: 220 },
+  { id: 'paint2', text: 'Use your special 10 times', key: 'specials', goal: 10, cash: 220 },
+  { id: 'splat1', text: 'Tag 5 players', key: 'splats', goal: 5, cash: 120 },
+  { id: 'splat2', text: 'Tag 12 players', key: 'splats', goal: 12, cash: 220 },
   { id: 'play3', text: 'Play 3 matches', key: 'matches', goal: 3, cash: 120 },
   { id: 'win1', text: 'Win a match', key: 'wins', goal: 1, cash: 150 },
   { id: 'win2', text: 'Win 2 matches', key: 'wins', goal: 2, cash: 250 },
   { id: 'special', text: 'Use your special 4 times', key: 'specials', goal: 4, cash: 150 },
   { id: 'medal', text: 'Earn 2 medals', key: 'medals', goal: 2, cash: 180 },
-  { id: 'roller', text: 'Win with the Tsunami', key: 'win:roller', goal: 1, cash: 200 },
+  { id: 'roller', text: 'Win with the Bulldozer', key: 'win:roller', goal: 1, cash: 200 },
   { id: 'pistol', text: 'Win with the Spitfire', key: 'win:pistol', goal: 1, cash: 200 },
 ];
 

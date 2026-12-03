@@ -315,15 +315,14 @@ const owns = id => ownsItem(S.user?.owned || null, id);
 const BIND_LABELS = { up: 'Forward', down: 'Back', left: 'Left', right: 'Right', jump: 'Jump / climb', swim: 'Sprint', dash: 'Belly slide', sub: 'Secondary', special: 'Special', fire2: 'Shoot (key)', map: 'Map' };
 const LOCKER_TABS = [
   { id: 'char', name: 'Character', hint: 'Characters are free. Each one has a small ability.' },
-  { id: 'main', name: 'Blaster', hint: 'Your main water blaster.' },
+  { id: 'main', name: 'Blaster', hint: 'Your main dart blaster.' },
   { id: 'sub', name: 'Secondary', hint: 'Q, middle-click or RB.' },
-  { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you soak people.' },
+  { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you tag people.' },
   { id: 'perk', name: 'Perk', hint: 'One small boost.' },
-  { id: 'hat', name: 'Hat', hint: 'Tap one to try it on.' },
   { id: 'outfit', name: 'Outfit', hint: 'Tap one to try it on.' },
   { id: 'pet', name: 'Pet', hint: 'A buddy that follows you around. Just for looks.' },
 ];
-const STARTER_ICON = { pistol: '💧', roller: '🧽', balloon: '🎈', storm: '⛈️' };
+const STARTER_ICON = { pistol: '🎯', roller: '🚧', balloon: '💣', storm: '🌩️' };
 let lockerTab = 'char';
 const lockerLook = () => ({ ...S.loadout, ...(S.tryOn ? { [S.tryOn.kind]: S.tryOn.id || null } : {}) });
 function lockerItems(kind) {
@@ -405,7 +404,7 @@ function renderShop(tab = shopTab) {
   shopTab = tab;
   $('#shop-cash').textContent = (S.user?.cash || 0).toLocaleString();
   $('#shop-note').innerHTML = S.user
-    ? `Earn Splat Cash every match: <b>${CASH_RULES.played}</b> for playing, more for painting, splats and medals, and <b>+${CASH_RULES.win}</b> for a win.`
+    ? `Earn Splat Cash every match: <b>${CASH_RULES.played}</b> for playing, more for tags, turf and medals, and <b>+${CASH_RULES.win}</b> for a win.`
     : `<b>Make a free account</b> to earn Splat Cash and shop. Guests play with the starter gear.`;
   $('#shop-tabs').innerHTML = SHOP_TABS.map(t => `<button data-t="${t.id}" class="${t.id === tab ? 'on' : ''}">${t.name}</button>`).join('');
   for (const b of $$('#shop-tabs button')) b.onclick = () => { audio.click(); renderShop(b.dataset.t); };
@@ -432,7 +431,7 @@ function renderShop(tab = shopTab) {
       const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit', pet: 'pet' }[kind];
       S.loadout = sanitizeLoadout({ ...S.loadout, [slot]: id }); saveLoadout();
       renderShop();
-      revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to soak.' }, { sound: () => audio.fanfare?.(true) });
+      revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to blast.' }, { sound: () => audio.fanfare?.(true) });
     } catch { toast('Could not reach the server.', 'error'); b.disabled = false; }
   };
 }
@@ -468,7 +467,7 @@ const careerDone = () => (S.user ? S.user.career || [] : store.get('sp_career', 
 function careerMenu(coop) {
   const done = careerDone(), list = careerOverview(done), cur = currentChapter(done), total = list.reduce((a, c) => a + c.have, 0), all = list.reduce((a, c) => a + c.of, 0);
   modal(`<h2>🌆 Splat City ${coop ? 'Co-op' : 'Career'}</h2>
-    <p class="hint">It's summer, and every crew in town wants to throw the biggest party. Soak the rival crews, grab party supplies and win over all nine districts.</p>
+    <p class="hint">The sun's going down, the toys are waking up, and every crew in town wants to throw the biggest party. Tag the rival crews, grab party supplies and win over all nine districts.</p>
     <p class="hint"><b>${careerRank(total)}</b> · ${total} of ${all} missions done. Finish every mission in a district to unlock the next. ${S.user ? '' : 'Guests keep progress on this device only; make a free account to earn Splat Cash.'}</p>
     <div class="districts">${list.map((c, i) => `<button class="district ${c.open ? '' : 'locked'} ${i === cur ? 'cur' : ''}" data-ch="${i}" ${c.open ? '' : 'disabled'}>
       <span class="d-n">${c.open ? (c.have === c.of ? '✅' : i + 1) : '🔒'}</span><span class="d-t"><b>${esc(c.name)}</b><small>${esc(c.open ? c.intro : 'Finish the district before this one')}</small></span>
@@ -498,7 +497,7 @@ function startLocal(opts) {
 function startTraining() {
   const local = new LocalServer({ mode: '1v1', stageId: 'homeroom', loadout: S.loadout, name: displayName(), seconds: 3600, passiveBots: true });
   const off = local.on('start', init => { off(); startGame(init, local, new Training(local, { onDone: () => {
-    toast('Training complete! You are ready for the water fight. 🎉', 'friend');
+    toast('Training complete! You are ready to blast. 🎉', 'friend');
     store.set('sp_trained', true);
     setTimeout(() => { local.stop(); endGameToHome(); }, 2500);
   } })); });
@@ -582,15 +581,15 @@ function endGameToHome() {
 /** The big word at the top of the results. */
 function resultTitle(rules, won, draw, me, sc, myTeam) {
   if (rules === 'ffa') return me?.place === 1 ? 'ALPHA.' : me?.place <= 3 ? `${['', '1ST', '2ND', '3RD'][me.place]} PLACE` : 'SKILL ISSUE';
-  if (rules === 'infected') return won ? (me?.zombie ? 'SWAMP WINS.' : 'BONE DRY.') : me?.zombie ? 'SWAMPED.' : 'SWAMPED.';
+  if (rules === 'infected') return won ? (me?.zombie ? 'SWAMP WINS.' : 'SQUEAKY CLEAN.') : me?.zombie ? 'SWAMPED.' : 'SWAMPED.';
   if (draw) return "IT'S A TIE!";
   return won ? 'DUB.' : (sc[1 - myTeam] - sc[myTeam] <= 3 ? 'SO CLOSE' : 'GOT COOKED');
 }
 /** The final score line under it. */
 function resultScore(rules, sc, myTeam, colors, me, n) {
-  if (rules === 'ffa') return `You placed <b>#${me?.place || '?'}</b> of ${n} with <b>${me?.splats || 0}</b> soaks`;
-  if (rules === 'infected') return `<b style="color:${colors[0]}">${sc[0]}</b> stayed dry · <b style="color:#7bd34a">${sc[1]}</b> swamped`;
-  return `<b style="color:${colors[myTeam]}">${sc[myTeam]}</b> <span>–</span> <b style="color:${colors[1 - myTeam]}">${sc[1 - myTeam]}</b>${rules === 'confirm' ? ' ducks' : ' soaks'}`;
+  if (rules === 'ffa') return `You placed <b>#${me?.place || '?'}</b> of ${n} with <b>${me?.splats || 0}</b> tags`;
+  if (rules === 'infected') return `<b style="color:${colors[0]}">${sc[0]}</b> untagged · <b style="color:#7bd34a">${sc[1]}</b> swamped`;
+  return `<b style="color:${colors[myTeam]}">${sc[myTeam]}</b> <span>–</span> <b style="color:${colors[1 - myTeam]}">${sc[1 - myTeam]}</b>${rules === 'confirm' ? ' ducks' : ' tags'}`;
 }
 
 function showResults(endMsg, game, conn) {
@@ -611,7 +610,7 @@ function showResults(endMsg, game, conn) {
       <div class="res-row ${p.id === you ? 'me' : ''}">
         <span class="nm">${rules === 'ffa' ? `<b class="place">#${p.place}</b> ` : ''}${esc(p.name)}${p.bot ? ' 🤖' : ''}${rules === 'infected' && p.zombie ? ' 🧟' : ''}</span>
         ${p.medals.map(m => `<span class="medal" title="${esc(MEDALS[m]?.name)}">${MEDALS[m]?.icon || ''}</span>`).join('')}
-        <small>💦 ${p.splats} soaks · 💧 ${p.deaths} soaked${rules === 'confirm' ? ` · 🦆 ${p.ducks || 0}${p.saves ? ` · 🛟 ${p.saves}` : ''}` : ''}</small>
+        <small>🎯 ${p.splats} tags · 💥 ${p.deaths} tagged out${rules === 'confirm' ? ` · 🦆 ${p.ducks || 0}${p.saves ? ` · 🛟 ${p.saves}` : ''}` : ''}</small>
         ${S.user && !p.bot && p.id !== you ? `<button class="small secondary addf" data-name="${esc(p.name)}">+ Friend</button><button class="small ghost blockp" data-name="${esc(p.name)}" title="Block">🚫</button>` : ''}
       </div>`;
   const byScore = (a, b) => (b.splats + (b.ducks || 0)) - (a.splats + (a.ducks || 0)) || a.deaths - b.deaths;
@@ -619,9 +618,9 @@ function showResults(endMsg, game, conn) {
     if (rules === 'ffa') return t === myTeam ? `<div class="res-team wide" style="border-color:${colors[0]}"><b>Final standings</b>${res.players.slice().sort((a, b) => a.place - b.place).map(row).join('')}</div>` : '';
     if (rules === 'infected') {
       const list = res.players.filter(p => (t === 0 ? !p.zombie : p.zombie)).sort(byScore);
-      return `<div class="res-team" style="border-color:${t === 0 ? colors[0] : zc}"><b>${t === 0 ? `Stayed dry: ${list.length}` : `Swamp: ${list.length}`}</b>${list.map(row).join('') || '<p class="hint">Nobody!</p>'}</div>`;
+      return `<div class="res-team" style="border-color:${t === 0 ? colors[0] : zc}"><b>${t === 0 ? `Untagged: ${list.length}` : `Swamp: ${list.length}`}</b>${list.map(row).join('') || '<p class="hint">Nobody!</p>'}</div>`;
     }
-    return `<div class="res-team" style="border-color:${colors[t]}"><b>${t === myTeam ? 'Your team' : 'Other team'}: ${scores[t]}${rules === 'confirm' ? ' 🦆' : ' soaks'}</b>${res.players.filter(p => p.team === t).sort(byScore).map(row).join('')}</div>`;
+    return `<div class="res-team" style="border-color:${colors[t]}"><b>${t === myTeam ? 'Your team' : 'Other team'}: ${scores[t]}${rules === 'confirm' ? ' 🦆' : ' tags'}</b>${res.players.filter(p => p.team === t).sort(byScore).map(row).join('')}</div>`;
   };
   let xp = '';
   if (prog) {
@@ -655,7 +654,7 @@ function showResults(endMsg, game, conn) {
   const score = p => (rules === 'ffa' ? -p.place * 1e6 : 0) + p.splats * 100 + (p.ducks || 0) * 90 + (p.saves || 0) * 40 - p.deaths * 10 + p.painted * 0.02;
   const ranked = res.players.slice().sort((a, b) => score(b) - score(a)).slice(0, 3);
   const mostSplats = Math.max(...res.players.map(p => p.splats)), mostDucks = Math.max(...res.players.map(p => p.ducks || 0));
-  const badges = (p, i) => [i === 0 ? 'MVP' : '', mostSplats > 0 && p.splats === mostSplats ? 'Top Soaker' : '', mostDucks > 0 && p.ducks === mostDucks ? 'Duck Thief' : '', rules === 'infected' && !p.zombie ? 'Stayed Dry' : ''].filter(Boolean).slice(0, 2);
+  const badges = (p, i) => [i === 0 ? 'MVP' : '', mostSplats > 0 && p.splats === mostSplats ? 'Top Tagger' : '', mostDucks > 0 && p.ducks === mostDucks ? 'Duck Thief' : '', rules === 'infected' && !p.zombie ? 'Untagged' : ''].filter(Boolean).slice(0, 2);
   const podium = ranked.length ? `<div class="podium"><canvas id="res-podium"></canvas><div class="pod-names">${[1, 0, 2].map(i => ranked[i] ? `<div class="pod-card p${i + 1} ${ranked[i].id === you ? 'me' : ''}">
       <span class="pod-dot" style="background:${rules === 'infected' && ranked[i].zombie ? zc : colors[ranked[i].team]}"></span><b>${esc(ranked[i].name)}</b>${badges(ranked[i], i).map(t => `<em>${t}</em>`).join('')}</div>` : '<div class="pod-card"></div>').join('')}</div></div>` : '';
   const auto = res.mode !== 'career';
@@ -836,7 +835,7 @@ function renderProfile() {
       <button class="ghost small" id="pf-logout">Log out</button>
     </div>
     <div class="stats">
-      ${[['Matches', s.matches], ['Wins', s.wins], ['Water splashed', s.turf.toLocaleString()], ['Soaks', s.splats], ['Best streak', s.bestStreak], ['Win rate', s.matches ? Math.round(s.wins / s.matches * 100) + '%' : '-']]
+      ${[['Matches', s.matches], ['Wins', s.wins], ['Turf held', s.turf.toLocaleString()], ['Tags', s.splats], ['Best streak', s.bestStreak], ['Win rate', s.matches ? Math.round(s.wins / s.matches * 100) + '%' : '-']]
         .map(([k, v]) => `<div class="stat"><small class="hint">${BIND_LABELS[k] || k}</small><b>${v}</b></div>`).join('')}
     </div>
     <h2>Badges <small>${u.awards.length} earned</small></h2>
@@ -846,7 +845,7 @@ function renderProfile() {
     </div>
     <h2 class="mt">Ranks</h2><p class="hint">${RANKS.map((r, i) => `${i * 5 + 1}+: ${esc(r)}`).join(' · ')}</p>
     <h2 class="mt">Recent matches</h2>
-    ${(S.history || []).slice(0, 10).map(h => `<div class="res-row"><span class="nm">${h.result === 'win' ? '🏆' : h.result === 'draw' ? '🤝' : '💧'} ${esc(stageById(h.stage).name)} · ${esc(modeName(h.mode))}</span><small>💦 ${h.splats} soaks · +${h.xp} XP</small></div>`).join('') || '<p class="hint">No matches yet.</p>'}`;
+    ${(S.history || []).slice(0, 10).map(h => `<div class="res-row"><span class="nm">${h.result === 'win' ? '🏆' : h.result === 'draw' ? '🤝' : '💥'} ${esc(stageById(h.stage).name)} · ${esc(modeName(h.mode))}</span><small>🎯 ${h.splats} tags · +${h.xp} XP</small></div>`).join('') || '<p class="hint">No matches yet.</p>'}`;
   $('#pf-logout').onclick = logout;
   $('#pf-rename').onclick = () => modal(`<h2>Change username</h2><form id="rn"><input name="u" value="${esc(u.username)}" maxlength="16" required><div class="err"></div><button>Save</button></form>`, b => {
     b.querySelector('#rn').onsubmit = async e => {
@@ -1010,19 +1009,19 @@ function updateMic() {
 // ===================================================================== help: how to play, controls, voice chat
 const HELP = {
   play: ['How to play', `
-    <p><b>Water fight!</b> Grab a blaster, soak everyone and stay dry yourself. Matches last three minutes, or end early when someone hits the target.</p>
+    <p><b>Foam dart fight!</b> Grab a blaster, tag everyone and stay untagged yourself. Matches last three minutes, or end early when someone hits the target.</p>
     <ul>
-      <li><b>💦 Crew Clash:</b> four on four. Every soak scores for your crew.</li>
-      <li><b>🐺 Lone Wolf:</b> six players, no teams. Most soaks wins.</li>
-      <li><b>🧟 Swamp Things:</b> one player goes swampy. Anyone they soak turns too. Stay dry until the buzzer.</li>
-      <li><b>🦆 Duck Heist:</b> soaked players drop a rubber duck. Grab the other team's ducks to score, and grab your own team's to stop them.</li>
+      <li><b>🎯 Crew Clash:</b> four on four. Every tag scores for your crew.</li>
+      <li><b>🐺 Lone Wolf:</b> six players, no teams. Most tags wins.</li>
+      <li><b>🧟 Swamp Things:</b> one player goes swampy. Anyone they tag turns too. Stay untagged until the buzzer.</li>
+      <li><b>🦆 Duck Heist:</b> tagged-out players drop a rubber duck. Grab the other team's ducks to score, and grab your own team's to stop them.</li>
     </ul>
     <ul>
-      <li><b>Soak meter:</b> every hit fills it. When it's full you're soaked and out for a few seconds. Stay out of trouble for a moment and you dry off.</li>
-      <li><b>Water tank:</b> refills slowly by itself, and fast at a <b>hose</b> by your base or a <b>sprinkler</b> out on the map.</li>
-      <li><b>Sprint</b> to get around (you can't shoot while sprinting). <b>Belly slide</b> for a burst of speed: it goes much further on wet ground. Hold <b>Jump</b> against a low wall to <b>climb</b> it.</li>
+      <li><b>Hit meter:</b> every dart that hits you fills it. When it's full you're tagged out and sit out a few seconds. Stay out of trouble for a moment and you shake it off.</li>
+      <li><b>Dart mag:</b> reloads slowly by itself, and fast at an <b>ammo crate</b> by your base or out on the map.</li>
+      <li><b>Sprint</b> to get around (you can't shoot while sprinting). <b>Belly slide</b> for a burst of speed. Hold <b>Jump</b> against a low wall to <b>climb</b> it.</li>
       <li><b>Aim</b> over your shoulder for careful shots. Your <b>special</b> fills up as you hit people. <b>Power-ups</b> appear in the middle of each level twice a match.</li>
-      <li>Earn <b>XP</b> and <b>Splat Cash</b> every match. Spend cash in the <b>Splat Shop</b> on blasters, pets, hats and outfits.</li>
+      <li>Earn <b>XP</b> and <b>Splat Cash</b> every match. Spend cash in the <b>Splat Shop</b> on blasters, pets and outfits.</li>
     </ul>`],
   controls: ['Controls', `
     <h3>Keyboard and mouse</h3>
@@ -1030,7 +1029,7 @@ const HELP = {
     <h3>Phone or tablet</h3>
     <p>Left thumb moves. Drag the right side of the screen to aim. <b>FIRE</b> shoots, <b>JUMP</b> jumps (hold it against a wall to climb), hold <b>SPRINT</b> to run, <b>SLIDE</b> to belly slide. <b>SUB</b> and <b>SPECIAL</b> are top right, under the mini-map. Tap 💬 for quick chat to your team. Turn your phone sideways and tap for full screen.</p>
     <h3>Controller</h3>
-    <p>Works with Xbox, PlayStation and most Bluetooth controllers on PC, phone or console. Pair it, then press any button.</p>
+    <p>Works with most wired and wireless controllers on PC, phone or console. Pair it, then press any button.</p>
     <p><b>Left stick</b> move · <b>right stick</b> turn · <b>RT</b> shoot · <b>LT</b> aim · <b>left stick click</b> or <b>LB</b> sprint · <b>A</b> jump (hold to climb) · <b>B</b> or <b>X</b> belly slide · <b>RB</b> secondary · <b>Y</b> or <b>right stick click</b> special · <b>D-pad</b> quick chat · <b>View</b> map · <b>Menu</b> leave. Controller sensitivity is in Settings.</p>
     <p>In menus: <b>D-pad</b> or left stick moves, <b>A</b> selects, <b>B</b> goes back. While waiting to respawn, <b>D-pad left/right</b> picks a teammate to land beside.</p>
     <p class="hint">You can change keys in Settings ⚙️.</p>`],
@@ -1139,7 +1138,7 @@ $('#party-invite').onclick = async () => {
   if (!S.party) return;
   const url = `${location.origin}/?join=${S.party.code}`;
   try {
-    if (navigator.share && isTouchDevice()) await navigator.share({ title: 'Splat Party', text: 'Join my water fight!', url });
+    if (navigator.share && isTouchDevice()) await navigator.share({ title: 'Splat Party', text: 'Join my foam dart fight!', url });
     else { await navigator.clipboard.writeText(url); toast('🔗 Invite link copied! Paste it to a friend.', 'party'); }
   } catch { modal(`<h2>Invite link</h2><p>Copy this and send it to a friend:</p><input value="${url}" readonly style="width:100%" onfocus="this.select()">`); }
 };

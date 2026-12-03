@@ -97,7 +97,7 @@ export class Match {
       const p = {
         id: idx + 1, name: pl.name, team, squad: this.rules === 'ffa' ? 100 + idx : team, bot: !!pl.bot, conn: pl.conn || null,
         main: pl.loadout.main, sub: pl.loadout.sub, special: pl.loadout.special, char: pl.loadout.char || 'kai',
-        hat: pl.loadout.hat || null, outfit: pl.loadout.outfit || null, pet: pl.loadout.pet || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
+        hat: null, outfit: pl.loadout.outfit || null, pet: pl.loadout.pet || null, perk: PERKS[pl.loadout.perk] ? pl.loadout.perk : null,
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
@@ -279,6 +279,7 @@ export class Match {
   }
 
   spawn(p, drop = false) {
+    p.mvx = 0; p.mvy = 0; p.vx = 0; p.vy = 0;                // no momentum carried through a respawn
     const n = this.nests[p.team];
     const mates = this.players ? this.players.filter(q => q.team === p.team).indexOf(p) : 0;
     const ang = (mates / 4) * Math.PI * 2;
@@ -1106,7 +1107,7 @@ export class Match {
              me.buff ? Math.ceil((me.buff.until - this.tick) / TICK_RATE) : 0, Math.round(me.speedMul * 100) / 100, me.slowed ? 1 : 0,
              me.dashT, me.dashCd, Math.round((me.z || 0) * 1000) / 1000, Math.round((me.vz || 0) * 1000) / 1000,
              Math.round((me.kx || 0) * 1000) / 1000, Math.round((me.ky || 0) * 1000) / 1000, me.padCd || 0,
-             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0, me.streak, Math.ceil(me.giant / TICK_RATE)],
+             Math.round((me.slx || 0) * 1000) / 1000, Math.round((me.sly || 0) * 1000) / 1000, me.slideHalf || 0, me.jHold || 0, me.streak, Math.ceil(me.giant / TICK_RATE), Math.round((me.mvx || 0) * 1e4) / 1e4, Math.round((me.mvy || 0) * 1e4) / 1e4],
         it: this.item ? [r2(this.item.x), r2(this.item.y)] : null,
         p: pl, pr: proj, g: gad, pd, ev, ob,
       });

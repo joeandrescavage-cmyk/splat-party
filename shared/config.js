@@ -15,14 +15,14 @@ export const GALLONS_PER_CELL = 0.25;     // spilled paint is reported in gallon
 // confirm = soaked kids drop a rubber duck, and a soak only counts once someone grabs it.
 // target: score that ends a 3-minute match early (scaled to the match length).
 export const MODES = {
-  soak:    { name: 'Crew Clash', short: 'Clash', perTeam: 4, w: 212, h: 152, rules: 'tdm', target: 40, icon: '💦',
-             desc: 'Your crew vs theirs. Most soaks wins.' },
+  soak:    { name: 'Crew Clash', short: 'Clash', perTeam: 4, w: 212, h: 152, rules: 'tdm', target: 40, icon: '🎯',
+             desc: 'Your crew vs theirs. Most tags wins.' },
   ffa:     { name: 'Lone Wolf', short: 'Lone Wolf', perTeam: 3, w: 168, h: 116, rules: 'ffa', target: 15, icon: '🐺',
-             desc: 'No teams. No friends. First to 15 soaks.' },
+             desc: 'No teams. No friends. First to 15 tags.' },
   zombies: { name: 'Swamp Things', short: 'Swamp', perTeam: 4, w: 212, h: 152, rules: 'infected', icon: '🧟',
-             desc: 'Get soaked and you turn swampy. Stay dry to the buzzer.' },
+             desc: 'Get tagged and you turn swampy. Stay untagged to the buzzer.' },
   quack:   { name: 'Duck Heist', short: 'Heist', perTeam: 4, w: 212, h: 152, rules: 'confirm', target: 30, icon: '🦆',
-             desc: 'Soaked players drop a rubber duck. Steal it to score.' },
+             desc: 'Tagged players drop a rubber duck. Steal it to score.' },
   // Size presets for practice duels, training and tests (not in matchmaking).
   // Roughly the same floor per player in every mode (bigger teams, bigger maps).
   '1v1': { name: '1v1 Me', perTeam: 1, w: 128, h: 88, rules: 'tdm', target: 12, hidden: true },
@@ -39,9 +39,9 @@ export const DEFAULT_MODE = 'soak';
 export const ZOMBIE = { main: 'roller', hp: 150, speed: 1.1, dmgMul: 0.45, respawnTicks: Math.round(4 * TICK_RATE), firstAt: 8 * TICK_RATE };
 // Soak streaks: soak kids in a row without getting soaked yourself. They kick in the moment you earn them.
 export const STREAKS = [
-  { at: 3, k: 'turret', name: 'Sentry Sprinkler', icon: '⛲', desc: 'A sprinkler pops up at your feet and hoses anyone who gets close.' },
-  { at: 5, k: 'airstrike', name: 'Balloon Barrage', icon: '🎈', desc: 'Water balloons rain from the sky wherever you were aiming.' },
-  { at: 7, k: 'soaker', name: 'The Big One', icon: '🚿', desc: 'You get huge and your tank never runs dry. For a bit.' },
+  { at: 3, k: 'turret', name: 'Sentry Turret', icon: '🗼', desc: 'A turret pops up at your feet and darts anyone who gets close.' },
+  { at: 5, k: 'airstrike', name: 'Dart Barrage', icon: '🎆', desc: 'Dart bombs rain from the sky wherever you were aiming.' },
+  { at: 7, k: 'soaker', name: 'The Big One', icon: '💥', desc: 'You get huge and your blaster never runs out. For a bit.' },
 ];
 export const STREAK = {
   turretLife: 15 * TICK_RATE, turretRange: 165, turretEvery: 5,
@@ -57,8 +57,8 @@ export const DUCK = { life: 25 * TICK_RATE, radius: 18 };
 export const PLAYER = {
   radius: 9,
   maxHp: 100,
-  impSpeed: 2.9,           // walking
-  sprintMul: 1.45,         // hold Sprint (can't shoot while sprinting)
+  impSpeed: 2.45,          // walking (slower: the old pace felt frantic)
+  sprintMul: 1.4,         // hold Sprint (can't shoot while sprinting)
   // hp is how dry you are: 100 = bone dry, 0 = soaked (out until you respawn).
   regenDelay: 75,          // ticks without getting hit before you start drying off
   regenRate: 1.5,
@@ -73,7 +73,7 @@ export const PLAYER = {
   slideTicks: 18,
   slideWetTicks: 34,
   slideCooldown: 54,
-  slideMul: 2.25,
+  slideMul: 1.9,
   climbRate: 0.42,         // holding Jump against a wall: how fast you clamber up (per tick)
   dryTicks: 12 * 30,       // spilled water dries after this long
 };
@@ -84,9 +84,9 @@ export const PLAYER = {
 // Rain is never dark: a soft grey-blue sky, puddles that last longer, and rain sounds.
 //   dry: how much longer spilled water lasts (puddles you can slide through).
 export const WEATHER = {
-  sun:    { name: 'Sunny',      icon: '☀️', weight: 6, dry: 1 },
-  rain:   { name: 'Rainy',      icon: '🌧️', weight: 3, dry: 1.6, sky: '#b4cbdc', light: 0.8, rate: 1 },
-  shower: { name: 'Sun shower', icon: '🌦️', weight: 2, dry: 1.3, rate: 0.45, rainbow: true },
+  sun:    { name: 'Golden Hour', icon: '🌅', weight: 6, dry: 1 },
+  rain:   { name: 'Neon Rain',  icon: '🌧️', weight: 3, dry: 1.6, sky: '#b4cbdc', light: 0.8, rate: 1 },
+  shower: { name: 'Sunset Drizzle', icon: '🌦️', weight: 2, dry: 1.3, rate: 0.45, rainbow: true },
 };
 export function pickWeather(theme, rnd = Math.random) {
   if (theme === 'christmas' || theme === 'newyear') return 'sun';     // holiday levels keep their own look
@@ -115,37 +115,37 @@ export const COLOR_PAIRS = [
 // Main gear ---------------------------------------------------------------
 export const MAINS = {
   pistol: {
-    name: 'Spitfire', desc: 'Rapid-fire water pistol. Short range, zero chill.',
+    name: 'Spitfire', desc: 'Rapid-fire dart pistol. Short range, zero chill.',
     kind: 'shot', cooldown: 3, cost: 0.7, speed: 9, range: 170, spread: 0.12,
     damage: 30, splash: 1.5, trail: true, moveMul: 1, proj: 'shot',
   },
   soaker: {
-    name: 'Pump-Action', desc: 'Pump it, aim it, ruin someone\'s day from long range.',
+    name: 'Longshot', desc: 'One heavy dart, slow and far. Ruin someone\'s day from across the beach.',
     kind: 'shot', cooldown: 17, cost: 5, speed: 8.5, range: 330, spread: 0.02,
     damage: 78, splash: 4.6, blast: 36, blastDamage: 35, trail: true, moveMul: 0.9, proj: 'blob',
   },
   tank: {
-    name: 'Hydrant', desc: 'A backpack tank and a steady mid-range stream. Thirsty.',
+    name: 'Hailstorm', desc: 'Drum-fed, full-auto, mid-range stream of darts. Eats ammo.',
     kind: 'shot', cooldown: 2, cost: 1.05, speed: 10, range: 205, spread: 0.06,
     damage: 16, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
-    name: 'Tsunami', desc: 'Push a water roller down a wide lane. Stand still to flick a splash.',
+    name: 'Bulldozer', desc: 'Push a rolling foam barricade that sprays a wide lane. Stand still to fire a fan.',
     kind: 'roller', cooldown: 13, cost: 0.13, flickCost: 4.5, width: 3.8, rollDamage: 11,
     speed: 8, range: 110, damage: 45, splash: 2.2, moveMul: 0.92, fan: 5, fanStep: 0.16, proj: 'shot',
   },
   brush: {
-    name: 'Mop Dog', desc: 'Sprint around slinging water everywhere. Quick, short flicks.',
+    name: 'Fan Hammer', desc: 'Fan darts at close range while you sprint. Quick, loud, rude.',
     kind: 'roller', cooldown: 6, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
     speed: 9, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
   },
   bubbler: {
-    name: 'Bubble Trouble', desc: 'Big slow bubbles that drift around, then pop all over people.',
+    name: 'Mega Puff', desc: 'Big slow foam balls that drift around, then pop into a spray of darts.',
     kind: 'shot', cooldown: 8, cost: 2.6, speed: 4.4, range: 210, spread: 0.3,
     damage: 24, splash: 2.6, moveMul: 1, proj: 'bubble',
   },
   bucket: {
-    name: 'Bucket List', desc: 'Lob huge splashes over walls. Everyone\'s on the list.',
+    name: 'Lobster', desc: 'Lob dart bombs over walls. Nowhere is safe.',
     kind: 'lob', cooldown: 13, cost: 5, speed: 7, range: 160,
     damage: 60, splash: 5, blast: 38, blastDamage: 60, moveMul: 0.95, proj: 'lob',
   },
@@ -153,15 +153,15 @@ export const MAINS = {
 
 // Sub gear ----------------------------------------------------------------
 export const SUBS = {
-  balloon: { name: 'Balloon Bomb', desc: 'Bounces off walls, then bursts.', cost: 65, fuse: 45, speed: 6, radius: 6, damage: 100 },
-  beetle:  { name: 'Crab Drone', desc: 'Scuttles forward leaving a wet trail. Pops near enemies.', cost: 60, life: 100, speed: 3.2, radius: 5, damage: 90 },
-  sprinkler: { name: 'Trap Sprinkler', desc: 'Plant it and walk away. It handles the rest.', cost: 55, life: 360, radius: 9 },
+  balloon: { name: 'Foam Grenade', desc: 'Bounces off walls, then bursts into darts.', cost: 65, fuse: 45, speed: 6, radius: 6, damage: 100 },
+  beetle:  { name: 'Crab Drone', desc: 'A wind-up crab that scuttles forward and pops a dart burst near enemies.', cost: 60, life: 100, speed: 3.2, radius: 5, damage: 90 },
+  sprinkler: { name: 'Dart Trap', desc: 'Plant it and walk away. It handles the rest.', cost: 55, life: 360, radius: 9 },
 };
 
 // Specials ----------------------------------------------------------------
 export const SPECIALS = {
-  storm:  { name: 'Storm Cell', desc: 'Your own personal raincloud, parked over their heads.', duration: 150, radius: 11, range: 220 },
-  bubble: { name: 'Bubble Wall', desc: 'A dome that blocks the other team\'s water for you and your crew.', duration: 180, radius: 46 },
+  storm:  { name: 'Dart Storm', desc: 'Your own personal cloud that rains darts, parked over their heads.', duration: 150, radius: 11, range: 220 },
+  bubble: { name: 'Foam Wall', desc: 'A foam dome that blocks the other team\'s darts for you and your crew.', duration: 180, radius: 46 },
   frog:   { name: 'Mecha-Frog', desc: 'Ride a giant robot frog. Stomp everything.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
 };
 
@@ -170,16 +170,16 @@ export const SPECIALS = {
 export const CHARACTERS = {
   kai:   { name: 'Turbo', species: 'Flower shirt, striped board shorts', desc: 'Has never once walked anywhere.', ability: 'Zoomies', abilityDesc: 'Runs 10% faster.' },
   rook:  { name: 'Brick', species: 'Silver hair, sailor stripes', desc: 'Does not move. Does not care.', ability: 'Brick Wall', abilityDesc: 'Takes 15% less damage while standing still.' },
-  nova:  { name: 'Chug', species: 'Orange hair, sunny yellow tee', desc: 'Brought a bigger tank. Also brought snacks.', ability: 'Extra Large', abilityDesc: '20% bigger water tank.' },
+  nova:  { name: 'Chug', species: 'Orange hair, sunny yellow tee', desc: 'Brought a bigger mag. Also brought snacks.', ability: 'Extra Large', abilityDesc: '20% bigger dart mag.' },
   juno:  { name: 'Snooze', species: 'Black hair, beach stripes', desc: 'Looks half asleep. Is half asleep. Still wins.', ability: 'Power Nap', abilityDesc: 'Respawns 1 second faster.' },
   zuri:  { name: 'Scope', species: 'Purple polka dots, yellow shorts', desc: "Types 'gg' before the match starts.", ability: 'No Scope', abilityDesc: 'Main gear reaches 12% farther.' },
-  dex:   { name: 'Kaboom', species: 'Sandy tee, red sneakers', desc: 'Goes out loud. Takes you with them.', ability: 'Rage Quit', abilityDesc: 'When soaked, bursts like a water balloon and splashes everyone nearby.' },
-  sage:  { name: 'Fresh', species: 'Black hibiscus shirt, red shorts', desc: 'Unbothered. Overdressed. Somehow always dry.', ability: 'Air Dry', abilityDesc: 'Dries off 50% faster.' },
+  dex:   { name: 'Kaboom', species: 'Sandy tee, red sneakers', desc: 'Goes out loud. Takes you with them.', ability: 'Rage Quit', abilityDesc: 'When tagged out, pops like a foam grenade and darts everyone nearby.' },
+  sage:  { name: 'Fresh', species: 'Black hibiscus shirt, red shorts', desc: 'Unbothered. Overdressed. Somehow never tagged.', ability: 'Shake It Off', abilityDesc: 'Recovers from hits 50% faster.' },
   atlas: { name: 'Chonk', species: 'Big orange hair, lifeguard orange', desc: 'Lifeguard. Has never saved anyone.', ability: 'Built Different', abilityDesc: '120 health instead of 100.', maxHp: 120 },
   luna:  { name: 'Zap', species: 'Blue hair, wave stripes', desc: "Quiet. A little electric. Don't stand close.", ability: 'Static', abilityDesc: 'Enemies who get too close get zapped.' },
   finn:  { name: 'Flop', species: 'Blond, green tee, flower shorts', desc: 'Chill until the whistle. Then pure chaos.', ability: 'Belly Flop', abilityDesc: 'Belly slide recharges 25% faster.' },
-  cole:  { name: 'Boss', species: 'Blue stripes, navy shorts', desc: 'Made the group chat. Runs the group chat.', ability: 'Deep Pockets', abilityDesc: 'Secondaries use 25% less water.' },
-  jax:   { name: 'Ice', species: 'Grey flower shirt, pink sneakers', desc: 'Cold under pressure. Like, actually cold.', ability: 'Second Wind', abilityDesc: 'Starts drying off 40% sooner.' },
+  cole:  { name: 'Boss', species: 'Blue stripes, navy shorts', desc: 'Made the group chat. Runs the group chat.', ability: 'Deep Pockets', abilityDesc: 'Secondaries use 25% less ammo.' },
+  jax:   { name: 'Ice', species: 'Grey flower shirt, pink sneakers', desc: 'Cold under pressure. Like, actually cold.', ability: 'Second Wind', abilityDesc: 'Starts recovering 40% sooner.' },
   mika:  { name: 'Clout', species: 'Orange hair, pink striped shorts', desc: 'Filming the whole match for the story.', ability: 'Main Character', abilityDesc: 'Special gauge fills 15% faster.' },
 };
 
@@ -210,7 +210,7 @@ export function sanitizeLoadout(l) {
     special: SPECIALS[l.special] ? l.special : DEFAULT_LOADOUT.special,
     char: CHARACTERS[l.char] ? l.char : DEFAULT_LOADOUT.char,
     // Shop cosmetics and perk (ids without prefix; ownership is checked by the server).
-    hat: typeof l.hat === 'string' && /^[a-z]{2,16}$/.test(l.hat) ? l.hat : null,
+    hat: null,                                   // hats are retired
     outfit: typeof l.outfit === 'string' && /^[a-z]{2,16}$/.test(l.outfit) ? l.outfit : null,
     perk: typeof l.perk === 'string' && /^[a-z]{2,16}$/.test(l.perk) ? l.perk : null,
     // A pet that follows you (cosmetic). '' means none.

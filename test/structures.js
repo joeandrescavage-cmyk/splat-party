@@ -38,7 +38,7 @@ for (const st of STAGES.filter(s => !s.classic && !s.event || s.id === 'workshop
       assert.ok(walker.x < d.x * CELL, `${st.id} ${mode}: jumped onto a deck that should need a climb`);
       const sw = mk((d.x - 2) * CELL, y);
       let top = 0;
-      for (let t = 0; t < 60 && sw.z < H - 0.01; t++) { stepMovement(world, sw, { mx: 1, my: 0, j: true }); top = Math.max(top, sw.z); }
+      for (let t = 0; t < 90 && sw.z < H - 0.01; t++) { stepMovement(world, sw, { mx: 1, my: 0, j: true }); top = Math.max(top, sw.z); }
       assert.ok(top >= H - 0.01, `${st.id} ${mode}: could not climb a deck (reached ${top.toFixed(2)})`);
       for (let t = 0; t < 6; t++) stepMovement(world, sw, { mx: 1, my: 0 });
       const down = Object.values(DIR).some(([ddx, ddy]) => { const q = { ...sw, form: 0 }; ejectFromWalls(world, q); for (let t = 0; t < 200 && q.z > 0; t++) stepMovement(world, q, { mx: ddx, my: ddy }); return q.z === 0; });

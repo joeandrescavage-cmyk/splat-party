@@ -308,7 +308,7 @@ export class Matchmaker {
       do name = pick(BOT_NAMES); while (usedNames.has(name) && usedNames.size < BOT_NAMES.length);
       usedNames.add(name);
       return { conn: null, bot: true, name, loadout: { main: pick(MAINS), sub: pick(SUBS), special: pick(SPS), char: pick(CHARS),
-        hat: Math.random() < 0.5 ? pick(BOT_HATS) : null, outfit: Math.random() < 0.3 ? pick(BOT_OUTFITS) : null,
+        hat: null, outfit: Math.random() < 0.3 ? pick(BOT_OUTFITS) : null,
         pet: Math.random() < 0.7 ? pick(BOT_PETS) : null } };
     };
     const slots = [];

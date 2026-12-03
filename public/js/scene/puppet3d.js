@@ -190,7 +190,7 @@ function sideLocks(k, c, len = 0.95) {
   for (const s of [-1, 1]) spike(k, c, [s * 0.92, 0.55, 0.35], [s * 1.0, 0.55 - len, 0.55], 0.45);
 }
 
-function hair(k, L, R) {
+export function hair(k, L, R) {
   const c = L.hair, d = L.hair2 || shade(c, -0.2);
   switch (L.style) {
     case 'shaggy':     // teal messy (Kai)
@@ -854,7 +854,7 @@ export function buildPuppet(scene, { char, teamColor, gear, id, material, outfit
   hair(kh, L, R);
   if (axo) gills(kh, L.axo, teamColor, 1, [0, 0.05, -0.15]);
   headAccessory(kh, L);
-  if (hat && !outfit) shopHat(kh, hat, teamColor);
+
   kh.sphere(MOUTH, mouth.w * 2, [0, mouth.y, mouth.z - 0.05], [1, 0.4, 0.4], 10);
   jawPivot.position.set(0, mouth.y - 0.03, mouth.z - 0.3);
   kj.sphere(L.skin, mouth.w * 2.8, [0, -0.04, 0.3], [1, 0.35, 0.5], 8);
