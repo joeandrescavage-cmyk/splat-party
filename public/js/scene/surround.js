@@ -421,6 +421,23 @@ export const SURROUND = {
       P.toyTown(k, ctx, { back: true, sides: true, near: true, sideGap: 26, backGap: 22 });
     },
   },
+  city: {
+    ground: '#1b0c36', open: true,
+    ledge: { side: '#2a1150', top: '#4a2a80', trim: '#ffd23f', h: 2.4, cutH: 6, hazard: true },
+    build(k, ctx) {
+      // Toy-town downtown: skyscrapers built from giant stacked toy blocks with neon antennas, toy cars
+      // parked along the edges, and the usual giant toys in a ring.
+      const { w, h, rand } = ctx, n = ctx.neon || k;
+      const tower = (x, z, s, floors) => {
+        for (let j = 0; j < floors; j++) P.block(k, x + (rand() - 0.5) * 1.2 * s, z + (rand() - 0.5) * 1.2 * s, s, TOY[(((Math.floor(x + z) + j) % 6) + 6) % 6], (rand() - 0.5) * 0.25, j * 7 * s);
+        n.box(TOY[Math.floor(rand() * 6)], 0.5, 6 * s, 0.5, [x, floors * 7 * s + 3 * s, z]);
+        n.sphere('#fff3a0', 1.4 * s, [x, floors * 7 * s + 6.2 * s, z], null, 8);
+      };
+      for (let x = -10; x <= w + 10; x += 24 + rand() * 8) tower(x, 44 + rand() * 18, 1.6 + rand() * 0.5, 3 + Math.floor(rand() * 4));
+      for (let z = -12; z > -h; z -= 30 + rand() * 10) { tower(-44 - rand() * 10, z, 1.5, 2 + Math.floor(rand() * 3)); tower(w + 44 + rand() * 10, z, 1.5, 2 + Math.floor(rand() * 3)); }
+      P.toyTown(k, ctx, { back: true, sides: true, near: true, sideGap: 18, backGap: 16 });
+    },
+  },
   mall: {
     ground: '#1d0f3a',
     ledge: { side: '#2e2a58', top: '#4a3a80', trim: '#ff2e88', h: 2.6, cutH: 8, glass: true },

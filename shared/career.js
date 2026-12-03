@@ -15,14 +15,14 @@ export const careerRank = done => [...CAREER_RANKS].reverse().find(r => done >= 
 // Finish every mission in a district to unlock the next one. Rivals get tougher as you go.
 const DISTRICTS = [
   { id: 'downtown', name: 'Downtown', stage: 'splatcity', ease: 2, intro: 'The sun just set and your crew just woke up. Throw a party this town will remember.' },
-  { id: 'warehouse', name: 'Warehouse Row', stage: 'warehouse', ease: 2, intro: 'The Packing Peanuts think their warehouse bash is the best in town. Prove them wrong.' },
-  { id: 'docks', name: 'Cargo Docks', stage: 'docks', ease: 1, intro: 'The Tide Runners throw a neon pier party every night. Crash it.' },
-  { id: 'mall', name: 'Mega Mall', stage: 'mall', ease: 1, intro: 'The Food Court Kings are having a party, and you\'re not invited.' },
-  { id: 'waterpark', name: 'Slide Park', stage: 'waterpark', ease: 1, intro: 'The Slide Riders took over the slide park and the pool-side arcade.' },
-  { id: 'junkyard', name: 'The Junkyard', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds\' junkyard jam gets loud. Bring extra darts.' },
-  { id: 'subway', name: 'Beach Line Station', stage: 'subway', ease: 0, intro: 'The Beach Line crew parties on the last train to the boardwalk.' },
-  { id: 'pirate', name: 'Pirate Cove', stage: 'pirate', ease: 0, intro: 'Captain Foambeard\'s beach party has the best loot. Go get it.' },
-  { id: 'finale', name: 'City Showdown', stage: 'splatcity', ease: -1, intro: 'Every rival crew, one neon city, one last sunset bash. Make yours the biggest.' },
+  { id: 'warehouse', name: 'Holy Crate', stage: 'warehouse', ease: 2, intro: 'The Packing Peanuts think their warehouse bash is the best in town. Prove them wrong.' },
+  { id: 'docks', name: 'Ship Happens', stage: 'docks', ease: 1, intro: 'The Tide Runners throw a neon pier party every night. Crash it.' },
+  { id: 'mall', name: 'What the Mall', stage: 'mall', ease: 1, intro: 'The Food Court Kings are having a party, and you\'re not invited.' },
+  { id: 'waterpark', name: 'Wet Yourself', stage: 'waterpark', ease: 1, intro: 'The Slide Riders took over the slide park and the pool-side arcade.' },
+  { id: 'junkyard', name: 'Junk in the Trunk', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds\' junkyard jam gets loud. Bring extra darts.' },
+  { id: 'subway', name: 'Mind the Crap', stage: 'subway', ease: 0, intro: 'The Toy Line crew parties on the last train out of town.' },
+  { id: 'pirate', name: 'Booty Call Cove', stage: 'pirate', ease: 0, intro: 'Captain Foambeard\'s shipwreck party has the best loot. Go get it.' },
+  { id: 'finale', name: 'City Showdown', stage: 'splatcity', ease: -1, intro: 'Every rival crew, one neon city, one last neon bash. Make yours the biggest.' },
 ];
 // kind: paint (pepper the ground with darts) | cans | splats (tag rivals) | roofs | speed | specials | streak | plaza | cover
 function missionsFor(d, i) {

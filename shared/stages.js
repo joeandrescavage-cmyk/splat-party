@@ -12,8 +12,8 @@ import { activeEvents } from './events.js';
 export const STAGES = [
   // ---- Structure levels: crates, walls, decks and ramps to paint, climb and fight over ----
   {
-    id: 'warehouse', name: 'Toy Box Yard', theme: 'warehouse',
-    blurb: 'Crates, loading decks and long racks under a pink sky. Climb everything.',
+    id: 'warehouse', name: 'Holy Crate', theme: 'warehouse',
+    blurb: 'A toy store after closing. Shelves to climb, boxes to hide behind, crates on crates on crates.',
     interactives: [{ t: 'pad', c: [0.29, 0.56] }, { t: 'barrel', c: [0.44, 0.33] }, { t: 'strip', r: [0.07, 0.90, 0.28, 0.035] }, { t: 'belt', r: [0.27, 0.465, 0.46, 0.03], dir: 'e' }],
     shapes: [
       { p: 'platform', r: [0.16, 0.14, 0.16, 0.22], ramps: ['e', 's'] },
@@ -28,8 +28,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'docks', name: 'Cargo Docks', theme: 'docks',
-    blurb: 'Neon-lit shipping containers by the sea. Climb to the top and tag them from above.',
+    id: 'docks', name: 'Ship Happens', theme: 'docks',
+    blurb: 'Neon containers stacked by black water. Get on top and rain darts on the poor saps below.',
     interactives: [{ t: 'pad', c: [0.12, 0.29] }, { t: 'barrel', c: [0.33, 0.63] }, { t: 'strip', r: [0.09, 0.415, 0.16, 0.03] }],
     shapes: [
       { p: 'bridge', r: [0.30, 0.455, 0.40, 0.09], hgt: 6, ramps: ['w'], grate: true },
@@ -45,8 +45,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'mall', name: 'Mega Mall Atrium', theme: 'mall',
-    blurb: 'Two floors of neon storefronts. Take the escalators or climb the planters.',
+    id: 'mall', name: 'What the Mall', theme: 'mall',
+    blurb: 'Two floors of glowing storefronts and zero security guards. Take the escalator or climb the planters.',
     interactives: [{ t: 'pad', c: [0.12, 0.20] }, { t: 'barrel', c: [0.30, 0.62] }],
     shapes: [
       { p: 'platform', r: [0.28, 0.12, 0.20, 0.22], ramps: ['w', 's'] },
@@ -61,8 +61,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'waterpark', name: 'Slide Park', theme: 'waterpark',
-    blurb: 'Slide towers, pool decks and palm trees glowing at sunset.',
+    id: 'waterpark', name: 'Wet Yourself', theme: 'waterpark',
+    blurb: 'Slide towers and glowing pools after dark. The giant ducks are watching. Don\'t be weird about it.',
     interactives: [{ t: 'pad', c: [0.30, 0.12] }, { t: 'strip', r: [0.21, 0.52, 0.12, 0.03] }],
     shapes: [
       { p: 'platform', r: [0.30, 0.62, 0.16, 0.20], ramps: ['w', 'n'] },
@@ -77,8 +77,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'junkyard', name: 'Rustbucket Junkyard', theme: 'junkyard',
-    blurb: 'Stacked cars and tire walls under a synthwave sunset.',
+    id: 'junkyard', name: 'Junk in the Trunk', theme: 'junkyard',
+    blurb: 'Stacked toy cars and tire walls. Nobody is coming to tow you.',
     interactives: [{ t: 'pad', c: [0.30, 0.86] }, { t: 'barrel', c: [0.34, 0.12] }],
     shapes: [
       { p: 'bridge', r: [0.455, 0.30, 0.09, 0.40], hgt: 6, ramps: ['n'], grate: true },
@@ -93,8 +93,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'pirate', name: 'Pirate Cove', theme: 'pirate',
-    blurb: 'A beached ship, a pile of loot and a whole beach to blast.',
+    id: 'pirate', name: 'Booty Call Cove', theme: 'pirate',
+    blurb: 'A beached pirate ship and a pile of loot. The booty is calling. Answer it.',
     interactives: [{ t: 'pad', c: [0.15, 0.27] }, { t: 'barrel', c: [0.32, 0.80] }],
     shapes: [
       { p: 'platform', r: [0.30, 0.30, 0.24, 0.20], ramps: ['w', 's'] },
@@ -109,8 +109,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'subway', name: 'Beach Line Station', theme: 'subway',
-    blurb: 'The last stop before the boardwalk. Two parked trains, one neon platform.',
+    id: 'subway', name: 'Mind the Crap', theme: 'subway',
+    blurb: 'Last stop on the toy train line. Two parked trains, one neon platform, plenty of crap to hide behind.',
     interactives: [{ t: 'pad', c: [0.44, 0.86] }, { t: 'strip', r: [0.15, 0.355, 0.28, 0.03] }],
     shapes: [
       { p: 'trainCar', r: [0.14, 0.24, 0.30, 0.085] }, { p: 'trainCar', r: [0.22, 0.70, 0.26, 0.085] },
@@ -126,8 +126,8 @@ export const STAGES = [
 
   {
     classic: true,
-    id: 'homeroom', name: 'After School', theme: 'school',
-    blurb: 'The bell rang, the lights went out and the toys woke up. Desks, lockers, darts.',
+    id: 'homeroom', name: 'Hell Pass', theme: 'school',
+    blurb: 'The bell rang, the lights went out and the toys woke up. Desks, lockers, zero supervision.',
     shapes: [
       { p: 'lockers', r: [0.12, 0.0, 0.30, 0.07] },
       { p: 'desk', r: [0.17, 0.22, 0.06, 0.08] },
@@ -144,8 +144,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'strikezone', name: 'Boardwalk Bowl', theme: 'bowling',
-    blurb: 'Glow-lit lanes on the boardwalk. Mind the gutters.',
+    id: 'strikezone', name: 'Bowl Movement', theme: 'bowling',
+    blurb: 'Glow lanes, giant pins and gutters. Let it all out.',
     shapes: [
       { p: 'laneDivider', r: [0.10, 0.25, 0.30, 0.025] },
       { p: 'laneDivider', r: [0.10, 0.725, 0.24, 0.025] },
@@ -158,7 +158,7 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'rollerrink', name: 'Seaside Roller Rink', theme: 'rink',
+    id: 'rollerrink', name: 'Shut the Rink Up', theme: 'rink',
     blurb: 'Skating under the disco ball. Couples skate is cancelled. Dart skate is ON.',
     shapes: [
       { p: 'rinkIsland', c: [0.50, 0.50, 0.085] },
@@ -172,8 +172,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'foodcourt', name: 'Mega Mall Food Court', theme: 'mall',
-    blurb: 'Fries, neon signs and frozen lemonade.',
+    id: 'foodcourt', name: 'Fork Off', theme: 'mall',
+    blurb: 'Fries, neon signs and frozen lemonade. Grab a tray and fork off.',
     shapes: [
       { p: 'fountain', c: [0.50, 0.50, 0.075] },
       { p: 'table', c: [0.22, 0.25, 0.035] },
@@ -187,8 +187,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'gamingden', name: 'Sleepover', theme: 'bedroom',
-    blurb: 'You are a toy. The sleepover is huge. Lights out means game on.',
+    id: 'gamingden', name: 'Sleepover My Dead Body', theme: 'bedroom',
+    blurb: 'You\'re toy-sized and the sleepover is huge. Lights out means game on.',
     shapes: [
       { p: 'bed', r: [0.10, 0.0, 0.24, 0.20] },
       { p: 'tvConsole', r: [0.44, 0.0, 0.12, 0.10] },
@@ -203,8 +203,8 @@ export const STAGES = [
   },
   {
     classic: true,
-    id: 'arcade', name: 'Sunset Boardwalk Arcade', theme: 'arcade',
-    blurb: 'Sunset on the boardwalk. Ticket chaos, one broken claw machine.',
+    id: 'arcade', name: 'Son of a Glitch', theme: 'arcade',
+    blurb: 'Cabinets, tickets and one broken claw machine that owes everybody a quarter.',
     shapes: [
       { p: 'cabinets', r: [0.12, 0.0, 0.24, 0.09] },
       { p: 'cabinets', r: [0.08, 0.91, 0.20, 0.09] },
@@ -218,8 +218,8 @@ export const STAGES = [
 
   // ---- Career mode: the open world (never in the match rotation) ----
   {
-    id: 'splatcity', name: 'Splat City', theme: 'city', career: true,
-    blurb: 'Palm trees, neon signs and a sunset that never ends. Your city. Your crew.',
+    id: 'splatcity', name: 'Freakin\' Toy Town', theme: 'city', career: true,
+    blurb: 'Block skyscrapers, toy cars and neon signs. Your town. Your crew. Freakin\' own it.',
     interactives: [{ t: 'totem', c: [0.5, 0.5] }, { t: 'pad', c: [0.30, 0.30] }, { t: 'barrel', c: [0.36, 0.70] }],
     shapes: [
       { p: 'bridge', r: [0.25, 0.455, 0.22, 0.09], hgt: 6, ramps: ['w'] },
@@ -236,7 +236,7 @@ export const STAGES = [
 
   // ---- Seasonal event stages (only in rotation while their event is active) ----
   {
-    id: 'workshop', name: 'The Elf Workshop', theme: 'christmas', event: 'winter',
+    id: 'workshop', name: 'Elf Yeah', theme: 'christmas', event: 'winter',
     blurb: 'Christmas Eve on the toy line. Conveyors, present stacks and a very big tree.',
     interactives: [{ t: 'pad', c: [0.20, 0.15] }],
     shapes: [
@@ -254,8 +254,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'countdown', name: 'Midnight Countdown Party', theme: 'newyear', event: 'newyear',
-    blurb: 'A rooftop party under the fireworks. Blast confetti before the ball drops!',
+    id: 'countdown', name: 'Ball Drop Bash', theme: 'newyear', event: 'newyear',
+    blurb: 'A rooftop party under the fireworks. Tag everyone before the ball drops.',
     shapes: [
       { p: 'countdownSign', r: [0.43, 0.42, 0.14, 0.16] },
       { p: 'djBooth', r: [0.08, 0.04, 0.13, 0.08] },
