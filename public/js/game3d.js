@@ -1594,19 +1594,33 @@ export class Game {
   }
 
   /** Nameplates: far ones fade, and when several overlap only the nearest keeps its name. */
+  /**
+   * Show only the names that matter: on screen, close to you or the crosshair (or a zombie in
+   * Swamp Things), not overlapping one already shown, and at most 8 at once on phones and low
+   * quality (14 otherwise). Zombies go first, then nearest. Classes only change when the answer
+   * changes, and a tag's width is measured once, so this costs no layout work per frame.
+   */
   declutterTags() {
+    const w = this.engine.getRenderWidth() / this.dpr, h = this.engine.getRenderHeight() / this.dpr;
+    const cx = w * 0.5, cy = h * 0.45;
+    const maxShown = (this.touch?.active || this.quality === 'low') ? 8 : 14;
+    const setQuiet = (tag, q) => { if (tag._quiet !== q) { tag._quiet = q; tag.classList.toggle('quiet', q); } };
     const list = [];
-    for (const tag of this.nameTags.values()) if (tag._show) list.push(tag);
-    list.sort((a, b) => a._d - b._d);
+    for (const tag of this.nameTags.values()) {
+      if (!tag._show || tag._sx === undefined) continue;
+      if (tag._sx < -80 || tag._sx > w + 80 || tag._sy < -60 || tag._sy > h + 60) { setQuiet(tag, true); continue; }
+      list.push(tag);
+    }
+    list.sort((a, b) => (b._hot - a._hot) || (a._d - b._d));
     const kept = [];
-    const cx = (this.engine.getRenderWidth() / this.dpr) / 2, cy = (this.engine.getRenderHeight() / this.dpr) * 0.45;
-    // Small touch screens: tighter "near" zone, more room between names, and at most four at once.
-    const touch = !!this.touch?.active, nearD = touch ? 115 : 150, nearC = touch ? 70 : 90, gapX = touch ? 84 : 70, gapY = touch ? 26 : 22, cap = touch ? 4 : 99;
     for (const tag of list) {
-      const near = tag._d < nearD || Math.hypot(tag._sx - cx, tag._sy - cy) < nearC || tag._hot;
-      const hit = kept.some(k => Math.abs(k._sx - tag._sx) < gapX && Math.abs(k._sy - tag._sy) < gapY);
-      const showName = near && !hit && kept.length < cap;
-      tag.classList.toggle('quiet', !showName);
+      const near = tag._hot || tag._d < 150 || Math.hypot(tag._sx - cx, tag._sy - cy) < 95;
+      if (!tag._w) tag._w = tag.offsetWidth;   // names never change, so measure once
+      const padX = Math.max(68, (tag._w || 64) * 0.55);
+      const padY = tag.querySelector('.bubble.show') ? 44 : 26;
+      const hit = kept.some(k => Math.abs(k._sx - tag._sx) < padX && Math.abs(k._sy - tag._sy) < padY);
+      const showName = near && !hit && kept.length < maxShown;
+      setQuiet(tag, !showName);
       if (showName) kept.push(tag);
     }
   }
