@@ -1430,3 +1430,15 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 }
 /* Nametags on touch: smaller, and only the closest few (see declutterTags). */
 #hud.touch-on .nametag { font-size: 10px; }
+
+/* ---- Banner & safe-area cleanup. Desktop banners get more room; the touch rule above
+   (#hud.touch-on .banner) still wins on phones so banners never cover SUB/SPECIAL. */
+.banner { max-width: min(92vw, 680px); white-space: normal; line-height: 1.15; }
+.center-msg { top: 52%; max-width: min(92vw, 720px); }
+#hud.touch-on .minimap {
+  width: 116px;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  left: auto; bottom: auto;
+}
+#hud.touch-on .hud-bottom { bottom: max(10px, env(safe-area-inset-bottom)); gap: 10px; }
