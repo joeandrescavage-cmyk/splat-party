@@ -1,5 +1,5 @@
 // Animated title screen: a squad of characters charging at the camera, firing darts under a
-// neon sunset, with the logo and a big PLAY button. Shown once when the game opens.
+// 80s pop confetti, with the logo and a big PLAY button. Shown once when the game opens.
 /* global BABYLON */
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { toonMaterial, Kit } from './scene/materials.js';
@@ -18,7 +18,14 @@ export function showTitle({ onPlay, hat } = {}) {
   el.id = 'title';
   el.innerHTML = `
     <canvas></canvas>
-    <div class="title-sun"></div><div class="title-splat a"></div><div class="title-splat b"></div><div class="title-splat c"></div>
+    <svg class="title-pop" viewBox="0 0 860 260" aria-hidden="true">
+      <defs><pattern id="tpChk" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#fff"/><rect width="12" height="12" fill="#14062b"/><rect x="12" y="12" width="12" height="12" fill="#14062b"/></pattern></defs>
+      <circle cx="150" cy="120" r="88" fill="#19e3d1" stroke="#14062b" stroke-width="8"/>
+      <rect x="650" y="30" width="140" height="140" rx="6" fill="url(#tpChk)" stroke="#14062b" stroke-width="8" transform="rotate(12 720 100)"/>
+      <path d="M40 40l40-70 40 70z" fill="#ffe14d" stroke="#14062b" stroke-width="7" transform="translate(0 150) rotate(-14 80 5)"/>
+      <path d="M560 20q22-30 44 0t44 0" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>
+      <circle cx="810" cy="200" r="20" fill="#ff8a3d" stroke="#14062b" stroke-width="6"/>
+    </svg><div class="title-splat a"></div><div class="title-splat b"></div><div class="title-splat c"></div>
     <div class="title-ui">
       <div class="title-logo"><span>SPLAT</span><span>PARTY</span></div>
       <div class="title-tag">SUN DOWN. TOYS UP. DARTS OUT.</div>
@@ -41,17 +48,13 @@ export function showTitle({ onPlay, hat } = {}) {
     const prevDetail = Kit.detail; Kit.detail = 1.4;
     const mat = toonMaterial(scene, 'titleMat');
 
-    // Ground: a night boulevard. Dark asphalt with a glowing neon grid running to the horizon.
+    // Ground: a glossy teal-and-violet checkerboard dance floor that scrolls toward the camera.
     const ground = B.MeshBuilder.CreateGround('g', { width: 120, height: 80 }, scene);
-    const gt = new B.DynamicTexture('gt', { width: 1024, height: 512 }, scene, true), g = gt.getContext();
-    const bg = g.createLinearGradient(0, 0, 0, 512); bg.addColorStop(0, '#1a0b33'); bg.addColorStop(1, '#2a0f45');
-    g.fillStyle = bg; g.fillRect(0, 0, 1024, 512);
-    g.shadowBlur = 14;
-    for (let x = 0; x <= 1024; x += 64) { g.shadowColor = g.strokeStyle = 'rgba(255,46,136,.9)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
-    for (let y = 0; y <= 512; y += 64) { g.shadowColor = g.strokeStyle = 'rgba(25,227,209,.85)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
-    g.shadowBlur = 0;
-    gt.update();
-    const gm = new B.StandardMaterial('gm', scene); gm.diffuseTexture = gt; gm.specularColor = new B.Color3(0.1, 0.1, 0.1); gm.emissiveTexture = gt; gm.emissiveColor = new B.Color3(0.9, 0.9, 0.9); gm.disableLighting = true;
+    const gt = new B.DynamicTexture('gt', { width: 512, height: 512 }, scene, true), g = gt.getContext();
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#2b0f5a' : '#19c9bd'; g.fillRect(x * 64, y * 64, 64, 64); }
+    g.strokeStyle = 'rgba(20,6,43,.55)'; g.lineWidth = 3; for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
+    gt.update(); gt.wrapU = gt.wrapV = B.Texture.WRAP_ADDRESSMODE; gt.uScale = 6; gt.vScale = 4;
+    const gm = new B.StandardMaterial('gm', scene); gm.diffuseTexture = gt; gm.emissiveTexture = gt; gm.emissiveColor = new B.Color3(0.92, 0.92, 0.95); gm.disableLighting = true;
     ground.material = gm; ground.position.z = 14;
 
     new B.DirectionalLight('d', new B.Vector3(-0.4, -1, 0.6), scene).intensity = 0.8;

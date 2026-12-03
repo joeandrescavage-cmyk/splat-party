@@ -1381,3 +1381,18 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 .logo span:last-child { color: #eafffb; text-shadow: 0 0 2px #fff, 0 0 8px var(--teal), 0 0 18px var(--teal), 0 0 34px #19e0b8, 3px 3px 0 #0b6b56; animation: neonFlick 6s infinite steps(1); }
 @keyframes neonFlick { 0%, 91%, 94%, 97%, 100% { opacity: 1; } 92%, 96% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .logo span:last-child { animation: none; } }
+
+/* Title screen, 80s pop: Memphis confetti over a hot violet-to-magenta wash, a bold shape collage behind the logo. */
+#title { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E %3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E %3Cpath d='M20 60q15-20 30 0t30 0 30 0' stroke='%23ffe14d' stroke-width='7'/%3E %3Cpath d='M200 40l26 44h-52z' stroke='%2319e3d1' stroke-width='6'/%3E %3Cpath d='M230 210l14-14 14 14 14-14 14 14' stroke='%23fff' stroke-width='6'/%3E %3Cpath d='M40 250q12-16 24 0t24 0' stroke='%2319e3d1' stroke-width='6'/%3E %3Cpath d='M130 140h40M150 120v40' stroke='%23ffe14d' stroke-width='7'/%3E %3Cpath d='M270 110a20 20 0 0 1 0 40' stroke='%23ff8a3d' stroke-width='7'/%3E %3C/g%3E %3Ccircle cx='110' cy='40' r='11' fill='%23ff8a3d' stroke='%2314062b' stroke-width='4'/%3E %3Ccircle cx='60' cy='160' r='8' fill='%23fff'/%3E %3Ccircle cx='170' cy='270' r='14' fill='%2319e3d1' stroke='%2314062b' stroke-width='4'/%3E %3Crect x='250' y='260' width='22' height='22' transform='rotate(20 261 271)' fill='%23ffe14d' stroke='%2314062b' stroke-width='4'/%3E %3Cpath d='M90 200l20 34h-40z' fill='%23ff2e88' stroke='%2314062b' stroke-width='4'/%3E %3Cg fill='%23fff' opacity='.55'%3E%3Ccircle cx='300' cy='20' r='3'/%3E%3Ccircle cx='300' cy='34' r='3'/%3E%3Ccircle cx='314' cy='20' r='3'/%3E%3Ccircle cx='314' cy='34' r='3'/%3E %3Ccircle cx='10' cy='110' r='3'/%3E%3Ccircle cx='24' cy='110' r='3'/%3E%3Ccircle cx='10' cy='124' r='3'/%3E%3Ccircle cx='24' cy='124' r='3'/%3E%3C/g%3E %3C/svg%3E") 0 0 / 320px 320px repeat, radial-gradient(120% 90% at 50% 20%, #ff4fb0 0%, #b42aa8 38%, #5a1a9a 68%, #2a0b5a 100%) !important; animation: popDrift 40s linear infinite; }
+@keyframes popDrift { to { background-position: 320px 640px, 0 0; } }
+.title-sun { display: none !important; }
+.title-pop { position: absolute; left: 50%; top: 4vh; width: min(92vw, 860px); transform: translateX(-50%); pointer-events: none; overflow: visible; }
+.title-pop > * { transform-box: fill-box; transform-origin: center; animation: popBob 4s ease-in-out infinite; }
+.title-pop > :nth-child(2n) { animation-duration: 5.2s; animation-direction: reverse; }
+.title-pop > :nth-child(3n) { animation-duration: 6.4s; }
+@keyframes popBob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-10px) rotate(6deg); } }
+.title-logo span:first-child { color: #ff2e88 !important; text-shadow: .05em .05em 0 #ffe14d, .1em .1em 0 #14062b !important; }
+.title-logo span:last-child { color: #19e3d1 !important; text-shadow: .05em .05em 0 #ff2e88, .1em .1em 0 #14062b !important; }
+.title-tag { background: #fff !important; color: #14062b !important; border-color: #14062b !important; box-shadow: 5px 5px 0 #19e3d1, 9px 9px 0 #14062b !important; transform: rotate(-2deg); }
+.title-play { background: #ffe14d !important; color: #14062b !important; box-shadow: 8px 8px 0 #ff2e88, 14px 14px 0 #14062b !important; }
+@media (prefers-reduced-motion: reduce) { #title, .title-pop > * { animation: none !important; } }
