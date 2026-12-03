@@ -13,7 +13,7 @@ import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/c
 import { pickStage, currentRotation, STAGES } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
 
-const BOT_NAMES = ['Sundown', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Palm Bomb', 'Pinball', 'Joystick', 'Cannonball', 'Night Owl', 'Coral Crush', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'];
+const BOT_NAMES = ['Night Shift', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Pixel Pete', 'Pinball', 'Joystick', 'Slingshot', 'Night Owl', 'Crush Hour', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'];
 const MAINS = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'];
 const SUBS = ['balloon', 'beetle', 'sprinkler'];
 const SPS = ['storm', 'bubble', 'frog'];

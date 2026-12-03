@@ -323,12 +323,13 @@ export class Match {
     const inp = {
       mx: num(msg.mx, -1, 1), my: num(msg.my, -1, 1), a: num(msg.a, -10, 10),
       d: num(msg.d, 0, 1000),
+      pt: typeof msg.pt === 'number' ? num(msg.pt, -0.7, 0.9) : null,   // aim pitch (radians, up is positive); null = automatic
       f: !!msg.f, n: !!msg.n, sb: !!msg.sb, sp: !!msg.sp, ds: !!msg.ds, j: !!msg.j,
       seq: Math.max(0, Math.floor(num(msg.s, 0, 1e9))),
     };
     // Inputs are queued and consumed one per tick so client prediction matches.
     p.inQ.push(inp);
-    if (p.inQ.length > 8) p.inQ.splice(0, p.inQ.length - 8);
+    if (p.inQ.length > 12) p.inQ.splice(0, p.inQ.length - 12);
   }
 
   // ---------------------------------------------------------------- paint
@@ -826,23 +827,29 @@ export class Match {
   }
 
   spawnShot(p, g, ang, range) {
-    // Shots follow the height of what you're aiming at: up at someone on a deck, down from
-    // one. With nobody in line, a shot from up high slopes down to the floor at full range.
+    // Darts fly where you point them: pitch (mouse up/down) sets the climb, and a gentle drop
+    // brings them back down at the end of their range. A soft lock-on still lifts or dips a dart
+    // toward an enemy who's close to your crosshair, so decks and ramps stay fair.
     const h0 = (p.z || 0) + 1.8;
-    let hT = h0 > 3 ? 1.4 : h0, dT = range, best = Infinity;
+    const pt = typeof p.input?.pt === 'number' ? p.input.pt : null;
+    let hT = h0 > 3 ? 1.4 : h0, dT = range, best = Infinity, lock = false;
     for (const q of this.players) {
       if (!q.alive || q.squad === p.squad) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d > range * 1.05 || d < 12 || d >= best) continue;
       let da = Math.atan2(q.y - p.y, q.x - p.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) > 0.22) continue;
-      best = d; hT = (q.z || 0) + 1.8; dT = d;
+      if (pt !== null && Math.abs(Math.atan2((q.z || 0) + 1.8 - h0, d / CELL) - pt) > 0.3) continue;
+      best = d; hT = (q.z || 0) + 1.8; dT = d; lock = true;
     }
-    this.projectiles.push({
+    const pr = {
       id: this.nextEnt++, k: g.proj, owner: p, team: p.team, g,
-      x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10, h: h0, h0, hT, dT: Math.max(20, dT), trav: 10,
+      x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10, h: h0, h0, trav: 10,
       vx: Math.cos(ang) * g.speed, vy: Math.sin(ang) * g.speed, left: range,
-    });
+    };
+    if (pt === null || lock) { pr.hT = hT; pr.dT = Math.max(20, dT); }
+    else pr.sl = Math.tan(pt);
+    this.projectiles.push(pr);
   }
 
   useSub(p) {
@@ -908,6 +915,15 @@ export class Match {
           pr.x += pr.vx / sub; pr.y += pr.vy / sub;
           pr.left -= g.speed / sub;
           if (pr.dT) { pr.trav += g.speed / sub; pr.h = Math.max(1, pr.h0 + (pr.hT - pr.h0) * (pr.trav / pr.dT)); }
+          else if (pr.sl !== undefined) {
+            pr.trav += g.speed / sub;
+            const u = pr.trav / CELL;
+            pr.h = pr.h0 + pr.sl * u - 0.0016 * u * u;
+            if (pr.h < 0.2) {                                   // nosed into the floor
+              this.credit(pr.owner, this.paint(pr.x, pr.y, g.splash * this.splashMul(pr.owner), pr.team));
+              alive = false; break;
+            }
+          }
           const ci = cellIndex(w, pr.x, pr.y);
           // Blocked by enemy bubble shields.
           if (this.hitsEnemyBubble(pr)) { alive = false; break; }

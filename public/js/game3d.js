@@ -28,6 +28,8 @@ const INTERP_MS = 110;
 const CAM = { dist: 16, height: 11.2, lookAhead: 18, lookY: 3.0 };   // over the shoulder: you see the paint ahead and what towers over you
 const loadSens = () => { try { return Number(localStorage.getItem('sp_sens')) || 1; } catch { return 1; } };
 const lerp = (a, b, t) => a + (b - a) * t;
+// Aim pitch in radians (up is positive). Level-ish by default: darts fly flat across the room.
+const PITCH0 = 0.03, clampPitch = v => Math.max(-0.55, Math.min(0.8, v));
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -1223,9 +1225,10 @@ export class Game {
       if (e.pointerType === 'touch') return;
       this.usingMouse = true;
       if (document.pointerLockElement === this.canvas) {
-        // Shooter-style mouse look: left/right turns, up/down sets throw distance.
-        this.yaw = (this.yaw ?? 0) + e.movementX * sens * (this.aimZoom > 0.5 ? 0.6 : 1);   // finer turning while aiming down the sights
-        this.aimDist = Math.max(50, Math.min(300, (this.aimDist ?? 150) - e.movementY * 0.7));
+        // Shooter-style mouse look: left/right turns, up/down tilts your aim.
+        const fine = this.aimZoom > 0.5 ? 0.6 : 1;                // finer control while aiming down the sights
+        this.yaw = (this.yaw ?? 0) + e.movementX * sens * fine;
+        this.pitch = clampPitch((this.pitch ?? PITCH0) - e.movementY * sens * 0.85 * fine);
         return;
       }
       const r = this.canvas.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top;
@@ -1265,7 +1268,7 @@ export class Game {
   readInput() {
     const k = this.keys, b = this.binds, step = 1 / TICK_RATE;
     if (this.yaw === undefined) this.yaw = this.me.team === 0 ? 0 : Math.PI;   // face the enemy side
-    if (this.aimDist === undefined) this.aimDist = 150;
+    if (this.pitch === undefined) this.pitch = PITCH0;
     // Camera-relative movement: forward = the way you're facing.
     let fwd = 0, side = 0;
     if (k.has(b.up) || k.has('arrowup')) fwd += 1;
@@ -1279,7 +1282,6 @@ export class Game {
     let dash = k.has(b.dash);            // Slide
     let ads = this.mouse.right;
     let jump = k.has(b.jump);
-    let dist = this.aimDist;
 
     // Mouse not locked: steer by holding the pointer toward a screen edge.
     const t = this.touch.state();
@@ -1292,8 +1294,9 @@ export class Game {
       this.yaw += t.aimDelta;                               // swipe turns the camera
       // Just running (not aiming)? Gently turn to face where you're going.
       if (!t.aiming && t.sinceLook > 800 && (fwd || side) && fwd > -0.3) this.yaw += Math.atan2(side, Math.max(0.01, fwd)) * 0.04;
-      this.touchDist = Math.max(70, Math.min(300, (this.touchDist ?? 170) + t.rangeDelta * 0.9));
-      dist = this.touchDist;
+      this.pitch = clampPitch(this.pitch + t.rangeDelta * 0.0042);
+      // Thumb off the aim pad for a bit: ease back to level so you're never stuck staring at the sky or floor.
+      if (!t.aiming && t.sinceLook > 1200) this.pitch += (PITCH0 - this.pitch) * Math.min(1, step * 2);
       fire = fire || t.firing || (this.autoFire && t.aiming);          // auto-fire: aiming shoots
       if (fire) this.yaw = this.aimAssist(this.yaw);
       sprint = sprint || t.swim;
@@ -1313,7 +1316,7 @@ export class Game {
       // Aim: fine control near the centre of the stick, fast turns at the edge.
       const sens = this.padSens ?? (this.padSens = loadPadSens());
       this.yaw += gp.rx * (0.9 + Math.abs(gp.rx) * 3.3) * sens * step;
-      if (gp.ry) this.aimDist = Math.max(50, Math.min(300, this.aimDist - gp.ry * 220 * step));
+      if (gp.ry) this.pitch = clampPitch(this.pitch - gp.ry * (0.6 + Math.abs(gp.ry) * 1.2) * sens * step);
       if (gp.held[7]) { fire = true; this.padFire = true; if (Math.abs(gp.rx) < 0.35) this.yaw = this.aimAssist(this.yaw); }
       sprint = sprint || gp.held[10] || gp.held[4];
       ads = ads || gp.held[6];
@@ -1341,7 +1344,10 @@ export class Game {
     this.me.a = aimAng;
     this.aiming = !!ads && this.me.alive && this.state === 'play';
     if (this.aiming && fire) sprint = false;
-    const inp = { t: 'in', s: ++this.seq, mx, my, a: aimAng, d: dist, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
+    // Lobbed things (bucket, storm) still want a distance: tilt up to throw further.
+    const dist = Math.max(50, Math.min(300, 145 + (this.pitch - PITCH0) * 260));
+    this.me.pt = this.pitch;
+    const inp = { t: 'in', s: ++this.seq, mx, my, a: aimAng, d: dist, pt: Math.round(this.pitch * 1000) / 1000, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
     this.edge.sb = false; this.edge.sp = false;
     return inp;
   }
@@ -1371,6 +1377,13 @@ export class Game {
     const t = -ray.origin.y / ray.direction.y;
     if (t < 0) return null;
     return ray.origin.add(ray.direction.scale(t));
+  }
+
+  /** Where to draw me this frame: the predicted position, eased between 30 Hz ticks so it glides at any refresh rate. */
+  meDraw() {
+    const b = this.tickBack, me = this.me;
+    const u = b ? 1 - Math.min(1, (clockNow() - (this.tickAt || 0)) * TICK_RATE / 1000) : 0;
+    return { x: me.x + this.renderOffset.x + (b ? b.x * u : 0), y: me.y + this.renderOffset.y + (b ? b.y * u : 0), z: (me.z || 0) + (b ? b.z * u : 0) };
   }
 
   /** Apply one input to my local copy (prediction). Uses the shared movement code. */
@@ -1438,15 +1451,18 @@ export class Game {
       let x, y, ang, form = pb.form, alive = pb.life > 0, hidden = pb.hidden;
       if (hidden && view.lx !== undefined) { x = view.lx; y = view.ly; }
       if (id === this.myId && this.me.alive) {
-        x = this.me.x + this.renderOffset.x; y = this.me.y + this.renderOffset.y; ang = this.me.a; form = this.me.form; alive = true; hidden = 0;
+        const md = this.meDraw(); x = md.x; y = md.y; view.mz = md.z; ang = this.me.a; form = this.me.form; alive = true; hidden = 0;
       } else {
         if (pb.hidden) { x = view.lx ?? pb.x; y = view.ly ?? pb.y; }
         else if (pa.hidden) { x = pb.x; y = pb.y; }
         else { x = lerp(pa.x, pb.x, f); y = lerp(pa.y, pb.y, f); }
         ang = lerpAng(pa.a, pb.a, f);
       }
-      const moving = Math.hypot(x - (view.lx ?? x), y - (view.ly ?? y)) > 0.05;
-      const mvAng = moving ? Math.atan2(y - view.ly, x - view.lx) : (view.mvAng ?? ang);
+      // Moving, held for a beat so the facing and gait never twitch between frames.
+      const stepLen = Math.hypot(x - (view.lx ?? x), y - (view.ly ?? y));
+      view.moveHold = stepLen > 0.05 ? 0.12 : Math.max(0, (view.moveHold || 0) - dt);
+      const moving = view.moveHold > 0;
+      const mvAng = stepLen > 0.05 ? lerpAng(view.mvAng ?? Math.atan2(y - view.ly, x - view.lx), Math.atan2(y - view.ly, x - view.lx), 1 - Math.exp(-dt * 16)) : (view.mvAng ?? ang);
       if (!hidden) { view.lx = x; view.ly = y; }
       view.mvAng = mvAng;
 
@@ -1467,7 +1483,7 @@ export class Game {
       view.lastVis = vis;
       const show = alive && vis > 0.03;
       if (id === this.myId && this.aimLine) {
-        const on = show && form !== 1 && this.state === 'play';
+        const on = false;                                  // the screen crosshair does this job now
         this.aimLine.setEnabled(on);
         if (on) { this.aimLine.position.set(toX(x), 0.12, toZ(y)); this.aimLine.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang)); }
       }
@@ -1475,7 +1491,7 @@ export class Game {
       view.p.root.setEnabled(show);
       view.shadow.setEnabled(show);
       if (!show) { this.setTag(id, null); continue; }
-      const pz = id === this.myId && this.me.alive ? this.me.z || 0 : lerp(pa.z || 0, pb.z || 0, f);
+      const pz = id === this.myId && this.me.alive ? view.mz ?? (this.me.z || 0) : lerp(pa.z || 0, pb.z || 0, f);
       const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(standAt(this.world, ci, pz), 20);
       view.p.root.position.set(toX(x), pz, toZ(y));
       view.shadow.position.set(toX(x), surf + 0.06, toZ(y));
@@ -1506,7 +1522,9 @@ export class Game {
       const ry = Math.atan2(Math.cos(faceAng), -Math.sin(faceAng));
       // Turn smoothly (fast enough that aiming still feels instant) and remember how fast we turned.
       const prevRy = view.ry ?? ry;
-      view.ry = lerpAng(prevRy, ry, Math.min(1, dt * 18));
+      // Aiming turns stay crisp; turning to face a new running direction swings round more naturally.
+      const aimingTurn = faceAng === ang && (pb.f || (id === this.myId && (this.firingNow || this.aiming)));
+      view.ry = lerpAng(prevRy, ry, 1 - Math.exp(-dt * (aimingTurn ? 22 : 11)));
       view.turnRate = lerp(view.turnRate || 0, Math.atan2(Math.sin(view.ry - prevRy), Math.cos(view.ry - prevRy)) / Math.max(dt, 1e-3), Math.min(1, dt * 8));
       view.p.root.rotation.y = view.ry;
       // Velocity relative to where we're facing: forward/back and sideways (px/s, smoothed).
@@ -1581,7 +1599,14 @@ export class Game {
     try {
       const inp = this.readInput();
       this.net.send(inp);
-      if (this.havePos) { const prevForm = this.me.form; this.predictStep(inp); this.pending.push(inp); this.moveSounds(prevForm, inp); }
+      if (this.havePos) {
+        const prevForm = this.me.form, bx = this.me.x, by = this.me.y, bz = this.me.z || 0;
+        this.predictStep(inp); this.pending.push(inp); this.moveSounds(prevForm, inp);
+        // Remember this tick's step so frames in between can glide along it (see meDraw).
+        const sx = bx - this.me.x, sy = by - this.me.y;
+        this.tickBack = sx * sx + sy * sy < 30 * 30 ? { x: sx, y: sy, z: bz - (this.me.z || 0) } : null;
+        this.tickAt = clockNow();
+      }
       if (this.pending.length > 90) this.pending.shift();
       this.tutorial?.onInput?.(inp, this);
     } catch (err) { console.error(err); }
@@ -1723,6 +1748,7 @@ export class Game {
       pet: this.quality === 'low' ? null : info.pet,
     });
     const parts = p.parts;
+    if (id === this.myId) p.marker?.setEnabled(false);          // you know which one is you; it only sat under the crosshair
     if (info.zombie) for (const m of parts) { m.renderOverlay = true; m.overlayColor = new B.Color3(0.42, 0.85, 0.25); m.overlayAlpha = 0.42; }
     // Characters are always drawn (no off-screen culling guesses = no flicker).
     for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
@@ -1813,12 +1839,13 @@ export class Game {
       const q = prevMap.get(id) || p;
       const px = lerp(q[2], x, f), py = lerp(q[3], y, f), pz = lerp(q[5] || 0, z || 0, f);
       const baseY = { shot: 1.8, stream: 1.8, blob: 1.8, bubble: 2.1, lob: 1.5, balloon: 0.3, beetle: 0, bowl: 0, firework: 1, drop: 0.3 }[kind] ?? 1;
-      const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 1.5 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
-      const nx = toX(px), ny = (hgt || baseY) + pz * U + lift + (kind === 'bubble' ? Math.sin(now * 0.006 + id) * 0.35 : 0), nz = toZ(py);
+      const lift = (kind === 'shot' || kind === 'stream' || kind === 'blob' || kind === 'lob') ? 0.5 * Math.max(0, 1 - (now - (v.born ?? now)) / 220) : 0;
+      const ph = hgt ? lerp(q[6] || hgt, hgt, f) : 0;                         // dart height, smoothed between snapshots
+      const nx = toX(px), ny = (ph || baseY) + pz * U + lift + (kind === 'bubble' ? Math.sin(now * 0.006 + id) * 0.35 : 0), nz = toZ(py);
       if (v.fx) {
         // Point along the flight path, stretch with speed and wobble like liquid.
         const dx = nx - v.position.x, dy = ny - v.position.y, dz = nz - v.position.z, hl = Math.hypot(dx, dz);
-        if (v.fx.seen && hl > 0.01) { v.rotation.y = Math.atan2(dx, dz); v.rotation.x = Math.max(-0.45, Math.min(0.45, -Math.atan2(dy, hl) * 0.8)); }
+        if (v.fx.seen && hl > 0.01) { v.rotation.y = Math.atan2(dx, dz); v.rotation.x = Math.max(-0.9, Math.min(0.9, -Math.atan2(dy, hl))); }
         if (kind === 'bubble') { const wb = Math.sin(now * 0.012 + id * 1.3) * 0.1; v.scaling.set(1 + wb, 1 - wb, 1 + wb * 0.5); }
         else if (kind === 'lob') v.rotation.z += 0.15;                      // foam rockets spin; darts fly true
         v.fx.seen = true; v.fx.x = px; v.fx.y = py; v.fx.h = ny;
@@ -1879,7 +1906,7 @@ export class Game {
     const sliding = live && this.me.form === 2, sprinting = live && this.me.form === 1;
     const fovGoal = (sliding ? 1.04 : sprinting ? 1.0 : 0.95) - zm * 0.24;
     this.cam.fov += (fovGoal - this.cam.fov) * Math.min(1, dt * (sliding ? 12 : 7));
-    const tx = toX(this.me.x + this.renderOffset.x), tz = toZ(this.me.y + this.renderOffset.y);
+    const md = this.meDraw(), tx = toX(md.x), tz = toZ(md.y);
     if (!this.havePos || this.overview) {
       // Whole-arena view (before spawning and while the judges decide).
       const goalPos = new B.Vector3(this.w / 2, Math.max(this.w, this.h) * 0.75, -this.h / 2 - this.h * 0.62);
@@ -1896,16 +1923,20 @@ export class Game {
     if (this.camYaw === undefined) this.camYaw = this.yaw ?? 0;
     this.camYaw = lerpAng(this.camYaw, this.yaw ?? 0, 1 - Math.pow(0.000001, dt));
     const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
-    const camZ = (this.camZ = lerp(this.camZ || 0, this.me.z || 0, Math.min(1, dt * 6)));
+    // Pitch orbits the camera: aim up and it sinks behind your shoulder, aim down and it rises over you.
+    this.camPitch = lerp(this.camPitch ?? PITCH0, this.pitch ?? PITCH0, 1 - Math.pow(0.0000005, dt));
+    const cp = this.camPitch - PITCH0;
+    const camZ = (this.camZ = lerp(this.camZ || 0, md.z, Math.min(1, dt * 6)));
     const P = new B.Vector3(tx, 1.6 + camZ, tz);
-    const dist = CAM.dist * pull * (1 - zm * 0.42), shoulder = zm * 2.4;            // right = (fz, -fx)
+    const dist = CAM.dist * pull * (1 - zm * 0.42) * (1 - Math.max(0, cp) * 0.12), shoulder = zm * 2.4 + Math.max(0, cp) * 1.6;            // right = (fz, -fx)
     let cx = tx - fx * dist + fz * shoulder, cz = tz - fz * dist - fx * shoulder;
     // Keep the camera inside the room so walls never block the view.
     const m = 1.6;
     cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
     // Backed against a wall: what the camera loses in distance it gains in height, so you never fill the screen.
     const lost = Math.hypot(tx - fx * dist + fz * shoulder - cx, tz - fz * dist - fx * shoulder - cz);
-    const goalPos = new B.Vector3(cx, CAM.height * pull * lift * (1 - zm * 0.38) + camZ + Math.min(2.5, lost * 0.3), cz);
+    const camH = CAM.height * pull * lift * (1 - zm * 0.38) * (1 - Math.max(0, cp) * 0.7 - Math.min(0, cp) * 0.7);
+    const goalPos = new B.Vector3(cx, Math.max(2.4, camH) + camZ + Math.min(2.5, lost * 0.3), cz);
     // Walk from you toward where the camera wants to be; if something tall is in the way, stop in
     // front of it and rise a little instead of ending up inside it.
     {
@@ -1943,14 +1974,48 @@ export class Game {
     this.camSnapped = true;
     this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
     const ahead = Math.max(3, CAM.lookAhead - lost * 1.1);            // squeezed against a wall: look closer in so you stay in frame
-    this.camTarget = new B.Vector3(tx + fx * ahead + fz * shoulder, CAM.lookY + camZ * 0.8, tz + fz * ahead - fx * shoulder);
+    const lookY = Math.max(0.3, CAM.lookY + Math.tan(cp) * ahead * (cp > 0 ? 0.6 : 1));
+    this.camTarget = new B.Vector3(tx + fx * ahead + fz * shoulder, lookY + camZ * 0.8, tz + fz * ahead - fx * shoulder);
     this.cam.setTarget(this.camTarget);
+    this.placeCrosshair(tx, tz, camZ);
     if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, P)); }
     // Light shake on getting splatted.
     if (this.shake > 0) {
       this.shake -= dt;
       if (!this.reducedMotion) this.cam.position.addInPlace(new B.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6));
     }
+  }
+
+  /** Put the crosshair where your next dart will be about 20 m out, and light it up over an enemy. */
+  placeCrosshair(tx, tz, camZ) {
+    const el = this.hudEls?.xhair;
+    if (!el) return;
+    const on = this.state === 'play' && this.me.alive && this.me.form !== 1;
+    el.classList.toggle('off', !on);
+    if (!on) return;
+    const D = 22, pt = this.pitch ?? PITCH0, a = this.yaw ?? 0;
+    const h = camZ + 1.8 + Math.tan(pt) * D - 0.0016 * D * D;
+    const pos = new B.Vector3(tx + Math.cos(a) * D, h, tz - Math.sin(a) * D);
+    const w = this.engine.getRenderWidth(), hh = this.engine.getRenderHeight();
+    const sp = B.Vector3.Project(pos, B.Matrix.Identity(), this.scene.getTransformMatrix(), this.cam.viewport.toGlobal(w, hh));
+    const k = (this.canvas.clientWidth || w) / w;
+    // Squeezed against a wall the camera rides high, so keep the crosshair clear of the score panel.
+    const ch = this.canvas.clientHeight || hh * k, cy = Math.max(ch * 0.24, Math.min(ch * 0.82, sp.y * k));
+    el.style.transform = `translate(${(sp.x * k).toFixed(1)}px, ${cy.toFixed(1)}px)`;
+    // Enemy close to the line of fire (the same soft lock-on the server uses)? Go hot.
+    let hot = false;
+    const last = this.snaps[this.snaps.length - 1];
+    if (last) for (const [id, p] of last.players) {
+      const info = this.infos.get(id);
+      if (!info || id === this.myId || info.team === this.myTeam || p.life <= 0 || p.hidden) continue;
+      const d = Math.hypot(p.x - this.me.x, p.y - this.me.y);
+      if (d < 12 || d > 300) continue;
+      let da = Math.atan2(p.y - this.me.y, p.x - this.me.x) - a; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > 0.16) continue;
+      if (Math.abs(Math.atan2((p.z || 0) - (this.me.z || 0), d / CELL) - pt) > 0.3) continue;
+      hot = true; break;
+    }
+    el.classList.toggle('hot', hot);
   }
 
   /** Fade tall props standing between the camera and your character. */
@@ -2014,6 +2079,7 @@ export class Game {
       <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
       <div class="hurt"></div>
       <div class="hitmark"></div>
+      <div class="xhair off"><i></i><b></b></div>
       <div class="qc"><button class="qc-open" aria-label="Quick chat">💬</button><div class="qc-menu">${QUICK_CHAT.map((q, i) => `<button data-qc="${i}"><kbd>${i + 1}</kbd> ${q}</button>`).join('')}</div></div>
       <canvas class="owls"></canvas>`;
     const q = s => h.querySelector(s);
@@ -2022,7 +2088,7 @@ export class Game {
       race: q('.race'), raceMe: q('.race .me'), raceThem: q('.race .them'), dots: h.querySelectorAll('.team-dot'),
       ink: q('.ink-fill'), inkBox: q('.ink'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
       streak: q('.streak'), streakPips: h.querySelectorAll('.streak span'), streakN: q('.streak b'),
-      map: q('.minimap'), hurt: q('.hurt'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
+      map: q('.minimap'), hurt: q('.hurt'), xhair: q('.xhair'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
     this.hudEls.inkBox.style.setProperty('--team', '#ffd23f');   // the dart magazine

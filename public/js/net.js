@@ -74,7 +74,7 @@ export class LocalServer {
     const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : setTimeout(() => this.emit(m.t, m), 0)) };
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const players = [{ conn, name, loadout }];
-    const names = ['Sundown', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Palm Bomb', 'Pinball', 'Joystick', 'Cannonball', 'Night Owl', 'Coral Crush', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'].sort(() => Math.random() - 0.5);
+    const names = ['Night Shift', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Pixel Pete', 'Pinball', 'Joystick', 'Slingshot', 'Night Owl', 'Crush Hour', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'].sort(() => Math.random() - 0.5);
     const chars = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika', 'finn', 'cole', 'jax'];
     for (let i = 1; i < per * 2; i++) {
       players.push({ bot: true, name: names[i - 1], loadout: {
@@ -94,11 +94,14 @@ export class LocalServer {
       conn.send(this.match.initMessage(this.match.players[0]));
       if (manual) return;
       let next = performance.now();
+      // Catch up after a slow frame (several steps at once) so the match never falls behind
+      // the 30 Hz input clock: falling behind drops inputs and drags you backwards.
       const loop = () => {
         if (!this.timer) return;
-        this.match.step();
-        next += 1000 / 30;
-        this.timer = setTimeout(loop, Math.max(0, next - performance.now()));
+        let n = 0;
+        while (performance.now() >= next && n++ < 8) { this.match.step(); next += 1000 / 30; if (!this.timer) return; }
+        if (performance.now() - next > 500) next = performance.now();   // tab was asleep
+        this.timer = setTimeout(loop, Math.max(1, next - performance.now()));
       };
       this.timer = setTimeout(loop, 0);
     }, 0);

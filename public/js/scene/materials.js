@@ -120,18 +120,18 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 // One layer of spent foam darts lying on a surface: the plane is cut into tiles and each tile holds one
 // dart with its own angle and nudge. On the floor a dart shows whole wherever its own tile has been hit.
 // Returns premultiplied-style (rgb, alpha).
-vec4 dartLayer(vec2 p, vec2 off, vec4 frag, float onFloor) {
+vec4 dartLayer(vec2 p, vec2 off, vec4 frag, float onFloor, float keep, float minM) {
   const float T = 2.0;
   vec2 g = p / T + off, id = floor(g);
   float h = hash(id + off * 7.0), h2 = hash(id + 3.7 + off * 3.0);
-  if (h2 < 0.12) return vec4(0.0);                                   // a few gaps, so it never looks like wallpaper
+  if (h2 > keep) return vec4(0.0);                                   // sparse: a scatter of darts, never a carpet
   vec2 c = (id + 0.5 + (vec2(h2, fract(h2 * 7.3)) - 0.5) * 0.3 - off) * T;
   vec4 pc = onFloor > 0.5 ? texture2D(paintTex, vec2(c.x, -c.y) / gridSize) : frag;
   float m = max(pc.r, pc.g);
-  if (m < 0.3) return vec4(0.0);
+  if (m < minM) return vec4(0.0);
   vec3 body = pc.r >= pc.g ? colA : colB;
   float a = h * 6.2832, cs = cos(a), sn = sin(a);
-  vec2 d = (p - c) / 1.3, q = vec2(cs * d.x + sn * d.y, -sn * d.x + cs * d.y);
+  vec2 d = (p - c) / 1.12, q = vec2(cs * d.x + sn * d.y, -sn * d.x + cs * d.y);
   float sdB = length(q - vec2(clamp(q.x, -0.5, 0.3), 0.0)) - 0.13;   // foam body
   float sdT = length(q - vec2(0.42, 0.0)) - 0.17;                    // rubber tip
   float sd = min(sdB, sdT);
@@ -142,7 +142,7 @@ vec4 dartLayer(vec2 p, vec2 off, vec4 frag, float onFloor) {
   vec3 col = sdT < sdB ? vec3(1.0, 0.96, 0.9) * (0.8 + 0.2 * (1.0 - clamp(length(q - vec2(0.38, -0.04)) / 0.17, 0.0, 1.0)))
                        : body * round * 1.15 + vec3(0.12) * step(abs(q.x + 0.42), 0.03);   // a little band near the tail
   col = mix(vec3(0.08, 0.02, 0.17), col, inside);
-  return vec4(col, alpha * smoothstep(0.3, 0.4, m));
+  return vec4(col, alpha * smoothstep(minM, minM + 0.1, m));
 }
 
 void main() {
@@ -157,8 +157,10 @@ void main() {
   float onFloor = max(1.0 - sidesOnly, flatTop);
   vec2 pl = onFloor > 0.5 ? vec2(sp.x, sp.z) : (abs(vNormal.x) > abs(vNormal.z) ? vec2(sp.z, sp.y) : vec2(sp.x, sp.y));
   float useFloorTex = 1.0 - sidesOnly;                               // on objects, use this pixel's own coverage
-  vec4 a = dartLayer(pl, vec2(0.0), p, useFloorTex);
-  vec4 b = dartLayer(pl, vec2(0.5, 0.37), p, useFloorTex);
+  // One light scatter everywhere you've hit; a second only where the fight was heavy. Walls stay sparser.
+  float keep = mix(0.5, 0.3, sidesOnly * (1.0 - flatTop));
+  vec4 a = dartLayer(pl, vec2(0.0), p, useFloorTex, keep, 0.3);
+  vec4 b = dartLayer(pl, vec2(0.5, 0.37), p, useFloorTex, keep * 0.6, 0.85);
   vec4 d = a.a >= b.a ? a : b;
   float alpha = d.a * mix(1.0, cover, sidesOnly) * opacity;
   if (alpha < 0.02) discard;

@@ -3,8 +3,8 @@
 import { CELL } from '/shared/config.js';
 
 const STEPS = [
-  { key: 'move', title: 'Move around', text: 'Click the game to lock your mouse. <kbd>W</kbd><kbd>S</kbd> walk forward and back, <kbd>A</kbd><kbd>D</kbd> sidestep, and moving the mouse turns you.', touch: 'Drag your LEFT thumb to move. Swipe on the right side to turn.' },
-  { key: 'paint', title: 'Fire darts', text: 'Hold <kbd>Left-click</kbd> to fire. Pepper the floor ahead of you with darts!', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
+  { key: 'move', title: 'Move around', text: 'Click the game to lock your mouse. <kbd>W</kbd><kbd>S</kbd> walk forward and back, <kbd>A</kbd><kbd>D</kbd> sidestep. The mouse aims: left and right turn you, up and down tilt your aim.', touch: 'Drag your LEFT thumb to move. Swipe on the right side to aim, up and down too.' },
+  { key: 'paint', title: 'Fire darts', text: 'Hold <kbd>Left-click</kbd> to fire. Darts fly to the crosshair, and it goes pink when someone\'s in line.', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
   { key: 'aim', title: 'Aim over your shoulder', text: 'Hold <kbd>Right-click</kbd> to zoom in over your shoulder for careful shots.', touch: 'Drag on the right side while you shoot to aim. (On a controller, hold LT.)' },
   { key: 'swim', title: 'Sprint', text: 'Hold <kbd>Shift</kbd> to sprint. You can\'t shoot while sprinting, so let go when the fight starts.', touch: 'Hold the 🏃 SPRINT button while you move.' },
   { key: 'dash', title: 'Belly slide!', text: 'Press <kbd>F</kbd> while moving to dive into a belly slide. Toys love a good dive.', touch: 'Tap the 🛝 SLIDE button while you move.' },

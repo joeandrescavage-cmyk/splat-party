@@ -344,17 +344,47 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   }
 
   // ---- Animations
-  const groups = {}; for (const g of inst.animationGroups) { g.stop(); groups[g.name.replace(`_${id}`, '')] = g; g.enableBlending = true; g.blendingSpeed = 0.12; }
+  // Every clip fades in and out by weight instead of hard-switching, so a change of gait never
+  // pops. Walk and run start at the same point in the stride as the clip they replace, so the
+  // feet never scissor mid-blend.
+  const groups = {}; for (const g of inst.animationGroups) { g.stop(); groups[g.name.replace(`_${id}`, '')] = g; g.enableBlending = false; }
   for (const [k, v] of Object.entries(ANIM_ALIAS)) if (!groups[k] && groups[v]) groups[k] = groups[v];
-  let current = null;
   const ONCE = new Set(['jump', 'fall', 'death', 'die']);
+  const CYCLE = new Set(['walk', 'run', 'sprint']);
+  const live = new Map();          // group -> { w, goal }
+  let current = null, fadeMs = 140;
+  const phaseOf = g => { const a = g.animatables[0]; if (!a) return 0; const len = (g.to - g.from) || 1; return (((a.masterFrame - g.from) / len) % 1 + 1) % 1; };
   const anim = (name, speed = 1, loop = true) => {
     const g = groups[name] || groups.idle;
     if (!g) return;
     if (ONCE.has(name)) loop = false;
-    if (g !== current) { current?.stop(); g.start(loop, speed); current = g; }
-    else g.speedRatio = speed;
+    if (g === current) { g.speedRatio = speed; return; }
+    const prev = current;
+    current = g;
+    // Snappy into the air and into a slide, softer between ground gaits.
+    fadeMs = ONCE.has(name) ? 90 : name === 'idle' ? 200 : 150;
+    let st = live.get(g);
+    if (!st || !g.isPlaying || !loop) {
+      g.start(loop, speed, g.from, g.to, false);
+      // One-shots (jump, fall) hold their last frame instead of snapping back.
+      if (!loop) g.onAnimationGroupEndObservable.addOnce(() => { if (current === g) { g.start(true, 0, Math.max(g.from, g.to - 1), g.to, false); g.weight = live.get(g)?.w ?? 1; } });
+      // Pick up the stride where the outgoing cycle left it.
+      if (prev && CYCLE.has(name) && [...CYCLE].some(c => groups[c] === prev)) g.goToFrame(g.from + phaseOf(prev) * (g.to - g.from));
+      st = st || { w: live.size ? 0 : 1 };
+      g.weight = st.w;
+      live.set(g, st);
+    } else g.speedRatio = speed;
   };
+  const blendObs = scene.onBeforeAnimationsObservable.add(() => {
+    if (!live.size) return;
+    const step = Math.min(1, scene.getEngine().getDeltaTime() / fadeMs);
+    let total = 0;
+    for (const [g, st] of live) { st.w += ((g === current ? 1 : 0) - st.w) * step; total += st.w; }
+    for (const [g, st] of live) {
+      if (g !== current && st.w < 0.01) { g.stop(); live.delete(g); continue; }
+      g.weight = st.w / (total || 1);                   // weights always add up to one: no drifting back to the bind pose
+    }
+  });
   anim('idle');
   // Aim while running: legs keep the run cycle, the gun arm holds the aiming pose from "shoot".
   const armBones = ['RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'].map(n => nodes[n]).filter(Boolean);
@@ -433,6 +463,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     const hm = kh.merge('hair' + id, hmat); if (hm) { hm.isPickable = false; extras.push(hm); }
   }
   // Team marker: a little coloured triangle floating over your head.
+  let marker = null;
   {
     const tri = B.MeshBuilder.CreateCylinder('tri' + id, { diameterTop: 1.15, diameterBottom: 0, height: 0.95, tessellation: 3 }, scene);
     const tm = new B.StandardMaterial('trim' + id, scene), tc = B.Color3.FromHexString(teamColor);
@@ -441,7 +472,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     tri.enableEdgesRendering(); tri.edgesWidth = 3; tri.edgesColor = new B.Color4(0, 0, 0, 0.8);
     const spin = scene.onBeforeRenderObservable.add(() => { tri.rotation.y += scene.getEngine().getDeltaTime() * 0.0012; });
     tri.onDisposeObservable.add(() => scene.onBeforeRenderObservable.remove(spin));
-    extras.push(tri);
+    extras.push(tri); marker = tri;
   }
   if (false) {
     const headNode = attach('Head', tune.head || [0, 0.44, 0.02]); headNode.scaling.setAll((1 / SCALE) * 0.8);
@@ -471,11 +502,12 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const parts = [...meshes, ...extras.filter(Boolean), ring, newtMesh, subMesh].filter(Boolean);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
   let dead = false;
-  const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, groups, gauge, model: true, seed: hashStr(id + char),
+  const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, groups, gauge, marker, model: true, seed: hashStr(id + char),
     pet: null,
     dispose() {
       dead = true; out.pet?.dispose();
       if (aimObs) scene.onAfterAnimationsObservable.remove(aimObs);
+      scene.onBeforeAnimationsObservable.remove(blendObs);
       sockets.dispose();
       for (const g of inst.animationGroups) g.dispose();
       for (const m of meshes) m.material?.dispose(false, false);

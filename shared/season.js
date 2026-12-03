@@ -9,7 +9,7 @@ export const PASS_POINTS_PER_TIER = 600;
 export const FEATURED_BONUS = 0.5;        // +50% cash and pass points in the featured mode
 export const STREAK_BONUS = { perWin: 0.1, max: 0.5 };   // +10% cash per win in a row, up to +50%
 
-const SEASON_NAMES = ['Snow Day', 'Glow Up', 'Spring Break', 'Arcade Fever', 'High Tide', 'Summer Blowout', 'Heat Wave', 'Rooftop Rumble', 'Back to School', 'Fright Night', 'Slime Harvest', 'Neon Snow'];
+const SEASON_NAMES = ['Snow Day', 'Glow Up', 'Spring Break', 'Arcade Fever', 'Laser Show', 'Max Volume', 'Mall Rats', 'Rooftop Rumble', 'Back to School', 'Fright Night', 'Slime Harvest', 'Neon Snow'];
 
 export const seasonId = (d = new Date()) => d.toISOString().slice(0, 7);
 export function seasonInfo(d = new Date()) {

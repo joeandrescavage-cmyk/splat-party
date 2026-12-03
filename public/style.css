@@ -1405,3 +1405,11 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 @keyframes popNum { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 20% { transform: translate(-50%, -80%) scale(1.25); opacity: 1; } 100% { transform: translate(-50%, -230%) scale(.9); opacity: 0; } }
 @keyframes popWord { 0% { transform: translate(-50%, -50%) rotate(var(--rot)) scale(.2); opacity: 0; } 25% { transform: translate(-50%, -90%) rotate(var(--rot)) scale(1.15); opacity: 1; } 75% { transform: translate(-50%, -110%) rotate(var(--rot)) scale(1); opacity: 1; } 100% { transform: translate(-50%, -150%) rotate(var(--rot)) scale(1.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pop-text { animation-duration: .01s; } }
+
+/* ---------- crosshair: sits where your next dart flies ---------- */
+.xhair { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; z-index: 3; transition: opacity .15s; will-change: transform; }
+.xhair.off { opacity: 0; }
+.xhair i { position: absolute; inset: 7px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), inset 0 0 0 1.5px rgba(0,0,0,.35); transition: inset .12s, border-color .12s; }
+.xhair b { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6); }
+.xhair.hot i { inset: 3px; border-color: #ff3d8b; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 0 12px #ff3d8b; }
+.xhair.hot b { background: #ff3d8b; }
