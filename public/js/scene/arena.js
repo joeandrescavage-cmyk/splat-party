@@ -349,15 +349,14 @@ function wallTexture(scene, theme, lengthUnits) {
 
 /** Synthwave play mat beyond the border: deep purple with a glowing grid (one tiling texture). */
 function gridTexture(scene, base) {
-  const S = 256, t = new B.DynamicTexture('gridTex', { width: S, height: S }, scene, true), c = t.getContext();
+  // 80s pop checkerboard: deep violet and dark teal squares with a few confetti flecks (two squares per repeat).
+  const S = 256, H = S / 2, t = new B.DynamicTexture('gridTex', { width: S, height: S }, scene, true), c = t.getContext();
   c.fillStyle = base; c.fillRect(0, 0, S, S);
-  for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,180,255' : '0,0,0'},${Math.random() * 0.08})`; c.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
-  c.strokeStyle = 'rgba(155,92,255,.22)'; c.lineWidth = 2;
-  for (const o of [64, 128, 192]) { c.beginPath(); c.moveTo(o, 0); c.lineTo(o, S); c.moveTo(0, o); c.lineTo(S, o); c.stroke(); }
-  for (const [w, a] of [[14, 0.12], [7, 0.3], [3, 0.95]]) {
-    c.strokeStyle = `rgba(255,46,136,${a})`; c.lineWidth = w;
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(S, 0); c.moveTo(0, S); c.lineTo(S, S); c.moveTo(0, 0); c.lineTo(0, S); c.moveTo(S, 0); c.lineTo(S, S); c.stroke();
-  }
+  c.fillStyle = '#0d4d5c'; c.fillRect(0, 0, H, H); c.fillRect(H, H, H, H);
+  c.strokeStyle = 'rgba(20,6,43,.8)'; c.lineWidth = 3; c.strokeRect(0, 0, S, S); c.beginPath(); c.moveTo(H, 0); c.lineTo(H, S); c.moveTo(0, H); c.lineTo(S, H); c.stroke();
+  const fleck = ['#ffe14d', '#ff2e88', '#19e3d1', '#ff8a3d'];
+  for (let i = 0; i < 14; i++) { c.fillStyle = fleck[i % 4]; c.globalAlpha = 0.55; c.beginPath(); c.arc(Math.random() * S, Math.random() * S, 2 + Math.random() * 2.5, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
   t.wrapU = t.wrapV = B.Texture.WRAP_ADDRESSMODE;
   t.update();
   return t;
@@ -380,7 +379,7 @@ export function stageEnv(scene) {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const [dx, dy, dz] = dir((x + 0.5) / S * 2 - 1, (y + 0.5) / S * 2 - 1), l = Math.hypot(dx, dy, dz), nx = dx / l, ny = dy / l, nz = dz / l;
       let c = ny > 0 ? lerp([0.9, 0.3, 0.45], [0.1, 0.04, 0.22], Math.min(1, ny * 2.2)) : lerp([0.35, 0.16, 0.45], [0.08, 0.03, 0.16], Math.min(1, -ny * 3));
-      if (ny > -0.05 && ny < 0.12) c = lerp(c, [1, 0.55, 0.3], 0.5);                          // sunset band
+      if (ny > -0.05 && ny < 0.12) c = lerp(c, [1, 0.37, 0.7], 0.5);                          // hot-pink horizon band
       if (nx * 0.5 + ny * 0.6 + nz * -0.62 > 0.9) c = [1, 0.75, 0.88];                           // pink-white key softbox
       else if (nx * -0.55 + ny * 0.45 + nz * 0.7 > 0.93) c = [0.55, 1, 0.95];                    // teal neon rim softbox
       const o = (y * S + x) * 4; px[o] = c[0] * 255; px[o + 1] = c[1] * 255; px[o + 2] = c[2] * 255; px[o + 3] = 255;
@@ -457,7 +456,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     outer.scaling.set(2.2, 1, 2.2);
     outer.material = om; outer.parent = root;
   } else if (!holiday) {
-    // A giant synthwave play mat: dark purple with a glowing pink grid, 12 units to a square.
+    // A giant 80s pop play mat: a violet-and-teal checkerboard, 6 units to a square.
     const gt = gridTexture(scene, SUR?.ground || '#1b0c36');
     gt.uScale = (w + 120) * 2.2 / 12; gt.vScale = (h + 120) * 2.2 / 12;
     gt.anisotropicFilteringLevel = quality === 'low' ? 1 : 8;
@@ -632,7 +631,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
 
   // ---- Lights & sky
   // Dusk turning to night: a lavender sky fill, a warm pink key from the setting sun and (on capable
-  // devices) a teal neon rim from the far side, so props read in two synthwave tones and stay clear.
+  // devices) a teal neon rim from the far side, so props read in two neon tones and stay clear.
   const dusk = T0.sky !== '#0f1a33' && T0.sky !== '#05030c';
   scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(dusk ? '#1d0b38' : T.sky), 1);
   const hemi = new B.HemisphericLight('hemi', new B.Vector3(-0.3, 1, -0.4), scene);
@@ -647,33 +646,60 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     rim.intensity = 0.32; rim.diffuse = B.Color3.FromHexString(NEON.teal); rim.specular = new B.Color3(0.1, 0.4, 0.4);
   }
 
-  // Sky dome. Night themes keep their own colour; everything else is the last minute of sunset: deep
-  // purple night overhead with stars, and magenta into orange only in a band at the horizon, where a
-  // striped synthwave sun is going down (one draw call).
+  // Sky dome. Night themes keep their own colour; everything else gets an 80s pop sky: violet
+  // overhead into a hot-pink horizon glow, with big outlined Memphis shapes (squiggles, triangles,
+  // rings, zigzags, checker tiles) floating around the skyline. One texture, one draw call.
   {
     const sky = B.Color3.FromHexString(T.sky), white = new B.Color3(1, 1, 1);
     const top = new B.Color3(sky.r * 0.6, sky.g * 0.78, Math.min(1, sky.b * 1.04 + 0.03)), horizon = B.Color3.Lerp(sky, white, sky.r + sky.g + sky.b > 1.2 ? 0.42 : 0.16);
-    const st = new B.DynamicTexture('skyTex', { width: 512, height: 256 }, scene, false), sc = st.getContext();
-    const gr = sc.createLinearGradient(0, 0, 0, 256);
+    const SW = 1024, SH = 512;
+    const st = new B.DynamicTexture('skyTex', { width: SW, height: SH }, scene, false), sc = st.getContext();
+    const gr = sc.createLinearGradient(0, 0, 0, SH);
+    const wet = !!W.sky;
     if (dusk) {
-      const wet = !!W.sky;
-      gr.addColorStop(0, wet ? '#1c1430' : '#0d0422'); gr.addColorStop(0.25, wet ? '#2a1e44' : '#1d0b38');
-      gr.addColorStop(0.36, wet ? '#3f2c5c' : '#3b1266'); gr.addColorStop(0.43, wet ? '#7a4a78' : '#8e1d78');
-      gr.addColorStop(0.475, wet ? '#c0707e' : '#ff2e88'); gr.addColorStop(0.5, wet ? '#d98a6e' : '#ff8a3d'); gr.addColorStop(0.53, wet ? '#3a2850' : '#3a1458'); gr.addColorStop(1, wet ? '#241a38' : '#1d0b38');
+      gr.addColorStop(0, wet ? '#1f1838' : '#1a0840'); gr.addColorStop(0.22, wet ? '#2e2450' : '#3a1070');
+      gr.addColorStop(0.38, wet ? '#5a3c70' : '#7a1fa0'); gr.addColorStop(0.47, wet ? '#a0607e' : '#e0359e');
+      gr.addColorStop(0.5, wet ? '#c87a8a' : '#ff5fb4'); gr.addColorStop(0.53, wet ? '#3a2850' : '#4a1470'); gr.addColorStop(1, wet ? '#241a38' : '#1d0b38');
     } else { gr.addColorStop(0, top.toHexString()); gr.addColorStop(0.48, horizon.toHexString()); gr.addColorStop(1, horizon.toHexString()); }
-    sc.fillStyle = gr; sc.fillRect(0, 0, 512, 256);
+    sc.fillStyle = gr; sc.fillRect(0, 0, SW, SH);
     if (dusk) {
-      let sd = 7;
+      let sd = 11;
       const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < (W.sky ? 40 : 180); i++) {
-        const y = rr() * 92, a = (0.25 + rr() * 0.75) * (1 - y / 110);
-        sc.fillStyle = `rgba(255,${230 + rr() * 25 | 0},255,${a})`; sc.fillRect(rr() * 512, y, rr() < 0.15 ? 2 : 1, rr() < 0.15 ? 2 : 1);
+      const INK = '#14062b', POP = wet ? ['#b9a6d9', '#8fc9c4', '#d9b98a', '#d99ab8'] : ['#ffe14d', '#19e3d1', '#ff8a3d', '#ffffff', '#ff2e88'];
+      const alpha = wet ? 0.55 : 1;
+      // Soft confetti dots high up (the old stars, in pop colours).
+      for (let i = 0; i < (wet ? 30 : 110); i++) {
+        const y = 30 + rr() * 170; sc.globalAlpha = (0.35 + rr() * 0.5) * alpha; sc.fillStyle = POP[i % POP.length];
+        sc.beginPath(); sc.arc(rr() * SW, y, 1.5 + rr() * 2.5, 0, 7); sc.fill();
       }
-      const cx = 140, cy = 112, r = 22;
-      const sg = sc.createLinearGradient(0, cy - r, 0, cy + r); sg.addColorStop(0, '#ffd23f'); sg.addColorStop(1, '#ff2e88');
-      sc.save(); sc.shadowColor = 'rgba(255,46,136,.95)'; sc.shadowBlur = 22; sc.fillStyle = sg; sc.beginPath(); sc.arc(cx, cy, r, 0, 7); sc.fill(); sc.restore();
-      // Cut the classic stripes through the lower half by repainting the sky over them.
-      for (let i = 0; i < 4; i++) { const y = cy + 3 + i * 5; sc.fillStyle = gr; sc.fillRect(cx - r - 2, y, r * 2 + 4, 1.4 + i * 0.6); }
+      const BW = 4096, BH = 160;
+      const bt = new B.DynamicTexture('skyBand', { width: BW, height: BH }, scene, true), bc = bt.getContext();
+      bc.clearRect(0, 0, BW, BH);
+      bc.globalAlpha = alpha; bc.lineCap = 'round'; bc.lineJoin = 'round';
+      const outline = (w) => { bc.strokeStyle = INK; bc.lineWidth = w; bc.stroke(); };
+      const shapes = [
+        (x, y, s, c) => { bc.beginPath(); bc.moveTo(x - s, y + s * 0.8); bc.lineTo(x, y - s * 0.9); bc.lineTo(x + s, y + s * 0.8); bc.closePath(); bc.fillStyle = c; bc.fill(); outline(5); },          // triangle
+        (x, y, s, c) => { bc.beginPath(); bc.arc(x, y, s, 0, 7); bc.fillStyle = c; bc.fill(); outline(5); },                                                                                           // dot
+        (x, y, s, c) => { bc.beginPath(); bc.arc(x, y, s, 0, 7); outline(s * 0.55 + 5); bc.strokeStyle = c; bc.lineWidth = s * 0.55; bc.stroke(); },                                                  // ring
+        (x, y, s, c) => { bc.beginPath(); bc.moveTo(x - s * 1.6, y); for (let k = 0; k < 4; k++) bc.quadraticCurveTo(x - s * 1.6 + s * 0.8 * (k * 1 + 0.5), y + (k % 2 ? s : -s) * 0.7, x - s * 1.6 + s * 0.8 * (k + 1), y); outline(s * 0.42 + 6); bc.strokeStyle = c; bc.lineWidth = s * 0.42; bc.stroke(); },   // squiggle
+        (x, y, s, c) => { bc.beginPath(); bc.moveTo(x - s * 1.5, y + s * 0.4); for (let k = 1; k <= 5; k++) bc.lineTo(x - s * 1.5 + k * s * 0.6, y + (k % 2 ? -s * 0.4 : s * 0.4)); outline(s * 0.36 + 6); bc.strokeStyle = c; bc.lineWidth = s * 0.36; bc.stroke(); },  // zigzag
+        (x, y, s, c) => { const n = 4, q = s * 2 / n; bc.save(); bc.translate(x, y); bc.rotate(0.25); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { bc.fillStyle = (i + j) % 2 ? INK : (c === '#ffffff' ? '#fff' : '#fff'); bc.fillRect(-s + i * q, -s + j * q, q, q); } bc.strokeStyle = INK; bc.lineWidth = 5; bc.strokeRect(-s, -s, s * 2, s * 2); bc.restore(); },  // checker tile
+        (x, y, s, c) => { bc.beginPath(); bc.moveTo(x - s, y); bc.lineTo(x + s, y); bc.moveTo(x, y - s); bc.lineTo(x, y + s); outline(s * 0.4 + 6); bc.strokeStyle = c; bc.lineWidth = s * 0.4; bc.stroke(); },     // plus
+      ];
+      // A loose ring of big shapes floating just above the skyline, all the way round.
+      const n = wet ? 14 : 30;
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.2 + rr() * 0.6) / n * BW, y = 88 + rr() * 42, sz = 13 + rr() * 9;   // 2-7 degrees up, about 2 degrees across
+        shapes[(i * 3 + (rr() * 2 | 0)) % shapes.length](x, y, sz, POP[(i + (rr() * 3 | 0)) % POP.length]);
+      }
+      bc.globalAlpha = 1; bt.hasAlpha = true; bt.wrapU = B.Texture.WRAP_ADDRESSMODE; bt.update();
+      const R = 450, y0 = R * Math.tan(1 * Math.PI / 180), y1 = R * Math.tan(15 * Math.PI / 180);
+      const band = B.MeshBuilder.CreateCylinder('skyBandRing', { diameter: R * 2, height: y1 - y0, tessellation: 48, cap: B.Mesh.NO_CAP, sideOrientation: B.Mesh.BACKSIDE }, scene);
+      band.position.y = (y0 + y1) / 2;
+      const bm = new B.StandardMaterial('skyBandMat', scene);
+      bm.diffuseTexture = bt; bm.emissiveTexture = bt; bm.useAlphaFromDiffuseTexture = true; bm.disableLighting = true; bm.fogEnabled = false; bm.backFaceCulling = false;
+      band.material = bm; band.infiniteDistance = true; band.isPickable = false; band.applyFog = false; bm.freeze();
+      sc.globalAlpha = 1;
     }
     st.update(false);
     const dome = B.MeshBuilder.CreateSphere('skyDome', { diameter: 1000, segments: 16, sideOrientation: B.Mesh.BACKSIDE }, scene);
