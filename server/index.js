@@ -16,6 +16,7 @@ import { openDb } from './db.js';
 import { startBackups } from './backup.js';
 import { createAuth, publicProfile } from './auth.js';
 import { createSocial } from './social.js';
+import { permissionsFor } from './permissions.js';
 import { applyMatch, applyCareer } from '../shared/progression.js';
 import { setEventTimezone } from '../shared/events.js';
 setEventTimezone(process.env.EVENT_TIMEZONE);
@@ -140,6 +141,7 @@ social = createSocial({ db, mm, log, voiceSweepMs: Number(env('VOICE_SWEEP_MS', 
 mm.canShareParty = social.canShareParty;
 mm.friendOfMember = social.friendOfMember;
 mm.defaultAccess = social.defaultAccess;
+mm.canParty = social.canParty;
 const startedAt = Date.now();
 let draining = false;
 
@@ -230,7 +232,7 @@ wss.on('connection', (ws, req) => {
   try { user = auth.userFromRequest(req); } catch (err) { console.warn('auth on connect failed:', err.message); }   // a bad cookie or DB hiccup: join as a guest
   const ip = (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
   const client = {
-    ws, user, ip, name: user ? user.username : sanitizeName(''),
+    ws, user, ip, name: user ? (user.shownName = permissionsFor(db, user.id).publicName) : sanitizeName(''),
     loadout: enforceOwnership(sanitizeLoadout(user?.loadout), user?.stats?.owned || null), state: null,
     msgCount: 0, msgWindow: Date.now(),
     send(obj) {
@@ -246,6 +248,7 @@ wss.on('connection', (ws, req) => {
 
   client.send({
     t: 'welcome', build: BUILD, rotation: currentRotation(), now: Date.now(), tickRate: TICK_RATE, user: publicProfile(user),
+    account: user ? permissionsFor(db, user.id) : null,   // kid account? what's switched on? the name others see
     playlist: { on: LAUNCH_PLAYLIST.on, modes: LAUNCH_PLAYLIST.modes, featured: LAUNCH_PLAYLIST.featured, stages: LAUNCH_PLAYLIST.stages },
     ice: ICE_SERVERS,
   });
@@ -262,7 +265,7 @@ wss.on('connection', (ws, req) => {
     switch (msg.t) {
       case 'in': mm.input(client, msg); break;
       case 'hello':
-        client.name = client.user ? client.user.username : sanitizeName(msg.name);
+        client.name = client.user ? client.user.shownName : sanitizeName(msg.name);
         client.loadout = enforceOwnership(sanitizeLoadout(msg.loadout), client.user ? (db.userById(client.user.id)?.stats.owned || []) : null);
         if (client.user) db.saveLoadout(client.user.id, client.loadout);
         client.rookie = client.user ? (db.userById(client.user.id)?.stats.matches || 0) < 3 : msg.rookie === true;   // first matches get gentler bots

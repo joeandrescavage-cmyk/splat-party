@@ -216,9 +216,12 @@ export class Match {
       // Needs a little room around it.
       if (w.walls[i - 1] || w.walls[i + 1] || w.walls[i - w.w] || w.walls[i + w.w]) continue;
       const d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2;
-      if (d < bd) { bd = d; best = { x: (x + 0.5) * CELL, y: (y + 0.5) * CELL }; }
+      if (d < bd - 1e-9) { bd = d; best = [{ x: (x + 0.5) * CELL, y: (y + 0.5) * CELL }]; }
+      else if (Math.abs(d - bd) <= 1e-9) best.push({ x: (x + 0.5) * CELL, y: (y + 0.5) * CELL });
     }
-    return best;
+    // Equally close spots come in mirrored pairs (one nearer each team): pick one at random, so the
+    // level item isn't always on the same team's side of the middle.
+    return best ? best[Math.floor(Math.random() * best.length)] : null;
   }
 
   stepItem() {

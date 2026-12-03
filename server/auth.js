@@ -2,6 +2,7 @@
 // Only a minimal profile is stored: username + password hash, or Google's
 // opaque account id. No emails or real names are kept.
 import crypto from 'node:crypto';
+import { permissionsFor } from './permissions.js';
 import { promisify } from 'node:util';
 import { emptyStats, levelFromXp, rankForLevel } from '../shared/progression.js';
 import { sanitizeLoadout } from '../shared/config.js';
@@ -122,11 +123,12 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
 
     if (p === '/api/me' && req.method === 'GET') {
       const u = userFromRequest(req);
-      json(res, 200, { user: publicProfile(u), history: u ? db.history(u.id) : [], googleEnabled, needsAge: !!u && !db.voice(u.id).age_group });
+      json(res, 200, { user: publicProfile(u), account: u ? permissionsFor(db, u.id) : null, history: u ? db.history(u.id) : [], googleEnabled, needsAge: !!u && !db.voice(u.id).age_group });
       return true;
     }
     if (p === '/api/leaderboard' && req.method === 'GET') {
-      json(res, 200, { top: db.leaderboard(25).map(r => ({ ...r, rank: rankForLevel(r.level) })) });
+      // Kid accounts are listed under their generated name, never the username they typed.
+      json(res, 200, { top: db.leaderboard(25).map(({ id, ...r }) => ({ ...r, username: permissionsFor(db, id).publicName, rank: rankForLevel(r.level) })) });
       return true;
     }
     // CSRF guard for state-changing JSON endpoints: require same-origin JSON requests.

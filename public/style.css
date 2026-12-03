@@ -1486,3 +1486,6 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 .train-pick button { display: grid; gap: 4px; text-align: left; padding: 14px 16px; }
 .train-pick button span { font-weight: 500; font-size: 14px; opacity: .85; }
 .lk-card .lk-stat { font-size: 12px; font-weight: 800; color: var(--lime); }
+/* Kid accounts: friends panel note where the friend list would be. */
+.kid-box { background: rgba(255,210,63,.1); border: 2px solid rgba(255,210,63,.45); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+.kid-box p { margin: 0; }

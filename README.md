@@ -88,6 +88,9 @@ docker compose exec game node scripts/admin.js reports                 # open pl
 docker compose exec game node scripts/admin.js mute <user> 24          # voice-mute for 24 hours
 docker compose exec game node scripts/admin.js ban-voice <user>
 docker compose exec game node scripts/admin.js delete-account <user>   # privacy deletion request
+docker compose exec game node scripts/admin.js kid <user>              # kid account: what's on, the name others see
+docker compose exec game node scripts/admin.js consent <user> friends,parties   # a parent approved these (any of friends,parties,voice)
+docker compose exec game node scripts/admin.js consent-withdraw <user> # a parent withdrew approval
 ```
 
 Built-in protections:

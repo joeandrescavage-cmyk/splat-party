@@ -2,6 +2,7 @@
 // moderation). Voice audio itself flows peer-to-peer over WebRTC; the server
 // only decides WHO may talk to whom and relays the connection setup.
 import { STRIKE_LADDER_MS } from '../shared/wordfilter.js';
+import { permissionsFor, ASK_PARENT } from './permissions.js';
 
 const MAX_FRIENDS = 200;
 const MAX_PENDING = 30;
@@ -11,6 +12,8 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
   const byCid = new Map();      // connection id -> client
   let nextCid = 1;
   const pendingStatus = new Map(); // userId -> timer (debounce)
+  const perms = id => permissionsFor(db, id);
+  const shown = id => perms(id).publicName;   // the name other players see (kid accounts: a generated one)
 
   // ------------------------------------------------------------ presence
   function statusOf(userId) {
@@ -27,7 +30,9 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
   }
 
   function friendEntries(userId) {
-    return db.friendList(userId).map(f => ({ ...f, ...(f.status === 'friends' ? statusOf(f.id) : { online: false }) }));
+    if (!perms(userId).friends) return [];
+    return db.friendList(userId).filter(f => perms(f.id).friends)
+      .map(f => ({ ...f, username: shown(f.id), ...(f.status === 'friends' ? statusOf(f.id) : { online: false }) }));
   }
 
   function sendToUser(userId, msg) {
@@ -41,8 +46,9 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
 
   /** Tell this user's friends about a change (debounced so quick changes coalesce). */
   function announce(userId, toast) {
+    if (!perms(userId).friends) return;   // kid account without friends: nobody hears about it
     if (toast) {
-      for (const f of db.friendList(userId)) if (f.status === 'friends') sendToUser(f.id, { t: 'toast', msg: toast, kind: 'friend' });
+      for (const f of db.friendList(userId)) if (f.status === 'friends' && perms(f.id).friends) sendToUser(f.id, { t: 'toast', msg: toast, kind: 'friend' });
     }
     clearTimeout(pendingStatus.get(userId));
     pendingStatus.set(userId, setTimeout(() => {
@@ -51,8 +57,8 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
       if (!me) return;
       const st = statusOf(userId);
       for (const f of db.friendList(userId)) {
-        if (f.status !== 'friends' || !online.has(f.id)) continue;
-        sendToUser(f.id, { t: 'friend', f: { id: userId, username: me.username, level: me.stats.level, status: 'friends', ...st } });
+        if (f.status !== 'friends' || !online.has(f.id) || !perms(f.id).friends) continue;
+        sendToUser(f.id, { t: 'friend', f: { id: userId, username: shown(me.id), level: me.stats.level, status: 'friends', ...st } });
       }
     }, 250));
   }
@@ -67,7 +73,7 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     online.get(id).add(client);
     pushFriends(id);
     client.send({ t: 'voiceStatus', ...voiceStatus(id) });
-    if (first) announce(id, `${client.user.username} is online!`);
+    if (first) announce(id, `${shown(client.user.id)} is online!`);
   }
 
   function onDisconnect(client) {
@@ -93,7 +99,7 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     if (!client.user) return;
     const prev = client._lastWhere;
     client._lastWhere = client.state?.where || 'menu';
-    if (prev === 'match' && client._lastWhere !== 'match') announce(client.user.id, `${client.user.username} finished their match.`);
+    if (prev === 'match' && client._lastWhere !== 'match') announce(client.user.id, `${shown(client.user.id)} finished their match.`);
     else announce(client.user.id);
   }
 
@@ -102,30 +108,36 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
 
   function addFriend(client, username) {
     const me = client.user;
-    const other = typeof username === 'string' ? db.userByName(username.trim()) : null;
-    if (!other || other.id === me.id) return err(client, 'No player with that exact username.');
+    if (!perms(me.id).friends) return err(client, ASK_PARENT.friends);
+    const name = typeof username === 'string' ? username.trim() : '';
+    const other = name ? db.userByShownName(name) : null;
+    // Kid accounts can only be found by the name others see, and only once a parent allowed friends.
+    const op = other && perms(other.id);
+    if (!other || other.id === me.id || !op.friends || (op.cabined && op.publicName.toLowerCase() !== name.toLowerCase()))
+      return err(client, 'No player with that exact username.');
     if (db.isBlocked(me.id, other.id)) return err(client, 'You can\'t add that player.');
     const f = db.friendship(me.id, other.id);
-    if (f?.status === 'friends') return err(client, `You're already friends with ${other.username}.`);
+    if (f?.status === 'friends') return err(client, `You're already friends with ${shown(other.id)}.`);
     if (f && f.requester === me.id) return err(client, 'Friend request already sent.');
     if (f && f.requester === other.id) return acceptFriend(client, other.id); // they asked first
     if (db.pendingSent(me.id) >= MAX_PENDING) return err(client, 'Too many pending friend requests. Wait for some answers first.');
     if (db.friendCount(me.id) >= MAX_FRIENDS) return err(client, 'Your friends list is full.');
     db.requestFriend(me.id, other.id);
-    client.send({ t: 'toast', msg: `Friend request sent to ${other.username}.`, kind: 'friend' });
-    sendToUser(other.id, { t: 'toast', msg: `${me.username} wants to be friends!`, kind: 'request' });
+    client.send({ t: 'toast', msg: `Friend request sent to ${shown(other.id)}.`, kind: 'friend' });
+    sendToUser(other.id, { t: 'toast', msg: `${shown(me.id)} wants to be friends!`, kind: 'request' });
     pushFriends(me.id); pushFriends(other.id);
   }
 
   function acceptFriend(client, otherId) {
     const me = client.user;
+    if (!perms(me.id).friends) return err(client, ASK_PARENT.friends);
     const f = db.friendship(me.id, otherId);
     if (!f || f.status !== 'pending' || f.requester === me.id) return;
     if (db.friendCount(me.id) >= MAX_FRIENDS) return err(client, 'Your friends list is full.');
     db.acceptFriend(me.id, otherId);
     const other = db.userById(otherId);
-    sendToUser(otherId, { t: 'toast', msg: `${me.username} accepted your friend request!`, kind: 'friend' });
-    client.send({ t: 'toast', msg: `You and ${other?.username} are now friends!`, kind: 'friend' });
+    sendToUser(otherId, { t: 'toast', msg: `${shown(me.id)} accepted your friend request!`, kind: 'friend' });
+    client.send({ t: 'toast', msg: `You and ${shown(otherId)} are now friends!`, kind: 'friend' });
     pushFriends(me.id); pushFriends(otherId);
     if (client.state?.code) refreshVoice(client.state.code);
   }
@@ -150,12 +162,15 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     if (client.state?.code) refreshVoice(client.state.code);
   }
 
-  const areFriends = (a, b) => db.friendship(a, b)?.status === 'friends';
+  // Friends only count while both accounts are allowed friends (a kid account needs a parent's OK).
+  const areFriends = (a, b) => db.friendship(a, b)?.status === 'friends' && perms(a).friends && perms(b).friends;
   function friendClients(userId) { return [...(online.get(userId) || [])]; }
 
   /** "Join" on a friend: join their party, or wait for them to finish. */
   function joinFriend(client, friendId) {
     const me = client.user;
+    if (!perms(me.id).parties) return err(client, ASK_PARENT.parties);
+    if (!perms(friendId).parties) return err(client, 'Your friend can\'t join parties right now.');
     if (!areFriends(me.id, friendId)) return err(client, 'You can only join friends.');
     const conns = friendClients(friendId);
     if (!conns.length) return err(client, 'Your friend is offline.');
@@ -165,9 +180,9 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
 
     if (st?.code && mm.lobbies.has(st.code)) {
       const lobby = mm.lobbies.get(st.code);
-      if (lobby.queued) return err(client, `${friend.username}'s party is searching for a match. Try again in a moment!`);
+      if (lobby.queued) return err(client, `${shown(friendId)}'s party is searching for a match. Try again in a moment!`);
       mm.joinLobby(client, st.code, { trusted: true });   // friendship checked above
-      if (lobby.match) client.send({ t: 'toast', msg: `You joined ${friend.username}'s party. They're mid-match, so hang tight!`, kind: 'party' });
+      if (lobby.match) client.send({ t: 'toast', msg: `You joined ${shown(friendId)}'s party. They're mid-match, so hang tight!`, kind: 'party' });
       return;
     }
     // Friend is solo (menu / queue / match): open a party and wait for them.
@@ -175,23 +190,25 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     if (!lobby || lobby.host !== client) lobby = mm.createLobby(client, 'soak');
     if (st?.where === 'match' || st?.where === 'queue') {
       lobby.waitFor.add(friendId);
-      sendToUser(friendId, { t: 'toast', msg: `${me.username} is waiting for you in a party. You'll join after this match.`, kind: 'party' });
-      client.send({ t: 'toast', msg: `Waiting for ${friend.username}. They'll join your party when their match ends.`, kind: 'party' });
+      sendToUser(friendId, { t: 'toast', msg: `${shown(me.id)} is waiting for you in a party. You'll join after this match.`, kind: 'party' });
+      client.send({ t: 'toast', msg: `Waiting for ${shown(friendId)}. They'll join your party when their match ends.`, kind: 'party' });
     } else {
       lobby.invited.add(friendId);
-      sendToUser(friendId, { t: 'invite', from: me.username, fromId: me.id, code: lobby.code });
-      client.send({ t: 'toast', msg: `Invite sent to ${friend.username}!`, kind: 'party' });
+      sendToUser(friendId, { t: 'invite', from: shown(me.id), fromId: me.id, code: lobby.code });
+      client.send({ t: 'toast', msg: `Invite sent to ${shown(friendId)}!`, kind: 'party' });
     }
     mm.broadcastLobby(lobby);
   }
 
   function inviteFriend(client, friendId) {
     const me = client.user;
+    if (!perms(me.id).parties) return err(client, ASK_PARENT.parties);
+    if (!perms(friendId).parties) return err(client, 'Your friend can\'t join parties right now.');
     if (!areFriends(me.id, friendId)) return;
     let lobby = mm.lobbyOf(client);
     if (!lobby) lobby = mm.createLobby(client, 'soak');
     lobby.invited.add(friendId);   // lets this friend join by the party's private id
-    sendToUser(friendId, { t: 'invite', from: me.username, fromId: me.id, code: lobby.code });
+    sendToUser(friendId, { t: 'invite', from: shown(me.id), fromId: me.id, code: lobby.code });
     client.send({ t: 'toast', msg: 'Invite sent!', kind: 'party' });
   }
 
@@ -201,10 +218,9 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     const now = Date.now();
     const banned = v.muted_until === -1;
     const muted = banned || v.muted_until > now;
-    // Party voice chat (friends only) needs an age answer: 13 or older, or under 13 with parent
-    // consent. There is no parent-consent flow yet, and players can never set parent_ok themselves,
-    // so under-13 accounts simply can't use voice. Moderator bans and strike mutes still apply.
-    const ageOk = v.age_group === '13plus' || (v.age_group === 'under13' && v.parent_ok === 1);
+    // Party voice chat (friends only): 13+ accounts, or a kid account whose parent turned voice on
+    // (see permissions.js). Moderator bans and strike mutes still apply on top.
+    const ageOk = perms(userId).voice;
     const allowed = ageOk && !banned;
     const reason = banned ? 'banned' : !v.age_group ? 'age' : !ageOk ? 'parent' : muted ? 'muted' : null;
     return { allowed, reason, canTalk: allowed && !muted, mutedUntil: v.muted_until, banned, strikes: v.strikes };
@@ -230,7 +246,7 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     const talkers = members.filter(c => voiceStatus(c.user.id).canTalk);
     for (const c of talkers) {
       const peers = talkers.filter(o => o !== c && areFriends(c.user.id, o.user.id) && !db.isBlocked(c.user.id, o.user.id))
-        .map(o => ({ cid: o.cid, name: o.user.username, canTalk: voiceStatus(o.user.id).canTalk }));
+        .map(o => ({ cid: o.cid, name: shown(o.user.id), canTalk: voiceStatus(o.user.id).canTalk }));
       c.voicePeers = new Set(peers.map(p => p.cid));
       c.send({ t: 'voicePeers', peers, me: c.cid });
     }
@@ -306,7 +322,7 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
         if (q.length < 2 || now - (client.lastSearch || 0) < 300) break;
         client.lastSearch = now;
         const list = db.searchUsers(q, 10)
-          .filter(u => u.id !== client.user.id && !db.isBlocked(client.user.id, u.id))
+          .filter(u => u.id !== client.user.id && !db.isBlocked(client.user.id, u.id) && !perms(u.id).cabined)
           .slice(0, 8)
           .map(u => ({ username: u.username, level: u.level, online: !!online.get(u.id)?.size, status: db.friendship(client.user.id, u.id)?.status || null }));
         client.send({ t: 'friendSearch', q, list });
@@ -317,17 +333,17 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
       case 'friendDecline': case 'friendRemove': removeFriend(client, num(msg.id)); break;
       case 'block': block(client, num(msg.id)); break;
       case 'blockName': {
-        const other = typeof msg.username === 'string' ? db.userByName(msg.username) : null;
+        const other = typeof msg.username === 'string' ? db.userByShownName(msg.username) : null;
         if (!other) { err(client, 'Guests can\'t be blocked, but you can mute them.'); break; }
         block(client, other.id);
-        client.send({ t: 'toast', msg: `Blocked ${other.username}. You won't hear each other or be in the same party.`, kind: 'info' });
+        client.send({ t: 'toast', msg: `Blocked ${shown(other.id)}. You won't hear each other or be in the same party.`, kind: 'info' });
         break;
       }
       case 'unblock': db.unblock(client.user.id, num(msg.id)); pushFriends(client.user.id); break;
       case 'joinFriend': joinFriend(client, num(msg.id)); break;
       case 'inviteFriend': inviteFriend(client, num(msg.id)); break;
       case 'report': {
-        const other = typeof msg.username === 'string' ? db.userByName(msg.username) : null;
+        const other = typeof msg.username === 'string' ? db.userByShownName(msg.username) : null;
         if (other && other.id !== client.user.id) {
           db.report(client.user.id, other.id, msg.reason);
           client.send({ t: 'toast', msg: 'Thanks. Our team will review this report.', kind: 'info' });
@@ -370,12 +386,14 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     return lobby.members.some(m => m.user && areFriends(client.user.id, m.user.id));
   }
 
-  /** Matchmaker hook: how a new party starts. Friends-only (invite links only work for friends)
-   *  unless the account said it is 13+; accounts that haven't answered count as under 13.
-   *  Guests keep link parties (Joe's call, Round 6). */
+  /** Matchmaker hook: how a new party starts. Kid accounts (under 13 or no answer, see
+   *  permissions.js) start friends-only; guests keep link parties (Joe's call, Round 6). */
   function defaultAccess(client) {
-    return client.user && db.voice(client.user.id).age_group !== '13plus' ? 'friends' : 'link';
+    return client.user && perms(client.user.id).cabined ? 'friends' : 'link';
   }
+
+  /** Matchmaker hook: may this player create or join parties? (Guests: yes, Joe's call, Round 6.) */
+  function canParty(client) { return !client.user || perms(client.user.id).parties; }
 
   /** Matchmaker hook: blocked players can't share a party. */
   function canShareParty(client, lobby) {
@@ -386,5 +404,5 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
   /** The age answer was saved (POST /api/age): tell every open tab of that player. */
   function pushVoiceStatus(userId) { sendToUser(userId, { t: 'voiceStatus', ...voiceStatus(userId) }); }
 
-  return { canShareParty, friendOfMember, defaultAccess, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, revokeVoice, pushVoiceStatus, online };
+  return { canShareParty, friendOfMember, defaultAccess, canParty, perms, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, revokeVoice, pushVoiceStatus, online };
 }

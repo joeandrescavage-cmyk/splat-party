@@ -115,7 +115,8 @@ async function refreshMe() {
   if (OFFLINE) { renderTop(); return; }
   try {
     const r = await (await fetch('/api/me', { cache: 'no-store' })).json();
-    S.user = r.user; S.googleEnabled = r.googleEnabled; S.history = r.history || [];
+    S.user = r.user; S.account = r.account || null; S.googleEnabled = r.googleEnabled; S.history = r.history || [];
+    if (S.account?.cabined) kidWelcome();
     if (r.needsAge && !S.askedAge) { S.askedAge = true; setTimeout(ageModal, 400); }
     if (S.user?.loadout) S.loadout = sanitizeLoadout(S.user.loadout);
     S.loadout = enforceOwnership(S.loadout, S.user?.owned || null);
@@ -495,8 +496,8 @@ $('#btn-play').onclick = () => {
   saveLoadout(); net.send({ t: 'queue', mode }); showQueue(mode);
 };
 $('#btn-board').onclick = () => { audio.click(); showBoard(); };
-$('#btn-party').onclick = () => { if (OFFLINE) return offlineNote(); audio.click(); saveLoadout(); net.send({ t: 'create', mode: DEFAULT_MODE }); };
-$('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Invite code (e.g. ABCDE-FGHJK)" maxlength="16" style="text-transform:uppercase" autocomplete="off" required><button>Join</button></form>`, b => {
+$('#btn-party').onclick = () => { if (OFFLINE) return offlineNote(); if (kidOff('parties')) return kidNote('parties'); audio.click(); saveLoadout(); net.send({ t: 'create', mode: DEFAULT_MODE }); };
+$('#btn-joincode').onclick = () => OFFLINE ? offlineNote() : kidOff('parties') ? kidNote('parties') : modal(`<h2>Join a Party</h2><form id="jf"><input name="c" placeholder="Invite code (e.g. ABCDE-FGHJK)" maxlength="16" style="text-transform:uppercase" autocomplete="off" required><button>Join</button></form>`, b => {
   b.querySelector('#jf').onsubmit = e => { e.preventDefault(); saveLoadout(); net.send({ t: 'join', code: new FormData(e.target).get('c') }); closeModal(); };
 });
 $('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hint">Plays right in your browser. No waiting, no pressure.</p>
@@ -763,7 +764,7 @@ function showResults(endMsg, game, conn) {
     $('#res-stay').onclick = () => { clearInterval(S.resTimer); S.resTimer = null; $('#res-cd')?.remove(); };
   }
   if (prog?.passRewards?.length) { const pr = prog.passRewards; setTimeout(() => { if (!$('#results').classList.contains('hidden')) revealPass(pr); }, 4200); }
-  for (const b of $$('.addf')) b.onclick = () => { net.send({ t: 'friendAdd', username: b.dataset.name }); b.disabled = true; b.textContent = 'Sent'; };
+  for (const b of $$('.addf')) b.onclick = () => { if (kidOff('friends')) return kidNote('friends'); net.send({ t: 'friendAdd', username: b.dataset.name }); b.disabled = true; b.textContent = 'Sent'; };
   for (const b of $$('.blockp')) b.onclick = () => confirmBlock(b.dataset.name, () => { b.disabled = true; b.textContent = 'Blocked'; });
   $('#res-signup')?.addEventListener('click', () => authModal('register'));
   $('#res-home').onclick = () => { if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
@@ -864,7 +865,37 @@ function activity(f) {
     default: return '🏠 In menus';
   }
 }
+// ---- Kid accounts: the whole game, but friends, parties and voice wait for a parent's OK.
+// Buttons stay visible and say why they're off (and who can turn them on), rather than vanishing.
+const kidOff = what => !!(S.user && S.account?.cabined && !S.account[what]);
+const KID_TEXT = {
+  friends: 'Friends are off on kid accounts. Ask a parent to turn them on.',
+  parties: 'Parties are off on kid accounts. Ask a parent to turn them on. You can still play matches with everyone!',
+};
+function kidNote(what) {
+  modal(`<h2>🧸 Kid account</h2><p>${KID_TEXT[what]}</p>
+    <p class="hint">Other players see you as <b>${esc(S.account?.publicName || '')}</b>, never your username.</p>
+    <div class="row"><button id="kid-ok">OK</button></div>`, b => { b.querySelector('#kid-ok').onclick = closeModal; });
+}
+function kidWelcome() {
+  const key = 'sp_kidnote_' + (S.user?.username || '');
+  if (store.get(key, false)) return;
+  store.set(key, true);
+  setTimeout(() => modal(`<h2>🧸 Your kid account</h2>
+    <p>You can play <b>everything</b>: every mode, Splat City, the Splat Pass, the shop and the locker.</p>
+    <p>Friends, parties and voice chat stay off until a parent turns them on.</p>
+    <p class="hint">Other players see you as <b>${esc(S.account?.publicName || '')}</b>. You still log in with your own username.</p>
+    <div class="row"><button id="kid-ok">Let's play!</button></div>`, b => { b.querySelector('#kid-ok').onclick = closeModal; }), 600);
+}
+
 function renderFriends() {
+  const kidLocked = kidOff('friends');
+  $('#friend-add').hidden = kidLocked;
+  if (kidLocked) {
+    $('#friend-requests').innerHTML = '';
+    $('#friend-list').innerHTML = `<div class="kid-box"><b>🧸 Kid account</b><p>${KID_TEXT.friends}</p><small>Other players see you as <b>${esc(S.account.publicName)}</b>.</small></div>`;
+    return;
+  }
   const reqs = S.friends.filter(f => f.status === 'incoming');
   const out = S.friends.filter(f => f.status === 'outgoing');
   const fr = S.friends.filter(f => f.status === 'friends').sort((a, b) => (b.online - a.online) || a.username.localeCompare(b.username));
@@ -1045,6 +1076,7 @@ net.on('welcome', async m => {
   if (m.playlist) { Object.assign(LAUNCH_PLAYLIST, m.playlist); renderPlay(); }
   S.rotation = m.rotation;
   S.ice = m.ice;
+  if (m.account !== undefined) S.account = m.account;   // kid account? what's on? (also refreshed by /api/me)
   if (m.user && !S.user) await refreshMe();
   S.voice?.setIce(m.ice);
   saveLoadout();
@@ -1265,6 +1297,7 @@ $('#party-invite').onclick = () => {
 };
 /** Results screen: invite a friend. Makes a party first if you're not in one. */
 function inviteFromResults(mode) {
+  if (kidOff('parties')) return kidNote('parties');
   clearInterval(S.resTimer); S.resTimer = null; $('#res-cd')?.remove();
   if (S.party?.invite) return shareInvite(S.party.invite.code);
   saveLoadout();

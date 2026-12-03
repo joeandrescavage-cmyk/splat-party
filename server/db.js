@@ -74,6 +74,19 @@ export function openDb(dataDir) {
       reporter_id INTEGER NOT NULL, reported_id INTEGER NOT NULL,
       at INTEGER NOT NULL, reason TEXT, resolved INTEGER NOT NULL DEFAULT 0
     );
+    -- Kid accounts (under 13, or no age answer) are "cabined": the whole game, but friends, parties
+    -- and voice stay off until a parent approves each one. How a parent proves it's them is a legal
+    -- decision still to be made; for now a moderator records it with scripts/admin.js.
+    CREATE TABLE IF NOT EXISTS parental_consent (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'none',          -- none | pending | granted | withdrawn
+      method TEXT,                                  -- how consent was verified (once decided)
+      granted_at INTEGER, withdrawn_at INTEGER,
+      allow_friends INTEGER NOT NULL DEFAULT 0,
+      allow_parties INTEGER NOT NULL DEFAULT 0,
+      allow_voice INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS blocks (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -82,6 +95,9 @@ export function openDb(dataDir) {
   `);
   db.exec('PRAGMA foreign_keys = ON;');
 
+  // Older databases: add the generated display name kid accounts are shown under.
+  if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'safe_name')) db.exec('ALTER TABLE users ADD COLUMN safe_name TEXT');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_safe_name ON users(safe_name COLLATE NOCASE) WHERE safe_name IS NOT NULL');
   const q = {
     createUser: db.prepare('INSERT INTO users (username, pass_hash, created_at, stats) VALUES (?, ?, ?, ?)'),
     userByName: db.prepare('SELECT * FROM users WHERE username = ?'),
@@ -95,7 +111,7 @@ export function openDb(dataDir) {
     session: db.prepare('SELECT user_id, expires_at FROM sessions WHERE token_hash = ?'),
     delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
     purgeSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
-    leaderboard: db.prepare('SELECT username, xp, level, wins FROM users ORDER BY xp DESC LIMIT ?'),
+    leaderboard: db.prepare('SELECT id, username, xp, level, wins FROM users ORDER BY xp DESC LIMIT ?'),
     searchUsers: db.prepare("SELECT id, username, level FROM users WHERE username LIKE ? ESCAPE '\\' ORDER BY last_login DESC LIMIT ?"),
     addHistory: db.prepare('INSERT INTO match_history (user_id, played_at, mode, stage, result, painted, splats, deaths, xp) VALUES (?,?,?,?,?,?,?,?,?)'),
     history: db.prepare('SELECT played_at, mode, stage, result, painted, splats, deaths, xp FROM match_history WHERE user_id = ? ORDER BY played_at DESC LIMIT 20'),
@@ -132,6 +148,20 @@ export function openDb(dataDir) {
       WHERE r.resolved = 0 ORDER BY r.at`),
     resolve: db.prepare('UPDATE reports SET resolved = 1 WHERE id = ?'),
   };
+  const cq = {
+    get: db.prepare('SELECT * FROM parental_consent WHERE user_id = ?'),
+    upsert: db.prepare(`INSERT INTO parental_consent (user_id, status, method, granted_at, withdrawn_at, allow_friends, allow_parties, allow_voice, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET status=excluded.status, method=excluded.method,
+      granted_at=excluded.granted_at, withdrawn_at=excluded.withdrawn_at, allow_friends=excluded.allow_friends,
+      allow_parties=excluded.allow_parties, allow_voice=excluded.allow_voice, updated_at=excluded.updated_at`),
+    safeName: db.prepare('SELECT safe_name FROM users WHERE id = ?'),
+    setSafeName: db.prepare('UPDATE users SET safe_name = ? WHERE id = ?'),
+    bySafeName: db.prepare('SELECT * FROM users WHERE safe_name = ? COLLATE NOCASE'),
+    nameTaken: db.prepare('SELECT 1 FROM users WHERE username = ? OR safe_name = ? COLLATE NOCASE'),
+  };
+  const ADJ = ['Fuzzy', 'Radical', 'Sparkly', 'Wobbly', 'Zippy', 'Bouncy', 'Sneaky', 'Jolly', 'Turbo', 'Comet', 'Neon', 'Lucky'];
+  const NOUN = ['Dart', 'Duck', 'Boombox', 'Noodle', 'Laser', 'Robot', 'Gecko', 'Puff', 'Yo-yo', 'Pickle', 'Rocket', 'Waffle'];
+  const rnd = n => Math.floor(Math.random() * n);
   const pair = (x, y) => (x < y ? [x, y] : [y, x]);
 
   const parseUser = row => row && {
@@ -150,6 +180,26 @@ export function openDb(dataDir) {
       return Number(r.lastInsertRowid);
     },
     userByName: name => parseUser(q.userByName.get(name)),
+    /** A player by the name other players see: their username, or a kid account's generated name. */
+    userByShownName: name => parseUser(q.userByName.get(name) || cq.bySafeName.get(name)),
+    /** The generated name a kid account is shown under (made once, kept for good). */
+    safeName(id) {
+      const have = cq.safeName.get(id)?.safe_name;
+      if (have) return have;
+      let name;
+      do name = ADJ[rnd(ADJ.length)] + NOUN[rnd(NOUN.length)].replace('-', '') + (100 + rnd(900));
+      while (cq.nameTaken.get(name, name));
+      cq.setSafeName.run(name, id);
+      return name;
+    },
+    consent(id) {
+      return cq.get.get(id) || { user_id: id, status: 'none', method: null, granted_at: null, withdrawn_at: null, allow_friends: 0, allow_parties: 0, allow_voice: 0 };
+    },
+    setConsent(id, c) {
+      const cur = { ...this.consent(id), ...c };
+      cq.upsert.run(id, cur.status, cur.method ?? null, cur.granted_at ?? null, cur.withdrawn_at ?? null,
+        cur.allow_friends ? 1 : 0, cur.allow_parties ? 1 : 0, cur.allow_voice ? 1 : 0, Date.now());
+    },
     userById: id => parseUser(q.userById.get(id)),
     userByGoogle: key => parseUser(q.userByGoogle.get(key)),
     rename: (id, name) => q.rename.run(name, id),

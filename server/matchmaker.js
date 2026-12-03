@@ -24,11 +24,13 @@ const BOT_PETS = ['dog', 'cat', 'bunny', 'chick', 'pig', 'penguin', 'fox', 'pand
 const BOT_OUTFITS = ['midnight', 'snow', 'camo', 'neon', 'sunset'];
 const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika', 'finn', 'cole', 'jax'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const displayName = c => (c.user ? c.user.username : c.name);
+// The name other players see: kid accounts are shown under a generated name (set at connect).
+const displayName = c => (c.user ? c.user.shownName || c.user.username : c.name);
 const INVITE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I: easy to read out and type
 const INVITE_MS = 30 * 60 * 1000;                          // invite links work for 30 minutes
 const INVITE_BAD = 'That invite isn\'t valid. Ask your friend for a new link.';
 const REJOIN_MS = 20000;   // how long a dropped player's match slot waits for them
+const KID_PARTIES = 'Parties are off on kid accounts. Ask a parent to turn them on. You can still play matches with everyone!';
 const JOIN_PER_MIN = 10;                                   // join attempts per connection per minute (twice that per address)
 
 /** Three stages to vote on while waiting: holiday stages first, then the rotation, then a wildcard. */
@@ -203,6 +205,7 @@ export class Matchmaker {
   // lobby.access: 'link' (anyone with the invite) or 'friends' (only friends of someone inside).
   // Under-13 accounts start friends-only.
   createLobby(client, mode) {
+    if (this.canParty && !this.canParty(client)) { client.send({ t: 'error', msg: KID_PARTIES }); return null; }
     if (!playable(mode)) mode = DEFAULT_MODE;
     this.removeEverywhere(client);
     let code;
@@ -258,6 +261,7 @@ export class Matchmaker {
    * trusted: an internal call that already checked the player may join (e.g. joining a friend).
    */
   joinLobby(client, rawCode, { trusted = false } = {}) {
+    if (this.canParty && !this.canParty(client)) return client.send({ t: 'error', msg: KID_PARTIES });
     let lobby = null;
     if (trusted) lobby = this.lobbies.get(rawCode);
     else {
