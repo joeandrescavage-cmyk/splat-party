@@ -136,8 +136,9 @@ export class BotBrain {
       if (!cg.pass[Math.floor(y / COARSE) * cg.cw + Math.floor(x / COARSE)]) continue;
       const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
       const d = Math.hypot(px - p.x, py - p.y);
-      // Prefer the middle of the map (where the fights are), not too far away.
-      const s = -Math.abs(x - w.w / 2) / w.w * 3 - Math.abs(y / w.h - this.lane) * 3 - d / 400 + Math.random() * 2;
+      // Lean toward the middle (where the fights are) but stick to this bot's own lane, so the team
+      // spreads across the flanks instead of funnelling down one central corridor.
+      const s = -Math.abs(x - w.w / 2) / w.w * 1.2 - Math.abs(y / w.h - this.lane) * 4.5 - d / 400 + Math.random() * 2;
       if (s > bs) { bs = s; best = { x: px, y: py }; }
     }
     this.target = best;

@@ -275,7 +275,8 @@ export const STAGES = [
 const blob = (nx, ny, k = 1, wob = 0, lobes = 5) => { const dx = (nx - 0.5) / 0.5, dy = (ny - 0.5) / 0.5, a = Math.atan2(dy, dx); return Math.hypot(dx, dy) < k * (1 + wob * Math.sin(a * lobes)); };
 const OUTLINES = {
   warehouse: (x, y) => !(y < 0.24 && x > 0.52 && x < 0.70) && !(x < 0.13 && y < 0.24) && !(x < 0.07 && y > 0.78),
-  docks:     (x, y) => !(y < 0.34 && Math.abs(x - 0.33) < 0.045) && !(y < 0.28 && Math.abs(x - 0.72) < 0.045) && !(x < 0.08 && y < 0.2),
+  // Slips cut in from the quay edge: kept shallow so the flank lanes stay wide and nobody gets funnelled onto the bridge.
+  docks:     (x, y) => !(y < 0.22 && Math.abs(x - 0.33) < 0.04) && !(y < 0.18 && Math.abs(x - 0.72) < 0.04) && !(x < 0.08 && y < 0.2),
   mall:      (x, y) => Math.abs(x - 0.5) / 0.5 + Math.abs(y - 0.5) / 0.5 < 1.52,
   waterpark: (x, y) => blob(x, y, 1.0, 0, 1) || (Math.abs(y - 0.5) < 0.2 && x < 0.2),
   junkyard:  (x, y) => x + (1 - y) * 0.22 > 0.12 && !(y < 0.16 && x > 0.2 && x < 0.34) && !(y < 0.3 && x > 0.6 && x < 0.66),

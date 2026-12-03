@@ -1413,3 +1413,23 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 .xhair b { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6); }
 .xhair.hot i { inset: 3px; border-color: #ff3d8b; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 0 12px #ff3d8b; }
 .xhair.hot b { background: #ff3d8b; }
+
+/* ---- Phone pass 2: banners sized to the room between the left controls and the minimap/SUB/SPECIAL
+   column, so long ones ("Swamp Things · …", "PATIENT ZERO: …") wrap instead of clipping or covering
+   buttons; a slimmer scoreboard on short screens; nothing under the notch or Dynamic Island. */
+#hud.touch-on .banner, #hud.touch-on .goal-tip {
+  max-width: min(58vw, calc(100vw - 2 * (150px + max(10px, env(safe-area-inset-left), env(safe-area-inset-right)))));
+  overflow-wrap: anywhere; text-wrap: balance;
+}
+#quit { left: max(10px, env(safe-area-inset-left)); }
+@media (max-height: 420px) {
+  #hud.touch-on .hud-top { padding: 1px 8px 3px; width: min(190px, 30vw); }
+  #hud.touch-on .timer { font-size: 17px; }
+  #hud.touch-on .rb { height: 9px; }
+  #hud.touch-on .rb .rl, #hud.touch-on .rb b { font-size: 7px; }
+  #hud.touch-on .soak { top: calc(max(4px, env(safe-area-inset-top)) + 46px); }
+  #hud.touch-on .banner, #hud.touch-on .goal-tip { top: calc(max(4px, env(safe-area-inset-top)) + 60px); font-size: clamp(12px, 2.6vw, 18px); }
+  #hud.touch-on .center-msg.respawn { font-size: 20px; padding: 4px 14px; }
+}
+/* Nametags on touch: smaller, and only the closest few (see declutterTags). */
+#hud.touch-on .nametag { font-size: 10px; }

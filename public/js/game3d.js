@@ -1600,10 +1600,12 @@ export class Game {
     list.sort((a, b) => a._d - b._d);
     const kept = [];
     const cx = (this.engine.getRenderWidth() / this.dpr) / 2, cy = (this.engine.getRenderHeight() / this.dpr) * 0.45;
+    // Small touch screens: tighter "near" zone, more room between names, and at most four at once.
+    const touch = !!this.touch?.active, nearD = touch ? 115 : 150, nearC = touch ? 70 : 90, gapX = touch ? 84 : 70, gapY = touch ? 26 : 22, cap = touch ? 4 : 99;
     for (const tag of list) {
-      const near = tag._d < 150 || Math.hypot(tag._sx - cx, tag._sy - cy) < 90 || tag._hot;
-      const hit = kept.some(k => Math.abs(k._sx - tag._sx) < 70 && Math.abs(k._sy - tag._sy) < 22);
-      const showName = near && !hit;
+      const near = tag._d < nearD || Math.hypot(tag._sx - cx, tag._sy - cy) < nearC || tag._hot;
+      const hit = kept.some(k => Math.abs(k._sx - tag._sx) < gapX && Math.abs(k._sy - tag._sy) < gapY);
+      const showName = near && !hit && kept.length < cap;
       tag.classList.toggle('quiet', !showName);
       if (showName) kept.push(tag);
     }

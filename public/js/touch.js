@@ -62,8 +62,9 @@ export class TouchControls {
       for (const t of e.changedTouches) {
         const target = document.elementFromPoint(t.clientX, t.clientY);
         if (target?.closest('.tbtn')) continue;   // buttons handle themselves
-        if (t.clientX < window.innerWidth * 0.42) {
-          if (this.move) continue;
+        // A fixed stick only claims touches near it; the rest of the left side stays a look zone.
+        const nearFixed = this.stick.mode !== 'fixed' || (() => { const f = fixedAt(); return Math.hypot(t.clientX - f.x, t.clientY - f.y) < 62 * (this.stick.size || 1) * 2.2; })();
+        if (t.clientX < window.innerWidth * 0.42 && nearFixed && !this.move) {
           if (this.stick.mode === 'fixed') {
             const f = fixedAt();
             this.move = { id: t.identifier, ox: f.x, oy: f.y, x: 0, y: 0, fixed: true };
@@ -95,7 +96,7 @@ export class TouchControls {
         }
         for (const f of [this.look, this.fireTouch]) {
           if (!f || f.id !== t.identifier) continue;
-          this.aimDelta += (t.clientX - f.lx) * AIM_SENS;
+          this.aimDelta += (t.clientX - f.lx) * AIM_SENS * (f === this.fireTouch ? 0.85 : 1);   // steadier while shooting
           this.rangeDelta += (f.ly - t.clientY);
           f.lx = t.clientX; f.ly = t.clientY;
           this.lastLook = performance.now();
@@ -126,6 +127,7 @@ export class TouchControls {
       const b = this.el.querySelector(`.${cls}`);
       b.addEventListener('touchstart', e => {
         e.preventDefault(); e.stopPropagation(); this.show(); this.onPress?.();
+        if (this.fireTouch) return;                                  // already firing with another finger: keep that one
         const t = e.changedTouches[0];
         this.fireTouch = { id: t.identifier, lx: t.clientX, ly: t.clientY };
         b.classList.add('down');

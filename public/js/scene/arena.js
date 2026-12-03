@@ -33,8 +33,10 @@ export const NEON = { pink: '#ff2e88', teal: '#19e3d1', orange: '#ff8a3d', yello
 
 // ---------------------------------------------------------------------------
 // Floor texture painters. ppc = pixels per cell.
+// Cap iteration count so high-res canvases never loop millions of times
 function noise(c, W, H, n, alpha) {
-  for (let i = 0; i < n; i++) {
+  const count = Math.min(n, 25000);
+  for (let i = 0; i < count; i++) {
     c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * alpha})`;
     c.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 2);
   }
@@ -678,10 +680,12 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
         const y = 30 + rr() * 170; sc.globalAlpha = (0.35 + rr() * 0.5) * alpha; sc.fillStyle = POP[i % POP.length];
         sc.beginPath(); sc.arc(rr() * SW, y, 1.5 + rr() * 2.5, 0, 7); sc.fill();
       }
+      // The skyline shapes cost a 4096x160 texture: skipped on low quality (phones, Chromebooks).
+      if (quality !== 'low') {
       const BW = 4096, BH = 160;
       const bt = new B.DynamicTexture('skyBand', { width: BW, height: BH }, scene, true), bc = bt.getContext();
       bc.clearRect(0, 0, BW, BH);
-      bc.globalAlpha = alpha; bc.lineCap = 'round'; bc.lineJoin = 'round';
+      bc.globalAlpha = alpha * (quality === 'medium' ? 0.7 : 1); bc.lineCap = 'round';   // quieter on phones: the action stays the brightest thing on screen bc.lineJoin = 'round';
       const outline = (w) => { bc.strokeStyle = INK; bc.lineWidth = w; bc.stroke(); };
       const shapes = [
         (x, y, s, c) => { bc.beginPath(); bc.moveTo(x - s, y + s * 0.8); bc.lineTo(x, y - s * 0.9); bc.lineTo(x + s, y + s * 0.8); bc.closePath(); bc.fillStyle = c; bc.fill(); outline(5); },          // triangle
@@ -705,6 +709,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
       const bm = new B.StandardMaterial('skyBandMat', scene);
       bm.diffuseTexture = bt; bm.emissiveTexture = bt; bm.useAlphaFromDiffuseTexture = true; bm.disableLighting = true; bm.fogEnabled = false; bm.backFaceCulling = false;
       band.material = bm; band.infiniteDistance = true; band.isPickable = false; band.applyFog = false; bm.freeze();
+      }
       sc.globalAlpha = 1;
     }
     st.update(false);
