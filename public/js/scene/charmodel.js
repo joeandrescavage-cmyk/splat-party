@@ -339,7 +339,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   for (const m of meshes) if (m.material) {
     m.material.albedoTexture = M.skins[cid];
     // Satin vinyl, not high gloss: a shiny bald toy head reads badly, and the hair is painted on it.
-    if ('roughness' in m.material) { m.material.roughness = 0.62; if (m.material.clearCoat?.isEnabled) { m.material.clearCoat.intensity = 0.18; m.material.clearCoat.roughness = 0.35; } }
+    if ('roughness' in m.material) { m.material.roughness = 0.68; m.material.metallic = 0; m.material.metallicF0Factor = 0.3; if (m.material.clearCoat) m.material.clearCoat.isEnabled = false; }   // satin skin and painted hair: no plastic sheen
     m.material.albedoColor = recolor?.top ? B.Color3.FromHexString(recolor.top).scale(0.35).add(new B.Color3(0.65, 0.65, 0.65)) : B.Color3.White();
   }
 
@@ -429,7 +429,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     softHair(kh, hs[0], hs[1], R);
     // Matte, so the hair reads as a molded piece instead of a shiny dome.
-    const hmat = scene._hairMat ||= Object.assign(new B.StandardMaterial('hairMat', scene), { specularColor: new B.Color3(0.08, 0.08, 0.08), specularPower: 12 });
+    const hmat = scene._hairMat ||= Object.assign(new B.StandardMaterial('hairMat', scene), { specularColor: B.Color3.Black() });
     const hm = kh.merge('hair' + id, hmat); if (hm) { hm.isPickable = false; extras.push(hm); }
   }
   // Team marker: a little coloured triangle floating over your head.

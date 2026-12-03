@@ -143,8 +143,8 @@ void main() {
   float diff = 0.78 + 0.22 * max(dot(n, L), 0.0);
   float edge = smoothstep(0.02, 0.3, cover) * (1.0 - smoothstep(0.35, 0.85, cover));
   float pulse = 0.92 + 0.08 * sin(time * 2.2 + vWorld.x * 0.15 + vWorld.z * 0.11);
-  vec3 col = base * diff * pulse * 0.95 + base * edge * 0.9 + vec3(edge * 0.25);
-  gl_FragColor = vec4(col, max(cover * 0.5 * opacity, edge * 0.95));
+  vec3 col = base * diff * pulse * 1.15 + base * edge * 0.9 + vec3(edge * 0.25);   // a touch hot so warm colors don't go muddy
+  gl_FragColor = vec4(col, max(cover * 0.75 * opacity, edge * 0.95));   // dense enough that orange stays orange on the dark night floors
 }`;
 
 export function gooMaterial(scene, paintTex, gridW, gridH, colors, { inflate = 0, sampleIn = 0, name = 'goo', opacity = 0.97 } = {}) {
