@@ -37,6 +37,7 @@ export class TouchControls {
     this.look = null;            // { id, lx, ly } swipe-to-aim finger
     this.fireTouch = null;       // finger holding a FIRE button (can drag to aim)
     this.aimDelta = 0;           // accumulated aim turn since last read
+    this.rangeDelta = 0;         // accumulated vertical drag (up = shoot farther)
     this.lastLook = 0;           // time of last aim swipe
     this.btn = { swim: false, dash: false, jump: false, sub: false, special: false };
     const stickEl = this.el.querySelector('.stick');
@@ -92,6 +93,7 @@ export class TouchControls {
         for (const f of [this.look, this.fireTouch]) {
           if (!f || f.id !== t.identifier) continue;
           this.aimDelta += (t.clientX - f.lx) * AIM_SENS;
+          this.rangeDelta += (f.ly - t.clientY);
           f.lx = t.clientX; f.ly = t.clientY;
           this.lastLook = performance.now();
         }
@@ -157,13 +159,13 @@ export class TouchControls {
     const out = {
       active: this.active,
       move: this.move ? { x: this.move.x, y: this.move.y } : null,
-      aimDelta: this.aimDelta,
+      aimDelta: this.aimDelta, rangeDelta: this.rangeDelta,
       aiming: !!this.look || !!this.fireTouch,
       sinceLook: performance.now() - this.lastLook,
       firing: !!this.fireTouch,
       swim: this.btn.swim, dash: this.btn.dash, jump: this.btn.jump, sub: this.btn.sub, special: this.btn.special,
     };
-    this.aimDelta = 0;
+    this.aimDelta = 0; this.rangeDelta = 0;
     this.btn.sub = false; this.btn.special = false;   // one-shot presses
     return out;
   }

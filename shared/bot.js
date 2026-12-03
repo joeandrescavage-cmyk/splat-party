@@ -28,7 +28,8 @@ function coarseGrid(match, team) {
   return (match._coarse[team] = { cw, ch, pass });
 }
 
-function bfsPath(grid, sx, sy, tx, ty) {
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+function bfsPath(grid, sx, sy, tx, ty, dirs = DIRS) {
   const { cw, ch, pass } = grid;
   const start = sy * cw + sx, goal = ty * cw + tx;
   if (!pass[goal]) return null;
@@ -40,7 +41,7 @@ function bfsPath(grid, sx, sy, tx, ty) {
     const c = q[head++];
     if (c === goal) break;
     const x = c % cw, y = (c / cw) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    for (const [dx, dy] of dirs) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue;
       const n = ny * cw + nx;
@@ -69,6 +70,12 @@ export class BotBrain {
     this.aggression = 0.2 + Math.random() * 0.4;
     this.fireDuty = 33;   // of every 45 ticks, how many it holds the trigger
     this.wander = Math.random() * Math.PI * 2;
+    // Each bot has a favourite lane across the map and its own way of breaking ties between equally
+    // short routes, so a lobby fans out over side aisles instead of marching single file down the middle.
+    this.lane = 0.12 + Math.random() * 0.76;
+    this.dirs = DIRS.slice().sort(() => Math.random() - 0.5);
+    this.fleeT = 0;
+    this.nerve = Math.random();          // Swamp Things: how well this bot keeps its head (some just panic)
   }
 
   /** Easier profile, used for an all-bot team playing against humans. */
@@ -104,7 +111,8 @@ export class BotBrain {
     const foes = m.players.filter(q => q.alive && q.squad !== p.squad);
     if (foes.length && Math.random() < 0.6) {
       const q = foes[Math.floor(Math.random() * foes.length)];
-      this.target = { x: q.x + (Math.random() - 0.5) * 120, y: q.y + (Math.random() - 0.5) * 120 };
+      const side = (this.lane - 0.5) * 220;
+      this.target = { x: q.x + (Math.random() - 0.5) * 120, y: q.y + side + (Math.random() - 0.5) * 80 };
       if (this.passable(this.target)) { this.planPath(); return; }
     }
     let best = null, bs = -Infinity;
@@ -117,7 +125,7 @@ export class BotBrain {
       const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
       const d = Math.hypot(px - p.x, py - p.y);
       // Prefer the middle of the map (where the fights are), not too far away.
-      const s = -Math.abs(x - w.w / 2) / w.w * 4 - d / 400 + Math.random() * 2;
+      const s = -Math.abs(x - w.w / 2) / w.w * 3 - Math.abs(y / w.h - this.lane) * 3 - d / 400 + Math.random() * 2;
       if (s > bs) { bs = s; best = { x: px, y: py }; }
     }
     this.target = best;
@@ -134,14 +142,14 @@ export class BotBrain {
     const p = this.p, g = coarseGrid(this.m, p.team);
     const sx = Math.floor(p.x / CELL / COARSE), sy = Math.floor(p.y / CELL / COARSE);
     const tx = Math.floor(this.target.x / CELL / COARSE), ty = Math.floor(this.target.y / CELL / COARSE);
-    let path = bfsPath(g, sx, sy, tx, ty);
+    let path = bfsPath(g, sx, sy, tx, ty, this.dirs);
     // Standing somewhere the coarse grid calls blocked (tight corners, next to props): route from the
     // nearest open node instead of walking straight at the target into a wall.
     for (let r = 1; !path && r <= 3; r++) for (let dy = -r; dy <= r && !path; dy++) for (let dx = -r; dx <= r && !path; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const nx = sx + dx, ny = sy + dy;
       if (nx < 0 || ny < 0 || nx >= g.cw || ny >= g.ch || !g.pass[ny * g.cw + nx]) continue;
-      const rest = bfsPath(g, nx, ny, tx, ty);
+      const rest = bfsPath(g, nx, ny, tx, ty, this.dirs);
       if (rest) path = [{ x: (nx + 0.5) * COARSE * CELL, y: (ny + 0.5) * COARSE * CELL }, ...rest];
     }
     this.path = path || [];
@@ -199,6 +207,45 @@ export class BotBrain {
       this.pickTarget(this.refilling);
     }
     if (moveAng !== null) { inp.mx = Math.cos(moveAng); inp.my = Math.sin(moveAng); }
+    // Personal space: steer away from anyone right on top of us (breaks up conga lines and clumps).
+    if (moveAng !== null) {
+      let ax = 0, ay = 0;
+      for (const q of m.players) {
+        if (q === p || !q.alive) continue;
+        const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
+        if (d > 0.01 && d < 34) { const k = (34 - d) / 34; ax += dx / d * k; ay += dy / d * k; }
+      }
+      if (ax || ay) { inp.mx += ax * 0.9; inp.my += ay * 0.9; const l = Math.hypot(inp.mx, inp.my); inp.mx /= l; inp.my /= l; }
+    }
+    // Swamp Things: a dry bot with a swampy player closing in runs for it, then kites (backs off
+    // while spraying) once it has some room.
+    if (m.rules === 'infected' && !p.zombie) {
+      let z = null, zd = 95 + this.nerve * 60;
+      for (const q of m.players) { if (!q.alive || !q.zombie) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < zd && !lineBlocked(m.world, p.x, p.y, q.x, q.y)) { zd = d; z = q; } }
+      this.fleeT = z ? this.fleeT + 1 : 0;
+      if (z && this.fleeT < this.reaction) z = null;          // takes a moment to notice
+      if (z) {
+        const away = Math.atan2(p.y - z.y, p.x - z.x), jig = Math.sin((m.tick + p.id * 13) / 18) * 0.7;
+        let fa = away + jig;
+        // Running into a wall? Swing sideways instead.
+        if (lineBlocked(m.world, p.x, p.y, p.x + Math.cos(fa) * 40, p.y + Math.sin(fa) * 40)) fa = away + (p.id % 2 ? 1.4 : -1.4);
+        inp.mx = Math.cos(fa); inp.my = Math.sin(fa);
+        if (m.tick % 45 === p.id % 45) { this.target = { x: p.x + Math.cos(away) * 260, y: p.y + Math.sin(away) * 260 }; if (this.passable(this.target)) this.planPath(); else this.target = null; }
+        if (this.nerve < 0.5 && zd < 100) {          // the jumpier half bolt: sprint, slide and hop away
+          inp.n = this.nerve > 0.2 || (m.tick + p.id * 11) % 60 < 30;
+          if (Math.random() < 0.05) inp.ds = true;
+          if ((m.tick + p.id * 7) % 40 < 2) inp.j = true;
+          inp.a = fa;
+          return;
+        }
+        if (!lineBlocked(m.world, p.x, p.y, z.x, z.y)) {   // room to breathe: back-pedal and spray it
+          inp.a = Math.atan2(z.y - p.y, z.x - p.x) + (Math.random() - 0.5) * this.aimErr * 2;
+          inp.d = zd;
+          inp.f = p.ink > 3 && (m.tick + p.id * 7) % 45 < this.fireDuty;
+          return;
+        }
+      }
+    }
 
     // Stuck detection.
     if (m.tick % 30 === 0) {

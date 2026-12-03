@@ -1142,9 +1142,10 @@ export class Game {
       this.yaw += t.aimDelta;                               // swipe turns the camera
       // Just running (not aiming)? Gently turn to face where you're going.
       if (!t.aiming && t.sinceLook > 800 && (fwd || side) && fwd > -0.3) this.yaw += Math.atan2(side, Math.max(0.01, fwd)) * 0.04;
-      if (t.firing) this.yaw = this.aimAssist(this.yaw);
-      dist = 160;
+      this.touchDist = Math.max(70, Math.min(300, (this.touchDist ?? 170) + t.rangeDelta * 0.9));
+      dist = this.touchDist;
       fire = fire || t.firing || (this.autoFire && t.aiming);          // auto-fire: aiming shoots
+      if (fire) this.yaw = this.aimAssist(this.yaw);
       sprint = sprint || t.swim;
       // Auto-fire also sprints for you: stick pushed most of the way forward while you're not aiming.
       if (this.autoFire && !t.aiming && !t.firing && fwd > 0.85) sprint = true;
@@ -1396,6 +1397,23 @@ export class Game {
       }
       this.setTag(id, view, x, y, pb, info, mine);
     }
+    this.declutterTags();
+  }
+
+  /** Nameplates: far ones fade, and when several overlap only the nearest keeps its name. */
+  declutterTags() {
+    const list = [];
+    for (const tag of this.nameTags.values()) if (tag._show) list.push(tag);
+    list.sort((a, b) => a._d - b._d);
+    const kept = [];
+    const cx = (this.engine.getRenderWidth() / this.dpr) / 2, cy = (this.engine.getRenderHeight() / this.dpr) * 0.45;
+    for (const tag of list) {
+      const near = tag._d < 150 || Math.hypot(tag._sx - cx, tag._sy - cy) < 90 || tag._hot;
+      const hit = kept.some(k => Math.abs(k._sx - tag._sx) < 70 && Math.abs(k._sy - tag._sy) < 22);
+      const showName = near && !hit;
+      tag.classList.toggle('quiet', !showName);
+      if (showName) kept.push(tag);
+    }
   }
 
   /** Trailer recording: advance exactly one tick (input, game step, rendered frame). */
@@ -1594,6 +1612,8 @@ export class Game {
     const sx = pos.x / this.dpr, sy = pos.y / this.dpr;
     const show = pos.z > 0 && pos.z < 1 && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
     tag.style.display = show ? '' : 'none';
+    tag._show = show && !mine; tag._sx = sx; tag._sy = sy; tag._d = Math.hypot(x - this.me.x, y - this.me.y);
+    tag._hot = this.rules === 'infected' && !!pb.zombie;
     tag.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
     const max = maxHpFor(info.char);
     const hp = Math.max(0, Math.min(1, pb.hp / max));
@@ -1705,6 +1725,7 @@ export class Game {
     // Chase camera: behind & above you, looking the way you aim.
     const aspect = this.engine.getRenderWidth() / this.engine.getRenderHeight();
     const pull = aspect < 1 ? 1.35 : aspect < 1.4 ? 1.12 : aspect > 1.95 ? 1.2 : 1;     // portrait phones, and very wide short screens, see a bit more
+    const lift = this.touch?.active ? 1.16 : 1;                                       // touch: look down over your head, not at the back of your hat
     if (this.camYaw === undefined) this.camYaw = this.yaw ?? 0;
     this.camYaw = lerpAng(this.camYaw, this.yaw ?? 0, 1 - Math.pow(0.000001, dt));
     const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
@@ -1717,7 +1738,7 @@ export class Game {
     cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
     // Backed against a wall: what the camera loses in distance it gains in height, so you never fill the screen.
     const lost = Math.hypot(tx - fx * dist + fz * shoulder - cx, tz - fz * dist - fx * shoulder - cz);
-    const goalPos = new B.Vector3(cx, CAM.height * pull * (1 - zm * 0.38) + camZ + Math.min(2.5, lost * 0.3), cz);
+    const goalPos = new B.Vector3(cx, CAM.height * pull * lift * (1 - zm * 0.38) + camZ + Math.min(2.5, lost * 0.3), cz);
     // Walk from you toward where the camera wants to be; if something tall is in the way, stop in
     // front of it and rise a little instead of ending up inside it.
     {
