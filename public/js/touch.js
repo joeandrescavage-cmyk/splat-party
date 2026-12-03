@@ -39,6 +39,9 @@ export class TouchControls {
     this.aimDelta = 0;           // accumulated aim turn since last read
     this.rangeDelta = 0;         // accumulated vertical drag (up = shoot farther)
     this.lastLook = 0;           // time of last aim swipe
+    // Add soft aim-assist weight & pitch bias helper on TouchControls
+    this.aimAssist = 0.22;       // gentle pull when dragging near a target in client space
+    this.pitchBias = 0.7;        // pitch follows at this share of the yaw pull
     this.btn = { swim: false, dash: false, jump: false, sub: false, special: false };
     const stickEl = this.el.querySelector('.stick');
     const ghostEl = this.el.querySelector('.stick-ghost');
@@ -130,6 +133,10 @@ export class TouchControls {
       }, { passive: false });
     }
     // Action buttons.
+    const releaseBtn = (b, key, hold) => {
+      b.classList.remove('down');
+      if (hold && key) this.btn[key] = false;
+    };
     const bind = (cls, key, hold) => {
       const b = this.el.querySelector(`.tbtn.${cls}`);
       b.addEventListener('touchstart', e => {
@@ -137,7 +144,8 @@ export class TouchControls {
         this.btn[key] = true; this.onPress?.(); b.classList.add('down');
         try { navigator.vibrate?.(6); } catch {}
       }, { passive: false });
-      b.addEventListener('touchend', e => { e.preventDefault(); if (hold) this.btn[key] = false; b.classList.remove('down'); });
+      b.addEventListener('touchend', e => { e.preventDefault(); releaseBtn(b, key, hold); });
+      b.addEventListener('touchcancel', () => releaseBtn(b, key, hold));   // a system gesture or call stole the touch: don't leave Sprint held
     };
     bind('swim', 'swim', true); bind('dsh', 'dash', true); bind('jmp', 'jump', true); bind('sub', 'sub', false); bind('spc', 'special', false);
 
@@ -168,6 +176,30 @@ export class TouchControls {
     this.aimDelta = 0; this.rangeDelta = 0;
     this.btn.sub = false; this.btn.special = false;   // one-shot presses
     return out;
+  }
+
+  /**
+   * Soft aim assist for touch. While a thumb is aiming, nudge yaw and pitch a little toward the
+   * enemy nearest the crosshair on screen. The pull fades to nothing at the edge of a circle
+   * (a share of the screen width), and each call is capped so it never snaps.
+   *   cx, cy:  crosshair position in client pixels
+   *   targets: [{ sx, sy, yaw, pitch }] enemy screen positions (client px) and the yaw/pitch that
+   *            would put a dart on them
+   * Returns { yaw, pitch } (unchanged when nothing is close, or the thumb isn't aiming).
+   */
+  assist(yaw, pitch, cx, cy, targets, { radius = 0.14, maxStep = 0.03 } = {}) {
+    if (!this.active || !(this.look || this.fireTouch) || !targets?.length || this.aimAssist <= 0) return { yaw, pitch };
+    const R = (window.innerWidth || 800) * radius;
+    let best = null, bd = R;
+    for (const t of targets) { const d = Math.hypot(t.sx - cx, t.sy - cy); if (d < bd) { bd = d; best = t; } }
+    if (!best) return { yaw, pitch };
+    const fall = 1 - bd / R, w = this.aimAssist * fall * fall;               // strongest right on the crosshair
+    const clampStep = v => Math.max(-maxStep, Math.min(maxStep, v));
+    let dy = best.yaw - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    return {
+      yaw: yaw + clampStep(dy * w),
+      pitch: pitch + clampStep((best.pitch - pitch) * w * this.pitchBias),
+    };
   }
 
   destroy() { this.cleanup(); this.el.remove(); }

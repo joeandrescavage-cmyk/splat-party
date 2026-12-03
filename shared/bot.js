@@ -117,8 +117,14 @@ export class BotBrain {
     const foes = m.players.filter(q => q.alive && q.squad !== p.squad);
     if (foes.length && Math.random() < 0.6) {
       const q = foes[Math.floor(Math.random() * foes.length)];
-      const side = (this.lane - 0.5) * 220;
-      this.target = { x: q.x + (Math.random() - 0.5) * 120, y: q.y + side + (Math.random() - 0.5) * 80 };
+      // Flank: offset sideways from the line between us, by this bot's favourite lane.
+      const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len; // perpendicular to approach line
+      const lat = (this.lane - 0.5) * 180;
+      this.target = {
+        x: q.x + nx * lat + (Math.random() - 0.5) * 90,
+        y: q.y + ny * lat + (Math.random() - 0.5) * 90,
+      };
       if (this.passable(this.target)) { this.planPath(); return; }
     }
     let best = null, bs = -Infinity;
@@ -226,26 +232,34 @@ export class BotBrain {
     // Swamp Things: a dry bot with a swampy player closing in runs for it, then kites (backs off
     // while spraying) once it has some room.
     if (m.rules === 'infected' && !p.zombie) {
-      let z = null, zd = 95 + this.nerve * 60;
-      for (const q of m.players) { if (!q.alive || !q.zombie) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < zd && !lineBlocked(m.world, p.x, p.y, q.x, q.y)) { zd = d; z = q; } }
+      let z = null, zd = 115 + this.nerve * 65;
+      for (const q of m.players) {
+        if (!q.alive || !q.zombie) continue;
+        const d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (d < zd && !lineBlocked(m.world, p.x, p.y, q.x, q.y)) { zd = d; z = q; }
+      }
       this.fleeT = z ? this.fleeT + 1 : 0;
-      if (z && this.fleeT < this.reaction) z = null;          // takes a moment to notice
-      if (z) {
-        const away = Math.atan2(p.y - z.y, p.x - z.x), jig = Math.sin((m.tick + p.id * 13) / 18) * 0.7;
+      if (z && this.fleeT >= Math.max(4, Math.floor(this.reaction * 0.5))) {
+        const away = Math.atan2(p.y - z.y, p.x - z.x);
+        const jig = Math.sin((m.tick + p.id * 13) / 14) * 0.65;
         let fa = away + jig;
-        // Running into a wall? Swing sideways instead.
-        if (lineBlocked(m.world, p.x, p.y, p.x + Math.cos(fa) * 40, p.y + Math.sin(fa) * 40)) fa = away + (p.id % 2 ? 1.4 : -1.4);
-        inp.mx = Math.cos(fa); inp.my = Math.sin(fa);
+        if (lineBlocked(m.world, p.x, p.y, p.x + Math.cos(fa) * 44, p.y + Math.sin(fa) * 44)) {
+          fa = away + (p.id % 2 ? 1.35 : -1.35);
+        }
+        inp.mx = Math.cos(fa);
+        inp.my = Math.sin(fa);
+        // Re-plan a getaway route now and then so it doesn't run itself into a corner.
         if (m.tick % 45 === p.id % 45) { this.target = { x: p.x + Math.cos(away) * 260, y: p.y + Math.sin(away) * 260 }; if (this.passable(this.target)) this.planPath(); else this.target = null; }
-        if (this.nerve < 0.5 && zd < 100) {          // the jumpier half bolt: sprint, slide and hop away
-          inp.n = this.nerve > 0.2 || (m.tick + p.id * 11) % 60 < 30;
-          if (Math.random() < 0.05) inp.ds = true;
-          if ((m.tick + p.id * 7) % 40 < 2) inp.j = true;
+        inp.n = zd < 130; // sprint to create separation
+        if (zd < 75 && Math.random() < 0.08) inp.ds = true; // slide away when pressured close
+
+        if (this.nerve < 0.5 || zd < 80) {
           inp.a = fa;
           return;
         }
-        if (!lineBlocked(m.world, p.x, p.y, z.x, z.y)) {   // room to breathe: back-pedal and spray it
-          inp.a = Math.atan2(z.y - p.y, z.x - p.x) + (Math.random() - 0.5) * this.aimErr * 2;
+        if (!lineBlocked(m.world, p.x, p.y, z.x, z.y)) {
+          // Kite: keep moving away/laterally while aiming back to slow/push the zombie
+          inp.a = Math.atan2(z.y - p.y, z.x - p.x) + (Math.random() - 0.5) * this.aimErr * 1.8;
           inp.d = zd;
           inp.f = p.ink > 3 && (m.tick + p.id * 7) % 45 < this.fireDuty;
           return;

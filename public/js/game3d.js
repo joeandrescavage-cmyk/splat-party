@@ -1301,7 +1301,8 @@ export class Game {
       // Thumb off the aim pad for a bit: ease back to level so you're never stuck staring at the sky or floor.
       if (!t.aiming && t.sinceLook > 1200) this.pitch += (PITCH0 - this.pitch) * Math.min(1, step * 2);
       fire = fire || t.firing || (this.autoFire && t.aiming);          // auto-fire: aiming shoots
-      if (fire) this.yaw = this.aimAssist(this.yaw);
+      if (t.aiming) { const as = this.touch.assist(this.yaw, this.pitch, this.xhairX ?? -1e4, this.xhairY ?? -1e4, this.assistTargets()); this.yaw = as.yaw; this.pitch = clampPitch(as.pitch); }
+      else if (fire) this.yaw = this.aimAssist(this.yaw);
       sprint = sprint || t.swim;
       // Auto-fire also sprints for you: stick pushed most of the way forward while you're not aiming.
       if (this.autoFire && !t.aiming && !t.firing && fwd > 0.85) sprint = true;
@@ -1353,6 +1354,25 @@ export class Game {
     const inp = { t: 'in', s: ++this.seq, mx, my, a: aimAng, d: dist, pt: Math.round(this.pitch * 1000) / 1000, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
     this.edge.sb = false; this.edge.sp = false;
     return inp;
+  }
+
+  /** Enemies on screen for touch aim assist: client-pixel position plus the yaw/pitch that hits them. */
+  assistTargets() {
+    const last = this.snaps[this.snaps.length - 1];
+    if (!last || !this.cam) return [];
+    const w = this.engine.getRenderWidth(), h = this.engine.getRenderHeight(), k = (this.canvas.clientWidth || w) / w;
+    const r = this.canvas.getBoundingClientRect(), vp = this.cam.viewport.toGlobal(w, h), tm = this.scene.getTransformMatrix();
+    const out = [];
+    for (const [id, p] of last.players) {
+      const info = this.infos.get(id);
+      if (!info || info.team === this.myTeam || p.life <= 0 || p.hidden) continue;
+      const dx = p.x - this.me.x, dy = p.y - this.me.y, d = Math.hypot(dx, dy);
+      if (d < 12 || d > 300) continue;
+      const sp = B.Vector3.Project(new B.Vector3(toX(p.x), (p.z || 0) + 2.4, toZ(p.y)), B.Matrix.Identity(), tm, vp);
+      if (sp.z < 0 || sp.z > 1) continue;                                   // behind the camera
+      out.push({ sx: r.left + sp.x * k, sy: r.top + sp.y * k, yaw: Math.atan2(dy, dx), pitch: Math.atan2((p.z || 0) - (this.me.z || 0), d / CELL) });
+    }
+    return out;
   }
 
   /** Light mobile aim assist: nudge toward a visible enemy close to where you're aiming. */
@@ -2005,6 +2025,7 @@ export class Game {
     // Squeezed against a wall the camera rides high, so keep the crosshair clear of the score panel.
     const ch = this.canvas.clientHeight || hh * k, cy = Math.max(ch * 0.24, Math.min(ch * 0.82, sp.y * k));
     el.style.transform = `translate(${(sp.x * k).toFixed(1)}px, ${cy.toFixed(1)}px)`;
+    const cr = this.canvas.getBoundingClientRect(); this.xhairX = cr.left + sp.x * k; this.xhairY = cr.top + cy;
     // Enemy close to the line of fire (the same soft lock-on the server uses)? Go hot.
     let hot = false;
     const last = this.snaps[this.snaps.length - 1];
