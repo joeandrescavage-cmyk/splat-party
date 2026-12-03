@@ -212,6 +212,7 @@ export function sanitizeLoadout(l) {
     // Shop cosmetics and perk (ids without prefix; ownership is checked by the server).
     hat: null,                                   // hats are retired
     outfit: typeof l.outfit === 'string' && /^[a-z]{2,16}$/.test(l.outfit) ? l.outfit : null,
+    wrap: typeof l.wrap === 'string' && /^[a-z]{2,16}$/.test(l.wrap) ? l.wrap : null,
     perk: typeof l.perk === 'string' && /^[a-z]{2,16}$/.test(l.perk) ? l.perk : null,
     // A pet that follows you (cosmetic). '' means none.
     pet: l.pet === '' ? '' : typeof l.pet === 'string' && /^[a-z]{2,16}$/.test(l.pet) ? l.pet : DEFAULT_LOADOUT.pet,

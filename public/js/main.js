@@ -210,14 +210,16 @@ function refreshHome() {
     const days = Math.ceil((ev.end - Date.now()) / 86400000);
     banner.hidden = false;
     banner.className = `event ${ev.id}`;
-    banner.innerHTML = `${ev.id === 'newyear' ? '🎆' : '🎄'} ${esc(ev.name)} is on! <small>Holiday stage, holiday outfits and a limited badge. ${days} day${days === 1 ? '' : 's'} left.</small>`;
+    banner.innerHTML = `${ev.id === 'newyear' ? '🎆' : '🎄'} ${esc(ev.name)} is on! <small>Glowing snow stage, festive fits and a limited badge. ${days} day${days === 1 ? '' : 's'} left.</small>`;
   } else banner.hidden = true;
   renderPlay();
 }
 
 // ---- The big Play button: one tap into a match. The chips under it pick the mode (remembered).
 const modeSub = m => `${m === 'ffa' ? `${MODES[m].perTeam * 2} players · no teams` : `${MODES[m].perTeam}v${MODES[m].perTeam}`} · 3 min`;
-function playMode() { const m = store.get('sp_mode', null); return PUBLIC_MODES.includes(m) ? m : (weekInfo().featured || DEFAULT_MODE); }
+const isRookie = () => store.get('sp_played', 0) < 1;
+// First-timers go straight into Crew Clash, the easiest mode to understand; the featured mode comes later.
+function playMode() { const m = store.get('sp_mode', null); return PUBLIC_MODES.includes(m) ? m : isRookie() ? DEFAULT_MODE : (weekInfo().featured || DEFAULT_MODE); }
 function renderPlay() {
   const box = $('#mode-chips'); if (!box) return;
   const cur = playMode(), feat = weekInfo().featured;
@@ -226,6 +228,10 @@ function renderPlay() {
   $('#play-name').textContent = MODES[cur].name;
   $('#play-sub').textContent = `${modeSub(cur)} · ${MODES[cur].desc}`;
   $('#play-k').textContent = cur === feat ? 'Quick match · featured +50%' : 'Quick match';
+  // Until the first match is done, the home screen is just the big Play button (and your kid).
+  const rookie = isRookie();
+  document.body.classList.toggle('rookie', rookie);
+  if (rookie) { $('#play-k').textContent = 'Your first match'; $('#play-name').textContent = 'Play now'; $('#play-sub').textContent = `${MODES[cur].name} · ${modeSub(cur)} · ${MODES[cur].desc}`; }
 }
 function showBoard() {
   modal('<h2>🏆 Top players</h2><ol id="leaderboard" class="board"><li class="hint">Loading…</li></ol>');
@@ -285,7 +291,7 @@ function startPreview() {
     loadCharModels(scene, [want.char, ...others], [want.gear, 'soaker', 'tank']).then(() => {
       if (scene.isDisposed) return;
       p = buildModelPuppet(scene, { char: want.char, teamColor: TEAM, gear: want.gear, id: 1, material: mat, outfit,
-        hat: S.loadout.hat, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors, pet: S.loadout.pet || null, petSide: -1 });
+        hat: S.loadout.hat, wrap: S.loadout.wrap, recolor: ITEMS['outfit:' + S.loadout.outfit]?.colors, pet: S.loadout.pet || null, petSide: -1 });
       p.ring.setEnabled(false);
       others.forEach((c, i) => {
         const q = buildModelPuppet(scene, { char: c, teamColor: TEAM, gear: i ? 'tank' : 'soaker', id: 2 + i, material: mat, outfit });
@@ -319,6 +325,7 @@ const LOCKER_TABS = [
   { id: 'sub', name: 'Secondary', hint: 'Q, middle-click or RB.' },
   { id: 'special', name: 'Special', hint: 'E or Y. Charges up as you tag people.' },
   { id: 'perk', name: 'Perk', hint: 'One small boost.' },
+  { id: 'wrap', name: 'Blaster Skin', hint: 'Just for looks. Earn them on the Splat Pass or in the shop.' },
   { id: 'outfit', name: 'Outfit', hint: 'Tap one to try it on.' },
   { id: 'pet', name: 'Pet', hint: 'A buddy that follows you around. Just for looks.' },
 ];
@@ -329,7 +336,7 @@ function lockerItems(kind) {
   if (kind === 'char') return Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, color: CHAR_COLORS[id] }));
   const src = { main: MAINS, sub: SUBS, special: SPECIALS }[kind];
   if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨' }));
-  const cat = { perk: 'perks', hat: 'hats', outfit: 'outfits', pet: 'pets' }[kind];
+  const cat = { perk: 'perks', hat: 'hats', wrap: 'wraps', outfit: 'outfits', pet: 'pets' }[kind];
   return [{ id: '', name: 'None', desc: kind === 'perk' ? 'No boost.' : kind === 'pet' ? 'Go solo.' : 'Keep it simple.', icon: '✖️' },
     ...CATALOG.filter(i => i.cat === cat).map(i => ({ id: i.id.split(':')[1], name: i.name, desc: i.desc, key: i.id, icon: i.icon, colors: i.colors }))];
 }
@@ -357,7 +364,8 @@ function renderLocker() {
   $('#locker-grid').innerHTML = items.map(it => {
     const rar = it.key ? rarityOf(it.key) : 'common', have = lockerOwned(it);
     const on = (l[kind] || '') === it.id, trying = S.tryOn?.kind === kind && S.tryOn.id === it.id;
-    const art = it.color ? `<span class="lk-sw" style="background:${it.color}"></span>`
+    const art = kind === 'char' ? `<img class="lk-portrait" src="/img/portraits/${esc(it.id)}.png" alt="" loading="lazy" style="--pc:${it.color || '#ff2e88'}">`
+      : it.color ? `<span class="lk-sw" style="background:${it.color}"></span>`
       : it.colors ? `<span class="lk-sws">${Object.values(it.colors).map(c => `<i style="background:${c}"></i>`).join('')}</span>`
       : `<span class="lk-icon">${it.icon}</span>`;
     return `<button class="lk-card r-${rar} ${on ? 'on' : ''} ${have ? '' : 'locked'} ${trying ? 'trying' : ''}" data-id="${esc(it.id)}">
@@ -365,7 +373,7 @@ function renderLocker() {
       <b>${esc(it.name)}</b>${it.tag ? `<span class="ab">${esc(it.tag)}</span>` : ''}<small>${esc(it.desc)}</small>
       ${on ? '<span class="lk-eq">✔ Equipped</span>' : have ? '' : `<span class="lock">🔒 ${(ITEMS[it.key]?.price || 0).toLocaleString()} 💰</span>`}</button>`;
   }).join('');
-  const visual = ['char', 'main', 'hat', 'outfit', 'pet'].includes(kind);
+  const visual = ['char', 'main', 'hat', 'wrap', 'outfit', 'pet'].includes(kind);
   const canHover = matchMedia('(hover: hover)').matches;
   let hoverT = null;
   for (const b of $$('#locker-grid .lk-card')) {
@@ -428,7 +436,7 @@ function renderShop(tab = shopTab) {
       const it = ITEMS[b.dataset.buy];
       // Equip it right away.
       const [kind, id] = it.id.split(':');
-      const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit', pet: 'pet' }[kind];
+      const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit', wrap: 'wrap', pet: 'pet' }[kind];
       S.loadout = sanitizeLoadout({ ...S.loadout, [slot]: id }); saveLoadout();
       renderShop();
       revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to blast.' }, { sound: () => audio.fanfare?.(true) });
@@ -979,7 +987,7 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
     onPlay: () => {
       audio.ensure(); audio.click();
       if (!$('#home').classList.contains('hidden') && !S.game) startPreview();
-      if (!store.get('sp_trained', false)) setTimeout(() => toast('New here? Try Training Island. It takes 3 minutes!', 'party', [['Start training', startTraining]]), 1200);
+      if (!store.get('sp_trained', false) && !isRookie()) setTimeout(() => toast('New here? Try Training Island. It takes 3 minutes!', 'party', [['Start training', startTraining]]), 1200);
     },
   });
 })();

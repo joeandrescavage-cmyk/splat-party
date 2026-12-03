@@ -11,7 +11,7 @@
 export const EVENTS = [
   {
     id: 'winter',
-    name: 'Holiday Snowball Fight',
+    name: 'Neon Snow',
     holiday: { month: 12, day: 25 },   // Christmas
     startDays: 30,                       // about a month before (Nov 25)
     endDays: 1,                          // through Dec 26, then New Year's takes over

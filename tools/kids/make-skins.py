@@ -157,6 +157,36 @@ KIDS = {
 }
 
 
+# Expressions painted over the mouth (skater bases only; the others keep their beard/moustache faces).
+MOUTH = {'kai': 'grin', 'nova': 'tongue', 'juno': 'smirk', 'zuri': 'smile', 'dex': 'shout', 'finn': 'grin', 'jax': 'smirk', 'mika': 'toothy'}
+INK, LIP = (40, 18, 22), (120, 40, 50)
+
+
+def mouth(d, kind, skin):
+    cx, cy = 322, 268
+    d.rectangle([296, 252, 348, 292], fill=skin)
+    if kind == 'grin':      # wide open D grin with teeth
+        d.chord([cx - 24, cy - 18, cx + 24, cy + 18], 0, 180, fill=INK)
+        d.rectangle([cx - 20, cy, cx + 20, cy + 5], fill=(255, 255, 255))
+        d.chord([cx - 10, cy + 6, cx + 10, cy + 16], 180, 360, fill=(240, 110, 120))
+    elif kind == 'toothy':  # big smile, top teeth
+        d.chord([cx - 20, cy - 14, cx + 20, cy + 16], 0, 180, fill=INK)
+        d.rectangle([cx - 16, cy + 1, cx + 16, cy + 6], fill=(255, 255, 255))
+    elif kind == 'tongue':  # cheeky smile, tongue out
+        d.chord([cx - 18, cy - 12, cx + 18, cy + 14], 0, 180, fill=INK)
+        d.ellipse([cx - 8, cy + 4, cx + 8, cy + 20], fill=(240, 100, 120))
+        d.line([cx, cy + 8, cx, cy + 16], fill=(200, 70, 90), width=2)
+    elif kind == 'smirk':   # lopsided confident smirk
+        d.arc([cx - 20, cy - 16, cx + 14, cy + 8], 20, 150, fill=INK, width=6)
+        d.line([cx + 10, cy + 1, cx + 18, cy - 6], fill=INK, width=6)
+    elif kind == 'smile':   # big happy curve with dimples
+        d.arc([cx - 20, cy - 18, cx + 20, cy + 10], 15, 165, fill=INK, width=6)
+        for sx in (-1, 1): d.ellipse([cx + sx * 24 - 3, cy - 6, cx + sx * 24 + 3, cy], fill=shade(skin, .85))
+    elif kind == 'shout':   # excited open "WOO"
+        d.ellipse([cx - 12, cy - 10, cx + 12, cy + 18], fill=INK)
+        d.ellipse([cx - 7, cy + 6, cx + 7, cy + 16], fill=(240, 110, 120))
+
+
 def make(char, spec):
     src, hair, tone, top, legs, shoes = spec
     im = Image.open(SRC + src).convert('RGBA')
@@ -169,6 +199,7 @@ def make(char, spec):
     d = ImageDraw.Draw(im)
     skin = im.getpixel((330, 420))
     d.rectangle([825, 135, 1024, 520], fill=skin); d.rectangle([640, 600, 1024, 760], fill=skin)   # no gloves
+    if char in MOUTH and src.startswith('skater'): mouth(d, MOUTH[char], im.getpixel((300, 232)))
     kind, *c = top; c = [hexc(x) for x in c]
     if kind == 'satin':                        # satin team-style jacket: shiny body, contrast sleeves, ribbed collar/cuffs/waist
         d.rectangle(TORSO, fill=c[0])

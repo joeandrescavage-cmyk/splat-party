@@ -294,6 +294,14 @@ export class Game {
       return k.merge('dart', this.charMat);
     };
     this.dartTpl = t => dart(t, 0.2, 1.7);
+    // A glowing streak behind each dart in flight (additive, team colour, tapering away behind it).
+    this.streakTpl = this.fxColors.map((c, t) => {
+      const m = B.MeshBuilder.CreateCylinder('streak', { diameterTop: 0, diameterBottom: 0.34, height: 3.4, tessellation: 6 }, s);
+      m.rotation.x = -Math.PI / 2; m.position.z = -2.4; m.bakeCurrentTransformIntoVertices();
+      const sm = new B.StandardMaterial('streakMat' + t, s); sm.emissiveColor = B.Color3.FromHexString(c); sm.disableLighting = true; sm.alpha = 0.55;
+      sm.alphaMode = B.Engine.ALPHA_ADD; sm.backFaceCulling = false; m.material = sm;
+      m.isPickable = false; m.setEnabled(false); return m;
+    });
     mk('shot', t => dart(t, 0.2, 1.7));
     mk('stream', t => dart(t, 0.17, 1.4, '#ff5a8c'));
     // Bubble Blaster: a big, clear, team-tinted bubble.
@@ -515,6 +523,57 @@ export class Game {
     if (r) { r.t = 0; r.size = size; r.m.material = this.ringMats[team]; r.m.position.set(toX(x), top + 0.12, toZ(y)); r.m.setEnabled(true); }
     const bp = this.bubblePs;
     if (bp && bubbles && this.quality !== 'low') { bp.emitter = new B.Vector3(toX(x), top + 0.2, toZ(y)); bp.manualEmitCount = (bp.manualEmitCount > 0 ? bp.manualEmitCount : 0) + Math.round(3 + size * 3); }
+  }
+  /** A foam dart that hit someone stays stuck on them (suction cup first) until they're tagged out. */
+  stickDart(shooterId, victimId) {
+    const view = this.puppets?.get(victimId), sv = this.puppets?.get(shooterId), team = this.infos.get(shooterId)?.team;
+    if (!view || team === undefined || !this.dartTpl) return;
+    this.stuckTpl ||= this.colors.map((c, t) => { const m = this.dartTpl(t); m.isPickable = false; m.setEnabled(false); return m; });
+    const max = this.quality === 'low' ? 3 : 7;
+    view.stuck ||= [];
+    if (view.stuck.length >= max) view.stuck.shift().dispose();
+    // Direction the dart came from, in the victim's own (rotating) frame.
+    const root = view.p.root;
+    let wa = Math.random() * Math.PI * 2;
+    if (sv && sv.lx !== undefined && view.lx !== undefined) wa = Math.atan2(toX(view.lx) - toX(sv.lx), toZ(view.ly) - toZ(sv.ly));
+    const la = wa - root.rotation.y + (Math.random() - 0.5) * 0.9, s = root.scaling.x || 1;
+    const d = this.stuckTpl[team].clone('stuck'); d.setEnabled(true); d.isPickable = false;   // a clone: instances parented to a skinned kid draw in the wrong place
+    d.parent = root;
+    const h = 2.2 + Math.random() * 1.5, r = 1.25;
+    d.position.set(-Math.sin(la) * r / s, h / s, -Math.cos(la) * r / s);
+    d.rotation.set((Math.random() - 0.5) * 0.5, la, (Math.random() - 0.5) * 0.6);
+    d.scaling.setAll(0.62 / s);
+    view.stuck.push(d);
+  }
+  /** Tagged out: a referee whistle, a toy box that pops up and snaps shut, and a "TIME OUT!" sign. */
+  timeOut(x, y, team) {
+    const s = this.scene;
+    if (!this.toBoxTpl) {
+      const k = new Kit(s, null);
+      k.box('#ff2e88', 2.2, 1.6, 2.2, [0, 0.8, 0]); k.box('#ffd23f', 2.3, 0.22, 2.3, [0, 1.62, 0]);
+      k.box('#19e3d1', 0.5, 1.62, 2.24, [0, 0.8, 0]); k.box('#19e3d1', 2.24, 1.62, 0.5, [0, 0.8, 0]);
+      this.toBoxTpl = k.merge('toybox', this.charMat); this.toBoxTpl.isPickable = false; this.toBoxTpl.setEnabled(false);
+      const tex = new B.DynamicTexture('toTex', { width: 512, height: 160 }, s, true), g = tex.getContext();
+      g.font = 'bold 92px "Lilita One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 16; g.strokeStyle = '#1d0b38'; g.strokeText('TIME OUT!', 256, 84);
+      g.fillStyle = '#ffd23f'; g.fillText('TIME OUT!', 256, 84); tex.hasAlpha = true; tex.update();
+      const pm = new B.StandardMaterial('toMat', s); pm.diffuseTexture = tex; pm.emissiveColor = B.Color3.White(); pm.disableLighting = true; pm.useAlphaFromDiffuseTexture = true; pm.backFaceCulling = false;
+      this.toSignTpl = B.MeshBuilder.CreatePlane('toSign', { width: 6, height: 1.9 }, s); this.toSignTpl.material = pm;
+      this.toSignTpl.billboardMode = B.Mesh.BILLBOARDMODE_ALL; this.toSignTpl.isPickable = false; this.toSignTpl.setEnabled(false);
+    }
+    const ci = cellIndex(this.world, x, y), ground = ci < 0 ? 0 : Math.min(standAt(this.world, ci, 1.2), 20);
+    const box = this.toBoxTpl.createInstance('tob'), sign = this.toSignTpl.clone('tos');
+    box.position.set(toX(x), ground, toZ(y)); sign.position.set(toX(x), ground + 5.2, toZ(y));
+    sign.setEnabled(true); box.setEnabled(true);
+    const t0 = performance.now();
+    const obs = s.onBeforeRenderObservable.add(() => {
+      const t = (performance.now() - t0) / 1000;
+      const pop = t < 0.25 ? t / 0.25 * 1.15 : t < 0.4 ? 1.15 - (t - 0.25) / 0.15 * 0.15 : t > 1.5 ? Math.max(0, 1 - (t - 1.5) / 0.3) : 1;
+      box.scaling.set(pop, pop * (1 + Math.sin(t * 18) * 0.05 * (t < 0.6 ? 1 : 0)), pop); box.rotation.y = t * 1.5;
+      sign.scaling.setAll(Math.min(1, t / 0.18) * (t > 1.5 ? Math.max(0, 1 - (t - 1.5) / 0.3) : 1)); sign.position.y = ground + 5.2 + t * 0.6;
+      if (t > 1.85) { s.onBeforeRenderObservable.remove(obs); box.dispose(); sign.dispose(); }
+    });
+    void team;
   }
   /** A spent foam dart lying where it landed; it fades out after a few seconds. */
   spentDart(team, x, y, ground) {
@@ -973,6 +1032,7 @@ export class Game {
     switch (e.e) {
       case 'splat': {
         this.burst(e.t, e.x, e.y, 70, 2, 1.6);
+        this.timeOut(e.x, e.y, e.t);
         this.audio?.splat();
         const v = info(e.v), k = info(e.k);
         if (v) this.feed(k ? `${k.name} tagged ${v.name}` : `${v.name} got tagged out`, e.t);
@@ -1078,6 +1138,7 @@ export class Game {
         break;
       }
       case 'hit':
+        this.stickDart(e.k, e.v);
         if (e.k === this.myId) {
           const now = performance.now(); this.hitCombo = now - (this.lastHitAt || 0) < 700 ? (this.hitCombo || 0) + 1 : 1; this.lastHitAt = now;
           this.audio?.hit(this.hitCombo); this.hitMarker(false);
@@ -1361,6 +1422,7 @@ export class Game {
         this.aimLine.setEnabled(on);
         if (on) { this.aimLine.position.set(toX(x), 0.12, toZ(y)); this.aimLine.rotation.y = Math.atan2(Math.cos(ang), -Math.sin(ang)); }
       }
+      if (!alive && view.stuck?.length) { for (const d of view.stuck) d.dispose(); view.stuck.length = 0; }
       view.p.root.setEnabled(show);
       view.shadow.setEnabled(show);
       if (!show) { this.setTag(id, null); continue; }
@@ -1608,7 +1670,7 @@ export class Game {
   makePuppetView(id, info) {
     const p = buildModelPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
-      hat: info.hat, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors, gauge: id === this.myId,
+      hat: info.hat, wrap: info.wrap, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors, gauge: id === this.myId,
       pet: this.quality === 'low' ? null : info.pet,
     });
     const parts = p.parts;
@@ -1679,6 +1741,10 @@ export class Game {
         v = stream ? tpl.createInstance('pj' + id) : tpl.clone('pj' + id);
         v.setEnabled(true);
         v.born = now; v.fx = stream ? { team, kind } : null;
+        if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && this.streakTpl && this.quality !== 'low') {
+          v.streak = this.streakTpl[team].createInstance('st' + id); v.streak.isPickable = false;
+        }
+        if ((kind === 'shot' || kind === 'stream') && now - (this.thwipT || 0) > 75 && this.me && Math.hypot(x - this.me.x, y - this.me.y) < 420) { this.thwipT = now; this.audio?.fire(kind); }
         this.projViews.set(id, v);
         if (kind === 'drop') { this.landingRing(team, x, y); if (now - (this.fallSnd || 0) > 600) { this.fallSnd = now; this.audio?.fall?.(); } }
         else if (kind !== 'stream' && kind !== 'shot') this.audio?.fire(kind);
@@ -1693,19 +1759,18 @@ export class Game {
         const dx = nx - v.position.x, dy = ny - v.position.y, dz = nz - v.position.z, hl = Math.hypot(dx, dz);
         if (v.fx.seen && hl > 0.01) { v.rotation.y = Math.atan2(dx, dz); v.rotation.x = Math.max(-0.45, Math.min(0.45, -Math.atan2(dy, hl) * 0.8)); }
         if (kind === 'bubble') { const wb = Math.sin(now * 0.012 + id * 1.3) * 0.1; v.scaling.set(1 + wb, 1 - wb, 1 + wb * 0.5); }
-        else { const wob = kind === 'shot' || kind === 'stream' ? 0 : Math.sin(now * 0.03 + id * 1.7) * 0.12; v.scaling.set(1 + wob, 1 - wob, 1 + Math.min(0.6, hl * 0.5)); }
+        else if (kind === 'lob') v.rotation.z += 0.15;                      // foam rockets spin; darts fly true
         v.fx.seen = true; v.fx.x = px; v.fx.y = py; v.fx.h = ny;
-        if (Math.random() < 0.12) this.glint(nx, ny + 0.3, nz);
       }
       v.position.set(nx, ny, nz);
+      if (v.streak) { v.streak.position.copyFrom(v.position); v.streak.rotation.copyFrom(v.rotation); }
       if (kind === 'bowl') v.rotation.x += 0.2;
       if (kind === 'balloon') v.rotation.y += 0.05;
       if (kind === 'drop') { v.rotation.y += 0.03; v.rotation.z = Math.sin(now * 0.008 + id) * 0.15; }
-      if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && Math.random() < 0.3) this.burst(team, px, py, 1, ny - 0.3, 0.25);
     }
     for (const [id, v] of this.projViews) if (!seen.has(id)) {
       if (v.fx?.seen) this.splash(v.fx.team, v.fx.x, v.fx.y, v.fx.h, v.fx.kind === 'blob' || v.fx.kind === 'lob' ? 1.7 : v.fx.kind === 'bubble' ? 1.4 : v.fx.kind === 'stream' ? 0.7 : 1, v.fx.kind === 'bubble');
-      v.dispose(); this.projViews.delete(id);
+      v.streak?.dispose(); v.dispose(); this.projViews.delete(id);
     }
     this.stepSplashFx();
 

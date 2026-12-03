@@ -7,7 +7,7 @@
 
 export const STARTER = ['main:pistol', 'main:roller', 'sub:balloon', 'special:storm', 'pet:dog'];
 
-// cat: weapons | abilities | perks | hats | outfits | pets
+// cat: weapons | abilities | perks | hats | wraps | outfits | pets
 export const CATALOG = [
   // Weapons (main gear)
   { id: 'main:brush',  cat: 'weapons', price: 900,  name: 'Fan Hammer', icon: '🔨', desc: 'Fan darts at close range on the run.' },
@@ -49,6 +49,15 @@ export const CATALOG = [
   { id: 'outfit:neon',     cat: 'outfits', price: 900,  name: 'Neon Rush', icon: '💚', desc: 'Loud and bright.', colors: { top: '#39ff88', pants: '#1b1b22', inner: '#ff3fa4' } },
   { id: 'outfit:sunset',   cat: 'outfits', price: 900,  name: 'Sunset', icon: '🌅', desc: 'Orange and purple.', colors: { top: '#ff8a3c', pants: '#5a2d82', inner: '#ffd23f' } },
   { id: 'outfit:gold',     cat: 'outfits', price: 4000, name: 'Gold Drip', icon: '🏆', desc: 'Shiny gold. Flex.', colors: { top: '#e8b923', pants: '#2a2116', inner: '#fff1b8' } },
+  // Blaster skins: just for looks, never stronger. Buy them or earn them on the Splat Pass.
+  { id: 'wrap:hotpink',  cat: 'wraps', price: 500,  name: 'Hot Pink', icon: '💗', desc: 'Loud pink plastic.', wrap: { tint: '#ff4fa3' } },
+  { id: 'wrap:ice',      cat: 'wraps', price: 500,  name: 'Ice Pop', icon: '🧊', desc: 'Frosty blue, still cool.', wrap: { tint: '#9fe8ff' } },
+  { id: 'wrap:midnight', cat: 'wraps', price: 700,  name: 'Midnight', icon: '🌑', desc: 'Murdered out. Stealth mode.', wrap: { tint: '#3a3550', rough: 0.5 } },
+  { id: 'wrap:toxic',    cat: 'wraps', price: 1200, name: 'Toxic Glow', icon: '☢️', desc: 'Glows in the dark. Probably safe.', wrap: { tint: '#9dff4f', glow: '#55ff2a' } },
+  { id: 'wrap:chrome',   cat: 'wraps', price: 1500, name: 'Chrome', icon: '🪞', desc: 'Mirror shine. See yourself win.', wrap: { tint: '#e8eef8', metal: 0.95, rough: 0.12 } },
+  { id: 'wrap:galaxy',   cat: 'wraps', price: 2000, name: 'Galaxy', icon: '🌌', desc: 'Deep purple with a cosmic glow.', wrap: { tint: '#8a5cff', glow: '#3a1aa8', metal: 0.4, rough: 0.25 } },
+  { id: 'wrap:neon',     cat: 'wraps', price: 2500, name: 'Neon Sign', icon: '💡', desc: 'Lit up like the boardwalk at night.', wrap: { tint: '#ff2e88', glow: '#ff2e88' } },
+  { id: 'wrap:gold',     cat: 'wraps', price: 4000, name: 'Solid Gold', icon: '🏆', desc: 'Pure flex.', wrap: { tint: '#ffc533', metal: 0.75, rough: 0.2, glow: '#2a1800' } },
   // Pets: a cube pet that follows you around. Just for looks. Everyone starts with the dog.
   { id: 'pet:dog', cat: 'pets', price: 0, name: 'Dog', icon: '🐶', desc: 'Your loyal sidekick. Free for everyone.' },
   { id: 'pet:cat', cat: 'pets', price: 400, name: 'Cat', icon: '🐱', desc: 'Pretends not to care. Follows you everywhere.' },
@@ -91,7 +100,7 @@ export function rarityOf(id) {
 }
 export const SHOP_TABS = [
   { id: 'weapons', name: 'Weapons' }, { id: 'abilities', name: 'Abilities' }, { id: 'perks', name: 'Perks' },
-{ id: 'outfits', name: 'Outfits' }, { id: 'pets', name: 'Pets' },
+{ id: 'wraps', name: 'Blaster Skins' }, { id: 'outfits', name: 'Outfits' }, { id: 'pets', name: 'Pets' },
 ];
 
 /** Perk effects (applied by the server's match simulation). */
@@ -116,6 +125,7 @@ export function enforceOwnership(loadout, owned) {
   if (!ownsItem(owned, 'special:' + l.special)) l.special = 'storm';
   if (l.hat && !ownsItem(owned, 'hat:' + l.hat)) l.hat = null;
   if (l.outfit && !ownsItem(owned, 'outfit:' + l.outfit)) l.outfit = null;
+  if (l.wrap && !ownsItem(owned, 'wrap:' + l.wrap)) l.wrap = null;
   if (l.perk && !ownsItem(owned, 'perk:' + l.perk)) l.perk = null;
   if (l.pet && !ownsItem(owned, 'pet:' + l.pet)) l.pet = 'dog';
   return l;

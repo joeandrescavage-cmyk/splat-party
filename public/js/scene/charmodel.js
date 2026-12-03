@@ -1,11 +1,12 @@
 // The playable kids: Kenney "Animated Characters: Protagonists" (CC0), one shared
 // skinned model with real animations and a summer skin per character (made by
 // tools/kids/make-skins.py). Each toy carries a foam-dart blaster (Kenney "Blaster
-// Kit", CC0), a long blaster slung across the back on a team-colored strap, and a team ring.
+// Kit", CC0), a long blaster carried across the back, and a team ring.
 /* global BABYLON */
 import { Kit } from './materials.js';
-import { buildGear, buildSwimForm, hair as sculptHair } from './puppet3d.js';
+import { buildGear, buildSwimForm } from './puppet3d.js';
 import { makePet } from './pets3d.js';
+import { ITEMS as SHOP_ITEMS } from '/shared/shop.js';
 const B = BABYLON;
 
 export const KID_CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'finn', 'cole', 'jax', 'mika'];
@@ -14,6 +15,119 @@ export const CHAR_MODELS = Object.fromEntries(KID_CHARS.map(c => [c, c]));     /
 const BLASTERS = { pistol: 'i', soaker: 'e', tank: 'a', bucket: 'q', bubbler: 'c', brush: 'm' };
 const SLING = { main: 'e', alt: 'g' };   // the long blaster on the back (the short rifle if you're already holding the long one)
 // Molded toy hair for each character (style, colour matched to their skin), so heads aren't bare domes.
+/** Darken (amt < 0) or lighten a hex colour. */
+function tint(hex, amt) {
+  const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Soft, rounded "molded vinyl toy" hair: smooth overlapping blobs, no spikes or slabs.
+ * Head space: the head is about 1.2 units in radius, centred on the origin, face toward +z.
+ */
+function softHair(k, style, c, R) {
+  const d = tint(c, -0.22), hi = tint(c, 0.12);
+  const S = 18;
+  const blob = (col, size, pos, scale, rot) => k.sphere(col, size, pos, scale, S, rot);
+  // Skull cap: the top and back of the head, leaving the face clear.
+  // Skull cap shaped like a rounded box, so it hugs the blocky toy head instead of sitting
+  // on it like a dome. Covers the top, sides and back above the face.
+  const cap = (size = 2.25, slice = 0.52, tilt = -0.45, y = 0.2, strands = true, sq = 0.5) => {
+    return;                                                                                       // the hair colour is painted on the head itself
+    const m = B.MeshBuilder.CreateSphere('hcap', { diameter: 2, segments: 24, slice, updatable: true }, k.scene);
+    const P = m.getVerticesData(B.VertexBuffer.PositionKind);
+    for (let q = 0; q < P.length; q += 3) for (let a = 0; a < 3; a++) { const v = P[q + a]; P[q + a] = Math.sign(v) * Math.pow(Math.abs(v), sq) * size / 2; }
+    m.updateVerticesData(B.VertexBuffer.PositionKind, P);
+    const N = []; B.VertexData.ComputeNormals(P, m.getIndices(), N); m.updateVerticesData(B.VertexBuffer.NormalKind, N);
+    m.position.set(0, y, -0.06); m.rotation.x = tilt; m.scaling.set(0.95, 0.9, 1.0);
+    k._place(m, c);
+    if (strands) for (let i = 0; i < 4; i++) {                                                  // a few soft combed ridges
+      const x = -0.54 + i * 0.36;
+      blob(i % 2 ? hi : c, 0.9, [x, y + size * 0.45 * 0.9, 0.05], [0.42, 0.26, 1.7], [0, 0, -x * 0.3]);
+    }
+  };
+  // A row of soft fringe lobes along the hairline.
+  const fringe = (n, { y = 0.78, z = 0.86, spread = 1.5, size = 0.72, sweep = 0, col = c, sy = 0.7 } = {}) => {
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0 : i / (n - 1) - 0.5, x = t * spread + sweep * 0.3;
+      blob(i % 2 ? col : hi, size, [x, y - Math.abs(t) * 0.35, z - Math.abs(t) * 0.4], [1, sy, 0.62], [0.35, 0, -t * 0.6 + sweep]);
+    }
+  };
+  const sides = (len = 0.9, w = 0.42) => { for (const sx of [-1, 1]) blob(c, 0.95, [sx * 0.98, 0.25 - len * 0.3, 0.1], [w, len, 0.8]); };
+  const chain = (pts, d0, d1, c0, c1 = c0) => {
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const t = i / Math.max(1, n - 1);
+      blob(t > 0.5 ? c1 : c0, d0 + (d1 - d0) * t, pts[i], null);
+      if (i < n - 1) {
+        const a = pts[i], b = pts[i + 1], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+        blob(c0, (d0 + (d1 - d0) * (t + 0.5 / n)) * 0.95, m, null);
+      }
+    }
+  };
+  switch (style) {
+    case 'shaggy':
+      cap(); fringe(5, { sweep: 0.15 }); sides(0.95);
+      for (let i = 0; i < 4; i++) blob(i % 2 ? d : c, 0.8, [-0.5 + i * 0.33, -0.45, -0.95], [1, 1.2, 0.7]);   // nape
+      for (let i = 0; i < 5; i++) { const a = R() * Math.PI * 2; blob(hi, 0.7, [Math.sin(a) * 0.5, 1.12, Math.cos(a) * 0.5 - 0.25], [1, 0.6, 1]); }   // tousled top
+      break;
+    case 'messy':
+      cap(2.32); fringe(6, { spread: 1.7, sweep: -0.2 }); sides(1.0);
+      for (let i = 0; i < 9; i++) { const a = R() * Math.PI * 2, r = R() * 0.7; blob(i % 3 ? c : hi, 0.65 + R() * 0.25, [Math.sin(a) * r, 1.1 + R() * 0.12, Math.cos(a) * r - 0.2], [1, 0.75, 1]); }
+      break;
+    case 'crop':
+      cap(2.2, 0.48, -0.45, 0.2, false);
+      blob(hi, 1.0, [0.12, 1.02, 0.6], [1.35, 0.55, 0.85], [0.3, 0, -0.15]);                     // little quiff
+      blob(c, 1.1, [0, 1.0, 0.1], [1.1, 0.4, 1.0]);
+      break;
+    case 'curly':
+      cap(2.25, 0.55, -0.4, 0.15, false);
+      for (let i = 0; i < 40; i++) {
+        const az = R() * Math.PI * 2, el = 0.1 + R() * 1.4;
+        let x = Math.sin(az) * Math.cos(el), y = Math.sin(el), z = Math.cos(az) * Math.cos(el);
+        if (z > 0.45 && y < 0.7) z = -z;
+        const r = 1.12 + R() * 0.12;
+        blob(i % 3 ? c : (i % 2 ? d : hi), 0.55 + R() * 0.15, [x * r, y * r + 0.22, z * r - 0.05], null);
+      }
+      break;
+    case 'longwavy':
+      cap(); fringe(3, { sweep: 0.35, spread: 1.2, size: 0.85 });
+      blob(c, 2.3, [0, -0.9, -0.82], [1.08, 1.75, 0.55]);                                         // long back
+      for (let i = 0; i < 5; i++) blob(i % 2 ? d : hi, 0.85, [-0.9 + i * 0.45, -2.25 - Math.sin(i * 1.7) * 0.15, -0.9], [1, 1.1, 0.7]);   // wavy ends
+      for (const sx of [-1, 1]) chain([[sx * 1.0, 0.2, 0.25], [sx * 1.08, -0.7, 0.45], [sx * 1.12, -1.6, 0.6], [sx * 1.08, -2.3, 0.65]], 0.9, 0.65, c, d);
+      break;
+    case 'bob': case 'bobbangs':
+      cap();
+      blob(c, 2.45, [0, -0.15, -0.42], [1.04, 0.95, 0.75]);                                       // back of the bob
+      for (const sx of [-1, 1]) { blob(c, 1.5, [sx * 0.9, -0.3, 0.08], [0.45, 0.98, 0.85]); blob(d, 0.62, [sx * 0.82, -0.95, 0.42], [0.85, 0.6, 0.85]); }
+      if (style === 'bobbangs') blob(c, 2.1, [0, 0.62, 0.62], [0.9, 0.32, 0.5], [0.25, 0, 0]);  // blunt bangs
+      else fringe(4, { spread: 1.3, sweep: 0.1 });
+      break;
+    case 'braids':
+      cap(2.25, 0.55, -0.45);
+      for (let i = 0; i < 16; i++) {
+        const az = Math.PI * 0.28 + (i / 15) * Math.PI * 1.44, sx = Math.sin(az), sz = Math.cos(az), front = sz > 0.1;
+        const pts = [];
+        for (let j = 0; j < 7; j++) { const t = j / 6; pts.push([sx * (0.98 + t * 0.25), 0.4 - t * (front ? 3.0 : 3.6), (front ? 0.2 + t * 0.6 : sz * 0.95 - 0.1 - t * 0.6)]); }
+        chain(pts, 0.38, 0.32, i % 5 === 2 ? d : c);
+        blob('#e8c25a', 0.3, pts[6].map((v, q) => q === 1 ? v - 0.22 : v), [1, 1.3, 1]);                   // gold cuffs
+      }
+      break;
+    case 'swoop':
+      cap(2.2, 0.5, -0.45, 0.2);
+      blob(c, 1.5, [0.2, 1.15, 0.25], [1.25, 0.5, 1.2], [0.2, 0, -0.3]);                          // big swoop over the top
+      blob(hi, 1.0, [0.55, 1.05, 0.75], [1.3, 0.5, 0.8], [0.3, 0, -0.5]);
+      break;
+    case 'highpony': {
+      cap(); fringe(3, { sweep: 0.3, spread: 1.0, size: 0.8 }); sides(1.1, 0.5);
+      k.torus('#1b1b22', 0.62, 0.2, [0, 1.12, -0.72], [0.9, 0, 0], 14);                          // scrunchie
+      chain([[0, 1.25, -0.85], [0, 1.6, -1.2], [0.05, 1.25, -1.62], [0.08, 0.4, -1.85], [0.05, -0.5, -1.82], [-0.05, -1.4, -1.6], [0, -2.1, -1.4]], 1.05, 0.55, c, d);
+      break;
+    }
+    default: cap(); fringe(5);
+  }
+}
+
 const HAIR = {
   kai: ['shaggy', '#2a1f1b'], rook: ['crop', '#a7adb6'], nova: ['highpony', '#ff7a2a'], juno: ['bob', '#221a26'],
   zuri: ['braids', '#1d1414'], dex: ['messy', '#6a3d22'], sage: ['swoop', '#1f1a1c'], atlas: ['curly', '#e0651e'],
@@ -123,6 +237,51 @@ function toyEnv(scene) {
   scene._toyEnv = tex;
   return tex;
 }
+/** A light greyscale copy of a texture, so a tint on top comes out clean instead of muddy. */
+function grayOf(scene, tex) {
+  const cache = scene._grayTex ||= new Map();
+  if (cache.has(tex.uniqueId)) return cache.get(tex.uniqueId);
+  const pr = new Promise(res => {
+    const go = () => {
+      const { width, height } = tex.getSize();
+      const r = tex.readPixels?.();
+      if (!r || !width) return res(null);
+      Promise.resolve(r).then(buf => {
+        const out = new Uint8Array(width * height * 4);
+        for (let i = 0; i < out.length; i += 4) {
+          const l = (0.3 * buf[i] + 0.59 * buf[i + 1] + 0.11 * buf[i + 2]) / 255, v = Math.round(255 * Math.min(1, 0.42 + l * 0.75));
+          out[i] = out[i + 1] = out[i + 2] = v; out[i + 3] = 255;
+        }
+        const g = B.RawTexture.CreateRGBATexture(out, width, height, scene, false, tex.invertY === false ? false : true, B.Texture.NEAREST_SAMPLINGMODE);
+        g.vScale = tex.vScale; g.uScale = tex.uScale; g.wrapU = tex.wrapU; g.wrapV = tex.wrapV;
+        res(g);
+      }).catch(() => res(null));
+    };
+    tex.isReady() ? go() : B.Texture.WhenAllReady?.([tex], go) ?? tex.onLoadObservable?.addOnce(go);
+  });
+  cache.set(tex.uniqueId, pr);
+  return pr;
+}
+/** Blaster skin: a recoloured copy of the blaster's material (cached per skin), looks only. */
+function applyWrap(scene, mesh, wrapId) {
+  const w = wrapId && SHOP_ITEMS['wrap:' + wrapId]?.wrap, src = mesh.material;
+  if (!w || !src) return;
+  const cache = scene._wrapMats ||= new Map(), key = src.uniqueId + ':' + wrapId;
+  let m = cache.get(key);
+  if (!m) {
+    m = src.clone(src.name + '_' + wrapId);
+    const tint = B.Color3.FromHexString(w.tint);
+    if ('albedoColor' in m) {
+      m.albedoColor = tint.scale(m.albedoTexture ? 1.0 : 1.35);
+      if (m.albedoTexture) grayOf(scene, m.albedoTexture).then(g => { if (g) { m.albedoTexture = g; if (w.glow) m.emissiveTexture = g; } });
+      if (w.metal !== undefined) m.metallic = w.metal;
+      if (w.rough !== undefined) m.roughness = w.rough;
+    } else if ('diffuseColor' in m) m.diffuseColor = tint;
+    if (w.glow) { m.emissiveColor = B.Color3.FromHexString(w.glow).scale(0.7); if (m.albedoTexture) m.emissiveTexture = m.albedoTexture; }
+    cache.set(key, m);
+  }
+  mesh.material = m;
+}
 export function shine(mat, scene) {
   if (!mat || mat._shiny || !('roughness' in mat)) return;
   mat._shiny = true;
@@ -166,7 +325,7 @@ function makeSockets(scene, root) {
  * Build a character. Same return shape as the old puppets (root, tilt, body,
  * newtNode, subNode, limbs, parts...) plus `anim(name, speed)` to switch animations.
  */
-export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, recolor, tune = {}, gauge: wantGauge = false, pet = null, petSide = 1 }) {
+export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, wrap = null, recolor, tune = {}, gauge: wantGauge = false, pet = null, petSide = 1 }) {
   const M = scene._models;
   const cid = KID_CHARS.includes(char) ? char : 'kai';
   const root = new B.TransformNode('pup' + id, scene);
@@ -179,6 +338,8 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const nodes = {}; for (const t of model.getChildTransformNodes(false)) nodes[t.name.replace(`_${id}`, '')] = t;
   for (const m of meshes) if (m.material) {
     m.material.albedoTexture = M.skins[cid];
+    // Satin vinyl, not high gloss: a shiny bald toy head reads badly, and the hair is painted on it.
+    if ('roughness' in m.material) { m.material.roughness = 0.62; if (m.material.clearCoat?.isEnabled) { m.material.clearCoat.intensity = 0.18; m.material.clearCoat.roughness = 0.35; } }
     m.material.albedoColor = recolor?.top ? B.Color3.FromHexString(recolor.top).scale(0.35).add(new B.Color3(0.65, 0.65, 0.65)) : B.Color3.White();
   }
 
@@ -220,23 +381,16 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     return n;
   };
   const extras = [];
-  // A long blaster slung across the back on a team-colored strap (teams read instantly from behind).
+  // A long blaster carried diagonally across the back (no strap).
   const backNode = attach('Chest', tune.back || [0, 0.1, 0.5]);
-  const kb = new Kit(scene, backNode);
-  kb.box(teamColor, 0.26, 2.5, 0.1, [0, -0.1, 0.02], [0, 0, 0.72]);              // strap across the back
-  const front = attach('Chest', [0, 0.1, -0.52]);
-  const kf = new Kit(scene, front);
-  kf.box(teamColor, 0.26, 2.5, 0.1, [0, -0.1, -0.02], [0, 0, -0.72]);            // ...and across the chest
-  kf.box('#ffd23f', 0.42, 0.3, 0.16, [0.18, 0.05, -0.06]);                         // buckle
-  extras.push(kb.merge('strap' + id, material), kf.merge('strapf' + id, material));
   const slingF = gear === 'soaker' ? SLING.alt : SLING.main, sct = M.blasters[slingF];
   if (sct) {
     const sw = new B.TransformNode('sling' + id, scene); sw.parent = backNode;
     sw.position.set(0.1, 0.25, 0.3); sw.rotation.set(0, 0, 0.72); sw.scaling.setAll((tune.gunScale || 1.6) * 1.3);
-    const up = new B.TransformNode('slingu' + id, scene); up.parent = sw; up.rotation.set(-Math.PI / 2, 0, Math.PI / 2);   // barrel up the strap, side against the back
+    const up = new B.TransformNode('slingu' + id, scene); up.parent = sw; up.rotation.set(-Math.PI / 2, 0, Math.PI / 2);   // barrel up over the shoulder, side against the back
     const si = sct.instantiateModelsToScene(n => `${n}_${id}s`, false), sr = si.rootNodes[0];
     sr.parent = up; sr.rotationQuaternion = null; sr.rotation.set(0, 0, 0);
-    for (const m of sr.getChildMeshes(false)) { m.isPickable = false; extras.push(m); }
+    for (const m of sr.getChildMeshes(false)) { m.isPickable = false; applyWrap(scene, m, wrap); extras.push(m); }
   }
   let gauge = null;
   if (wantGauge) {
@@ -255,7 +409,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     const bh = new B.TransformNode('bh' + id, scene); bh.parent = handF; bh.scaling.setAll(tune.gunScale || 1.6);
     const bi = M.blasters[BLASTERS[gear]].instantiateModelsToScene(n => `${n}_${id}g`, false);
     const bm = bi.rootNodes[0]; bm.parent = bh; bm.rotationQuaternion = null; bm.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
-    for (const m of bm.getChildMeshes(false)) extras.push(m);
+    for (const m of bm.getChildMeshes(false)) { applyWrap(scene, m, wrap); extras.push(m); }
     const kt = new Kit(scene, bh); kt.sphere(teamColor, 0.09, [0, 0.12, 0.05], null, 8);   // team-colored sight light
     const bulb = kt.merge('bulb' + id, material); if (bulb) extras.push(bulb);
   } else {
@@ -269,11 +423,11 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     const hs = HAIR[KID_CHARS.includes(char) ? char : 'kai'];
     const headNode = attach('Head', tune.head || [0, 0.44, 0.02]); headNode.scaling.setAll((1 / SCALE) * 0.8);
     const hn = new B.TransformNode('hairn' + id, scene); hn.parent = headNode;
-    hn.position.set(...(tune.hairPos || (hs[0] === 'curly' ? [0, 0.32, -0.2] : [0, 0.02, -0.12]))); hn.scaling.setAll(tune.hairS || 1.36);
+    hn.position.set(...(tune.hairPos || (hs[0] === 'curly' ? [0, 0.32, -0.2] : [0, 0.02, -0.12]))); hn.scaling.setAll(tune.hairS || 1.22);
     const kh = new Kit(scene, hn);
     let seed = [...String(char)].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 2147483647 || 7;
     const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    sculptHair(kh, { hair: hs[1], style: hs[0] }, R);
+    softHair(kh, hs[0], hs[1], R);
     // Matte, so the hair reads as a molded piece instead of a shiny dome.
     const hmat = scene._hairMat ||= Object.assign(new B.StandardMaterial('hairMat', scene), { specularColor: new B.Color3(0.08, 0.08, 0.08), specularPower: 12 });
     const hm = kh.merge('hair' + id, hmat); if (hm) { hm.isPickable = false; extras.push(hm); }

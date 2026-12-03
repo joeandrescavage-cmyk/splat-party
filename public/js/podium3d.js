@@ -44,7 +44,7 @@ export function mountPodium(canvas, places) {
       if (disposed) return;
       list.forEach((pl, i) => {
         const sl = slots[i];
-        const p = buildModelPuppet(scene, { char: pl.char, teamColor: pl.color, gear: pl.main, id: 'POD' + i, material: mat, hat: pl.hat, recolor: SHOP_ITEMS['outfit:' + pl.outfit]?.colors });
+        const p = buildModelPuppet(scene, { char: pl.char, teamColor: pl.color, gear: pl.main, id: 'POD' + i, material: mat, hat: pl.hat, wrap: pl.wrap, recolor: SHOP_ITEMS['outfit:' + pl.outfit]?.colors });
         p.ring.setEnabled(false);
         p.root.position.set(sl.x, sl.h, 0); p.root.rotation.y = Math.PI + (i === 1 ? 0.25 : i === 2 ? -0.25 : 0);
         p.root.scaling.setAll(i === 0 ? 0.95 : 0.85);

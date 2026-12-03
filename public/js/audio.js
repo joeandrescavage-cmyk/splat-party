@@ -397,17 +397,23 @@ export class Audio {
   }
   /** A wet "squelch": see above. A little bubble pop (rising sine blip). */
 
-  fire(kind) {      // pressurized "pft" with a wet tail; heavier gear gets a thump
-    const r = 0.9 + Math.random() * 0.2;
-    if (kind === 'blob' || kind === 'lob') { this.sub(0, 150, 60, 0.14, 0.2); this.squelch(0, 0.16, 0.1, 1100 * r, 260, 3); this.tick(0, 0.05, 3000); }
-    else { this.tick(0, 0.1, 4200); this.squelch(0, 0.08, 0.22, 3000 * r, 1100, 2); this.tone(520 * r, 0.06, 'sine', 0.07, 0, null, 240); this.sub(0, 130, 70, 0.05, 0.08); }
+  fire(kind) {      // foam dart "thwip": an air puff and a quick falling whistle; heavy gear gets a thump
+    const r = 0.92 + Math.random() * 0.16;
+    if (kind === 'blob' || kind === 'lob') { this.sub(0, 160, 70, 0.12, 0.18); this.whoosh(0, 0.16, 0.12, 2400 * r, 500); this.tone(900 * r, 0.12, 'sine', 0.05, 0, null, 300); }
+    else { this.tick(0, 0.07, 5200); this.whoosh(0, 0.09, 0.14, 3600 * r, 900); this.tone(1500 * r, 0.07, 'sine', 0.05, 0, null, 520); }
   }
-  splat() {         // heavy wet impact: thump, splash, droplets
-    this.sub(0, 170, 42, 0.3, 0.3);
-    this.squelch(0, 0.26, 0.2, 2200, 220, 3);
-    this.hiss(0.12, 0.12, 2600, 0, null, 'highpass');
-    for (let i = 0; i < 5; i++) this.pop(0.07 + i * 0.04 + Math.random() * 0.02, 500 + Math.random() * 900, 0.03);
-    this.pluck(1320, 0.2, 0.03, 0.5);
+  splat() {         // tagged out: a big foam pop and a little whistle
+    this.sub(0, 170, 50, 0.22, 0.26);
+    this.pop(0, 420, 0.07); this.pop(0.04, 620, 0.05);
+    this.hiss(0.08, 0.08, 3200, 0, null, 'highpass');
+    this.whistle(0.12);
+  }
+  /** Referee "time out" whistle: two short trilled blasts. */
+  whistle(when = 0) {
+    for (const [t, d] of [[0, 0.11], [0.15, 0.22]]) {
+      this.tone(2900, d, 'sine', 0.05, when + t, null, 2750);
+      this.tone(3060, d, 'square', 0.012, when + t, null, 2900);
+    }
   }
   boom() {          // gloopy burst with a low punch
     this.sub(0, 140, 38, 0.36, 0.3);

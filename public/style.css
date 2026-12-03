@@ -1368,3 +1368,16 @@ body:has(#hud.touch-on) #quit { left: calc(env(safe-area-inset-left) + 10px); }
 /* Banners and the goal tip are centred with margins, since an older rule strips their transforms */
 #hud .banner, #hud .goal-tip { left: 0; right: 0; margin-left: auto; margin-right: auto; width: fit-content; }
 .ink-fill { background-image: repeating-linear-gradient(0deg, transparent 0 9px, rgba(0,0,0,.28) 9px 11px) !important; }
+/* Locker character portraits */
+.lk-portrait { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; object-position: center 20%; display: block; margin-bottom: 4px;
+  background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--pc) 55%, transparent), rgba(42,17,80,.9) 70%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+.lk-card.on .lk-portrait { box-shadow: inset 0 0 0 2px var(--lime), 0 0 14px rgba(255,210,63,.4); }
+/* First visit: just the Play button and your kid. Everything else shows up after the first match. */
+body.rookie #event-banner, body.rookie #mode-chips, body.rookie .lb-right, body.rookie .lb-more, body.rookie .lb-duo, body.rookie #btn-shop { display: none !important; }
+body.rookie #home .lb-playbtn { padding-top: 26px; padding-bottom: 26px; }
+body.rookie #home .lb-playbtn b { font-size: 46px; }
+/* Neon-sign logo: glowing tubes with a slow flicker on the second word. */
+.logo span:first-child { color: #fff0fa; text-shadow: 0 0 2px #fff, 0 0 8px var(--pink), 0 0 18px var(--pink), 0 0 34px #ff2aa0, 3px 3px 0 #7a1050; }
+.logo span:last-child { color: #eafffb; text-shadow: 0 0 2px #fff, 0 0 8px var(--teal), 0 0 18px var(--teal), 0 0 34px #19e0b8, 3px 3px 0 #0b6b56; animation: neonFlick 6s infinite steps(1); }
+@keyframes neonFlick { 0%, 91%, 94%, 97%, 100% { opacity: 1; } 92%, 96% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .logo span:last-child { animation: none; } }

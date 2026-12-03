@@ -9,7 +9,7 @@ export const PASS_POINTS_PER_TIER = 600;
 export const FEATURED_BONUS = 0.5;        // +50% cash and pass points in the featured mode
 export const STREAK_BONUS = { perWin: 0.1, max: 0.5 };   // +10% cash per win in a row, up to +50%
 
-const SEASON_NAMES = ['Snow Day', 'Neon Nights', 'Spring Break', 'Arcade Fever', 'High Tide', 'Summer Blowout', 'Heat Wave', 'Rooftop Rumble', 'Back to School', 'Fright Night', 'Slime Harvest', 'Polar Plunge'];
+const SEASON_NAMES = ['Snow Day', 'Glow Up', 'Spring Break', 'Arcade Fever', 'High Tide', 'Summer Blowout', 'Heat Wave', 'Rooftop Rumble', 'Back to School', 'Fright Night', 'Slime Harvest', 'Neon Snow'];
 
 export const seasonId = (d = new Date()) => d.toISOString().slice(0, 7);
 export function seasonInfo(d = new Date()) {
@@ -18,7 +18,7 @@ export function seasonInfo(d = new Date()) {
 }
 
 /** Reward at each tier (1-based). Milestones give gear; the rest give Splat Cash. */
-const MILESTONES = { 3: 'pet:bunny', 5: 'pet:chick', 6: 'outfit:camo', 9: 'pet:crab', 10: 'pet:penguin', 12: 'outfit:neon', 15: 'pet:parrot', 18: 'outfit:sunset', 20: 'pet:fox', 21: 'pet:tiger', 24: 'outfit:midnight', 25: 'pet:panda', 27: 'pet:lion', 30: 'outfit:gold' };
+const MILESTONES = { 3: 'pet:bunny', 4: 'wrap:hotpink', 5: 'pet:chick', 6: 'outfit:camo', 8: 'wrap:ice', 9: 'pet:crab', 10: 'pet:penguin', 12: 'outfit:neon', 14: 'wrap:toxic', 15: 'pet:parrot', 18: 'outfit:sunset', 19: 'wrap:chrome', 20: 'pet:fox', 21: 'pet:tiger', 23: 'wrap:galaxy', 24: 'outfit:midnight', 25: 'pet:panda', 27: 'pet:lion', 28: 'wrap:neon', 30: 'outfit:gold' };
 export function passReward(tier) {
   if (MILESTONES[tier]) return { item: MILESTONES[tier], cash: 150 + tier * 20 };   // the cash is paid instead if you already own the item
   return { cash: 80 + tier * 10 };
