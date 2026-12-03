@@ -28,6 +28,9 @@ const INTERP_MS = 110;
 const CAM = { dist: 16, height: 11.2, lookAhead: 18, lookY: 3.0 };   // over the shoulder: you see the paint ahead and what towers over you
 const loadSens = () => { try { return Number(localStorage.getItem('sp_sens')) || 1; } catch { return 1; } };
 const lerp = (a, b, t) => a + (b - a) * t;
+// Feet stay planted: play the stride clips at the rate that matches ground speed (px/s).
+// Measured from the model: one walk cycle covers ~2 units/s at 1x, one run cycle ~7 units/s.
+const WALK_RATE = s => Math.max(0.6, Math.min(2.4, s / 16)), RUN_RATE = s => Math.max(0.75, Math.min(2.7, s / 56));
 // Aim pitch in radians (up is positive). Level-ish by default: darts fly flat across the room.
 const PITCH0 = 0.03, clampPitch = v => Math.max(-0.55, Math.min(0.8, v));
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
@@ -1637,15 +1640,15 @@ export class Game {
       const zv = view.zv || 0;
       if (view.form === 2) p.anim('jump', 1, false);                          // belly slide: arms out in front
       else if (view.form === 3) p.anim('walk', 1.7);                          // scrambling up a wall
-      else if (view.form === 1 && !view.air) p.anim('sprint', Math.max(1.05, Math.min(1.8, speed / 92)));
+      else if (view.form === 1 && !view.air) p.anim('sprint', RUN_RATE(speed));
       else if (view.air) p.anim(zv >= 0 ? 'jump' : 'fall', 1, false);
       else if ((view.cheerUntil || 0) > performance.now() && (view.gait || 0) === 0 && !firing) p.anim('emote-yes', 1.25);
       else {
         // Gait from smoothed ground speed, with a little slack so it never flickers between cycles.
         const g = view.gait || 0;
-        view.gait = speed > (g === 2 ? 58 : 70) ? 2 : speed > (g ? 10 : 20) ? 1 : 0;
-        if (view.gait === 2) p.anim('sprint', Math.max(0.85, Math.min(1.7, speed / 92)));
-        else if (view.gait === 1) p.anim('walk', Math.max(0.8, Math.min(1.8, speed / 48)));
+        view.gait = speed > (g === 2 ? 30 : 40) ? 2 : speed > (g ? 6 : 12) ? 1 : 0;
+        if (view.gait === 2) p.anim('sprint', RUN_RATE(speed));
+        else if (view.gait === 1) p.anim('walk', WALK_RATE(speed));
         else if (firing) p.anim('holding-right-shoot', 1.4);
         else p.anim('idle');
       }

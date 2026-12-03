@@ -152,7 +152,7 @@ KIDS = {
     'luna':  ('cyborg-feminine.png',  '#3a7bff', 'light', ('hyper', '#3a7bff', '#c06bff', '#ff6fb5'), ('acid', '#5f8fc4'), ('#3a7bff', '#ffffff')),
     'finn':  ('skater-masculine.png', '#f2cf6a', 'light', ('track', '#19b8a8', '#ffffff'), ('track', '#19b8a8', '#ffffff'), ('#ffffff', '#19b8a8')),
     'cole':  ('criminal-masculine.png', '#5a3418', 'tan', ('satin', '#1c2a5a', '#ffd23f', '#ffd23f'), ('acid', '#4f7fb8'), ('#ffffff', '#1c2a5a')),
-    'jax':   ('skater-feminine.png',  '#c98a4a', 'brown', ('wind', '#ff2e88', '#ffd23f', '#9b5cff', '#ff2e88'), ('bike', '#16141c'), ('#ff2e88', '#ffd23f')),
+    'jax':   ('skater-masculine.png', '#3a2416', 'brown', ('wind', '#ff2e88', '#ffd23f', '#9b5cff', '#ff2e88'), ('bike', '#16141c'), ('#ff2e88', '#ffd23f')),
     'mika':  ('skater-feminine.png',  '#e8743c', 'peach', ('hyper', '#ff8a3d', '#ff2e88', '#7a3cff'), ('plain', '#22202c'), ('#ffd23f', '#ff2e88')),
 }
 

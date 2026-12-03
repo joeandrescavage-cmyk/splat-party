@@ -124,14 +124,39 @@ function softHair(k, style, c, R) {
       chain([[0, 1.25, -0.85], [0, 1.6, -1.2], [0.05, 1.25, -1.62], [0.08, 0.4, -1.85], [0.05, -0.5, -1.82], [-0.05, -1.4, -1.6], [0, -2.1, -1.4]], 1.05, 0.55, c, d);
       break;
     }
+    // ---- Short 80s boys' cuts.
+    case 'spiky':                                                                                 // gelled spikes
+      blob(c, 2.3, [0, 0.82, -0.12], [1.02, 0.5, 0.98]);
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * Math.PI * 2, r = i % 2 ? 0.55 : 0.25;
+        const x = Math.sin(a) * r, z = Math.cos(a) * r - 0.12;
+        blob(i % 3 ? c : hi, 0.62, [x, 1.32, z + 0.12], [0.5, 1.35, 0.5], [-0.45 - z * 0.5, 0, -x * 0.9]);
+      }
+      break;
+    case 'flattop':                                                                               // the classic flat-top
+      blob(c, 2.3, [0, 0.95, -0.08], [1.0, 0.62, 0.97]);
+      blob(hi, 2.15, [0, 1.36, -0.05], [1.0, 0.16, 0.94]);                                          // the flat deck
+      for (const sx of [-1, 1]) blob(d, 1.0, [sx * 0.98, 0.35, -0.15], [0.22, 0.5, 0.9]);            // tight sides
+      break;
+    case 'mullet':                                                                                // business up front
+      blob(c, 2.3, [0, 0.9, -0.1], [1.0, 0.55, 0.98]);
+      blob(hi, 1.0, [0.15, 1.12, 0.62], [1.3, 0.5, 0.8], [0.35, 0, -0.2]);                          // little quiff
+      blob(c, 1.7, [0, -0.35, -0.95], [1.05, 1.25, 0.5]);                                           // party in the back
+      for (let i = 0; i < 4; i++) blob(i % 2 ? d : c, 0.6, [-0.45 + i * 0.3, -1.15, -0.95], [1, 1.1, 0.7]);
+      break;
+    case 'buzz':                                                                                  // short and neat with a side part
+      blob(c, 2.32, [0, 0.82, -0.12], [1.0, 0.5, 0.98]);
+      blob(hi, 1.1, [-0.35, 1.08, 0.55], [1.0, 0.35, 0.7], [0.35, 0, 0.2]);
+      break;
     default: cap(); fringe(5);
   }
 }
 
+// Eight boys, five girls.
 const HAIR = {
-  kai: ['shaggy', '#2a1f1b'], rook: ['crop', '#a7adb6'], nova: ['highpony', '#ff7a2a'], juno: ['bob', '#221a26'],
-  zuri: ['braids', '#1d1414'], dex: ['messy', '#6a3d22'], sage: ['swoop', '#1f1a1c'], atlas: ['curly', '#e0651e'],
-  luna: ['bobbangs', '#3a7bff'], finn: ['shaggy', '#f2cf6a'], cole: ['crop', '#5a3418'], jax: ['highpony', '#c98a4a'], mika: ['longwavy', '#e8743c'],
+  kai: ['spiky', '#2a1f1b'], rook: ['crop', '#a7adb6'], nova: ['highpony', '#ff7a2a'], juno: ['bob', '#221a26'],
+  zuri: ['braids', '#1d1414'], dex: ['mullet', '#6a3d22'], sage: ['swoop', '#1f1a1c'], atlas: ['curly', '#e0651e'],
+  luna: ['bobbangs', '#3a7bff'], finn: ['flattop', '#f2cf6a'], cole: ['crop', '#5a3418'], jax: ['buzz', '#3a2416'], mika: ['longwavy', '#e8743c'],
 };
 const SCALE = 1.35;                                  // model units -> game units (kids ~5.5 tall)
 const BASE = new URL('../../models/', import.meta.url).href;
