@@ -687,7 +687,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
         (x, y, s, c) => { bc.beginPath(); bc.moveTo(x - s, y); bc.lineTo(x + s, y); bc.moveTo(x, y - s); bc.lineTo(x, y + s); outline(s * 0.4 + 6); bc.strokeStyle = c; bc.lineWidth = s * 0.4; bc.stroke(); },     // plus
       ];
       // A loose ring of big shapes floating just above the skyline, all the way round.
-      const n = wet ? 14 : 30;
+      const n = wet ? 9 : 16;
       for (let i = 0; i < n; i++) {
         const x = (i + 0.2 + rr() * 0.6) / n * BW, y = 88 + rr() * 42, sz = 13 + rr() * 9;   // 2-7 degrees up, about 2 degrees across
         shapes[(i * 3 + (rr() * 2 | 0)) % shapes.length](x, y, sz, POP[(i + (rr() * 3 | 0)) % POP.length]);

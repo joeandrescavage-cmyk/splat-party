@@ -623,21 +623,50 @@ export class Game {
       const gm = new B.StandardMaterial('baseGlow' + t, s); gm.emissiveColor = col; gm.disableLighting = true; gm.alpha = 0.75;
       const ring = B.MeshBuilder.CreateTorus('baseRing' + t, { diameter: (NEST_RADIUS + 0.6) * 2, thickness: 0.32, tessellation: 40 }, s);
       ring.material = gm; ring.scaling.y = 0.25; ring.position.set(n.x + 0.5, 0.08, -(n.y + 0.5)); ring.isPickable = false;
-      const fm = new B.StandardMaterial('baseFlag' + t, s); fm.diffuseColor = col; fm.emissiveColor = col.scale(0.5); fm.backFaceCulling = false; fm.specularColor = B.Color3.Black();
-      const pm = new B.StandardMaterial('basePole' + t, s); pm.diffuseColor = new B.Color3(0.85, 0.87, 0.92);
-      const bx = t === 0 ? 1.2 : this.w - 1.2, side = t === 0 ? 1 : -1;
+      // 80s pop pennant: team colour with a swallowtail cut, a checker strip at the pole, a white zigzag
+      // stripe and a star, all outlined in ink. Hung from its edge on a white pole with a glowing cap.
+      const ft = new B.DynamicTexture('baseFlagTex' + t, { width: 256, height: 160 }, s, true), c = ft.getContext();
+      const INK = '#14062b', shape = () => { c.beginPath(); c.moveTo(3, 3); c.lineTo(253, 3); c.lineTo(196, 80); c.lineTo(253, 157); c.lineTo(3, 157); c.closePath(); };
+      c.clearRect(0, 0, 256, 160);
+      c.save(); shape(); c.clip();
+      c.fillStyle = this.colors[t]; c.fillRect(0, 0, 256, 160);
+      for (let y = 0; y < 160; y += 20) for (let x = 0; x < 40; x += 20) { c.fillStyle = ((x + y) / 20) % 2 ? INK : '#fff'; c.fillRect(x, y, 20, 20); }
+      c.lineCap = c.lineJoin = 'round';
+      const zig = () => { c.beginPath(); c.moveTo(40, 118); for (let k = 1; k <= 9; k++) c.lineTo(40 + k * 24, k % 2 ? 104 : 132); };
+      zig(); c.strokeStyle = INK; c.lineWidth = 16; c.stroke(); zig(); c.strokeStyle = '#fff'; c.lineWidth = 8; c.stroke();
+      c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 15 : 34, an = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(110 + Math.cos(an) * r, 56 + Math.sin(an) * r); } c.closePath();
+      c.fillStyle = '#fff'; c.fill(); c.strokeStyle = INK; c.lineWidth = 6; c.stroke();
+      c.restore();
+      shape(); c.strokeStyle = INK; c.lineWidth = 7; c.stroke();
+      ft.hasAlpha = true; ft.update();
+      const fm = new B.StandardMaterial('baseFlag' + t, s);
+      fm.diffuseTexture = ft; fm.emissiveTexture = ft; fm.emissiveColor = new B.Color3(0.55, 0.55, 0.55); fm.useAlphaFromDiffuseTexture = true;
+      fm.backFaceCulling = false; fm.specularColor = new B.Color3(0.3, 0.3, 0.3); fm.specularPower = 48;
+      const pm = new B.StandardMaterial('basePole' + t, s); pm.diffuseColor = new B.Color3(0.95, 0.95, 1); pm.specularColor = new B.Color3(0.8, 0.8, 0.8); pm.specularPower = 96;
+      const bx = t === 0 ? 1.2 : this.w - 1.2;
       for (const dy of [-9, 9]) {
-        const pole = B.MeshBuilder.CreateCylinder('basePoleM', { diameter: 0.35, height: 12, tessellation: 8 }, s);
-        pole.material = pm; pole.position.set(bx, 6, -(n.y + 0.5 + dy)); pole.isPickable = false;
-        const flag = B.MeshBuilder.CreatePlane('baseFlagM', { width: 4.2, height: 2.6, subdivisions: 1 }, s);
-        flag.material = fm; flag.position.set(bx + side * 2.1, 10.4, -(n.y + 0.5 + dy)); flag.rotation.y = Math.PI / 2; flag.isPickable = false;
-        flags.push({ flag, ph: dy + t * 3, side, x0: bx });
+        const z = -(n.y + 0.5 + dy);
+        const pole = B.MeshBuilder.CreateCylinder('basePoleM', { diameter: 0.35, height: 12, tessellation: 10 }, s);
+        pole.material = pm; pole.position.set(bx, 6, z); pole.isPickable = false;
+        const cap = B.MeshBuilder.CreateSphere('basePoleCap', { diameter: 0.85, segments: 10 }, s);
+        cap.material = gm; cap.position.set(bx, 12.2, z); cap.isPickable = false;
+        // The cloth: a strip of quads hinged at the pole, streaming away from the middle of the base.
+        const hinge = new B.TransformNode('baseFlagHinge', s); hinge.position.set(bx, 10.3, z); hinge.rotation.y = dy < 0 ? -Math.PI / 2 : Math.PI / 2;
+        const flag = B.MeshBuilder.CreateGround('baseFlagM', { width: 4.2, height: 2.6, subdivisionsX: 12, subdivisionsY: 1, updatable: true }, s);
+        flag.parent = hinge; flag.position.x = 2.1; flag.rotation.x = -Math.PI / 2; flag.material = fm; flag.isPickable = false;
+        flags.push({ flag, hinge, ph: dy + t * 3, base: flag.getVerticesData(B.VertexBuffer.PositionKind).slice() });
       }
     });
     let tm = 0;
     const obs = s.onBeforeRenderObservable.add(() => {
       tm += s.getEngine().getDeltaTime() / 1000;
-      for (const f of flags) { f.flag.rotation.y = Math.PI / 2 + Math.sin(tm * 2.2 + f.ph) * 0.22; f.flag.rotation.x = Math.sin(tm * 3.1 + f.ph) * 0.05; }
+      for (const f of flags) {
+        // A ripple that runs out from the pole and grows toward the free end, plus a slow sway on the hinge.
+        const P = f.flag.getVerticesData(B.VertexBuffer.PositionKind);
+        for (let i = 0; i < P.length; i += 3) { const x = f.base[i] + 2.1; P[i + 1] = Math.sin(tm * 4.2 + f.ph - x * 1.5) * 0.22 * (x / 4.2); }
+        f.flag.updateVerticesData(B.VertexBuffer.PositionKind, P);
+        f.hinge.rotation.x = Math.sin(tm * 1.3 + f.ph) * 0.04;
+      }
     });
     this.disposers.push(() => s.onBeforeRenderObservable.remove(obs));
   }
