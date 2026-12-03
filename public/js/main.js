@@ -230,7 +230,7 @@ function refreshHome() {
     const days = Math.ceil((ev.end - Date.now()) / 86400000);
     banner.hidden = false;
     banner.className = `event ${ev.id}`;
-    banner.innerHTML = `${ev.id === 'newyear' ? '🎆' : '🎄'} ${esc(ev.name)} is on! <small>Glowing snow stage, festive fits and a limited badge. ${days} day${days === 1 ? '' : 's'} left.</small>`;
+    banner.innerHTML = `${ev.id === 'newyear' ? '🎆' : '🎄'} ${esc(ev.name)} is on! <small>Glowing snow stage, festive fits and a limited badge.</small>`; void days;
   } else banner.hidden = true;
   renderPlay();
 }
@@ -657,13 +657,19 @@ function showResults(endMsg, game, conn) {
       return a ? `<span class="newbadge">${a.icon} ${esc(a.name)}</span>` : '';
     }).join('');
     xp = `<div class="xp-box"><h2>+${prog.xpGained} XP ${prog.cashGained ? `<span class="cashgain">+${prog.cashGained} 💰 Splat Cash</span>` : ''} ${prog.levelAfter > prog.levelBefore ? `<span class="newbadge">⬆️ Level ${prog.levelAfter}!</span>` : ''}</h2>
-      ${prog.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
-      ${(prog.dailyDone || []).map(c => `<div class="line daily-done"><span>✅ Daily: ${esc(c.text)}</span><b>+${c.cash} 💰</b></div>`).join('')}
-      ${(prog.cashBonus || []).map(([k, v]) => `<div class="line daily-done"><span>🔥 ${esc(k)}</span><b>+${v}% 💰</b></div>`).join('')}
+      ${(() => {   // one progress bar: the Splat Pass
+        const v = prog.profile?.season; if (!v) return '';
+        const pct = Math.round(v.into / v.per * 100);
+        return `<div class="res-pass"><span>🎟️ Splat Pass · Tier ${v.tier}</span><div class="pass-bar"><i style="width:${pct}%"></i></div><b>+${prog.passPts || 0} pts</b></div>`;
+      })()}
       ${(prog.weeklyDone || []).map(c => `<div class="line daily-done"><span>🏆 Weekly: ${esc(c.text)}</span><b>+${c.cash} 💰</b></div>`).join('')}
-      ${prog.passPts ? `<div class="line pass-line"><span>🎟️ Splat Pass</span><b>+${prog.passPts} pts</b></div>` : ''}
       ${(prog.passRewards || []).map(r => `<div class="line pass-line"><span>🎁 Pass tier ${r.tier} unlocked</span><b>${rewardText(r)}</b></div>`).join('')}
-      ${newB ? `<h2 class="mt">New badges!</h2>${newB}` : ''}</div>`;
+      ${newB ? `<h2 class="mt">New badges!</h2>${newB}` : ''}
+      <details class="res-more"><summary>Details</summary>
+        ${prog.breakdown.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}
+        ${(prog.dailyDone || []).map(c => `<div class="line daily-done"><span>✅ Today: ${esc(c.text)}</span><b>+${c.cash} 💰</b></div>`).join('')}
+        ${(prog.cashBonus || []).map(([k, v]) => `<div class="line daily-done"><span>🔥 ${esc(k)}</span><b>+${v}% 💰</b></div>`).join('')}
+      </details></div>`;
     S.user = prog.profile; renderTop();
   } else if (!S.user && res.mode !== 'career') {
     // Guests: progress is saved on this device.
@@ -684,7 +690,7 @@ function showResults(endMsg, game, conn) {
   const mostSplats = Math.max(...res.players.map(p => p.splats)), mostDucks = Math.max(...res.players.map(p => p.ducks || 0));
   const badges = (p, i) => [i === 0 ? 'MVP' : '', mostSplats > 0 && p.splats === mostSplats ? 'Top Tagger' : '', mostDucks > 0 && p.ducks === mostDucks ? 'Duck Thief' : '', rules === 'infected' && !p.zombie ? 'Untagged' : ''].filter(Boolean).slice(0, 2);
   const podium = ranked.length ? `<div class="podium"><canvas id="res-podium"></canvas><div class="pod-names">${[1, 0, 2].map(i => ranked[i] ? `<div class="pod-card p${i + 1} ${ranked[i].id === you ? 'me' : ''}">
-      <span class="pod-dot" style="background:${rules === 'infected' && ranked[i].zombie ? zc : colors[ranked[i].team]}"></span><b>${esc(ranked[i].name)}</b>${badges(ranked[i], i).map(t => `<em>${t}</em>`).join('')}</div>` : '<div class="pod-card"></div>').join('')}</div></div>` : '';
+      <span class="pod-dot" style="background:${rules === 'infected' && ranked[i].zombie ? zc : colors[ranked[i].team]}"></span><b>${esc(ranked[i].name)}${ranked[i].bot ? ' 🤖' : ''}</b>${badges(ranked[i], i).map(t => `<em>${t}</em>`).join('')}</div>` : '<div class="pod-card"></div>').join('')}</div></div>` : '';
   const auto = res.mode !== 'career';
   $('#results-body').innerHTML = `
     <div class="verdict">
@@ -699,6 +705,7 @@ function showResults(endMsg, game, conn) {
       ${S.party ? '<button id="res-party" class="big">🎉 Back to Party</button>' : `<button id="res-again" class="big">${res.mode === 'career' ? '🌆 Next Visit' : '▶ Play Again'}</button>`}
       <button id="res-home" class="big secondary">🏠 Home</button>
     </div>
+    ${!isLocal ? '<div class="row" style="justify-content:center;margin-top:8px"><button id="res-invite" class="secondary">🔗 Invite a friend</button></div>' : ''}
     ${auto ? `<div class="next-cd" id="res-cd">${S.party ? 'Back to your party' : 'Next match'} in <b>10</b> <button class="small ghost" id="res-stay">Stay here</button></div>` : ''}`;
   show('results');
   if (ranked.length && detectQuality() !== 'low') S.podiumOff = mountPodium($('#res-podium'), ranked.map(p => ({ char: p.char || 'kai', hat: p.hat, outfit: p.outfit, main: p.main, color: colors[p.team] })));
@@ -719,6 +726,7 @@ function showResults(endMsg, game, conn) {
   $('#res-signup')?.addEventListener('click', () => authModal('register'));
   $('#res-home').onclick = () => { if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
   $('#res-party')?.addEventListener('click', showParty);
+  $('#res-invite')?.addEventListener('click', () => inviteFromResults(res.mode));
   $('#res-again')?.addEventListener('click', () => {
     clearInterval(S.resTimer); S.resTimer = null;
     if (res.mode === 'career') { show('home'); careerMenu(false); return; }
@@ -1121,15 +1129,14 @@ function renderSeason() {
   const card = $('#pass-card'); if (!card) return;
   const si = seasonInfo(), wi = weekInfo(), v = S.user?.season;
   const tier = v ? v.tier : 0, pct = v ? Math.round(v.into / v.per * 100) : 0;
-  card.innerHTML = `<div class="lb-label">Splat Pass <small>${si.daysLeft} day${si.daysLeft === 1 ? '' : 's'} left</small></div>
+  card.innerHTML = `<div class="lb-label">Splat Pass</div>
     <div class="pass-top"><div class="pass-tier"><b>${tier}</b><span>/ ${PASS_TIERS}</span></div>
       <div class="pass-info"><b>${esc(si.name)}</b><span>${v ? (v.next ? `Next reward: ${rewardText(v.next)}` : 'Pass complete. Legend.') : 'Free rewards every tier. Sign up to start.'}</span></div></div>
-    <div class="pass-bar"><i style="width:${pct}%"></i></div>
-    ${wi.weekend ? '<div class="pass-tag">Double pass points this weekend</div>' : ''}`;
+    <div class="pass-bar"><i style="width:${pct}%"></i></div>`;
+  void wi;   // weekend double points still apply; the pass screen explains them (one tap away)
   card.onclick = () => { audio.click(); if (!S.user && !OFFLINE) return authModal('register'); passModal(); };
   const w = $('#weekly');
-  if (w) w.innerHTML = v ? `<div class="daily-head wk"><b>Weekly</b><span class="hint">${v.weekDaysLeft} day${v.weekDaysLeft === 1 ? '' : 's'} left</span></div>
-    ${v.weekly.map(c => `<div class="chal ${c.done ? 'done' : ''}"><span>${c.done ? '✅' : '🏆'} ${esc(c.text)}</span><i><u style="width:${Math.round(c.have / c.goal * 100)}%"></u></i><b>${c.done ? 'Done' : `+${c.cash}`}</b></div>`).join('')}` : '';
+  if (w) w.innerHTML = v ? `${v.weekly.map(c => `<div class="chal ${c.done ? 'done' : ''}"><span>${c.done ? '✅' : '🏆'} ${esc(c.text)}</span><i><u style="width:${Math.round(c.have / c.goal * 100)}%"></u></i><b>${c.done ? 'Done' : `+${c.cash}`}</b></div>`).join('')}` : '';
 }
 function passModal() {
   const v = S.user?.season, si = seasonInfo(), tier = v ? v.tier : 0;
@@ -1143,11 +1150,15 @@ function renderDaily() {
   const el = $('#daily'); if (!el) return;
   if (OFFLINE) { el.innerHTML = ''; return; }
   const d = S.user?.daily;
-  if (!d) { el.innerHTML = `<div class="daily-head"><b>🎁 Daily bonus + challenges</b><button id="daily-signup" class="small">Sign up to earn 💰</button></div>`; $('#daily-signup').onclick = () => authModal('register'); return; }
+  if (!d) { el.innerHTML = `<div class="daily-head"><b>🎁 Free rewards</b><button id="daily-signup" class="small">Sign up to earn 💰</button></div>`; $('#daily-signup').onclick = () => authModal('register'); return; }
+  // Kept small on purpose: the weekly three are the main goals. Today's extras sit one tap away,
+  // with no streak counter or countdowns on the main screen (missing a day costs nothing).
+  const openN = d.challenges.filter(c => !c.done).length;
   el.innerHTML = `
-    <div class="daily-head"><b>🎁 Daily</b> <span class="streak">🔥 ${d.streak} day${d.streak === 1 ? '' : 's'}</span>
-      ${d.claimed ? `<span class="hint">Bonus claimed. Tomorrow: ${d.nextBonus} 💰</span>` : `<button id="daily-claim" class="small">Claim ${d.nextBonus} 💰</button>`}</div>
-    ${d.challenges.map(c => `<div class="chal ${c.done ? 'done' : ''}"><span>${c.done ? '✅' : '🎯'} ${esc(c.text)}</span><i><u style="width:${Math.round(c.have / c.goal * 100)}%"></u></i><b>${c.done ? 'Done' : `+${c.cash} 💰`}</b></div>`).join('')}`;
+    <div class="daily-head daily-mini">${d.claimed ? `<span class="hint">🎁 Today's bonus collected</span>` : `<button id="daily-claim" class="small">🎁 Claim ${d.nextBonus} 💰</button>`}</div>
+    <details class="daily-more"><summary>Today's extras${openN ? ` · ${openN} to go` : ' · all done ✅'}</summary>
+      ${d.challenges.map(c => `<div class="chal ${c.done ? 'done' : ''}"><span>${c.done ? '✅' : '🎯'} ${esc(c.text)}</span><i><u style="width:${Math.round(c.have / c.goal * 100)}%"></u></i><b>${c.done ? 'Done' : `+${c.cash} 💰`}</b></div>`).join('')}
+    </details>`;
   const btn = $('#daily-claim');
   if (btn) btn.onclick = async () => {
     btn.disabled = true;
@@ -1162,14 +1173,23 @@ function renderDaily() {
 }
 
 // ===================================================================== invite link: splatparty.io/?join=CODE
-$('#party-invite').onclick = async () => {
-  if (!S.party) return;
-  const url = `${location.origin}/?join=${S.party.code}`;
+async function shareInvite(code) {
+  const url = `${location.origin}/?join=${code}`;
   try {
     if (navigator.share && isTouchDevice()) await navigator.share({ title: 'Splat Party', text: 'Join my foam dart fight!', url });
     else { await navigator.clipboard.writeText(url); toast('🔗 Invite link copied! Paste it to a friend.', 'party'); }
   } catch { modal(`<h2>Invite link</h2><p>Copy this and send it to a friend:</p><input value="${url}" readonly style="width:100%" onfocus="this.select()">`); }
-};
+}
+$('#party-invite').onclick = () => { if (S.party) shareInvite(S.party.code); };
+/** Results screen: invite a friend. Makes a party first if you're not in one. */
+function inviteFromResults(mode) {
+  clearInterval(S.resTimer); S.resTimer = null; $('#res-cd')?.remove();
+  if (S.party) return shareInvite(S.party.code);
+  saveLoadout();
+  let done = false;
+  const off = net.on('lobby', m => { if (done) return; done = true; off?.(); shareInvite(m.code); });
+  net.send({ t: 'create', mode: PUBLIC_MODES.includes(mode) ? mode : DEFAULT_MODE });
+}
 {
   const code = new URLSearchParams(location.search).get('join');
   if (code && !OFFLINE) {

@@ -121,6 +121,9 @@ export class Game {
     this.world.openNests = this.rules === 'ffa' || this.rules === 'infected';
     // Every Kid for Themselves: everyone else is an opponent, so draw it that way (you in one colour, them in the other).
     if (this.rules === 'ffa') for (const p of m.players) p.team = p.id === m.you ? 0 : 1;
+    // Bots wear a small 🤖 everywhere their name shows (nameplates, feed, banners), so a match with
+    // bots never pretends to be all real people.
+    for (const p of m.players) if (p.bot && !String(p.name).startsWith('🤖')) p.name = `🤖 ${p.name}`;
     this.infos = new Map(m.players.map(p => [p.id, p]));
     const me = this.infos.get(this.myId);
     this.myTeam = me.team;

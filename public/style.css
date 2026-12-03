@@ -1448,3 +1448,16 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 .age-q[hidden] { display: none; }
 .age-q legend { float: left; font-weight: 800; margin-right: 6px; }
 .age-q label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+/* Home rewards, simplified: weekly three up front, today's extras one tap away. */
+.daily-mini { margin-top: 10px; }
+.daily-more { margin-top: 6px; }
+.daily-more > summary { cursor: pointer; font-weight: 700; font-size: 13px; opacity: .8; list-style: none; padding: 4px 0; }
+.daily-more > summary::-webkit-details-marker { display: none; }
+.daily-more > summary::after { content: ' ›'; }
+.daily-more[open] > summary::after { content: ' ⌄'; }
+.daily-mini { justify-content: flex-start; }
+.res-pass { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin: 8px 0; font-weight: 700; }
+.res-pass .pass-bar { margin: 0; }
+.res-more { margin-top: 8px; }
+.res-more > summary { cursor: pointer; font-weight: 700; font-size: 13px; opacity: .75; padding: 4px 0; }
