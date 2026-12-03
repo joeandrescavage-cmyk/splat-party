@@ -4,6 +4,8 @@
 // State lives in the player's saved stats: stats.pass = { season, pts, tier },
 // stats.weekly = { week, prog, done }.
 
+import { queueModes } from './config.js';
+
 export const PASS_TIERS = 30;
 export const PASS_POINTS_PER_TIER = 600;
 export const FEATURED_BONUS = 0.5;        // +50% cash and pass points in the featured mode
@@ -49,6 +51,8 @@ export function addPassPoints(stats, pts, d = new Date()) {
 export const weekNumber = (d = new Date()) => Math.floor((d.getTime() / 86400e3 + 3) / 7);    // weeks start on Monday (UTC)
 export const FEATURED_ROTATION = ['soak', 'quack', 'zombies', 'ffa'];
 export const featuredMode = (d = new Date()) => FEATURED_ROTATION[weekNumber(d) % FEATURED_ROTATION.length];
+/** Modes open to public matchmaking this week (all of them, unless the launch playlist is on). */
+export const matchmakingModes = (d = new Date()) => queueModes(featuredMode(d));
 export const isWeekend = (d = new Date()) => d.getUTCDay() === 0 || d.getUTCDay() === 6;
 export function weekInfo(d = new Date()) {
   const end = (weekNumber(d) + 1) * 7 * 86400e3 - 3 * 86400e3;

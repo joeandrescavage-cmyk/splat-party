@@ -44,3 +44,21 @@ const a = applyMatch(emptyStats(), { ...line, mode: other }, '2027-01-12'), b = 
 assert.ok(b.cashGained > a.cashGained); assert.ok(b.passPts > a.passPts); assert.ok(a.stats.pass.pts > 0);
 const v = seasonView(a.stats, jan); assert.equal(v.tiers, 30); assert.equal(v.weekly.length, 3); assert.equal(v.featured, fm);
 ok('featured mode and win streaks pay more; a match feeds the pass and the weekly list');
+
+// Launch playlist: off by default (every public mode queues); on, matchmaking narrows to the
+// playlist modes plus this week's featured mode, and the stage rotation to the playlist stages.
+{
+  const { LAUNCH_PLAYLIST, PUBLIC_MODES } = await import('../shared/config.js');
+  const { matchmakingModes } = await import('../shared/season.js');
+  const { currentRotation } = await import('../shared/stages.js');
+  assert.deepEqual(matchmakingModes(), PUBLIC_MODES);
+  const was = LAUNCH_PLAYLIST.on; LAUNCH_PLAYLIST.on = true;
+  try {
+    const d = new Date('2027-01-12T12:00:00Z'), list = matchmakingModes(d);
+    for (const m of LAUNCH_PLAYLIST.modes) assert.ok(list.includes(m));
+    assert.ok(list.includes(featuredMode(d)));
+    assert.ok(list.length <= LAUNCH_PLAYLIST.modes.length + 1);
+    for (let k = 0; k < 40; k++) for (const id of currentRotation(Date.UTC(2027, 0, 1) + k * 3 * 3600e3).stages) assert.ok(LAUNCH_PLAYLIST.stages.includes(id), id);
+  } finally { LAUNCH_PLAYLIST.on = was; }
+  ok('launch playlist: off by default; on, it narrows matchmaking modes and the stage rotation');
+}

@@ -9,7 +9,7 @@ import { eventBadgeInfo } from '/shared/events.js';
 import { itemForStage } from '/shared/items.js';
 import { Net, LocalServer, OfflineNet } from './net.js';
 import { CHAPTERS, careerOverview, currentChapter, careerRank } from '/shared/career.js';
-import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER } from '/shared/season.js';
+import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER, matchmakingModes } from '/shared/season.js';
 import { pad, startMenuNav } from './gamepad.js';
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS, loadPadSens } from './game3d.js';
 import { Audio } from './audio.js';
@@ -239,11 +239,11 @@ function refreshHome() {
 const modeSub = m => `${MODES[m].rules === 'ffa' ? `${MODES[m].perTeam * 2} players · no teams` : `${MODES[m].perTeam}v${MODES[m].perTeam}`} · 3 min`;
 const isRookie = () => store.get('sp_played', 0) < 1;
 // First-timers go straight into Crew Clash, the easiest mode to understand; the featured mode comes later.
-function playMode() { const m = store.get('sp_mode', null); return PUBLIC_MODES.includes(m) ? m : isRookie() ? DEFAULT_MODE : (weekInfo().featured || DEFAULT_MODE); }
+function playMode() { const m = store.get('sp_mode', null), list = matchmakingModes(); return list.includes(m) ? m : isRookie() ? DEFAULT_MODE : (weekInfo().featured || DEFAULT_MODE); }
 function renderPlay() {
   const box = $('#mode-chips'); if (!box) return;
   const cur = playMode(), feat = weekInfo().featured;
-  box.innerHTML = PUBLIC_MODES.map(m => `<button class="lb-chip mode ${m === cur ? 'on' : ''} ${m === feat ? 'featured' : ''}" data-mode="${m}" role="radio" aria-checked="${m === cur}" title="${esc(MODES[m].desc)}"><span>${MODES[m].icon}</span>${esc(MODES[m].short || MODES[m].name)}${m === feat ? '<em>+50%</em>' : ''}</button>`).join('');
+  box.innerHTML = matchmakingModes().map(m => `<button class="lb-chip mode ${m === cur ? 'on' : ''} ${m === feat ? 'featured' : ''}" data-mode="${m}" role="radio" aria-checked="${m === cur}" title="${esc(MODES[m].desc)}"><span>${MODES[m].icon}</span>${esc(MODES[m].short || MODES[m].name)}${m === feat ? '<em>+50%</em>' : ''}</button>`).join('');
   for (const b of box.querySelectorAll('.lb-chip')) b.onclick = () => { audio.click(); store.set('sp_mode', b.dataset.mode); renderPlay(); };
   $('#play-name').textContent = MODES[cur].name;
   $('#play-sub').textContent = `${modeSub(cur)} · ${MODES[cur].desc}`;

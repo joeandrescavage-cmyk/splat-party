@@ -38,6 +38,28 @@ export const MODES = {
 export const PUBLIC_MODES = Object.keys(MODES).filter(k => !MODES[k].hidden);
 export const DEFAULT_MODE = 'soak';
 
+/**
+ * Launch playlist: limit public matchmaking to a few modes and stages so queues fill with real
+ * players faster. Nothing is deleted: every mode and stage still works in Practice and in private
+ * party matches. Flip `on` to true to use it (it's read by both the server and the game client).
+ *   modes:    always in matchmaking
+ *   featured: also add this week's featured mode (see FEATURED_ROTATION in season.js)
+ *   stages:   stage ids the public rotation picks from (holiday event stages are always added)
+ */
+export const LAUNCH_PLAYLIST = {
+  on: false,
+  modes: ['soak', 'ffa'],
+  featured: true,
+  stages: ['warehouse', 'docks', 'mall', 'arcade', 'rollerrink', 'pirate'],
+};
+/** Modes open to public matchmaking right now, given this week's featured mode. */
+export function queueModes(featured) {
+  if (!LAUNCH_PLAYLIST.on) return PUBLIC_MODES;
+  const list = [...LAUNCH_PLAYLIST.modes];
+  if (LAUNCH_PLAYLIST.featured && featured && !list.includes(featured)) list.push(featured);
+  return list.filter(m => PUBLIC_MODES.includes(m));
+}
+
 // Soggy Zombies: the first zombie turns a few seconds in; zombies roll big water rollers, take more
 // hits and run a little faster, and come back quickly. Survivors win if any are still dry at the end.
 export const ZOMBIE = { main: 'roller', hp: 150, speed: 1.1, dmgMul: 0.45, respawnTicks: Math.round(4 * TICK_RATE), firstAt: 8 * TICK_RATE };

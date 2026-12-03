@@ -24,7 +24,16 @@ npm test             # end-to-end multiplayer test
 npm run bench        # server load benchmark
 ```
 
-Requires Node.js 22+.
+Requires Node.js 22+ (same as `package.json` engines and the `node:22` Docker image).
+
+**Download size** (measured Dec 2026, phone-size landscape screen, cache disabled, compressed
+transfer): title screen 2.7 MB, home screen 3.7 MB, into the first match 4.6 MB in total
+(Babylon.js is about 1 MB of that). All of `public/` is about 13 MB on disk. Keep the first
+match under 20 MB (CrazyGames' mobile-homepage limit).
+
+**Launch playlist:** `LAUNCH_PLAYLIST` in `shared/config.js` limits public matchmaking to a few
+modes (plus the weekly featured one) and stages. It is off by default; everything stays playable
+in Practice and private parties either way.
 
 ## Deploy to a real server
 

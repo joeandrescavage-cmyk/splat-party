@@ -8,6 +8,7 @@
 //           add  floor: true  for decoration that you can walk/paint over.
 // Prop art lives in public/js/scene/props.js.
 import { activeEvents } from './events.js';
+import { LAUNCH_PLAYLIST } from './config.js';
 
 export const STAGES = [
   // ---- Structure levels: crates, walls, decks and ramps to paint, climb and fight over ----
@@ -293,7 +294,11 @@ export const ROTATION_MS = 30 * 60 * 1000;      // two levels are live at a time
  * UTC-aligned) plus any active seasonal event stages.
  */
 export function currentRotation(now = Date.now()) {
-  const regular = STAGES.filter(s => !s.event && !s.career && !s.classic);
+  let regular = STAGES.filter(s => !s.event && !s.career && !s.classic);
+  if (LAUNCH_PLAYLIST.on && LAUNCH_PLAYLIST.stages?.length >= 2) {   // launch playlist: public rotation only
+    const pick = regular.filter(s => LAUNCH_PLAYLIST.stages.includes(s.id));
+    if (pick.length >= 2) regular = pick;
+  }
   const k = Math.floor(now / ROTATION_MS);
   const n = regular.length;
   const a = k % n;

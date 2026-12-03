@@ -6,12 +6,13 @@
 //   even while it is mid-match and wait; everyone returns to the party when
 //   the match ends. The leader can queue the whole party into public
 //   matchmaking (party members always share a team) or start a private match.
-import { MODES, DEFAULT_MODE, COUNTDOWN_SECONDS, CAREER_SECONDS } from '../shared/config.js';
+import { MODES, DEFAULT_MODE, COUNTDOWN_SECONDS, CAREER_SECONDS, LAUNCH_PLAYLIST } from '../shared/config.js';
 // Any mode but career can be queued (the hidden 1v1/2v2/4v4 presets are for practice and tests).
 const playable = mode => !!MODES[mode] && MODES[mode].rules !== 'career';
 import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/career.js';
 import { pickStage, currentRotation, STAGES } from '../shared/stages.js';
 import { Match } from '../shared/match.js';
+import { matchmakingModes } from '../shared/season.js';
 
 const BOT_NAMES = ['Night Shift', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Pixel Pete', 'Pinball', 'Joystick', 'Slingshot', 'Night Owl', 'Crush Hour', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'];
 const MAINS = ['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket'];
@@ -28,7 +29,8 @@ const displayName = c => (c.user ? c.user.username : c.name);
 export function voteOptions(now = Date.now()) {
   const r = currentRotation(now);
   const out = [...new Set([...r.eventStages, ...r.stages])];
-  const extra = STAGES.filter(st => !st.event && !st.career && !st.classic && !out.includes(st.id));
+  const inPlaylist = st => !LAUNCH_PLAYLIST.on || !LAUNCH_PLAYLIST.stages?.length || LAUNCH_PLAYLIST.stages.includes(st.id);
+  const extra = STAGES.filter(st => !st.event && !st.career && !st.classic && !out.includes(st.id) && inPlaylist(st));
   while (out.length < 3 && extra.length) out.push(extra.splice(Math.floor(Math.random() * extra.length), 1)[0].id);
   return out.slice(0, 3);
 }
@@ -67,6 +69,7 @@ export class Matchmaker {
   // ------------------------------------------------------------ public queue
   enqueue(client, mode) {
     if (!playable(mode)) return client.send({ t: 'error', msg: 'Unknown mode' });
+    if (!matchmakingModes().includes(mode)) return client.send({ t: 'error', msg: `${MODES[mode].name} is in Practice and private parties for now.` });
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     this.removeEverywhere(client);
     this.addGroup(mode, [client], null);
@@ -77,6 +80,7 @@ export class Matchmaker {
     const lobby = this.lobbyOf(client);
     if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
     if (!playable(mode)) return;
+    if (!matchmakingModes().includes(mode)) return client.send({ t: 'error', msg: `${MODES[mode].name} is in Practice and private parties for now. Start a private match instead.` });
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     if (lobby.members.length > MODES[mode].perTeam)
       return client.send({ t: 'error', msg: `Your party is too big for ${MODES[mode].name}. Try a bigger mode or a private match.` });
