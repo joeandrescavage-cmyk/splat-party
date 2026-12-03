@@ -1069,7 +1069,7 @@ export class Match {
         const R = SPECIALS.storm.radius * CELL;
         for (let k = 0; k < 3; k++) {
           const ang = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R;
-          this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.4, g.team), false);
+          this.credit(g.owner, this.paint(g.x + Math.cos(ang) * d, g.y + Math.sin(ang) * d, 1.4, g.team));
         }
         for (const q of this.players)
           if (q.alive && q.squad !== sqOf(g) && Math.hypot(q.x - g.x, q.y - g.y) < R) this.damage(q, 1.6, g.owner, g.x, g.y);
