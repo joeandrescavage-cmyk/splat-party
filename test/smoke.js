@@ -168,6 +168,29 @@ try {
   ok(adultSt.allowed === true, '13+ account may use voice chat');
   K.close();
 
+  console.log('Older account answers the age question');
+  const old = await register('OldTimer');
+  modDb.setVoice(modDb.userByName('OldTimer').id, { ...modDb.voice(modDb.userByName('OldTimer').id), age_group: null });   // made before the question existed
+  const login = async () => { const r = await fetch(`${BASE}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'OldTimer', password: 'correct-horse-9' }) }); return r.headers.get('set-cookie')?.split(';')[0]; };
+  const oc = await login();
+  ok((await (await fetch(`${BASE}/api/me`, { headers: { cookie: oc } })).json()).needsAge === true, 'login: /api/me says the age question is needed');
+  const T1 = new Client(oc), T2 = new Client(oc); await T1.open; await T2.open;
+  T1.send({ t: 'voiceSetup' });
+  const s0 = await T1.wait(m => m.t === 'voiceStatus', 3000, 'status before answer');
+  ok(s0.allowed === false && s0.reason === 'age', 'before answering, voice stays off (reason "age")');
+  // Closing the pop-up without answering: nothing saved, so the next login asks again.
+  const oc2 = await login();
+  ok((await (await fetch(`${BASE}/api/me`, { headers: { cookie: oc2 } })).json()).needsAge === true, 'not answering: the question comes back next login');
+  T2.msgs = [];
+  await fetch(`${BASE}/api/age`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: oc }, body: JSON.stringify({ age: '13plus' }) });
+  T1.send({ t: 'voiceSetup', age: '13plus' });
+  const s1 = await T1.wait(m => m.t === 'voiceStatus' && m.reason !== 'age', 3000, 'status after answer');
+  ok(s1.allowed === true, 'after answering, voice status updates in the same session (no reload)');
+  const s2 = await T2.wait(m => m.t === 'voiceStatus' && m.reason !== 'age', 3000, 'other tab updated');
+  ok(s2.allowed === true, 'a second open tab gets the new status too');
+  ok((await (await fetch(`${BASE}/api/me`, { headers: { cookie: oc } })).json()).needsAge === false, 'the answer is saved');
+  T1.close(); T2.close();
+
   console.log('Blocking');
   A.send({ t: 'leave' }); B.send({ t: 'leave' });
   await new Promise(r => setTimeout(r, 300));
@@ -240,7 +263,7 @@ try {
 
   console.log('Leaderboard');
   const lb = await (await fetch(`${BASE}/api/leaderboard`)).json();
-  ok(lb.top.length === 3 && lb.top[0].xp > 0, 'leaderboard lists players by XP');
+  ok(lb.top.length >= 2 && lb.top[0].xp > 0 && lb.top.every((u, i) => !i || lb.top[i - 1].xp >= u.xp), 'leaderboard lists players by XP');
 
   A.close(); B.close();
 } catch (e) {

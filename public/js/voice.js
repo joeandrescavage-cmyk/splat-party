@@ -43,9 +43,8 @@ export class Voice {
     let body;
     if (!s) body = '<p class="hint">Loading...</p>';
     else if (s.reason === 'age') body = `
-        <p>Before you use voice chat: are you 13 or older?</p>
-        <div class="row"><button data-v="age13">Yes</button><button data-v="ageU13" class="secondary">No</button></div>
-        <p class="hint">We only keep the answer. No birthday, email or real name.</p>`;
+        <p>Are you 13 or older?</p>
+        <div class="row"><button data-v="age13" class="secondary">Yes</button><button data-v="ageU13" class="secondary">No</button></div>`;
     else if (s.reason === 'parent') body = `
         <p>🔒 Voice chat is for players 13 and older. You can still play, make parties and use quick chat with your friends!</p>`;
     else if (s.reason === 'banned') body = '<p>🚫 Voice chat is turned off on your account.</p>';

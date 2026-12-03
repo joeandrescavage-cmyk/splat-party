@@ -315,7 +315,11 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
       case 'voiceSetup': {
         const v = db.voice(client.user.id);
         // Age group can be set once; an under-13 can't switch themselves to 13+.
-        if (!v.age_group && (msg.age === '13plus' || msg.age === 'under13')) db.setVoice(client.user.id, { ...v, age_group: msg.age });
+        if (msg.age === '13plus' || msg.age === 'under13') {
+          if (!v.age_group) db.setVoice(client.user.id, { ...v, age_group: msg.age });
+          sendToUser(client.user.id, { t: 'voiceStatus', ...voiceStatus(client.user.id) });   // every open tab updates at once
+          break;
+        }
         client.send({ t: 'voiceStatus', ...voiceStatus(client.user.id) });
         break;
       }

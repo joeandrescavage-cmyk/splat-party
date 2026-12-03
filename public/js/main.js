@@ -183,18 +183,22 @@ function authModal(tab = 'login') {
 }
 
 /** One question, asked once, for accounts that never answered it (Google sign-in, older accounts). */
+// Neutral on purpose: no hint about what either answer changes, nothing pre-selected. Voice chat
+// explains its own age rule on the voice screen, only to players it applies to.
 function ageModal() {
   modal(`
     <h2>Quick question</h2>
     <p>Are you 13 or older?</p>
-    <div class="row"><button data-age="13plus">Yes</button><button data-age="under13" class="secondary">No</button></div>
-    <p class="hint">We only use this to keep voice chat safe. We don't ask for your birthday, email or real name.</p>`, body => {
+    <div class="row"><button data-age="13plus" class="secondary">Yes</button><button data-age="under13" class="secondary">No</button></div>`, body => {
     for (const b of body.querySelectorAll('[data-age]')) b.onclick = async () => {
       try { await fetch('/api/age', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ age: b.dataset.age }) }); } catch {}
-      closeModal(); net.send({ t: 'voiceSetup' });
+      closeModal();
+      net.send({ t: 'voiceSetup', age: b.dataset.age });   // updates voice now, in this tab and any other open tab
     };
   });
 }
+// Answered in another tab: close this tab's copy of the question.
+net.on('voiceStatus', m => { if (m.reason !== 'age' && !$('#modal').classList.contains('hidden') && $('#modal [data-age]')) closeModal(); });
 
 async function logout() {
   await fetch('/api/logout', { method: 'POST' });
