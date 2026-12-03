@@ -69,7 +69,7 @@ export class Matchmaker {
   // ------------------------------------------------------------ public queue
   enqueue(client, mode) {
     if (!playable(mode)) return client.send({ t: 'error', msg: 'Unknown mode' });
-    if (!matchmakingModes().includes(mode)) return client.send({ t: 'error', msg: `${MODES[mode].name} is in Practice and private parties for now.` });
+    if (LAUNCH_PLAYLIST.on && !matchmakingModes().includes(mode)) return client.send({ t: 'error', msg: `${MODES[mode].name} is in Practice and private parties for now.` });
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     this.removeEverywhere(client);
     this.addGroup(mode, [client], null);
@@ -80,7 +80,7 @@ export class Matchmaker {
     const lobby = this.lobbyOf(client);
     if (!lobby || lobby.host !== client || lobby.match || lobby.queued) return;
     if (!playable(mode)) return;
-    if (!matchmakingModes().includes(mode)) return client.send({ t: 'error', msg: `${MODES[mode].name} is in Practice and private parties for now. Start a private match instead.` });
+    if (LAUNCH_PLAYLIST.on && !matchmakingModes().includes(mode)) return client.send({ t: 'error', msg: `${MODES[mode].name} is in Practice and private parties for now. Start a private match instead.` });
     if (this.draining) return client.send({ t: 'error', msg: 'Server is restarting, try again in a moment.' });
     if (lobby.members.length > MODES[mode].perTeam)
       return client.send({ t: 'error', msg: `Your party is too big for ${MODES[mode].name}. Try a bigger mode or a private match.` });
