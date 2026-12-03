@@ -93,8 +93,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'pirate', name: 'Booty Call Cove', theme: 'pirate',
-    blurb: 'A beached pirate ship and a pile of loot. The booty is calling. Answer it.',
+    id: 'pirate', name: 'Plunder Cove', theme: 'pirate',
+    blurb: 'A beached pirate ship and a pile of loot. Plunder it before the other crew does.',
     interactives: [{ t: 'pad', c: [0.15, 0.27] }, { t: 'barrel', c: [0.32, 0.80] }],
     shapes: [
       { p: 'platform', r: [0.30, 0.30, 0.24, 0.20], ramps: ['w', 's'] },

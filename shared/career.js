@@ -21,7 +21,7 @@ const DISTRICTS = [
   { id: 'waterpark', name: 'Tube Town', stage: 'waterpark', ease: 1, intro: 'The Slide Riders took over the slide park and the pool-side arcade.' },
   { id: 'junkyard', name: 'Junk in the Trunk', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds\' junkyard jam gets loud. Bring extra darts.' },
   { id: 'subway', name: 'Mind the Crap', stage: 'subway', ease: 0, intro: 'The Toy Line crew parties on the last train out of town.' },
-  { id: 'pirate', name: 'Booty Call Cove', stage: 'pirate', ease: 0, intro: 'Captain Foambeard\'s shipwreck party has the best loot. Go get it.' },
+  { id: 'pirate', name: 'Plunder Cove', stage: 'pirate', ease: 0, intro: 'Captain Foambeard\'s shipwreck party has the best loot. Go get it.' },
   { id: 'finale', name: 'City Showdown', stage: 'splatcity', ease: -1, intro: 'Every rival crew, one neon city, one last neon bash. Make yours the biggest.' },
 ];
 // kind: paint (pepper the ground with darts) | cans | splats (tag rivals) | roofs | speed | specials | streak | plaza | cover
