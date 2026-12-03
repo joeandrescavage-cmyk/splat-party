@@ -170,7 +170,7 @@ h2 small { font-size: 14px; color: var(--muted); font-weight: 600; }
 .center-msg.count { font-size: 110px; color: #fff; text-shadow: 0 6px 0 rgba(0,0,0,.4); animation: pop .3s; }
 .center-msg.respawn { font-size: 34px; background: rgba(0,0,0,.5); padding: 6px 20px; border-radius: 14px; }
 .center-msg.judge { font-size: 46px; color: var(--gold); text-shadow: 0 4px 0 #000; }
-.hud-bottom { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; }
+.hud-bottom { position: absolute; bottom: max(30px, calc(env(safe-area-inset-bottom) + 30px)); left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; }
 .ink { position: relative; width: 34px; height: 120px; border-radius: 17px; background: rgba(0,0,0,.45); border: 3px solid #fff; overflow: hidden; }
 .ink-fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--team); transition: height .1s; }
 .ink span { position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 12px; }
@@ -202,7 +202,7 @@ h2 small { font-size: 14px; color: var(--muted); font-weight: 600; }
 .dash.ready b { opacity: 1; }
 .buff { background: rgba(255,210,63,.9); color: #1b1033; font-weight: 800; padding: 4px 12px; border-radius: 12px; font-size: 18px; }
 .minimap { position: absolute; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: 170px; border-radius: 10px; border: 3px solid rgba(255,255,255,.8); image-rendering: auto; transition: all .2s; background: rgba(0,0,0,.4); }
-.minimap.big { width: min(70vw, 720px); right: 50%; bottom: 50%; transform: translate(50%, 50%); }
+.minimap.big, #hud.touch-on .minimap.big { width: min(70vw, 720px, 118vh); top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); z-index: 8; }
 .hurt { position: absolute; inset: 0; box-shadow: inset 0 0 120px 40px rgba(255,30,60,.8); opacity: 0; transition: opacity .2s; }
 .owls { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (max-width: 700px) { .minimap { width: 110px; top: 60px; bottom: auto; } }
@@ -359,12 +359,12 @@ button.secondary::after { left: auto !important; right: 26%; }
 .opt:nth-child(3n+1) .sw { -webkit-mask-image: url(/img/splat-3.svg); mask-image: url(/img/splat-3.svg); }
 
 /* Phone/tablet layout tweaks while touch controls are showing */
-#hud.touch-on .minimap { width: 124px; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); left: auto; bottom: auto; }
+#hud.touch-on .minimap { width: 124px; top: max(10px, env(safe-area-inset-top)); right: calc(env(safe-area-inset-right) + 10px); left: auto; bottom: auto; }
 #hud.touch-on .feed { top: max(76px, calc(env(safe-area-inset-top) + 76px)); bottom: auto; right: auto; left: max(10px, env(safe-area-inset-left)); transform: none; align-items: flex-start; }
 #hud.touch-on .feed div { font-size: 12px; }
 #hud.touch-on .feed div:nth-child(n+3) { display: none; }
 #hud.touch-on .hud-bottom .dash { display: none; }
-#hud.touch-on .hud-bottom { left: 50%; right: auto; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); gap: 10px; }
+#hud.touch-on .hud-bottom { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 10px); gap: 8px; }
 #hud.touch-on .hud-bottom .ink { height: 90px; width: 28px; }
 #hud.touch-on .hud-bottom .special { width: 60px; height: 60px; }
 #hud.touch-on .goal-tip { font-size: 14px; top: 60px; }
@@ -595,7 +595,6 @@ kbd { font-family: var(--font); font-weight: 800; font-size: .85em; background: 
 .toast button { font-size: 14px; padding: 4px 12px; box-shadow: 2px 2px 0 #000; }
 
 /* In-game HUD: match the sticker look */
-.hud-bottom { bottom: max(30px, calc(env(safe-area-inset-bottom) + 30px)); }
 .timer { font-size: 40px; color: #fff; -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 3px 3px 0 #000; }
 .timer.final { color: var(--gold); }
 .team-dot { border: 3px solid #000; box-shadow: 3px 3px 0 #000; width: 28px; height: 28px; }
@@ -963,7 +962,7 @@ input:focus, select:focus { outline: 2px solid var(--lime); outline-offset: 1px;
 
 /* Respawn: the map opens up so you can pick a teammate to land beside */
 .minimap.pick { border-color: var(--lime) !important; box-shadow: 0 0 0 4px rgba(200,255,26,.25), 0 20px 60px rgba(0,0,0,.6) !important; }
-.minimap.big.pick { width: min(56vw, 560px); bottom: 46%; }
+.minimap.big.pick, #hud.touch-on .minimap.big.pick { width: min(56vw, 560px, 104vh); }
 
 /* ---- Controller ---- */
 .pad-focus { outline: 3px solid var(--lime) !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(200,255,26,.25) !important; transform: translateY(-2px) scale(1.02); z-index: 3; position: relative; }
@@ -1339,7 +1338,6 @@ body.q-low .lb-panel, body.q-low .card, body.q-low .modal-box, body.q-low #topba
 #hud.touch-on .special b { font-size: 0; }
 #hud.touch-on .special b::after { content: '✨'; font-size: 20px; }
 #hud.touch-on .special .sp-name { display: none; }
-#hud.touch-on .hud-bottom { bottom: calc(env(safe-area-inset-bottom) + 10px); gap: 8px; }
 #hud.touch-on .hud-bottom .ink { height: 70px; width: 24px; }
 #hud.touch-on .hud-bottom .ink span { display: none; }
 #hud.touch-on .hud-bottom .special { width: 50px; height: 50px; }
@@ -1350,7 +1348,6 @@ body:has(#hud.touch-on) #quit { left: calc(env(safe-area-inset-left) + 10px); }
 #hud.touch-on .qc-open { width: 40px; height: 40px; font-size: 17px; }
 #hud.touch-on .feed { left: calc(env(safe-area-inset-left) + 60px); top: calc(max(8px, env(safe-area-inset-top)) + 52px); max-width: 26vw; }
 #hud.touch-on .feed div { font-size: 11px; white-space: normal; }
-#hud.touch-on .minimap { right: calc(env(safe-area-inset-right) + 10px); }
 .touch .stick-ghost { left: calc(env(safe-area-inset-left) + 34px); bottom: calc(env(safe-area-inset-bottom) + 30px); }
 .touch .fire2 { left: calc(env(safe-area-inset-left) + 22px); }
 .touch .jmp { right: calc(env(safe-area-inset-right) + 18px); bottom: calc(env(safe-area-inset-bottom) + 18px); }

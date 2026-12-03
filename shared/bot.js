@@ -1,7 +1,7 @@
 // Server-side bot AI. Bots fill empty slots and replace players who disconnect.
 // They produce the same input object a human client would.
 import { CELL, MAINS, SUBS, PLAYER } from './config.js';
-import { lineBlocked } from './sim.js';
+import { lineBlocked, blankInput } from './sim.js';
 
 const COARSE = 4; // cells per pathfinding node
 
@@ -172,7 +172,7 @@ export class BotBrain {
 
   think() {
     const p = this.p, m = this.m;
-    const inp = { mx: 0, my: 0, a: p.a, d: 120, f: false, n: false, sb: false, sp: false, seq: 0 };
+    const inp = blankInput(p.a);
     p.input = inp;
     if (!p.alive) { this.path = []; this.target = null; return; }
     // Rubber band: when a bot team is running away with it against real players, its bots take

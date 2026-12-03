@@ -562,6 +562,8 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   glossify(propMat, env, { spec: 0.7, power: 110, refl: 0.24 });     // shiny toy plastic
   const live = [];
   const propMeshes = [];
+  // Phones and Chromebooks: size-aware detail, so small bits (ornaments, bulbs, disco tiles) get few polygons.
+  const prevLod = Kit.lod; Kit.lod = quality === 'low' || quality === 'medium';
   for (const p of info.props) {
     if (p.floor) continue;
     const builder = PROPS[p.p];
@@ -607,6 +609,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     const bb = mesh.getHierarchyBoundingVectors(true);
     propMeshes.push({ mesh, skin, extras, node, min: bb.min, max: bb.max, fade: 1, type: p.p, w: p.w, d: p.h, round: !!p.round });
   }
+  Kit.lod = prevLod;
 
   // ---- Contact shadows: a soft dark patch under every object so it sits on the floor (one draw call).
   if (quality !== 'low') {

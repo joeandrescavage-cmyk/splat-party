@@ -241,3 +241,13 @@ export function lineBlocked(world, x0, y0, x1, y1) {
   }
   return false;
 }
+
+/**
+ * The one input contract shared by people (client -> Match.setInput), bots and prediction:
+ *   mx, my  move direction (-1..1)        a   aim yaw (radians)     pt  aim pitch (radians, null = auto)
+ *   d       throw distance (px)           f   fire                   n   sprint
+ *   ds      slide                         j   jump                   sb  secondary   sp  special
+ *   seq     input sequence number
+ * blankInput() gives every key a safe default, so nothing reads `undefined`.
+ */
+export const blankInput = (a = 0) => ({ mx: 0, my: 0, a, pt: null, d: 120, f: false, n: false, ds: false, j: false, sb: false, sp: false, seq: 0 });

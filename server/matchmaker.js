@@ -167,6 +167,7 @@ export class Matchmaker {
       if (!g) continue;
       q.groups = q.groups.filter(x => x !== g);
       for (const c of g.clients) q.votes.delete(c);
+      if (!q.groups.length) { q.since = 0; q.votes = new Map(); q.options = []; }   // empty: the next group starts a fresh timer and vote
       if (g.party) {
         // Leaving a queued party takes the whole party out of the queue.
         g.party.queued = null;
@@ -339,6 +340,8 @@ export class Matchmaker {
 
   endMatch(match) {
     if (!this.matches.delete(match)) return;
+    // Free the parties first, so anything that runs while players are moved back sees them as idle.
+    for (const lobby of match.parties || []) lobby.match = null;
     for (const p of match.players) {
       const c = p.conn;
       if (!c || c.state?.match !== match) continue;
@@ -348,10 +351,7 @@ export class Matchmaker {
       // Friends who pressed "Join & Wait": pull this player into their party.
       if (!code && c.user) this.deliverToWaitingParty(c);
     }
-    for (const lobby of match.parties || []) {
-      lobby.match = null;
-      if (this.lobbies.has(lobby.code)) this.broadcastLobby(lobby);
-    }
+    for (const lobby of match.parties || []) if (this.lobbies.has(lobby.code)) this.broadcastLobby(lobby);
     this.log.info?.(`match ${match.id} end`);
   }
 

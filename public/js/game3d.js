@@ -72,7 +72,7 @@ export class Game {
     this.canvas = canvas; this.hud = hud; this.net = net; this.init = init; this.audio = audio;
     this.onEnd = onEnd; this.tutorial = tutorial || null;
     this.quality = detectQuality();
-    Kit.detail = { ultra: 2.4, high: 1.8, medium: 1.3, low: 1 }[this.quality] || 1;
+    Kit.detail = { ultra: 2.4, high: 1.8, medium: 1.3, low: 0.8 }[this.quality] || 1;
     Kit.charDetail = { ultra: 1.5, high: 1.15, medium: 0.9, low: 0.75 }[this.quality] || 1;
     this.disposers = [];
     this.setupWorld();
@@ -2114,7 +2114,7 @@ export class Game {
       race: q('.race'), raceMe: q('.race .me'), raceThem: q('.race .them'), dots: h.querySelectorAll('.team-dot'),
       ink: q('.ink-fill'), inkBox: q('.ink'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
       streak: q('.streak'), streakPips: h.querySelectorAll('.streak span'), streakN: q('.streak b'),
-      map: q('.minimap'), hurt: q('.hurt'), xhair: q('.xhair'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
+      map: q('.minimap'), hurt: q('.hurt'), xhair: q('.xhair'), hitmark: q('.hitmark'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
     this.hudEls.inkBox.style.setProperty('--team', '#ffd23f');   // the dart magazine
@@ -2459,7 +2459,7 @@ export class Game {
 
   /** Crosshair "X" when your paint lands; bigger and gold for a splat. */
   hitMarker(splat) {
-    const el = this.hud.querySelector('.hitmark');
+    const el = this.hudEls?.hitmark || this.hud.querySelector('.hitmark');
     if (!el) return;
     el.className = 'hitmark'; void el.offsetWidth;
     el.className = 'hitmark on' + (splat ? ' splat' : '');

@@ -7,7 +7,7 @@ import {
 import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
 import {
-  buildNestGrid, cellIndex, paintUnder, stepMovement, stepMoveState, ejectFromWalls, isSubmerged, collides,
+  buildNestGrid, cellIndex, paintUnder, stepMovement, stepMoveState, ejectFromWalls, isSubmerged, collides, blankInput,
 } from './sim.js';
 import { BotBrain } from './bot.js';
 import { PERKS } from './shop.js';
@@ -107,7 +107,7 @@ export class Match {
         x: 0, y: 0, vx: 0, vy: 0, a: team === 0 ? 0 : Math.PI, form: 0,
         hp: PLAYER.maxHp, ink: PLAYER.inkMax, charge: 0, alive: true, respawn: 0,
         cooldown: 0, lastHurt: 0, frog: 0, bubble: 0, stompCd: 0, buff: null, speedMul: 1, slowed: false, dashT: 0, dashCd: 0, prevDs: false, z: 0, vz: 0, prevJ: false,
-        input: { mx: 0, my: 0, a: 0, f: false, n: false, sb: false, sp: false, seq: 0 },
+        input: blankInput(),
         prevSb: false, prevSp: false, prevF: false,
         painted: 0, splats: 0, deaths: 0, specials: 0, ducks: 0, saves: 0, infected: 0, streak: 0, bestStreak: 0, giant: 0, lastSeq: 0, disconnected: false, inQ: [],
         userId: pl.conn?.user?.id || null,
@@ -144,16 +144,35 @@ export class Match {
    * when they're behind, so a good player still gets a real fight.
    */
   stepHandicap() {
+    // Rubber band, bots only: whenever bots are running away with it against real people, the
+    // leading side's bots aim worse and react slower (0..4). Humans are never handicapped.
+    const h = lead => lead > 30 ? 4 : lead > 22 ? 3 : lead > 14 ? 2 : lead > 7 ? 1 : 0;
+    const anyHuman = this.players.some(p => !p.bot);
+    if (!anyHuman) return;
+    if (this.rules === 'ffa') {
+      // Lone Wolf: each bot eases off by how far it's ahead of the best human.
+      const best = Math.max(0, ...this.players.filter(p => !p.bot).map(p => p.splats));
+      const goal = this.target || 15;
+      for (const p of this.players) if (p.brain) p.brain.handicap = h((p.splats - best) / goal * 100);
+      return;
+    }
+    if (this.rules === 'infected') {
+      // Swamp Things: if the swamp is swallowing the people fast, its bots slow down a little.
+      const dryHumans = this.players.filter(p => !p.bot && !p.zombie).length, dry = this.players.filter(p => !p.zombie).length;
+      const lead = dryHumans ? (1 - dry / this.players.length) * 100 - 40 : 0;   // past 40% swamped, start easing
+      for (const p of this.players) if (p.brain) p.brain.handicap = p.zombie ? h(lead) : 0;
+      return;
+    }
+    if (this.rules !== 'tdm' && this.rules !== 'confirm' && this.rules !== 'hill') return;
     const teams = [0, 1].map(t => this.players.filter(p => p.team === t));
     const humans = teams.map(ps => ps.filter(p => !p.bot).length);
-    if (!humans[0] && !humans[1]) return;
-    if (this.rules !== 'tdm' && this.rules !== 'confirm' && this.rules !== 'hill') return;
     const goal = this.target || 40;
     for (const t of [0, 1]) {
-      if (humans[t] > 0 || !humans[1 - t]) continue;                       // only teams made entirely of bots, facing people
-      const lead = (this.scores[t] - this.scores[1 - t]) / goal * 100;     // lead as a share of the target
-      const h = lead > 30 ? 4 : lead > 22 ? 3 : lead > 14 ? 2 : lead > 7 ? 1 : 0;
-      for (const p of teams[t]) if (p.brain) p.brain.handicap = h;
+      // Any team that's ahead of a side with people on it: all-bot teams fully, mixed teams at half
+      // strength (their humans are earning it; their bots shouldn't pile on).
+      const lead = humans[1 - t] ? (this.scores[t] - this.scores[1 - t]) / goal * 100 : 0;
+      const hh = humans[t] ? Math.floor(h(lead) / 2) : h(lead);
+      for (const p of teams[t]) if (p.brain) p.brain.handicap = hh;
     }
   }
 
@@ -586,12 +605,14 @@ export class Match {
 
   /** Infected: the first zombie turns a few seconds after GO (a bot if there's one, so people get to run). */
   stepInfected() {
-    if (this.tick !== ZOMBIE.firstAt || this.players.some(p => p.zombie)) return;
+    // >= plus a flag: the first swamp thing always appears, even if that exact tick is ever skipped.
+    if (this.infectedStarted || this.tick < ZOMBIE.firstAt) return;
+    if (this.players.some(p => p.zombie)) { this.infectedStarted = true; return; }
     const pool = this.players.filter(p => p.alive);
     const bots = pool.filter(p => p.bot);
     const from = bots.length && Math.random() < 0.7 ? bots : pool;
     const pick = from[Math.floor(Math.random() * from.length)];
-    if (pick) this.zombify(pick);
+    if (pick) { this.zombify(pick); this.infectedStarted = true; }
   }
 
   /** Live scores for the HUD race bars: team totals, survivors/zombies, or everyone's soaks in free-for-all. */
@@ -1074,7 +1095,9 @@ export class Match {
       const dry = this.players.filter(p => !p.zombie);
       scores = [dry.length, this.players.length - dry.length];
       winner = dry.length ? 0 : 1;
-      top = dry.map(p => p.id);
+      // Survivors win as a group; when the swamp wins, its best spreaders take the podium.
+      top = dry.length ? dry.map(p => p.id)
+        : this.players.slice().sort((a, b) => (b.infected || 0) - (a.infected || 0) || b.splats - a.splats).slice(0, 3).map(p => p.id);
     } else winner = scores[0] === scores[1] ? -1 : scores[0] > scores[1] ? 0 : 1;
     const wonBy = p => (r === 'ffa' ? place.get(p.id) === 1 : r === 'infected' ? (winner === 0 ? !p.zombie : p.zombie) : winner === p.team);
     // Per-match medals.

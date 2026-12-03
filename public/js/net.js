@@ -3,6 +3,7 @@
 // Training and offline Practice.
 import { Match } from '/shared/match.js';
 import { COUNTDOWN_SECONDS, MODES } from '/shared/config.js';
+import { blankInput } from '/shared/sim.js';
 
 export class Net {
   constructor() {
@@ -87,7 +88,7 @@ export class LocalServer {
     }
     const weather = new URLSearchParams(location.search).get('weather');   // ?weather=rain to try a sky in practice
     this.match = new Match({ mode, stageId, players, seconds, career, weather, countdown: passiveBots ? 0 : career ? 3 : COUNTDOWN_SECONDS, onEnd: () => this.stop() });
-    if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = { mx: 0, my: 0, a: p.a, f: false, n: false, sb: false, sp: false }; };
+    if (passiveBots) for (const p of this.match.players) if (p.bot) p.brain.think = () => { p.input = blankInput(p.a); };
     this.timer = null;
     if (manual) window.__splatLocal = this;
     setTimeout(() => {
