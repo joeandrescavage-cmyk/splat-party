@@ -418,9 +418,14 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   const root = new B.TransformNode('arena', scene);
 
   // ---- Floor
-  const ppc = quality === 'low' ? 6 : quality === 'medium' ? 9 : quality === 'ultra' ? 16 : 12;
-  const floorTex = new B.DynamicTexture('floorTex', { width: Math.min(4096, w * ppc), height: Math.min(4096, h * ppc) }, scene, true);
-  paintFloor(floorTex.getContext().canvas, theme, info, floorTex.getSize().width / w);
+  // Clamp floor canvas resolution by quality so mobile/Chromebooks don't allocate huge textures.
+  // Both sides shrink by the same factor, so tiles and decals keep their shape.
+  const maxFloor = quality === 'low' ? 1024 : quality === 'medium' ? 2048 : 4096;
+  const ppc0 = quality === 'low' ? 6 : quality === 'medium' ? 9 : quality === 'ultra' ? 16 : 12;
+  const ppc = Math.min(ppc0, maxFloor / w, maxFloor / h);
+  const floorW = Math.max(1, Math.floor(w * ppc)), floorH = Math.max(1, Math.floor(h * ppc));
+  const floorTex = new B.DynamicTexture('floorTex', { width: floorW, height: floorH }, scene, quality !== 'low');   // no mipmaps on low: saves a third of the memory
+  paintFloor(floorTex.getContext().canvas, theme, info, floorW / w);
   floorTex.update();
   floorTex.anisotropicFilteringLevel = quality === 'low' ? 1 : quality === 'ultra' ? 16 : 4;
   const ground = B.MeshBuilder.CreateGround('ground', { width: w, height: h }, scene);
@@ -429,7 +434,8 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   gm.diffuseTexture = floorTex;
   // Polished, glossy floor: a tight highlight and a faint sky sheen; kept low enough that the team marks on top stay clear.
   const env = quality === 'low' ? null : stageEnv(scene);
-  glossify(gm, env, { spec: W.rate ? 0.62 : 0.5, power: 128, refl: W.rate ? 0.16 : 0.11 });
+  const isWet = !!(W.rate || W.rain || W.sky);                     // any rainy sky makes the floor read wet
+  glossify(gm, env, { spec: isWet ? 0.62 : 0.5, power: 128, refl: isWet ? 0.16 : 0.11 });
   ground.material = gm;
   ground.parent = root;
   ground.freezeWorldMatrix(); gm.freeze();

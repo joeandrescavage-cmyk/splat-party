@@ -370,7 +370,20 @@ export function buildStage(id, w, h) {
       if (!(outline(nx, ny) && outline(1 - nx, 1 - ny))) { edge[y * w + x] = 1; walls[y * w + x] = 1; heights[y * w + x] = BORDER_HEIGHT; }
     }
   }
-  const outside = (x0, y0, bw, bh) => { for (const [x, y] of [[x0, y0], [x0 + bw - 1, y0], [x0, y0 + bh - 1], [x0 + bw - 1, y0 + bh - 1]]) { const xi = Math.max(0, Math.min(w - 1, Math.round(x))), yi = Math.max(0, Math.min(h - 1, Math.round(y))); if (edge[yi * w + xi]) return true; } return false; };
+  // Is any part of a prop's footprint outside the level outline? Samples the whole perimeter
+  // (a 5x5 grid's border), not just the corners, so props can't poke through curved outlines.
+  const outside = (x0, y0, bw, bh) => {
+    const steps = 4;
+    for (let iy = 0; iy <= steps; iy++) {
+      for (let ix = 0; ix <= steps; ix++) {
+        if (ix > 0 && ix < steps && iy > 0 && iy < steps) continue;
+        const xi = Math.max(0, Math.min(w - 1, Math.round(x0 + (bw - 1) * (ix / steps))));
+        const yi = Math.max(0, Math.min(h - 1, Math.round(y0 + (bh - 1) * (iy / steps))));
+        if (edge[yi * w + xi]) return true;
+      }
+    }
+    return false;
+  };
   const set = (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
     for (const i of [y * w + x, (h - 1 - y) * w + (w - 1 - x)]) {   // 180° mirror
