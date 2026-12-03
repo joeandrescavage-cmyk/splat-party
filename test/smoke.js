@@ -13,7 +13,7 @@ let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`); if (!cond) failures++; };
 
 const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, BOT_FILL_SECONDS: '1', MATCH_SECONDS: '3', COUNTDOWN_SECONDS: '2', DRAIN_SECONDS: '1', REGISTER_PER_MIN: '20' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, BOT_FILL_SECONDS: '1', MATCH_SECONDS: '3', COUNTDOWN_SECONDS: '2', DRAIN_SECONDS: '1', REGISTER_PER_MIN: '20', VOICE_SWEEP_MS: '300' },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 await new Promise((res, rej) => {
@@ -133,6 +133,23 @@ try {
   A.send({ t: 'voiceStrike', cat: 'profanity', word: 'test' });
   const struck = await A.wait(m => m.t === 'voiceStatus' && m.struck, 3000, 'strike');
   ok(!struck.canTalk && struck.mutedUntil > Date.now(), 'a banned word mutes voice (10 minutes on the first strike)');
+
+  console.log('Voice: a ban mid-session takes effect at once');
+  A.send({ t: 'voiceOff' }); B.send({ t: 'voiceOn' });
+  await new Promise(r => setTimeout(r, 200));
+  A.send({ t: 'voiceOn' });
+  const withB = await A.wait(m => m.t === 'voicePeers' && m.peers.some(p => p.name === 'ShelbyCan'), 3000, 'A hears B');
+  ok(withB.peers.length === 1, 'friends in a party with voice on are each other\'s voice peers');
+  const { openDb } = await import('../server/db.js');
+  const modDb = openDb(dataDir);
+  const bUser = modDb.userByName('ShelbyCan');
+  modDb.setVoice(bUser.id, { ...modDb.voice(bUser.id), muted_until: -1 });   // what the admin tool's ban-voice does
+  const bOff = await B.wait(m => m.t === 'voiceStatus' && m.banned, 3000, 'B told it is banned');
+  ok(bOff.allowed === false && bOff.reason === 'banned', 'a banned player is told right away (same session)');
+  const noB = await A.wait(m => m.t === 'voicePeers' && !m.peers.some(p => p.name === 'ShelbyCan'), 3000, 'B dropped from peers');
+  ok(noB.peers.length === 0, 'a banned player is dropped from voice peers at once, so their call setup is no longer relayed');
+  modDb.setVoice(bUser.id, { ...modDb.voice(bUser.id), muted_until: 0 });
+  A.send({ t: 'voiceOff' });
 
   console.log('Voice age gate');
   const kid = await register('LilDarter', 'under13');

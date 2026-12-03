@@ -6,7 +6,7 @@ import { STRIKE_LADDER_MS } from '../shared/wordfilter.js';
 const MAX_FRIENDS = 200;
 const MAX_PENDING = 30;
 
-export function createSocial({ db, mm, log }) {
+export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
   const online = new Map();     // userId -> Set<client>
   const byCid = new Map();      // connection id -> client
   let nextCid = 1;
@@ -210,9 +210,15 @@ export function createSocial({ db, mm, log }) {
     return { allowed, reason, canTalk: allowed && !muted, mutedUntil: v.muted_until, banned, strikes: v.strikes };
   }
 
-  /** Recompute who can hear whom inside a party and tell everyone. */
+  /** Recompute who can hear whom inside a party and tell everyone. Players no longer allowed voice
+   *  (banned, or an age answer that doesn't allow it) are switched off and dropped from everyone's
+   *  peers, so the server stops relaying their call setup. Muted players stay as listeners only. */
   function refreshVoice(code) {
     const lobby = mm.lobbies.get(code);
+    for (const c of lobby?.members || []) if (c.voiceOn && c.user && !voiceStatus(c.user.id).allowed) {
+      c.voiceOn = false; c.voicePeers = new Set();
+      c.send({ t: 'voiceStatus', ...voiceStatus(c.user.id) }); c.send({ t: 'voicePeers', peers: [], me: c.cid });
+    }
     const members = lobby ? lobby.members.filter(c => c.voiceOn && c.user && c.state?.code === code) : [];
     for (const c of members) {
       const peers = members.filter(o => o !== c && areFriends(c.user.id, o.user.id) && !db.isBlocked(c.user.id, o.user.id))
@@ -221,6 +227,25 @@ export function createSocial({ db, mm, log }) {
       c.send({ t: 'voicePeers', peers, me: c.cid });
     }
   }
+
+  // Moderators mute and ban from the admin tool, a separate process that only writes the database,
+  // and mutes run out on their own. So every few seconds re-check everyone with voice on, and when
+  // their status changed, tell them and refresh their party at once.
+  const voiceKey = st => `${st.allowed}|${st.canTalk}|${st.reason}`;
+  const sweep = setInterval(() => {
+    const parties = new Set();
+    for (const set of online.values()) for (const c of set) {
+      if (!c.voiceOn || !c.user) continue;
+      const st = voiceStatus(c.user.id), k = voiceKey(st);
+      if (c._voiceKey === undefined) { c._voiceKey = k; continue; }
+      if (k === c._voiceKey) continue;
+      c._voiceKey = k;
+      c.send({ t: 'voiceStatus', ...st });
+      if (c.state?.code) parties.add(c.state.code);
+    }
+    for (const code of parties) refreshVoice(code);
+  }, voiceSweepMs);
+  sweep.unref?.();
 
   function voiceStrike(client, cat, word) {
     const id = client.user.id;
@@ -297,7 +322,7 @@ export function createSocial({ db, mm, log }) {
       case 'voiceOn': {
         const st = voiceStatus(client.user.id);
         if (!st.allowed) { client.send({ t: 'voiceStatus', ...st }); break; }
-        client.voiceOn = true;
+        client.voiceOn = true; client._voiceKey = voiceKey(st);
         if (client.state?.code) refreshVoice(client.state.code);
         break;
       }

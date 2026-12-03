@@ -123,7 +123,7 @@ const mm = new Matchmaker({
     }
   },
 });
-social = createSocial({ db, mm, log });
+social = createSocial({ db, mm, log, voiceSweepMs: Number(env('VOICE_SWEEP_MS', '5000')) || 5000 });
 mm.canShareParty = social.canShareParty;
 mm.friendOfMember = social.friendOfMember;
 // Parties made by under-13 accounts start friends-only (invite links only work for friends).
