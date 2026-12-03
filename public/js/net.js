@@ -72,7 +72,17 @@ export class LocalServer {
     this.handlers = new Map();
     const per = MODES[mode]?.perTeam || 1;
     const manual = !!window.SPLAT_MANUAL_CLOCK;   // trailer recording: the recorder steps the match
-    const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : setTimeout(() => this.emit(m.t, m), 0)) };
+    // ?lag=120 (ms round trip) fakes a network for testing game feel: half each way, with a little jitter.
+    const lagQ = Number(new URLSearchParams(location.search).get('lag')) || 0;
+    this.half = lagQ / 2;
+    // Like TCP, messages never overtake each other: each one is due no earlier than the last.
+    const due = { in: 0, out: 0 };
+    this.delay = (dir = 'out') => {
+      if (!this.half) return 0;
+      const now = performance.now(); due[dir] = Math.max(due[dir], now + this.half * (0.85 + Math.random() * 0.3));
+      return due[dir] - now;
+    };
+    const conn = { send: m => (manual && m.t !== 'start' ? this.emit(m.t, m) : setTimeout(() => this.emit(m.t, m), this.delay())) };
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const players = [{ conn, name, loadout }];
     const names = ['Night Shift', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Pixel Pete', 'Pinball', 'Joystick', 'Slingshot', 'Night Owl', 'Crush Hour', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'].sort(() => Math.random() - 0.5);
@@ -109,6 +119,7 @@ export class LocalServer {
   }
   get me() { return this.match.players[0]; }
   send(obj) {
+    if (this.half && obj.t === 'in') { const o = obj; setTimeout(() => this.match?.setInput(1, o), this.delay('in')); return; }
     if (obj.t === 'in') this.match.setInput(1, obj);
     else if (obj.t === 'qc') this.match.events.push({ e: 'qc', p: 1, i: obj.i });
     else if (obj.t === 'tp') this.match.teleport(1, obj.id);

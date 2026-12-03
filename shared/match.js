@@ -7,7 +7,7 @@ import {
 import { buildStage, stageById, NEST_RADIUS } from './stages.js';
 import { activeEvents, eventById } from './events.js';
 import {
-  buildNestGrid, cellIndex, paintUnder, stepMovement, stepMoveState, ejectFromWalls, isSubmerged, collides, blankInput,
+  buildNestGrid, cellIndex, paintUnder, stepMovement, stepMoveState, ejectFromWalls, isSubmerged, collides, blankInput, shotRoll,
 } from './sim.js';
 import { BotBrain } from './bot.js';
 import { PERKS } from './shop.js';
@@ -750,6 +750,16 @@ export class Match {
     else {
       p.inTokens = Math.min(6, (p.inTokens ?? 3) + 1);
       if (p.inQ.length > 12) p.inQ.splice(0, p.inQ.length - 12);
+      // A backlog that sticks around is pure input lag: the bucket hands out one input a tick, so a
+      // queue built up at the start (or after a hiccup) never drained, and every move and shot landed
+      // 6+ ticks late. If more than 2 inputs have been waiting for half a second, drop the oldest
+      // extras (no extra movement, so still no speed hack), keeping any jump/secondary/special press.
+      p.backlogT = p.inQ.length > 2 ? (p.backlogT || 0) + 1 : 0;
+      if (p.backlogT >= 15) {
+        const drop = p.inQ.splice(0, p.inQ.length - 1), keep = p.inQ[0];
+        keep.sb = keep.sb || drop.some(m => m.sb); keep.sp = keep.sp || drop.some(m => m.sp); keep.j = keep.j || drop.some(m => m.j);
+        p.backlogT = 0;
+      }
       while (p.inQ.length && p.inTokens >= 1 && moves.length < 4) { moves.push(p.inQ.shift()); p.inTokens--; }
       if (moves.length) {
         // Never lose a sub/special press from any input in the batch.
@@ -800,10 +810,18 @@ export class Match {
     if (p.buff?.effect === 'ink') p.ink = p.inkMax;
     if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
 
-    if (p.cooldown > 0) p.cooldown--;
     if (p.giant > 0) { p.giant--; p.ink = p.inkMax; }
-    if (p.frog > 0) { this.stepFrog(p); }
-    else if (p.form !== 1 && inp.f) { p.spawnShield = 0; this.fireMain(p); }
+    if (p.frog > 0) { if (p.cooldown > 0) p.cooldown--; this.stepFrog(p); }
+    else {
+      // Reload and trigger run once per input received, exactly like movement, so the shooter's own
+      // screen (which draws the dart the moment they fire) fires on the same input with the same
+      // aim and spread, even when inputs arrive in a bunch. Bots have one input a tick.
+      for (const mv of moves) {
+        if (p.cooldown > 0) p.cooldown--;
+        if (p.form !== 1 && mv.f) { p.input = mv; p.a = mv.a; p.spawnShield = 0; this.fireMain(p); }
+      }
+      p.input = inp; p.a = inp.a;
+    }
 
     if (p.bubble > 0) p.bubble--;
 
@@ -849,7 +867,11 @@ export class Match {
       });
       return;
     }
-    this.spawnShot(p, g, p.a + (Math.random() - 0.5) * 2 * g.spread, g.range * this.rangeMul(p));
+    // People: spread comes from the input's number so their own screen can draw the same dart
+    // straight away (see shotRoll). Bots: plain random.
+    const roll = p.bot || !p.input?.seq ? Math.random() : shotRoll(p.input.seq);
+    const pr = this.spawnShot(p, g, p.a + (roll - 0.5) * 2 * g.spread, g.range * this.rangeMul(p));
+    if (pr && !(p.giant > 0)) { pr.mine = true; pr.seq = p.input?.seq || 0; }   // the shooter's screen already shows this one (fired on input #seq)
   }
 
   spawnShot(p, g, ang, range) {
@@ -876,6 +898,7 @@ export class Match {
     if (pt === null || lock) { pr.hT = hT; pr.dT = Math.max(20, dT); }
     else pr.sl = Math.tan(pt);
     this.projectiles.push(pr);
+    return pr;
   }
 
   useSub(p) {
@@ -936,7 +959,7 @@ export class Match {
       let alive = true;
       if (pr.k === 'shot' || pr.k === 'blob' || pr.k === 'stream' || pr.k === 'bubble') {
         const g = pr.g;
-        const sub = 2;
+        const sub = Math.max(2, Math.ceil(g.speed / 5));          // small steps: fast darts never skip through a thin wall
         for (let s = 0; s < sub && alive; s++) {
           pr.x += pr.vx / sub; pr.y += pr.vy / sub;
           pr.left -= g.speed / sub;
@@ -1166,7 +1189,7 @@ export class Match {
     const ev = this.events; this.events = [];
     const left = Math.max(0, this.duration - this.tick);
     const proj = this.projectiles.filter(pr => !(pr.wait > 0)).map(pr =>
-      [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0, pr.h ? r2(pr.h) : 0]);
+      [pr.id, pr.k, r2(pr.x), r2(pr.y), pr.team, pr.z ? Math.round(pr.z) : 0, pr.h ? r2(pr.h) : 0, pr.mine ? pr.owner.id : 0, pr.mine ? pr.seq : 0]);
     const gad = this.gadgets.map(g => [g.id, g.k, r2(g.x), r2(g.y), g.team, g.life, g.k === 'turret' ? Math.round(g.a * 100) / 100 : 0]);
     const sc = this.liveScores();
     const ob = this.objs.length ? this.objs.map(o => [o.id, Math.round(Math.max(0, o.hp) / o.max * 100), Math.ceil(o.respawn / TICK_RATE), o.capTeam, Math.ceil(o.capT / TICK_RATE)]) : undefined;
@@ -1188,7 +1211,8 @@ export class Match {
           : [p.id, r2(p.x), r2(p.y), Math.round(p.a * 100) / 100, p.climb ? 3 : p.form, Math.round(p.hp),
              p.alive ? 1 : Math.ceil(p.respawn / TICK_RATE) * -1,
              p.frog > 0 ? 1 : 0, p.bubble > 0 ? 1 : 0, sub ? 1 : 0, 0,
-             p.input.f && p.form !== 1 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0, r2(p.z || 0), p.giant > 0 ? 1 : 0]);
+             p.input.f && p.form !== 1 && p.alive ? 1 : 0, p.buff ? p.buff.code : 0, r2(p.z || 0), p.giant > 0 ? 1 : 0,
+             typeof p.input.pt === 'number' ? Math.round(p.input.pt * 100) / 100 : 0]);
       }
       const me = viewer;
       viewer.conn.send({

@@ -626,11 +626,20 @@ kbd { font-family: var(--font); font-weight: 800; font-size: .85em; background: 
 .xp-box .daily-done b { color: var(--gold); }
 
 /* ---------- hit marker ---------- */
-.hitmark { position: absolute; left: 50%; top: 46%; width: 44px; height: 44px; margin: -22px; pointer-events: none; opacity: 0; }
+.hitmark { position: absolute; left: 50%; top: 46%; width: 44px; height: 44px; margin: -22px; pointer-events: none; opacity: 0; z-index: 4; }   /* moved onto the crosshair by JS */
 .hitmark::before, .hitmark::after { content: ''; position: absolute; left: 50%; top: 0; width: 6px; height: 100%; margin-left: -3px; background: #fff; border: 2px solid #000; border-radius: 3px; transform: rotate(45deg); }
 .hitmark::after { transform: rotate(-45deg); }
 .hitmark.on { animation: hitPop .22s ease-out; }
 .hitmark.on.splat { animation: hitPop .45s ease-out; } .hitmark.splat::before, .hitmark.splat::after { background: var(--gold); width: 9px; margin-left: -4.5px; }
+/* Predicted hit (my dart touched someone on my screen): a small, light tick until the server confirms. */
+.hitmark.pred { width: 30px; height: 30px; margin: -15px; }
+.hitmark.on.pred { animation: hitPop .18s ease-out; }
+.hitmark.pred::before, .hitmark.pred::after { width: 4px; margin-left: -2px; border-width: 1.5px; opacity: .75; }
+/* Damage direction: a red arc at the screen edge pointing at whoever hit you. */
+.dmgdir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 7; transform: rotate(var(--rot, 0deg)); opacity: 0; }
+.dmgdir i { position: absolute; left: -90px; top: calc(-1 * min(28vh, 230px)); width: 180px; height: 46px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 7px solid #ff2d55; filter: drop-shadow(0 0 8px rgba(255,45,85,.9)); }
+.dmgdir.on { animation: dmgFade .85s ease-out; }
+@keyframes dmgFade { 0% { opacity: 1; } 55% { opacity: .9; } 100% { opacity: 0; } }
 @keyframes hitPop { 0% { opacity: 1; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(1.5); } }
 
 /* ---------- quick chat ---------- */

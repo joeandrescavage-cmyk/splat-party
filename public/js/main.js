@@ -21,7 +21,7 @@ import { glossMaterial, toonMaterial } from './scene/materials.js';
 import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES, RARITY, rarityOf } from '/shared/shop.js';
 import { mountLockerStage } from './lockerStage.js';
 import { drawBeachPad, SUN, POOL, AQUA } from './scene/summerpad.js';
-import { loadStick, saveStick } from './touch.js';
+import { loadStick, saveStick, loadAssist, ASSIST } from './touch.js';
 import { revealReward, revealOpen } from './reveal.js';
 import { showTitle } from './title.js';
 import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
@@ -99,7 +99,7 @@ function modal(html, onMount, { drawer = false } = {}) {
   // Every slider shows its value next to it, live.
   for (const r of $('#modal-body').querySelectorAll('input[type=range]')) {
     const out = document.createElement('output'); out.className = 'range-val';
-    const show = () => { out.textContent = r.max <= 1 ? Math.round(r.value * 100) + '%' : Number(r.value).toFixed(1) + '×'; };
+    const show = () => { out.textContent = r.max <= 1 ? Math.round(r.value * 100) + '%' : Number(r.value).toFixed(Number(r.step) < 0.1 ? 2 : 1) + '×'; };
     r.after(out); show(); r.addEventListener('input', show);
   }
   onMount?.($('#modal-body'));
@@ -982,8 +982,9 @@ $('#btn-settings').onclick = () => {
   modal(`<h2>Settings</h2>
     <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
-    <label>Mouse sensitivity <input type="range" id="st-sens" min="0.3" max="2.5" step="0.1" value="${store.get('sp_sens', 1)}"></label>
+    <label>Mouse sensitivity <input type="range" id="st-sens" min="0.2" max="3" step="0.05" value="${store.get('sp_sens', 1)}"></label>
     <label>Controller sensitivity <input type="range" id="st-padsens" min="0.4" max="2.2" step="0.1" value="${loadPadSens()}"></label>
+    <label>Aim assist (touch and controller) <select id="st-assist"><option value="off">Off</option><option value="low">Low</option><option value="medium">Medium</option></select></label>
     ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', false) ? 'checked' : ''}> Auto-fire: aiming shoots by itself, and pushing the stick all the way forward sprints</label>` : ''}
     ${isTouchDevice() ? `<h3>Joystick</h3>
       <label>Size <input type="range" id="st-stsize" min="0.7" max="1.5" step="0.05" value="${stick.size}"></label>
@@ -998,6 +999,15 @@ $('#btn-settings').onclick = () => {
     <div class="stats">${Object.keys(DEFAULT_BINDS).map(k => `<label class="stat"><small class="hint">${k}</small><input data-bind="${k}" value="${esc(binds[k] === ' ' ? 'space' : binds[k])}" maxlength="10" style="width:100%"></label>`).join('')}</div>
     <button id="st-save">Save</button>`, b => {
     b.querySelector('#st-q').value = q;
+    b.querySelector('#st-assist').value = loadAssist();
+    // Sensitivity applies straight away, even mid-match (the drawer already shows each slider's number).
+    for (const id of ['st-sens', 'st-padsens']) {
+      const inp = b.querySelector('#' + id);
+      inp.addEventListener('input', () => {
+        if (S.game && id === 'st-sens') S.game.mouseSens = Number(inp.value);
+        if (S.game && id === 'st-padsens') S.game.padSens = Number(inp.value);
+      });
+    }
     const place = b.querySelector('#st-place');
     if (place) {
       const dot = place.querySelector('.sp-dot'), modeSel = b.querySelector('#st-stmode'), sizeIn = b.querySelector('#st-stsize');
@@ -1032,6 +1042,10 @@ $('#btn-settings').onclick = () => {
       store.set('sp_padsens', Number(b.querySelector('#st-padsens').value));
       if (S.game) S.game.padSens = Number(b.querySelector('#st-padsens').value);
       store.set('sp_sens', Number(b.querySelector('#st-sens').value));
+      if (S.game) S.game.mouseSens = Number(b.querySelector('#st-sens').value);
+      const as = b.querySelector('#st-assist').value;
+      store.set('sp_assist', as);
+      if (S.game) { S.game.assistLevel = as; if (S.game.touch) S.game.touch.aimAssist = ASSIST[as]; }
       const af = b.querySelector('#st-af');
       if (af) { store.set('sp_autofire', af.checked); if (S.game) S.game.autoFire = af.checked; }
       if (b.querySelector('#st-place')) { saveStick(stick); S.game?.touch?.applyStick?.(stick); }

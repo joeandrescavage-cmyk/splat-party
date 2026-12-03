@@ -3,8 +3,8 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
-import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, WEATHER, maxHpFor } from '/shared/config.js';
-import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex } from '/shared/sim.js';
+import { CELL, TICK_RATE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, WEATHER, ABILITY, maxHpFor } from '/shared/config.js';
+import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex, shotRoll } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
@@ -15,7 +15,7 @@ import { buildFrog } from './scene/puppet3d.js';
 import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
 import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
-import { TouchControls } from './touch.js';
+import { TouchControls, loadAssist } from './touch.js';
 
 const B = BABYLON;
 const PI = Math.PI;
@@ -32,7 +32,9 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // Measured from the model: one walk cycle covers ~2 units/s at 1x, one run cycle ~7 units/s.
 const WALK_RATE = s => Math.max(0.6, Math.min(2.4, s / 16)), RUN_RATE = s => Math.max(0.75, Math.min(2.7, s / 56));
 // Aim pitch in radians (up is positive). Level-ish by default: darts fly flat across the room.
-const PITCH0 = 0.03, clampPitch = v => Math.max(-0.55, Math.min(0.8, v));
+// Recoil per shot by blaster (arm kick and body rock). Longshot thumps; Hailstorm rattles.
+const KICK = { pistol: 0.45, soaker: 1.2, tank: 0.28, bubbler: 0.7 };
+const PITCH0 = 0.03, clampPitch = v => Math.max(-0.75, Math.min(0.8, v));
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -206,6 +208,8 @@ export class Game {
     this.fxColors = this.colors.slice();
     this.buildProjectileTemplates();
     this.particles = this.fxColors.map((c, i) => this.makeParticles(c, i));
+    this.dustPs = this.makePuff('dust', 'rgba(255,250,240,0.9)', 0.55);
+    this.muzzlePs = this.makePuff('muzzle', 'rgba(255,255,255,0.95)', 0.35);
     this.puppets = new Map();
     this.projViews = new Map();
     this.gadgetViews = new Map();
@@ -418,6 +422,31 @@ export class Game {
     ps.emitter = new B.Vector3(0, 0, 0);
     ps.start();
     return ps;
+  }
+
+  /** Soft white puffs (landing dust, muzzle puffs): cheap, short-lived, capped per quality. */
+  makePuff(name, color, life) {
+    const cap = { low: 40, medium: 90, high: 160, ultra: 240 }[this.quality] || 90;
+    const ps = new B.ParticleSystem(name, cap, this.scene);
+    ps.particleTexture = blobTexture(this.scene, name + 'Tex', color, 'rgba(255,255,255,0)', 64);
+    ps.color1 = new B.Color4(1, 1, 1, 0.7); ps.color2 = new B.Color4(1, 0.97, 0.92, 0.55); ps.colorDead = new B.Color4(1, 1, 1, 0);
+    ps.minSize = 0.5; ps.maxSize = 1.1; ps.minLifeTime = life * 0.6; ps.maxLifeTime = life;
+    ps.addSizeGradient(0, 0.6); ps.addSizeGradient(1, 1.6);
+    ps.gravity = new B.Vector3(0, 1.5, 0); ps.emitRate = 0;
+    ps.minEmitPower = 1; ps.maxEmitPower = 3;
+    ps.direction1 = new B.Vector3(-1, 0.1, -1); ps.direction2 = new B.Vector3(1, 0.5, 1);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+    ps.emitter = new B.Vector3(0, -50, 0);
+    ps.start();
+    return ps;
+  }
+  /** Puff at a 3D point; dir (optional) pushes it the way the shot went. */
+  puff(ps, pos, count, dir = null) {
+    if (!ps) return;
+    ps.emitter = pos.clone();
+    if (dir) { ps.direction1 = dir.scale(2).add(new B.Vector3(-0.6, -0.3, -0.6)); ps.direction2 = dir.scale(4).add(new B.Vector3(0.6, 0.6, 0.6)); }
+    else { ps.direction1 = new B.Vector3(-1, 0.1, -1); ps.direction2 = new B.Vector3(1, 0.5, 1); }
+    ps.manualEmitCount = Math.max(1, Math.round(count * (this.quality === 'low' ? 0.5 : 1)));
   }
 
   burst(team, x, y, count, height = 1, power = 1) {
@@ -1038,7 +1067,7 @@ export class Game {
     // Players.
     const players = new Map();
     for (const a of m.p) {
-      players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12], z: a[13] || 0, giant: a[14] || 0 });
+      players.set(a[0], { id: a[0], x: a[1], y: a[2], a: a[3], form: a[4], hp: a[5], life: a[6], frog: a[7], bubble: a[8], sub: a[9], hidden: a[10], firing: a[11], buff: a[12], z: a[13] || 0, giant: a[14] || 0, pt: a[15] || 0 });
     }
     this.snaps.push({ t: now, players, proj: m.pr, gad: m.g });
     if (m.ob) this.updateObjects(m.ob);
@@ -1059,6 +1088,7 @@ export class Game {
         this.me.slx = meSlx || 0; this.me.sly = meSly || 0; this.me.slideHalf = meSlh || 0; this.me.jHold = meJh || 0; this.me.mvx = meMvx || 0; this.me.mvy = meMvy || 0;
         this.me.z = meZ || 0; this.me.vz = meVz || 0; this.me.prevJ = false;
         this.pending = this.pending.filter(p => p.s > m.ack);
+        this.syncFireCd(m.ack, m.me[2]);
         this.me.prevDs = false;
         for (const p of this.pending) this.predictStep(p);
         if (this.havePos && wasAlive) {
@@ -1205,7 +1235,8 @@ export class Game {
           this.audio?.hit(this.hitCombo); this.hitMarker(false);
           if (e.d) this.popText(e.v, e.d, e.d >= 60 ? 'num big' : 'num');
         }
-        else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); pad.rumble(90, 0.5, 0.3); }
+        else if (e.v === this.myId) { this.audio?.ouch(); this.shake = Math.max(this.shake || 0, 0.08); pad.rumble(90, 0.5, 0.3); this.damageFrom(e.k); }
+        this.hitFlash(e.v);
         break;
     }
   }
@@ -1231,13 +1262,15 @@ export class Game {
       if (k === 'tab' || k === binds.map) this.hudEls.map.classList.remove('big');
     };
     // Pointer events (the 3D engine cancels the older mouse events).
-    const sens = 0.0026 * loadSens();
+    this.mouseSens = loadSens();          // Settings can change this mid-match (main.js sets it)
     const mm = e => {
       if (e.pointerType === 'touch') return;
       this.usingMouse = true;
       if (document.pointerLockElement === this.canvas) {
         // Shooter-style mouse look: left/right turns, up/down tilts your aim.
         const fine = this.aimZoom > 0.5 ? 0.6 : 1;                // finer control while aiming down the sights
+        // Raw mouse deltas, no smoothing or acceleration.
+        const sens = 0.0026 * this.mouseSens;
         this.yaw = (this.yaw ?? 0) + e.movementX * sens * fine;
         this.pitch = clampPitch((this.pitch ?? PITCH0) - e.movementY * sens * 0.85 * fine);
         return;
@@ -1305,7 +1338,7 @@ export class Game {
       this.yaw += t.aimDelta;                               // swipe turns the camera
       // Just running (not aiming)? Gently turn to face where you're going.
       if (!t.aiming && t.sinceLook > 800 && (fwd || side) && fwd > -0.3) this.yaw += Math.atan2(side, Math.max(0.01, fwd)) * 0.04;
-      this.pitch = clampPitch(this.pitch + t.rangeDelta * 0.0042);
+      this.pitch = clampPitch(this.pitch + t.rangeDelta);                  // already in radians (see touch.js)
       // Thumb off the aim pad for a bit: ease back to level so you're never stuck staring at the sky or floor.
       if (!t.aiming && t.sinceLook > 1200) this.pitch += (PITCH0 - this.pitch) * Math.min(1, step * 2);
       fire = fire || t.firing || (this.autoFire && t.aiming);          // auto-fire: aiming shoots
@@ -1352,16 +1385,67 @@ export class Game {
     const fx = Math.cos(this.yaw), fy = Math.sin(this.yaw);
     let mx = fx * fwd - fy * side, my = fy * fwd + fx * side;
     const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
-    const aimAng = this.yaw;
+    // Darts go where the crosshair is: find what's under it and aim the dart (which leaves your
+    // chest, not the camera) at that point. Without this, targets nearer than the crosshair's
+    // set distance got darts in the floor and farther ones got darts over their heads.
+    const sol = this.aimSolve();
+    const aimAng = sol ? sol.yaw : this.yaw;
     this.me.a = aimAng;
     this.aiming = !!ads && this.me.alive && this.state === 'play';
     if (this.aiming && fire) sprint = false;
     // Lobbed things (bucket, storm) still want a distance: tilt up to throw further.
     const dist = Math.max(50, Math.min(300, 145 + (this.pitch - PITCH0) * 260));
     this.me.pt = this.pitch;
-    const inp = { t: 'in', s: ++this.seq, mx, my, a: aimAng, d: dist, pt: Math.round(this.pitch * 1000) / 1000, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
+    const sendPt = sol ? sol.pitch : this.pitch;
+    this.me.aimPt = sendPt;
+    const inp = { t: 'in', s: ++this.seq, mx, my, a: Math.round(aimAng * 1e4) / 1e4, d: dist, pt: Math.round(sendPt * 1000) / 1000, f: !!fire, n: !!sprint && !this.aiming, ds: !!dash, j: !!jump, sb: this.edge.sb, sp: this.edge.sp };
     this.edge.sb = false; this.edge.sp = false;
     return inp;
+  }
+
+  /** My blaster's range in px (as the server works it out, minus short-lived item boosts). */
+  myRange() {
+    const g = this.me.giantSecs > 0 ? null : MAINS[this.me.main];
+    return (g?.range || 200) * (ABILITY.rangeMul[this.me.char] || 1);
+  }
+
+  /**
+   * What's under the crosshair, and the aim that puts a dart there. Casts a ray from the camera
+   * through the crosshair; the aim point is the first player, wall or floor it meets (ahead of
+   * you), or the blaster's range. Returns { yaw, pitch, x, y, h } in server units (pitch solves
+   * the server's dart curve: h = h0 + tan(pitch) * u - 0.0016 * u^2, u in cells from your centre).
+   */
+  aimSolve() {
+    if (!this.cam || this.xhairX === undefined || !this.me.alive) return null;
+    const w = this.world, me = this.me, z0 = me.z || 0, h0 = z0 + 1.8;
+    const k = this.engine.getRenderWidth() / (this.canvas.clientWidth || 1), r = this.canvas.getBoundingClientRect();
+    const ray = this.scene.createPickingRay((this.xhairX - r.left) * k, (this.xhairY - r.top) * k, B.Matrix.Identity(), this.cam);
+    const o = ray.origin, d = ray.direction;
+    const mx = me.x / CELL, my = me.y / CELL, fx = Math.cos(this.yaw), fy = Math.sin(this.yaw);
+    const maxR = this.myRange() / CELL;
+    // Bodies you can see (drawn positions: aim at what's on screen).
+    const bodies = [];
+    for (const [id, v] of this.puppets) {
+      if (id === this.myId || !v.p?.root?.isEnabled()) continue;
+      const pr = v.p.root.position; bodies.push({ x: pr.x, y: -pr.z, z: pr.y });
+    }
+    let hit = null;
+    for (let t = 0, step = 0.25; t < 160; t += step) {
+      const wx = o.x + d.x * t, wy = o.y + d.y * t, sx = wx, sy = -(o.z + d.z * t);
+      const along = (sx - mx) * fx + (sy - my) * fy;
+      if (along < 1) continue;                                       // still behind or beside you
+      const R = Math.hypot(sx - mx, sy - my);
+      if (R >= maxR) { hit = { x: sx, y: sy, h: wy, R }; break; }
+      const ci = cellIndex(w, sx * CELL, sy * CELL);
+      if (ci < 0) { hit = { x: sx, y: sy, h: wy, R }; break; }
+      if (wy <= Math.min(groundAt(w, ci), 20) + 0.05 || (w.upper && w.upper[ci] && wy <= w.upper[ci] && wy >= w.upper[ci] - 0.6)) { hit = { x: sx, y: sy, h: Math.max(wy, 0.4), R }; break; }
+      // A body under the crosshair (or just over its head, up close): aim at its middle.
+      const b = bodies.find(b => Math.hypot(b.x - sx, b.y - sy) < 1.4 && wy > b.z && wy < b.z + 5);
+      if (b) { hit = { x: b.x, y: b.y, h: Math.max(b.z + 1, Math.min(b.z + 3, wy)), R: Math.hypot(b.x - mx, b.y - my) }; break; }
+    }
+    if (!hit || hit.R < 2.2) return null;                           // right on top of you: plain camera aim
+    const sl = (hit.h - h0 + 0.0016 * hit.R * hit.R) / hit.R;
+    return { yaw: Math.atan2(hit.y - my, hit.x - mx), pitch: Math.max(-0.7, Math.min(0.9, Math.atan(sl))), x: hit.x * CELL, y: hit.y * CELL, h: hit.h };
   }
 
   /** Enemies on screen for touch aim assist: client-pixel position plus the yaw/pitch that hits them. */
@@ -1399,7 +1483,10 @@ export class Game {
       const score = Math.abs(off) + d / 2000;
       if (score < bestScore) { bestScore = score; best = off; }
     }
-    return best === null ? a : a + best * 0.35;
+    // Settings: Off / Low / Medium (share of the gap closed per tick). It used to close 35% a tick,
+    // which on a controller felt like a lock-on.
+    const pull = { off: 0, low: 0.12, medium: 0.25 }[this.assistLevel ?? (this.assistLevel = loadAssist())] ?? 0.12;
+    return best === null ? a : a + best * pull;
   }
 
   groundPoint(sx, sy) {
@@ -1450,6 +1537,7 @@ export class Game {
 
     this.renderPlayers(now, dt);
     this.renderProjectiles(now);
+    this.renderLocalDarts(now);
     this.renderItem();
     this.updateCamera(dt);
     this.fadeOccluders(dt);
@@ -1526,7 +1614,11 @@ export class Game {
       const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(standAt(this.world, ci, pz), 20);
       view.p.root.position.set(toX(x), pz, toZ(y));
       view.shadow.position.set(toX(x), surf + 0.06, toZ(y));
+      const wasAir = view.air;
       view.air = pz > surf + 0.25;
+      // Landing from a real drop: a little ring of dust at your feet.
+      if (view.air) view.airTop = Math.max(view.airTop ?? pz, pz);
+      else if (wasAir) { if ((view.airTop ?? 0) - surf > 0.9 && !this.reducedMotion) this.puff(this.dustPs, new B.Vector3(toX(x), surf + 0.2, toZ(y)), 7); view.airTop = undefined; }
 
       if (false) {          // no wet wakes with foam darts
         view.wakeT = (view.wakeT || 0) + dt;
@@ -1548,12 +1640,19 @@ export class Game {
 
       // Sprinting and sliding face where you're going; otherwise you face where you aim.
       // Face where you run (no moonwalking); turn to aim when shooting or standing still.
-      const faceAng = form === 1 || form === 2 || (moving && !(pb.f || (id === this.myId && this.firingNow))) ? mvAng : ang;
+      // Holding aim, or shot in the last 0.6 s: keep facing the aim and strafe/back-pedal (legs use the
+      // sidestep pose), so tap-firing while moving doesn't spin the body back and forth every shot.
+      const shooting = mine0 => (mine0 ? this.isFiring() : !!pb.firing);
+      if (shooting(id === this.myId)) view.lastShotAt = now;
+      const holdAim = (id === this.myId && this.aiming) || now - (view.lastShotAt || -1e9) < 600;
+      const faceAng = form === 1 || form === 2 || (moving && !holdAim) ? mvAng : ang;
       const ry = Math.atan2(Math.cos(faceAng), -Math.sin(faceAng));
       // Turn smoothly (fast enough that aiming still feels instant) and remember how fast we turned.
       const prevRy = view.ry ?? ry;
       // Aiming turns stay crisp; turning to face a new running direction swings round more naturally.
-      const aimingTurn = faceAng === ang && (pb.f || (id === this.myId && (this.firingNow || this.aiming)));
+      const aimingTurn = faceAng === ang && holdAim;
+      view.holdAim = holdAim && form !== 1 && form !== 2;
+      view.aimPt = id === this.myId ? (this.me.aimPt ?? this.pitch ?? 0) : (pb.pt || 0);
       view.ry = lerpAng(prevRy, ry, 1 - Math.exp(-dt * (aimingTurn ? 22 : 11)));
       view.turnRate = lerp(view.turnRate || 0, Math.atan2(Math.sin(view.ry - prevRy), Math.cos(view.ry - prevRy)) / Math.max(dt, 1e-3), Math.min(1, dt * 8));
       view.p.root.rotation.y = view.ry;
@@ -1570,6 +1669,14 @@ export class Game {
       view.jaw = lerp(view.jaw || 0, (mine ? this.isFiring() : pb.firing) ? 0.5 + 0.25 * Math.sin(t * 28) : 0, Math.min(1, dt * 14));
       view.p.jawPivot.rotation.x = view.jaw;
       this.animateBody(view, info, imp, moving, mine ? this.isFiring() : !!pb.firing, dt, t, view.spd || 0);
+      // Hit: a quick white flash and a squish (cheap: an overlay colour on the body meshes).
+      if (view.hitT > 0 || view.flashOn) {
+        view.hitT = Math.max(0, (view.hitT || 0) - dt * 6);
+        const on = view.hitT > 0.02;
+        for (const m of view.p.parts) if (m && m.renderOverlay !== undefined) { m.renderOverlay = on; if (on) { m.overlayColor = B.Color3.White(); m.overlayAlpha = 0.55 * view.hitT; } }
+        view.flashOn = on;
+        const q = view.hitT * 0.12; view.p.tilt.scaling.x *= 1 + q; view.p.tilt.scaling.z *= 1 + q; view.p.tilt.scaling.y *= 1 - q;
+      }
       // Ground speed measured over a short window: positions arrive in ticks, so frame-to-frame speed flickers.
       view.sAcc = (view.sAcc || 0) + Math.min(60, Math.hypot(x - (view.px ?? x), y - (view.py ?? y))); view.tAcc = (view.tAcc || 0) + dt;
       if (view.tAcc >= 0.13) { view.spd = lerp(view.spd || 0, view.sAcc / view.tAcc, 0.7); view.sAcc = 0; view.tAcc = 0; }
@@ -1643,6 +1750,7 @@ export class Game {
       if (this.havePos) {
         const prevForm = this.me.form, bx = this.me.x, by = this.me.y, bz = this.me.z || 0;
         this.predictStep(inp); this.pending.push(inp); this.moveSounds(prevForm, inp);
+        this.predictFire(inp);
         // Remember this tick's step so frames in between can glide along it (see meDraw).
         const sx = bx - this.me.x, sy = by - this.me.y;
         this.tickBack = sx * sx + sy * sy < 30 * 30 ? { x: sx, y: sy, z: bz - (this.me.z || 0) } : null;
@@ -1690,7 +1798,8 @@ export class Game {
         else if (firing) p.anim('holding-right-shoot', 1.4);
         else p.anim('idle');
       }
-      p.aim?.(firing && !view.air && view.gait > 0);
+      view.recoil = Math.max(0, (view.recoil || 0) - dt * 7);
+      p.aim?.((firing || view.holdAim || view.recoil > 0.05) && !view.air, view.aimPt + view.recoil * 0.22);   // each shot kicks the blaster up
     }
     // Walk phase advances with actual ground speed (px/s), so steps match movement.
     const pace = moving ? Math.min(1.6, speed / 90) : 0;
@@ -1707,7 +1816,7 @@ export class Game {
     const sideLean = clamp((view.side || 0) / 140, 1) * -0.14 - clamp((view.turnRate || 0) / 9, 1) * 0.12;
     // Sugar Rush: head-down lean into the burst. Climbing: lean into the wall.
     const poseLean = view.form === 2 ? 0.3 : view.form === 3 ? 0.35 : fwdLean;
-    p.tilt.rotation.x = lerp(p.tilt.rotation.x, poseLean, view.form === 2 ? Math.min(1, dt * 16) : k);
+    p.tilt.rotation.x = lerp(p.tilt.rotation.x, poseLean, view.form === 2 ? Math.min(1, dt * 16) : k) - (view.recoil || 0) * 0.05;   // and rocks the body back a touch
     view.bank = lerp(view.bank || 0, sideLean, k);
     // Weight shift when idle; waddle + hip sway when walking.
     const idleSway = (1 - a) * Math.sin(t * 0.9 + view.p.seed) * 0.035;
@@ -1858,10 +1967,14 @@ export class Game {
     const { a, b, f } = ip;
     const prevMap = new Map(a.proj.map(p => [p[0], p]));
     const seen = new Set();
+    this.ownHidden ||= new Set();
     for (const p of b.proj) {
-      const [id, kind, x, y, team, z, hgt] = p;
+      const [id, kind, x, y, team, z, hgt, owner, fseq] = p;
       seen.add(id);
+      // My own darts are already on screen (predicted the moment I fired): skip the server's copy.
+      if (this.ownHidden.has(id)) continue;
       let v = this.projViews.get(id);
+      if (!v && owner && owner === this.myId) { const d = this.claimPredicted(fseq); if (d) { this.ownHidden.add(id); d.sid = id; continue; } }
       if (!v) {
         const tpl = this.projTemplates[kind]?.[team];
         if (!tpl) continue;
@@ -1872,7 +1985,9 @@ export class Game {
         if ((kind === 'shot' || kind === 'stream' || kind === 'blob') && this.streakTpl && this.quality !== 'low') {
           v.streak = this.streakTpl[team].createInstance('st' + id); v.streak.isPickable = false;
         }
-        if ((kind === 'shot' || kind === 'stream') && now - (this.thwipT || 0) > 75 && this.me && Math.hypot(x - this.me.x, y - this.me.y) < 420) { this.thwipT = now; this.audio?.fire(kind); }
+        const shooter = owner ? this.puppets.get(owner) : null;
+        if (shooter) shooter.recoil = Math.min(1.4, (shooter.recoil || 0) + (KICK[this.infos.get(owner)?.main] || 0.5));
+        if ((kind === 'shot' || kind === 'stream') && now - (this.thwipT || 0) > 75 && this.me && Math.hypot(x - this.me.x, y - this.me.y) < 420) { this.thwipT = now; this.audio?.fire(kind, this.infos.get(owner)?.main); }
         this.projViews.set(id, v);
         if (kind === 'drop') { this.landingRing(team, x, y); if (now - (this.fallSnd || 0) > 600) { this.fallSnd = now; this.audio?.fall?.(); } }
         else if (kind !== 'stream' && kind !== 'shot') this.audio?.fire(kind);
@@ -1897,6 +2012,7 @@ export class Game {
       if (kind === 'balloon') v.rotation.y += 0.05;
       if (kind === 'drop') { v.rotation.y += 0.03; v.rotation.z = Math.sin(now * 0.008 + id) * 0.15; }
     }
+    for (const id of this.ownHidden) if (!seen.has(id)) this.ownHidden.delete(id);
     for (const [id, v] of this.projViews) if (!seen.has(id)) {
       if (v.fx?.seen) this.splash(v.fx.team, v.fx.x, v.fx.y, v.fx.h, v.fx.kind === 'blob' || v.fx.kind === 'lob' ? 1.7 : v.fx.kind === 'bubble' ? 1.4 : v.fx.kind === 'stream' ? 0.7 : 1, v.fx.kind === 'bubble');
       v.streak?.dispose(); v.dispose(); this.projViews.delete(id);
@@ -1922,6 +2038,138 @@ export class Game {
       if (kind === 'storm' && Math.random() < 0.6) this.burst(team, x + (Math.random() - 0.5) * 120, y + (Math.random() - 0.5) * 120, 3, 8, 0.2);
     }
     for (const [id, v] of this.gadgetViews) if (!gseen.has(id)) { v.dispose(); this.gadgetViews.delete(id); }
+  }
+
+  // ------------------------------------------------------------------ predicted darts (Round 9)
+  // Your own darts are drawn the tick you fire: same start, angle, spread (shotRoll) and flight maths
+  // as the server, leaving from the blaster's barrel. The server still decides every hit; its copy
+  // of each predicted dart is hidden (matched first-in, first-out by owner).
+
+  /** One input tick: fire a predicted dart when the server will too (same cooldown and ink rules). */
+  predictFire(inp) {
+    const me = this.me, g = MAINS[me.main];
+    if ((this.fireCd || 0) > 0) this.fireCd--;
+    else this.fireCd = 0;
+    const can = g && g.kind === 'shot' && me.alive && !(me.giantSecs > 0) && !me.frog && me.form !== 1 && inp.f && this.fireCd <= 0 && (me.ink ?? 100) >= g.cost;
+    if (can) { this.fireCd = g.cooldown; this.spawnLocalDart(inp, g); }
+    (this.cdLog ||= new Map()).set(inp.s, this.fireCd);
+    if (this.cdLog.size > 120) this.cdLog.delete(this.cdLog.keys().next().value);
+  }
+
+  /** The server's cooldown at the input it last processed; nudge mine if we've drifted apart. */
+  syncFireCd(ack, cd) {
+    if (!this.cdLog || typeof cd !== 'number') return;
+    const mine = this.cdLog.get(ack);
+    for (const k of this.cdLog.keys()) if (k <= ack) this.cdLog.delete(k);
+    if (mine === undefined || mine === cd) return;
+    const d = cd - mine;
+    this.fireCd = Math.max(0, this.fireCd + d);
+    for (const [k, v] of this.cdLog) this.cdLog.set(k, Math.max(0, v + d));
+  }
+
+  /** A server dart of mine (fired on input #seq) just showed up: the predicted dart for that input, if any. */
+  claimPredicted(seq) {
+    const now = clockNow(), q = this.predQ || [];
+    while (q.length && now - q[0].born > 1500) q.shift();           // never matched: the server didn't fire it
+    const i = q.findIndex(d => d.seq === seq);
+    if (i < 0) return null;
+    const d = q[i]; q.splice(0, i + 1);                              // earlier ones were never fired (or never seen)
+    return d;
+  }
+
+  /** Bodies as drawn on my screen (server px), for lock-on and predicted hits. */
+  drawnEnemies() {
+    const out = [];
+    for (const [id, v] of this.puppets) {
+      if (id === this.myId) continue;
+      const info = this.infos.get(id);
+      if (!info || info.team === this.myTeam || !v.p?.root?.isEnabled()) continue;
+      const r = v.p.root.position; out.push({ id, x: r.x * CELL, y: -r.z * CELL, z: r.y });
+    }
+    return out;
+  }
+
+  spawnLocalDart(inp, g) {
+    const me = this.me, range = g.range * (ABILITY.rangeMul[me.char] || 1);
+    const ang = inp.a + (shotRoll(inp.s) - 0.5) * 2 * g.spread;
+    const h0 = (me.z || 0) + 1.8, pt = typeof inp.pt === 'number' ? inp.pt : null;
+    const d = { seq: inp.s, x0: me.x, y0: me.y, ang, h0, speed: g.speed, range, team: this.myTeam, kind: g.proj, born: clockNow(), trav: 10, main: me.main };
+    // The server's soft lock-on, against what I can see.
+    let best = Infinity;
+    for (const q of this.drawnEnemies()) {
+      const dist = Math.hypot(q.x - me.x, q.y - me.y);
+      if (dist > range * 1.05 || dist < 12 || dist >= best) continue;
+      let da = Math.atan2(q.y - me.y, q.x - me.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > 0.22) continue;
+      if (pt !== null && Math.abs(Math.atan2(q.z + 1.8 - h0, dist / CELL) - pt) > 0.3) continue;
+      best = dist; d.hT = q.z + 1.8; d.dT = Math.max(20, dist);
+    }
+    if (d.dT === undefined) { if (pt === null) { d.hT = h0 > 3 ? 1.4 : h0; d.dT = Math.max(20, range); } else d.sl = Math.tan(pt); }
+    // Leave from the barrel: start at the hand, ease onto the true path over ~0.12 s.
+    const start = this.dartPos(d, 10), dir = new B.Vector3(Math.cos(ang), 0, -Math.sin(ang));
+    const hand = this.puppets.get(this.myId)?.p?.hand;
+    const muzzle = hand ? hand.getAbsolutePosition().add(dir.scale(1.1)) : new B.Vector3(start.wx, start.h, start.wz);
+    d.off = muzzle.subtract(new B.Vector3(start.wx, start.h, start.wz));
+    if (d.off.length() > 4) d.off.setAll(0);
+    const tpl = this.projTemplates[d.kind]?.[d.team];
+    if (tpl) {
+      d.v = tpl.createInstance('lp' + (this.lpN = (this.lpN || 0) + 1)); d.v.setEnabled(true); d.v.isPickable = false;
+      if (this.streakTpl && this.quality !== 'low') { d.st = this.streakTpl[d.team].createInstance('lps' + this.lpN); d.st.isPickable = false; }
+    }
+    (this.localDarts ||= []).push(d);
+    (this.predQ ||= []).push(d);
+    // The shot itself: sound, puff and kick on this very tick.
+    this.audio?.fire('shot', me.main);
+    if (!this.reducedMotion) this.puff(this.muzzlePs, muzzle, me.main === 'soaker' ? 6 : 3, dir);
+    const view = this.puppets.get(this.myId);
+    if (view) view.recoil = Math.min(1.4, (view.recoil || 0) + (KICK[me.main] || 0.5));
+    if (me.main === 'soaker' && !this.reducedMotion) this.shake = Math.max(this.shake || 0, 0.05);
+  }
+
+  /** Where a dart is after travelling s px (server maths: shared/match.js stepProjectiles). */
+  dartPos(d, s) {
+    const x = d.x0 + Math.cos(d.ang) * s, y = d.y0 + Math.sin(d.ang) * s;
+    let h;
+    if (d.sl !== undefined) { const u = s / CELL; h = d.h0 + d.sl * u - 0.0016 * u * u; }
+    else h = Math.max(1, d.h0 + (d.hT - d.h0) * (s / d.dT));
+    return { x, y, h, wx: toX(x), wz: toZ(y) };
+  }
+
+  renderLocalDarts(now) {
+    const list = this.localDarts;
+    if (!list?.length) return;
+    const w = this.world, enemies = this.drawnEnemies();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const d = list[i];
+      const t = (now - d.born) / 1000, goal = 10 + d.speed * TICK_RATE * t;
+      let end = null, at = null;
+      for (let s = d.trav; s < goal && !end;) {
+        s = Math.min(goal, s + 4);
+        at = this.dartPos(d, s);
+        if (s - 10 >= d.range) end = 'range';
+        else if (d.sl !== undefined && at.h < 0.2) end = 'floor';
+        else {
+          const ci = cellIndex(w, at.x, at.y);
+          if (ci < 0 || (w.walls[ci] && w.heights[ci] > at.h)) end = 'wall';
+          else if (enemies.some(q => Math.hypot(q.x - at.x, q.y - at.y) < PLAYER.radius + 3 && Math.abs(at.h - (q.z + 1.8)) < 2.6)) end = 'hit';
+        }
+        d.trav = s;
+      }
+      if (!at) at = this.dartPos(d, d.trav);
+      if (end || t > 3) {
+        this.splash(d.team, at.x, at.y, at.h, 1);
+        if (end === 'hit') this.hitMarker('pred');
+        d.v?.dispose(); d.st?.dispose(); list.splice(i, 1);
+        continue;
+      }
+      if (!d.v) continue;
+      const k = Math.max(0, 1 - t / 0.12), nx = at.wx + d.off.x * k, ny = at.h + d.off.y * k, nz = at.wz + d.off.z * k;
+      const ahead = this.dartPos(d, d.trav + 4);
+      const dx = ahead.wx - at.wx, dy = ahead.h - at.h, dz = ahead.wz - at.wz;
+      d.v.rotation.y = Math.atan2(dx, dz); d.v.rotation.x = Math.max(-0.9, Math.min(0.9, -Math.atan2(dy, Math.hypot(dx, dz))));
+      d.v.position.set(nx, ny, nz);
+      if (d.st) { d.st.position.copyFrom(d.v.position); d.st.rotation.copyFrom(d.v.rotation); }
+    }
   }
 
   renderItem() {
@@ -1961,15 +2209,16 @@ export class Game {
     const aspect = this.engine.getRenderWidth() / this.engine.getRenderHeight();
     const pull = aspect < 1 ? 1.35 : aspect < 1.4 ? 1.12 : aspect > 1.95 ? 1.2 : 1;     // portrait phones, and very wide short screens, see a bit more
     const lift = this.touch?.active ? 1.16 : 1;                                       // touch: look down over your head, not at the back of your hat
-    if (this.camYaw === undefined) this.camYaw = this.yaw ?? 0;
-    this.camYaw = lerpAng(this.camYaw, this.yaw ?? 0, 1 - Math.pow(0.000001, dt));
+    // The view turns exactly with your aim (mouse, stick or thumb): no easing, so the crosshair
+    // never swims and a flick stops when your hand does. Only position bumps are smoothed below.
+    this.camYaw = this.yaw ?? 0;
     const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
     // Pitch orbits the camera: aim up and it sinks behind your shoulder, aim down and it rises over you.
-    this.camPitch = lerp(this.camPitch ?? PITCH0, this.pitch ?? PITCH0, 1 - Math.pow(0.0000005, dt));
+    this.camPitch = this.pitch ?? PITCH0;
     const cp = this.camPitch - PITCH0;
     const camZ = (this.camZ = lerp(this.camZ || 0, md.z, Math.min(1, dt * 6)));
     const P = new B.Vector3(tx, 1.6 + camZ, tz);
-    const dist = CAM.dist * pull * (1 - zm * 0.42) * (1 - Math.max(0, cp) * 0.12), shoulder = zm * 2.4 + Math.max(0, cp) * 1.6;            // right = (fz, -fx)
+    const dist = CAM.dist * pull * (1 - zm * 0.42) * (1 - Math.max(0, cp) * 0.12), shoulder = 0.9 + zm * 1.5 + Math.max(0, cp) * 1.6;   // always a touch over the right shoulder, so you never cover the crosshair            // right = (fz, -fx)
     let cx = tx - fx * dist + fz * shoulder, cz = tz - fz * dist - fx * shoulder;
     // Keep the camera inside the room so walls never block the view.
     const m = 1.6;
@@ -2011,9 +2260,16 @@ export class Game {
       }
       this.fly = null;
     }
-    const k = this.camSnapped ? 1 - Math.pow(0.00002, dt) : 1;
+    // Smooth only the bumps (stepping onto a deck, sliding along a wall), relative to you, so the
+    // smoothing never drags the view behind a turn.
+    const rel = goalPos.subtract(new B.Vector3(tx, camZ, tz));
+    if (!this.camSnapped || !this.camRel) this.camRel = rel.clone();
+    const dl = rel.length() - this.camRel.length();
+    const kk = 1 - Math.pow(0.00002, dt);
+    const len = this.camRel.length() + dl * kk;
+    this.camRel = rel.normalize().scale(len);
     this.camSnapped = true;
-    this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
+    this.cam.position = new B.Vector3(tx, camZ, tz).add(this.camRel);
     const ahead = Math.max(3, CAM.lookAhead - lost * 1.1);            // squeezed against a wall: look closer in so you stay in frame
     const lookY = Math.max(0.3, CAM.lookY + Math.tan(cp) * ahead * (cp > 0 ? 0.6 : 1));
     this.camTarget = new B.Vector3(tx + fx * ahead + fz * shoulder, lookY + camZ * 0.8, tz + fz * ahead - fx * shoulder);
@@ -2043,6 +2299,7 @@ export class Game {
     // Squeezed against a wall the camera rides high, so keep the crosshair clear of the score panel.
     const ch = this.canvas.clientHeight || hh * k, cy = Math.max(ch * 0.24, Math.min(ch * 0.82, sp.y * k));
     el.style.transform = `translate(${(sp.x * k).toFixed(1)}px, ${cy.toFixed(1)}px)`;
+    this.xhLocal = { x: sp.x * k, y: cy };
     const cr = this.canvas.getBoundingClientRect(); this.xhairX = cr.left + sp.x * k; this.xhairY = cr.top + cy;
     // Enemy close to the line of fire (the same soft lock-on the server uses)? Go hot.
     let hot = false;
@@ -2120,6 +2377,7 @@ export class Game {
       </div>
       <canvas class="minimap" width="${this.w}" height="${this.h}"></canvas>
       <div class="hurt"></div>
+      <div class="dmgdir"><i></i></div>
       <div class="hitmark"></div>
       <div class="xhair off"><i></i><b></b></div>
       <div class="qc"><button class="qc-open" aria-label="Quick chat">💬</button><div class="qc-menu">${QUICK_CHAT.map((q, i) => `<button data-qc="${i}"><kbd>${i + 1}</kbd> ${q}</button>`).join('')}</div></div>
@@ -2130,7 +2388,7 @@ export class Game {
       race: q('.race'), raceMe: q('.race .me'), raceThem: q('.race .them'), dots: h.querySelectorAll('.team-dot'),
       ink: q('.ink-fill'), inkBox: q('.ink'), soak: q('.soak'), soakFill: q('.soak-fill'), spFg: q('.special .fg'), special: q('.special'), buff: q('.buff'),
       streak: q('.streak'), streakPips: h.querySelectorAll('.streak span'), streakN: q('.streak b'),
-      map: q('.minimap'), hurt: q('.hurt'), xhair: q('.xhair'), hitmark: q('.hitmark'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
+      map: q('.minimap'), hurt: q('.hurt'), xhair: q('.xhair'), hitmark: q('.hitmark'), dmgdir: q('.dmgdir'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
     this.hudEls.inkBox.style.setProperty('--team', '#ffd23f');   // the dart magazine
@@ -2474,11 +2732,35 @@ export class Game {
   flash() { this.shake = 0.25; }
 
   /** Crosshair "X" when your paint lands; bigger and gold for a splat. */
-  hitMarker(splat) {
+  /** Hit marker on the crosshair. kind: 'pred' (my dart touched someone on my screen), false (the
+   *  server confirmed a hit), true (tagged out). A confirmed hit replaces a predicted tick. */
+  hitMarker(kind) {
     const el = this.hudEls?.hitmark || this.hud.querySelector('.hitmark');
     if (!el) return;
+    if (kind === 'pred' && /\bon\b/.test(el.className) && !/pred/.test(el.className)) return;   // a real one is showing
+    if (this.xhLocal) { el.style.left = `${this.xhLocal.x}px`; el.style.top = `${this.xhLocal.y}px`; }
     el.className = 'hitmark'; void el.offsetWidth;
-    el.className = 'hitmark on' + (splat ? ' splat' : '');
+    el.className = 'hitmark on' + (kind === true ? ' splat' : kind === 'pred' ? ' pred' : '');
+  }
+
+  /** Whoever got hit flashes white and squishes for a moment. */
+  hitFlash(id) {
+    const v = this.puppets.get(id); if (!v) return;
+    v.hitT = 1;
+  }
+
+  /** Red arc at the edge of the screen pointing at whoever just hit me (fades in ~0.8 s). */
+  damageFrom(attackerId) {
+    const el = this.hudEls?.dmgdir; if (!el) return;
+    const v = this.puppets.get(attackerId);
+    if (!v?.p?.root) return;
+    const r = v.p.root.position, md = this.meDraw();
+    const dx = r.x - toX(md.x), dz = r.z - toZ(md.y);
+    // Angle relative to where the camera looks (server angles: y points down, so + is to your right).
+    // 0 = straight ahead, drawn at the top of the screen; CSS rotates clockwise like the server does.
+    let rel = Math.atan2(-dz, dx) - (this.camYaw ?? 0); rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    el.style.setProperty('--rot', `${(rel * 180 / Math.PI).toFixed(1)}deg`);
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   }
 
   /** Quick chat: preset callouts to your team. */

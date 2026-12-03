@@ -146,31 +146,33 @@ export const COLOR_PAIRS = [
 ];
 
 // Main gear ---------------------------------------------------------------
+// Dart speeds (px per tick) went up 1.6x in Round 9: at the old pace a dart took ~0.45 s to cross a
+// mid-size room, so you had to lead nearly every shot. Range and damage are unchanged.
 export const MAINS = {
   pistol: {
     name: 'Spitfire', desc: 'Rapid-fire dart pistol. Short range, zero chill.',
-    kind: 'shot', cooldown: 3, cost: 0.7, speed: 9, range: 170, spread: 0.12,
+    kind: 'shot', cooldown: 3, cost: 0.7, speed: 14.5, range: 170, spread: 0.12,
     damage: 30, splash: 1.5, trail: true, moveMul: 1, proj: 'shot',
   },
   soaker: {
     name: 'Longshot', desc: 'One heavy dart, slow and far. Ruin someone\'s day from across the room.',
-    kind: 'shot', cooldown: 17, cost: 5, speed: 8.5, range: 330, spread: 0.02,
+    kind: 'shot', cooldown: 17, cost: 5, speed: 15, range: 330, spread: 0.02,
     damage: 78, splash: 4.6, blast: 36, blastDamage: 35, trail: true, moveMul: 0.9, proj: 'blob',
   },
   tank: {
     name: 'Hailstorm', desc: 'Drum-fed, full-auto, mid-range stream of darts. Eats ammo.',
-    kind: 'shot', cooldown: 2, cost: 1.05, speed: 10, range: 205, spread: 0.06,
+    kind: 'shot', cooldown: 2, cost: 1.05, speed: 16, range: 205, spread: 0.06,
     damage: 16, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
     name: 'Bulldozer', desc: 'Push a rolling foam barricade that sprays a wide lane. Stand still to fire a fan.',
     kind: 'roller', cooldown: 13, cost: 0.13, flickCost: 4.5, width: 3.8, rollDamage: 11,
-    speed: 8, range: 110, damage: 45, splash: 2.2, moveMul: 0.92, fan: 5, fanStep: 0.16, proj: 'shot',
+    speed: 13, range: 110, damage: 45, splash: 2.2, moveMul: 0.92, fan: 5, fanStep: 0.16, proj: 'shot',
   },
   brush: {
     name: 'Fan Hammer', desc: 'Fan darts at close range while you sprint. Quick, loud, rude.',
     kind: 'roller', cooldown: 6, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
-    speed: 9, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
+    speed: 14.5, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
   },
   bubbler: {
     name: 'Mega Puff', desc: 'Big slow foam balls that drift around, then pop into a spray of darts.',

@@ -158,7 +158,8 @@ const HAIR = {
   zuri: ['braids', '#1d1414'], dex: ['mullet', '#6a3d22'], sage: ['swoop', '#1f1a1c'], atlas: ['curly', '#e0651e'],
   luna: ['bobbangs', '#3a7bff'], finn: ['flattop', '#f2cf6a'], cole: ['crop', '#5a3418'], jax: ['buzz', '#3a2416'], mika: ['longwavy', '#e8743c'],
 };
-const SCALE = 1.35;                                  // model units -> game units (kids ~5.5 tall)
+const SCALE = 1.35;
+const PITCH_SIGN = 1;                                  // which way 'up' is on this rig (checked in a screenshot)                                  // model units -> game units (kids ~5.5 tall)
 const BASE = new URL('../../models/', import.meta.url).href;
 // The model's animations under the names the game asks for.
 const ANIM_ALIAS = { sprint: 'run', 'holding-right-shoot': 'shoot', 'holding-right': 'shoot', fall: 'jump', 'emote-yes': 'jump', 'emote-no': 'idle', die: 'death' };
@@ -419,12 +420,24 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     const bone = armBones.find(b => b === ta.target || b.name === ta.target.name);
     if (bone && ta.animation.targetProperty === 'rotationQuaternion') { const k = ta.animation.getKeys(); const v = k[Math.floor(k.length / 2)]?.value; if (v) aimPose.set(bone, v.clone()); }
   }
-  let aimOn = false, aimW = 0;
+  // Aim pitch: the chest leans a little and the gun arm does the rest, so the blaster points where
+  // the dart will go (up at a deck, down at a kid below you).
+  let aimOn = false, aimW = 0, aimPt = 0, ptNow = 0;
+  const pitchBones = [[nodes.Chest || nodes.Spine, 0.35], [nodes.RightArm, 0.65]].filter(x => x[0]);
+  const rightAx = new B.Vector3();
   const aimObs = aimPose.size ? scene.onAfterAnimationsObservable.add(() => {
-    aimW += ((aimOn ? 1 : 0) - aimW) * Math.min(1, scene.getEngine().getDeltaTime() / 90);
+    const dt = scene.getEngine().getDeltaTime();
+    aimW += ((aimOn ? 1 : 0) - aimW) * Math.min(1, dt / 90);
+    ptNow += (aimPt - ptNow) * Math.min(1, dt / 60);
     if (aimW > 0.02) for (const [b, q] of aimPose) if (b.rotationQuaternion) B.Quaternion.SlerpToRef(b.rotationQuaternion, q, aimW, b.rotationQuaternion);
+    const amt = ptNow * aimW;
+    if (Math.abs(amt) > 0.01 && pitchBones.length) {
+      root.computeWorldMatrix(true);
+      B.Vector3.TransformNormalToRef(B.Axis.X, root.getWorldMatrix(), rightAx); rightAx.normalize();
+      for (const [b, share] of pitchBones) { b.computeWorldMatrix(true); b.rotate(rightAx, -amt * share * PITCH_SIGN, B.Space.WORLD); }
+    }
   }) : null;
-  const aim = on => { aimOn = !!on; };
+  const aim = (on, pitch = 0) => { aimOn = !!on; aimPt = Math.max(-0.75, Math.min(0.8, pitch || 0)); };
 
   // ---- Extras in game units (the kid is ~5.5 tall), following bones through sockets.
   const sockets = makeSockets(scene, root);
@@ -528,6 +541,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
   let dead = false;
   const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, groups, gauge, marker, model: true, seed: hashStr(id + char),
+    hand: handF,                                    // the gun hand (world position = where darts leave the blaster)
     pet: null,
     dispose() {
       dead = true; out.pet?.dispose();

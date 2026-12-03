@@ -397,8 +397,16 @@ export class Audio {
   }
   /** A wet "squelch": see above. A little bubble pop (rising sine blip). */
 
-  fire(kind) {      // foam dart "thwip": an air puff and a quick falling whistle; heavy gear gets a thump
+  fire(kind, main) {      // foam dart "thwip": an air puff and a quick falling whistle; heavy gear gets a thump
     const r = 0.92 + Math.random() * 0.16;
+    if (main === 'soaker') {                       // Longshot: one heavy spring-loaded THUNK and a long whistle
+      this.sub(0, 120, 55, 0.16, 0.3); this.tick(0, 0.1, 2600); this.whoosh(0, 0.2, 0.2, 2800 * r, 600); this.tone(1100 * r, 0.16, 'sine', 0.06, 0, null, 380);
+      return;
+    }
+    if (main === 'tank') {                         // Hailstorm: a light, quick rattle (it fires a lot, so keep it small)
+      this.tick(0, 0.035, 6400 * r); this.whoosh(0, 0.05, 0.07, 4200 * r, 1400); this.tick(0.018, 0.025, 4800 * r);
+      return;
+    }
     if (kind === 'blob' || kind === 'lob') { this.sub(0, 160, 70, 0.12, 0.18); this.whoosh(0, 0.16, 0.12, 2400 * r, 500); this.tone(900 * r, 0.12, 'sine', 0.05, 0, null, 300); }
     else { this.tick(0, 0.07, 5200); this.whoosh(0, 0.09, 0.14, 3600 * r, 900); this.tone(1500 * r, 0.07, 'sine', 0.05, 0, null, 520); }
   }

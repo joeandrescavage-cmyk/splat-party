@@ -6,7 +6,15 @@
 //   Around FIRE: JUMP, RUSH (Sugar Rush), SPRINT, SUB (grenade spot),
 //                SPECIAL on top (glows when charged).
 // Appears automatically on the first touch.
-const AIM_SENS = 0.011;   // radians per pixel of swipe
+// Swipe aim scales with the screen: a full-width swipe turns about 180 degrees on any phone or
+// tablet (a fixed radians-per-pixel was twice as twitchy on a big tablet as on a small phone).
+const aimSens = () => Math.PI / Math.max(320, window.innerWidth || 800);
+const DEAD_ZONE = 6;      // px a new aiming touch must travel before it turns you (a tap on FIRE never nudges aim)
+// Aim assist strength for touch, by the Settings choice (Off / Low / Medium).
+export const ASSIST = { off: 0, low: 0.22, medium: 0.4 };
+export function loadAssist() {
+  try { let v = localStorage.getItem('sp_assist'); try { v = JSON.parse(v); } catch {} return v in ASSIST ? v : 'low'; } catch { return 'low'; }
+}
 
 // Joystick setup (Settings): size 0.7-1.5, floating (appears under your thumb) or
 // fixed at a spot you drag into place (x, y as fractions of the screen).
@@ -40,7 +48,7 @@ export class TouchControls {
     this.rangeDelta = 0;         // accumulated vertical drag (up = shoot farther)
     this.lastLook = 0;           // time of last aim swipe
     // Add soft aim-assist weight & pitch bias helper on TouchControls
-    this.aimAssist = 0.22;       // gentle pull when dragging near a target in client space
+    this.aimAssist = ASSIST[loadAssist()];   // gentle pull when dragging near a target in client space (Settings: Off / Low / Medium)
     this.pitchBias = 0.7;        // pitch follows at this share of the yaw pull
     this.btn = { swim: false, dash: false, jump: false, sub: false, special: false };
     const stickEl = this.el.querySelector('.stick');
@@ -76,7 +84,7 @@ export class TouchControls {
           stickEl.classList.add('on');
           moveH({ changedTouches: [t] });
         } else if (!this.look) {
-          this.look = { id: t.identifier, lx: t.clientX, ly: t.clientY };
+          this.look = { id: t.identifier, lx: t.clientX, ly: t.clientY, ox: t.clientX, oy: t.clientY, live: false };
         }
       }
       if (e.cancelable) e.preventDefault();
@@ -96,8 +104,11 @@ export class TouchControls {
         }
         for (const f of [this.look, this.fireTouch]) {
           if (!f || f.id !== t.identifier) continue;
-          this.aimDelta += (t.clientX - f.lx) * AIM_SENS * (f === this.fireTouch ? 0.85 : 1);   // steadier while shooting
-          this.rangeDelta += (f.ly - t.clientY);
+          // Dead zone: the first few pixels of a new touch don't turn you (then it moves 1:1 from there).
+          if (!f.live) { if (Math.hypot(t.clientX - f.ox, t.clientY - f.oy) < DEAD_ZONE) continue; f.live = true; f.lx = t.clientX; f.ly = t.clientY; continue; }
+          const k = aimSens() * (f === this.fireTouch ? 0.85 : 1);   // steadier while shooting
+          this.aimDelta += (t.clientX - f.lx) * k;
+          this.rangeDelta += (f.ly - t.clientY) * k * 0.85;          // up/down: same scale as left/right (a touch slower)
           f.lx = t.clientX; f.ly = t.clientY;
           this.lastLook = performance.now();
         }
@@ -129,7 +140,7 @@ export class TouchControls {
         e.preventDefault(); e.stopPropagation(); this.show(); this.onPress?.();
         if (this.fireTouch) return;                                  // already firing with another finger: keep that one
         const t = e.changedTouches[0];
-        this.fireTouch = { id: t.identifier, lx: t.clientX, ly: t.clientY };
+        this.fireTouch = { id: t.identifier, lx: t.clientX, ly: t.clientY, ox: t.clientX, oy: t.clientY, live: false };
         b.classList.add('down');
         try { navigator.vibrate?.(8); } catch {}
       }, { passive: false });

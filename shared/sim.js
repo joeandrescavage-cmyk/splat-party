@@ -27,7 +27,16 @@ export function paintUnder(world, p) {
   return i < 0 ? 0 : world.paint[i];
 }
 
-export const JUMP = { vel: 0.62, gravity: 0.055, step: 0.7 };
+/**
+ * Spread for a player's shot, from the input's sequence number: the same on server and client, so
+ * your own dart can be drawn the moment you fire and still match the server's. 0..1.
+ */
+export function shotRoll(seq) {
+  let t = Math.imul((seq | 0) ^ 0x5bd1e995, 0x2c1b3c6d); t ^= t >>> 15; t = Math.imul(t, 0x297a2d39); t ^= t >>> 13;
+  return (t >>> 0) / 4294967296;
+}
+
+export const JUMP = { vel: 0.62, gravity: 0.055, fallMul: 1.35, step: 0.7 };   // fallMul: fall a bit faster than you rise
 // Bounce pads throw you high enough to reach a deck or a bridge, and forward the way you're heading.
 export const PAD = { vz: 1.08, push: 3.4, cd: 20 };
 export const STRIP_MUL = 1.5;      // slick water strips: everyone runs (and slides) faster along them
@@ -135,7 +144,8 @@ function stepHorizontal(world, p, input) {
   } else if (len < 0.01) {
     // Let go of the stick: brake quickly instead of stopping dead.
     // (mvx/mvy is the eased walking velocity; vx/vy is how far you actually moved this step.)
-    p.mvx = (p.mvx || 0) * 0.45; p.mvy = (p.mvy || 0) * 0.45;
+    // Stops are quicker than starts (about 0.07 s vs 0.16 s): planted, not icy.
+    p.mvx = (p.mvx || 0) * 0.32; p.mvy = (p.mvy || 0) * 0.32;
     if (Math.abs(p.mvx) + Math.abs(p.mvy) < 0.15) { p.mvx = 0; p.mvy = 0; }
     p.vx = p.mvx; p.vy = p.mvy;
     if (p.mvx || p.mvy || ex || ey) slide(world, p, p.mvx + ex, p.mvy + ey);
@@ -206,7 +216,8 @@ export function stepVertical(world, p, inp) {
       return;
     }
   }
-  p.vz = (p.vz || 0) - JUMP.gravity;
+  // Fall a little faster than you rise: the same jump height, a snappier landing.
+  p.vz = (p.vz || 0) - JUMP.gravity * ((p.vz || 0) < 0 ? JUMP.fallMul : 1);
   p.z = (p.z || 0) + p.vz;
   const g = ground >= 90 ? 0 : ground;
   if (p.z <= g) { p.z = g; p.vz = 0; }
