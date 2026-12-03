@@ -133,21 +133,40 @@ try {
   A.send({ t: 'voiceStrike', cat: 'profanity', word: 'test' });
   const struck = await A.wait(m => m.t === 'voiceStatus' && m.struck, 3000, 'strike');
   ok(!struck.canTalk && struck.mutedUntil > Date.now(), 'a banned word mutes voice (10 minutes on the first strike)');
+  const { openDb } = await import('../server/db.js');
+  const modDb = openDb(dataDir);   // the same database writes the admin tool makes
+
+  A.send({ t: 'voiceOff' });
+  const aRow = modDb.userByName('Coral_Fan');
+  // While muted, a player is nobody's voice peer: the server relays no call setup for them.
+  B.send({ t: 'voiceOn' }); A.send({ t: 'voiceOn' });
+  await new Promise(r => setTimeout(r, 300));
+  B.msgs = B.msgs.filter(m => m.t !== 'voicePeers'); B.send({ t: 'voiceOff' }); B.send({ t: 'voiceOn' });
+  const bWhileMuted = await B.wait(m => m.t === 'voicePeers', 3000, 'B peers while A muted');
+  ok(!bWhileMuted.peers.length, 'a muted player is left out of everyone\'s voice peers (not just flagged)');
+  A.send({ t: 'voiceOff' }); B.send({ t: 'voiceOff' });
+  modDb.setVoice(aRow.id, { ...modDb.voice(aRow.id), muted_until: 0 });   // what the admin tool's unmute does
 
   console.log('Voice: a ban mid-session takes effect at once');
-  A.send({ t: 'voiceOff' }); B.send({ t: 'voiceOn' });
+  B.send({ t: 'voiceOn' });
   await new Promise(r => setTimeout(r, 200));
-  A.send({ t: 'voiceOn' });
+  A.msgs = []; A.send({ t: 'voiceOn' });
   const withB = await A.wait(m => m.t === 'voicePeers' && m.peers.some(p => p.name === 'ShelbyCan'), 3000, 'A hears B');
   ok(withB.peers.length === 1, 'friends in a party with voice on are each other\'s voice peers');
-  const { openDb } = await import('../server/db.js');
-  const modDb = openDb(dataDir);
+  const bCid = withB.peers[0].cid, aCid = withB.me;
+  A.send({ t: 'rtc', to: bCid, data: { probe: 1 } });
+  ok(!!(await B.wait(m => m.t === 'rtc' && m.data?.probe === 1, 3000, 'relay works')), 'call setup is relayed between voice peers');
   const bUser = modDb.userByName('ShelbyCan');
-  modDb.setVoice(bUser.id, { ...modDb.voice(bUser.id), muted_until: -1 });   // what the admin tool's ban-voice does
+  modDb.setVoice(bUser.id, { ...modDb.voice(bUser.id), muted_until: -1 });   // exactly what the admin tool's ban-voice does
+  B.send({ t: 'rtc', to: aCid, data: { probe: 2 } });                       // before the server has even noticed
   const bOff = await B.wait(m => m.t === 'voiceStatus' && m.banned, 3000, 'B told it is banned');
   ok(bOff.allowed === false && bOff.reason === 'banned', 'a banned player is told right away (same session)');
   const noB = await A.wait(m => m.t === 'voicePeers' && !m.peers.some(p => p.name === 'ShelbyCan'), 3000, 'B dropped from peers');
-  ok(noB.peers.length === 0, 'a banned player is dropped from voice peers at once, so their call setup is no longer relayed');
+  const bPeers = await B.wait(m => m.t === 'voicePeers', 3000, 'B peers emptied');
+  ok(noB.peers.length === 0 && bPeers.peers.length === 0, 'both peer lists are empty within seconds of the ban');
+  B.send({ t: 'rtc', to: aCid, data: { probe: 3 } });
+  await new Promise(r => setTimeout(r, 400));
+  ok(!A.msgs.some(m => m.t === 'rtc' && (m.data?.probe === 2 || m.data?.probe === 3)), 'call setup from the banned player is not relayed (checked on every message)');
   modDb.setVoice(bUser.id, { ...modDb.voice(bUser.id), muted_until: 0 });
   A.send({ t: 'voiceOff' });
 
@@ -181,9 +200,12 @@ try {
   // Closing the pop-up without answering: nothing saved, so the next login asks again.
   const oc2 = await login();
   ok((await (await fetch(`${BASE}/api/me`, { headers: { cookie: oc2 } })).json()).needsAge === true, 'not answering: the question comes back next login');
-  T2.msgs = [];
-  await fetch(`${BASE}/api/age`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: oc }, body: JSON.stringify({ age: '13plus' }) });
+  // The voice socket message can't set the age: only POST /api/age can.
   T1.send({ t: 'voiceSetup', age: '13plus' });
+  const sNo = await T1.wait(m => m.t === 'voiceStatus', 3000, 'socket age ignored');
+  ok(sNo.allowed === false && sNo.reason === 'age' && !modDb.voice(modDb.userByName('OldTimer').id).age_group, 'an account with no age can\'t set it over the game socket');
+  T1.msgs = []; T2.msgs = [];
+  await fetch(`${BASE}/api/age`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: oc, origin: BASE }, body: JSON.stringify({ age: '13plus' }) });
   const s1 = await T1.wait(m => m.t === 'voiceStatus' && m.reason !== 'age', 3000, 'status after answer');
   ok(s1.allowed === true, 'after answering, voice status updates in the same session (no reload)');
   const s2 = await T2.wait(m => m.t === 'voiceStatus' && m.reason !== 'age', 3000, 'other tab updated');
@@ -201,7 +223,7 @@ try {
   ok(true, 'A blocked B by username');
   B.send({ t: 'join', code: pa.invite.code });
   const berr = await B.wait(m => m.t === 'error', 3000, 'blocked join error');
-  ok(/can't join/.test(berr.msg), 'blocked player cannot join the party');
+  ok(/isn't valid/.test(berr.msg), 'blocked player cannot join the party');
   const fl = await A.wait(m => m.t === 'friends' && m.blocked.some(b => b.username === 'ShelbyCan'), 3000, 'blocked list');
   ok(!fl.list.some(f => f.username === 'ShelbyCan'), 'blocking removed the friendship');
   B.send({ t: 'friendAdd', username: 'Coral_Fan' });

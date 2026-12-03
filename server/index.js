@@ -82,6 +82,7 @@ const auth = createAuth({
   registerPerMin: Number(env('REGISTER_PER_MIN', '5')) || 5,   // sign-ups per IP per minute (tests raise it)
   publicUrl: env('PUBLIC_URL', '').replace(/\/$/, ''),
   google: { clientId: env('GOOGLE_CLIENT_ID', ''), clientSecret: env('GOOGLE_CLIENT_SECRET', '') },
+  onAge: id => social?.pushVoiceStatus(id),   // social is created below; this only runs on a request
 });
 
 // Save progress for every logged-in player when a match ends.

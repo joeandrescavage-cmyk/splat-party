@@ -62,7 +62,10 @@ export function publicProfile(user) {
   };
 }
 
-export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUrl, registerPerMin = 5 }) {
+export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUrl, registerPerMin = 5, onAge = () => {}, fetchImpl = fetch }) {
+  // Google sign-in asks "Are you 13 or older?" before leaving for Google. The answer waits here,
+  // keyed by the OAuth state, for up to 10 minutes; the callback creates the account with it.
+  const oauthAge = new Map();
   // Simple fixed-window rate limiter per IP for auth endpoints.
   const hits = new Map();
   const limited = (ip, max = 10) => {
@@ -151,7 +154,8 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
       json(res, 200, { user: publicProfile(db.userById(id)) });
       return true;
     }
-    // Accounts made with Google (or before the age question existed) answer it once, after sign-in.
+    // Accounts made before the age question existed answer it once, after sign-in. This and sign-up
+    // are the only ways a player sets it (the voice socket message only reads it).
     if (p === '/api/age' && req.method === 'POST') {
       if (!sameOrigin()) return json(res, 403, { error: 'Bad origin' }), true;
       const u = userFromRequest(req);
@@ -160,6 +164,7 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
       if (age !== '13plus' && age !== 'under13') return json(res, 400, { error: 'Pick one.' }), true;
       const v = db.voice(u.id);
       if (!v.age_group) db.setVoice(u.id, { ...v, age_group: age });   // set once; changing it later needs a moderator
+      onAge(u.id);   // voice status updates now, in every open tab
       json(res, 200, { ok: true });
       return true;
     }
@@ -240,7 +245,12 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
     // ---- Google sign-in -------------------------------------------------
     if (p === '/api/auth/google' && req.method === 'GET') {
       if (!googleEnabled) return json(res, 404, { error: 'Google sign-in is not configured.' }), true;
+      const age = url.searchParams.get('age');
+      if (age !== '13plus' && age !== 'under13') { res.writeHead(302, { location: `/?auth_error=${encodeURIComponent('Please answer: are you 13 or older?')}` }); res.end(); return true; }
       const state = crypto.randomBytes(16).toString('base64url');
+      const now = Date.now();
+      for (const [k, e] of oauthAge) if (e.exp < now) oauthAge.delete(k);
+      if (oauthAge.size < 10000) oauthAge.set(state, { age, exp: now + 600e3 });
       const params = new URLSearchParams({
         client_id: google.clientId, redirect_uri: redirectUri(req), response_type: 'code',
         scope: 'openid', state, prompt: 'select_account',
@@ -257,10 +267,12 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
       const fail = msg => { res.writeHead(302, { location: `/?auth_error=${encodeURIComponent(msg)}` }); res.end(); return true; };
       const state = url.searchParams.get('state');
       if (!state || parseCookies(req.headers.cookie).sp_oauth !== state) return fail('Sign-in expired, please try again.');
+      const pending = oauthAge.get(state); oauthAge.delete(state);
+      if (!pending || pending.exp < Date.now()) return fail('Sign-in expired, please try again.');
       const code = url.searchParams.get('code');
       if (!code) return fail('Google sign-in was cancelled.');
       try {
-        const tr = await fetch('https://oauth2.googleapis.com/token', {
+        const tr = await fetchImpl('https://oauth2.googleapis.com/token', {
           method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({
             code, client_id: google.clientId, client_secret: google.clientSecret,
@@ -284,9 +296,12 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
           do name = adjectives[crypto.randomInt(8)] + nouns[crypto.randomInt(8)] + crypto.randomInt(100, 1000);
           while (db.userByName(name));
           const id = db.createUser(name, googleKey);
+          db.setVoice(id, { ...db.voice(id), age_group: pending.age });   // answered before sign-in; set once
           user = db.userById(id);
           log.info(`user registered via google id=${id}`);
         }
+        // An older Google account that never answered takes this answer (still only once).
+        else if (!db.voice(user.id).age_group) db.setVoice(user.id, { ...db.voice(user.id), age_group: pending.age });
         startSession(req, res, user.id);
         res.writeHead(302, { location: '/', 'set-cookie': res.getHeader('set-cookie') });
         res.end();

@@ -20,6 +20,8 @@ export class Voice {
     this.canModerate = !!SR;
     net.on('voiceStatus', m => {
       this.status = m;
+      // Banned or muted: hang up every call and release the microphone, not just hide the button.
+      if (this.on && !m.canTalk) this.turnOff();
       if (m.struck) {
         this.stopTalking();
         this.onToast?.(`Muted for using a word that isn't allowed (strike ${m.struck.strikes}).`, 'error');
@@ -71,7 +73,11 @@ export class Voice {
     for (const b of box.querySelectorAll('[data-v]')) {
       const v = b.dataset.v;
       if (v === 'on') b.onclick = () => this.turnOn();
-      if (v === 'age13' || v === 'ageU13') b.onclick = () => this.net.send({ t: 'voiceSetup', age: v === 'age13' ? '13plus' : 'under13' });
+      if (v === 'age13' || v === 'ageU13') b.onclick = async () => {
+        // Saved over HTTPS by the same endpoint as the login pop-up; the server then sends voiceStatus to every tab.
+        try { await fetch('/api/age', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ age: v === 'age13' ? '13plus' : 'under13' }) }); } catch {}
+        this.net.send({ t: 'voiceSetup' });
+      };
       if (v === 'off') b.onclick = () => this.turnOff();
       if (v === 'help') { b.onclick = e => { e.preventDefault(); this.onHelp?.(); }; continue; }
       if (v === 'ptt') {

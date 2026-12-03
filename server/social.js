@@ -206,26 +206,48 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     // so under-13 accounts simply can't use voice. Moderator bans and strike mutes still apply.
     const ageOk = v.age_group === '13plus' || (v.age_group === 'under13' && v.parent_ok === 1);
     const allowed = ageOk && !banned;
-    const reason = !v.age_group ? 'age' : !ageOk ? 'parent' : banned ? 'banned' : muted ? 'muted' : null;
+    const reason = banned ? 'banned' : !v.age_group ? 'age' : !ageOk ? 'parent' : muted ? 'muted' : null;
     return { allowed, reason, canTalk: allowed && !muted, mutedUntil: v.muted_until, banned, strikes: v.strikes };
   }
 
-  /** Recompute who can hear whom inside a party and tell everyone. Players no longer allowed voice
-   *  (banned, or an age answer that doesn't allow it) are switched off and dropped from everyone's
-   *  peers, so the server stops relaying their call setup. Muted players stay as listeners only. */
+  /** Take one connection out of voice right now: voice off, no peers, and it's told why. */
+  function dropVoice(c) {
+    c.voiceOn = false; c.voicePeers = new Set();
+    c.send({ t: 'voiceStatus', ...voiceStatus(c.user.id) }); c.send({ t: 'voicePeers', peers: [], me: c.cid });
+  }
+
+  /** Recompute who can hear whom inside a party and tell everyone. Only players who may talk right
+   *  now get peers: banned (or age-blocked) players are switched off, and muted players are left out
+   *  of everyone's peer lists until the mute ends (the sweep below puts them back), so the server
+   *  relays no call setup for them at all. Nothing depends on other players' games honouring a flag. */
   function refreshVoice(code) {
     const lobby = mm.lobbies.get(code);
-    for (const c of lobby?.members || []) if (c.voiceOn && c.user && !voiceStatus(c.user.id).allowed) {
-      c.voiceOn = false; c.voicePeers = new Set();
-      c.send({ t: 'voiceStatus', ...voiceStatus(c.user.id) }); c.send({ t: 'voicePeers', peers: [], me: c.cid });
-    }
+    for (const c of lobby?.members || []) if (c.voiceOn && c.user && !voiceStatus(c.user.id).allowed) dropVoice(c);
     const members = lobby ? lobby.members.filter(c => c.voiceOn && c.user && c.state?.code === code) : [];
-    for (const c of members) {
-      const peers = members.filter(o => o !== c && areFriends(c.user.id, o.user.id) && !db.isBlocked(c.user.id, o.user.id))
+    for (const c of members) if (!voiceStatus(c.user.id).canTalk && c.voicePeers?.size) {
+      c.voicePeers = new Set(); c.send({ t: 'voicePeers', peers: [], me: c.cid });
+    }
+    const talkers = members.filter(c => voiceStatus(c.user.id).canTalk);
+    for (const c of talkers) {
+      const peers = talkers.filter(o => o !== c && areFriends(c.user.id, o.user.id) && !db.isBlocked(c.user.id, o.user.id))
         .map(o => ({ cid: o.cid, name: o.user.username, canTalk: voiceStatus(o.user.id).canTalk }));
       c.voicePeers = new Set(peers.map(p => p.cid));
       c.send({ t: 'voicePeers', peers, me: c.cid });
     }
+  }
+
+  /** A moderator action or strike landed: every open connection of this player loses voice peers at
+   *  once (banned players are switched off), and each party they're in is recomputed. */
+  function revokeVoice(userId) {
+    const parties = new Set();
+    for (const c of online.get(userId) || []) {
+      const st = voiceStatus(userId);
+      c._voiceKey = voiceKey(st);
+      if (!st.allowed && c.voiceOn) dropVoice(c);
+      else { c.send({ t: 'voiceStatus', ...st }); if (c.voicePeers?.size) { c.voicePeers = new Set(); c.send({ t: 'voicePeers', peers: [], me: c.cid }); } }
+      if (c.state?.code) parties.add(c.state.code);
+    }
+    for (const code of parties) refreshVoice(code);
   }
 
   // Moderators mute and ban from the admin tool, a separate process that only writes the database,
@@ -259,7 +281,7 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     db.addStrike(id, String(cat).slice(0, 20), String(word).slice(0, 40));
     log.info(`voice strike user=${id} n=${strikes} cat=${cat}`);
     sendToUser(id, { t: 'voiceStatus', ...voiceStatus(id), struck: { cat, strikes } });
-    if (client.state?.code) refreshVoice(client.state.code);
+    revokeVoice(id);
   }
 
   // ------------------------------------------------------------ message router
@@ -312,17 +334,9 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
         }
         break;
       }
-      case 'voiceSetup': {
-        const v = db.voice(client.user.id);
-        // Age group can be set once; an under-13 can't switch themselves to 13+.
-        if (msg.age === '13plus' || msg.age === 'under13') {
-          if (!v.age_group) db.setVoice(client.user.id, { ...v, age_group: msg.age });
-          sendToUser(client.user.id, { t: 'voiceStatus', ...voiceStatus(client.user.id) });   // every open tab updates at once
-          break;
-        }
+      case 'voiceSetup':   // status only. The age answer is set in one place: POST /api/age (or at sign-up).
         client.send({ t: 'voiceStatus', ...voiceStatus(client.user.id) });
         break;
-      }
       case 'voiceOn': {
         const st = voiceStatus(client.user.id);
         if (!st.allowed) { client.send({ t: 'voiceStatus', ...st }); break; }
@@ -339,6 +353,8 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
         // Relay WebRTC setup only between current voice peers.
         const to = byCid.get(num(msg.to));
         if (!to || !client.voicePeers?.has(to.cid) || !to.voicePeers?.has(client.cid)) break;
+        // Re-check both players now, not just the peer lists: a ban or mute stops the relay at once.
+        if (!to.user || !voiceStatus(client.user.id).canTalk || !voiceStatus(to.user.id).canTalk) break;
         const data = msg.data;
         if (!data || typeof data !== 'object' || JSON.stringify(data).length > 12000) break;
         to.send({ t: 'rtc', from: client.cid, data });
@@ -360,5 +376,8 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     return !lobby.members.some(m => m.user && db.isBlocked(client.user.id, m.user.id));
   }
 
-  return { canShareParty, friendOfMember, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, online };
+  /** The age answer was saved (POST /api/age): tell every open tab of that player. */
+  function pushVoiceStatus(userId) { sendToUser(userId, { t: 'voiceStatus', ...voiceStatus(userId) }); }
+
+  return { canShareParty, friendOfMember, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, revokeVoice, pushVoiceStatus, online };
 }

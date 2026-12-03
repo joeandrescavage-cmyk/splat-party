@@ -27,6 +27,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const displayName = c => (c.user ? c.user.username : c.name);
 const INVITE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I: easy to read out and type
 const INVITE_MS = 30 * 60 * 1000;                          // invite links work for 30 minutes
+const INVITE_BAD = 'That invite isn\'t valid. Ask your friend for a new link.';
 const JOIN_PER_MIN = 10;                                   // join attempts per connection per minute (twice that per address)
 
 /** Three stages to vote on while waiting: holiday stages first, then the rotation, then a wildcard. */
@@ -267,23 +268,24 @@ export class Matchmaker {
       else {
         const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
         const inv = this.invites.get(code);
-        if (!inv) {
+        // Wrong, expired, friends-only and blocked all get the same answer, so a guesser learns nothing.
+        const ok = inv && inv.invite.expires >= Date.now()
+          && !(inv.access === 'friends' && !inv.members.includes(client) && !this.friendOfMember?.(client, inv))
+          && !(this.canShareParty && !this.canShareParty(client, inv));
+        if (!ok) {
           client.joinMisses = (client.joinMisses || 0) + 1;
           if (client.joinMisses % 5 === 0) this.log?.warn?.(`join misses=${client.joinMisses} ip=${client.ip || '?'} user=${client.user?.id || 'guest'}`);
-          return client.send({ t: 'error', msg: 'That invite code didn\'t work. Check it, or ask for a new link.' });
+          return client.send({ t: 'error', msg: INVITE_BAD });
         }
-        if (inv.invite.expires < Date.now()) return client.send({ t: 'error', msg: 'That invite link has expired. Ask your friend for a new one.' });
-        if (inv.access === 'friends' && !inv.members.includes(client) && !(this.friendOfMember?.(client, inv)))
-          return client.send({ t: 'error', msg: 'That party is friends only. Add someone in it as a friend first.' });
         lobby = inv;
       }
     }
-    if (!lobby) return client.send({ t: 'error', msg: 'That party no longer exists.' });
+    if (!lobby) return client.send({ t: 'error', msg: INVITE_BAD });
     const code = lobby.code;
     if (lobby.members.includes(client)) return lobby;
     if (lobby.members.length >= 8) return client.send({ t: 'error', msg: 'That party is full.' });
     if (lobby.queued) return client.send({ t: 'error', msg: 'That party is searching for a match. Try again in a moment.' });
-    if (this.canShareParty && !this.canShareParty(client, lobby)) return client.send({ t: 'error', msg: 'You can\'t join that party.' });
+    if (this.canShareParty && !this.canShareParty(client, lobby)) return client.send({ t: 'error', msg: INVITE_BAD });
     this.removeEverywhere(client);
     lobby.members.push(client);
     if (client.user) lobby.waitFor.delete(client.user.id);

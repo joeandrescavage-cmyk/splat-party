@@ -161,7 +161,16 @@ function authModal(tab = 'login') {
     };
     setTab(tab);
     body.querySelectorAll('.tabs button').forEach(b => (b.onclick = () => setTab(b.dataset.t)));
-    body.querySelector('#g-signin')?.addEventListener('click', () => { location.href = '/api/auth/google'; });
+    // The age question comes before Google too, so a new account is made with its answer.
+    body.querySelector('#g-signin')?.addEventListener('click', () => {
+      const age = body.querySelector('[name=age]:checked')?.value;
+      if (!age) {
+        body.querySelector('.age-q').hidden = false;
+        body.querySelector('.err').textContent = 'Please answer: are you 13 or older?';
+        return;
+      }
+      location.href = `/api/auth/google?age=${age}`;
+    });
     body.querySelector('#auth-form').onsubmit = async e => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -192,8 +201,7 @@ function ageModal() {
     <div class="row"><button data-age="13plus" class="secondary">Yes</button><button data-age="under13" class="secondary">No</button></div>`, body => {
     for (const b of body.querySelectorAll('[data-age]')) b.onclick = async () => {
       try { await fetch('/api/age', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ age: b.dataset.age }) }); } catch {}
-      closeModal();
-      net.send({ t: 'voiceSetup', age: b.dataset.age });   // updates voice now, in this tab and any other open tab
+      closeModal();   // the server tells every open tab the new voice status
     };
   });
 }

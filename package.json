@@ -11,7 +11,7 @@
   "scripts": {
     "start": "NODE_ENV=production node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
-    "test": "node test/prediction.js && node test/heights.js && node test/smoke.js && node test/career.js && node test/structures.js && node test/season.js && node test/party.js && node test/vote.js && node test/modes.js && node test/playlist.js",
+    "test": "node test/prediction.js && node test/heights.js && node test/smoke.js && node test/career.js && node test/structures.js && node test/season.js && node test/party.js && node test/vote.js && node test/modes.js && node test/playlist.js && node test/safety.js",
     "bench": "node scripts/bench.js",
     "admin": "node --disable-warning=ExperimentalWarning scripts/admin.js"
   },
