@@ -7,6 +7,16 @@ import { SURROUND } from './surround.js';
 const B = BABYLON;
 const PI = Math.PI;
 
+/** Unlit vertex-coloured material: whatever uses it glows in its own colour (shared per scene). */
+function neonMaterial(scene) {
+  let m = scene.getMaterialByName('decorNeon');
+  if (!m) {
+    m = new B.StandardMaterial('decorNeon', scene);
+    m.diffuseColor = B.Color3.Black(); m.specularColor = B.Color3.Black(); m.emissiveColor = new B.Color3(1, 1, 1); m.disableLighting = true;
+  }
+  return m;
+}
+
 function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 // ---------------------------------------------------------------------------
@@ -30,41 +40,54 @@ const CLUTTER = {
   ],
 };
 
-// Summer clutter: scattered on every stage except the holiday ones.
-const BRIGHT = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c', '#ff8a5c', '#9b5de5'];
-const SUMMER = [
-  (k, x, z, r) => { const c = BRIGHT[r() * 6 | 0]; k.sphere('#ffffff', 1.0, [x, 0.5, z], null, 10); k.sphere(c, 1.02, [x, 0.5, z], [0.42, 1, 1], 10); k.sphere(BRIGHT[(r() * 6 | 0)], 1.02, [x, 0.5, z], [1, 1, 0.42], 10); },   // beach ball
-  (k, x, z, r) => { const a = r() * PI, c = BRIGHT[r() * 6 | 0]; for (let i = 0; i < 5; i++) k.box(i % 2 ? '#ffffff' : c, 1.5, 0.04, 0.46, [x + Math.sin(a) * (i - 2) * 0.46, 0.05, z + Math.cos(a) * (i - 2) * 0.46], [0, a, 0]); },             // beach towel
-  (k, x, z, r) => { const a = r() * PI, c = BRIGHT[r() * 6 | 0]; for (const s of [-1, 1]) { k.sphere(c, 0.5, [x + s * 0.22, 0.05, z + s * 0.1], [0.75, 0.12, 1.6], 8, [0, a, 0]); k.box('#ffffff', 0.05, 0.12, 0.35, [x + s * 0.22, 0.12, z + s * 0.1], [0, a, 0]); } },   // flip-flops
-  (k, x, z, r) => { const c = BRIGHT[r() * 6 | 0]; k.cyl(c, 0.7, 0.5, 0.6, [x, 0.3, z], null, 10); k.torus(c, 0.66, 0.05, [x, 0.65, z], [0, 0, PI / 2], 10); k.box('#ffd23f', 0.22, 0.05, 0.9, [x + 0.6, 0.06, z + 0.2], [0, r() * PI, 0]); },   // sand bucket + spade
-  (k, x, z, r) => { const a = r() * PI * 2; k.sphere('#ffd23f', 0.7, [x, 0.3, z], [1.2, 0.85, 1], 8); k.sphere('#ffd23f', 0.45, [x + Math.cos(a) * 0.3, 0.7, z + Math.sin(a) * 0.3], null, 8); k.box('#ff8a1a', 0.18, 0.08, 0.2, [x + Math.cos(a) * 0.55, 0.68, z + Math.sin(a) * 0.55], [0, -a, 0]); },   // rubber duck
-  (k, x, z, r) => { const a = r() * PI; k.cyl(BRIGHT[r() * 6 | 0], 0.32, 0.32, 3.2, [x, 0.17, z], [0, a, PI / 2], 8); },                                   // pool noodle
-  (k, x, z, r) => { k.torus(BRIGHT[r() * 6 | 0], 1.2, 0.36, [x, 0.18, z], null, 14); },                                                                    // swim ring
-  (k, x, z, r) => { const a = r() * PI; k.box(BRIGHT[r() * 6 | 0], 0.36, 0.1, 0.6, [x, 0.06, z], [0, a, 0]); k.box('#d9b07a', 0.07, 0.04, 0.4, [x + Math.sin(a) * 0.45, 0.05, z + Math.cos(a) * 0.45], [0, a, 0]); },   // dropped popsicle
-  (k, x, z, r) => { const a = r() * PI; for (const s of [-1, 1]) k.cyl('#1b1b24', 0.3, 0.3, 0.05, [x + Math.cos(a) * s * 0.2, 0.05, z - Math.sin(a) * s * 0.2], null, 10); k.box(BRIGHT[r() * 6 | 0], 0.5, 0.04, 0.05, [x, 0.06, z], [0, a, 0]); },   // sunglasses
-  (k, x, z, r) => { for (let i = 0; i < 3; i++) k.sphere(BRIGHT[r() * 6 | 0], 0.36, [x + (r() - 0.5) * 0.9, 0.17, z + (r() - 0.5) * 0.9], [1, 0.9, 1], 6); },     // spare water balloons
+// Toy clutter: scattered on every stage except the holiday ones. You're toy-sized, so these are
+// little toys at your scale: spent foam darts, marbles, jacks, small blocks, dice and glow sticks.
+const BRIGHT = ['#ff2e88', '#19e3d1', '#ff8a3d', '#ffd23f', '#9b5cff', '#3a7bff'];
+const TOYS = [
+  (k, x, z, r) => { const a = r() * PI, c = BRIGHT[r() * 6 | 0]; k.cyl(c, 0.22, 0.22, 1.1, [x, 0.12, z], [0, a, PI / 2], 8); k.sphere('#ff8a3d', 0.26, [x + Math.cos(a) * 0.58, 0.12, z - Math.sin(a) * 0.58], [1, 1, 1], 6); },   // spent foam dart
+  (k, x, z, r) => { for (let i = 0; i < 3; i++) { const a = r() * PI; k.cyl(BRIGHT[(r() * 6) | 0], 0.2, 0.2, 1.0, [x + (r() - 0.5) * 1.2, 0.12, z + (r() - 0.5) * 1.2], [0, a, PI / 2], 8); } },   // a few darts in a pile
+  (k, x, z, r) => { const c = BRIGHT[r() * 6 | 0]; k.sphere(c, 0.55, [x, 0.27, z], null, 10); k.sphere('#ffffff', 0.18, [x - 0.1, 0.42, z - 0.1], null, 4); },   // marble
+  (k, x, z, r) => { const c = BRIGHT[r() * 6 | 0]; k.box(c, 0.8, 0.8, 0.8, [x, 0.4, z], [0, r() * PI, 0]); k.cyl(c, 0.5, 0.5, 0.14, [x, 0.85, z], null, 10); },   // small toy block
+  (k, x, z, r) => { k.box('#f4f0ff', 0.6, 0.6, 0.6, [x, 0.3, z], [0, r() * PI, 0]); k.sphere('#1d0b38', 0.14, [x, 0.61, z], [1, 0.4, 1], 4); },   // die
+  (k, x, z, r) => { const c = BRIGHT[r() * 6 | 0]; for (let i = 0; i < 3; i++) k.cyl(c, 0.09, 0.09, 0.8, [x, 0.12, z], [i * 1.05, 0, PI / 2], 5); k.sphere('#ff2e88', 0.28, [x + 0.7, 0.14, z + 0.3], null, 6); },   // jack + ball
+  (k, x, z, r) => { const a = r() * PI; k.torus(BRIGHT[r() * 6 | 0], 0.75, 0.22, [x, 0.12, z], null, 12); k.cyl('#f4f0ff', 0.04, 0.04, 1.2, [x + Math.sin(a) * 0.8, 0.05, z + Math.cos(a) * 0.8], [PI / 2, a, 0], 4); },   // yo-yo
+  (k, x, z, r) => { const a = r() * PI; k.box(BRIGHT[r() * 6 | 0], 1.1, 0.16, 1.1, [x, 0.09, z], [0, a, 0]); k.cyl(BRIGHT[r() * 6 | 0], 0.36, 0.36, 0.18, [x + 0.55, 0.09, z], null, 8); },   // puzzle piece
+  (k, x, z, r) => { const a = r() * PI; k.cyl(BRIGHT[r() * 6 | 0], 0.16, 0.16, 1.4, [x, 0.1, z], [0, a, PI / 2], 6); },   // glow stick
+  (k, x, z, r) => { const c = BRIGHT[r() * 6 | 0]; k.cyl(c, 0.7, 0.05, 0.5, [x, 0.25, z], [0.5, r() * PI, 0.2], 10); },   // little spinning top on its side
 ];
 const HOLIDAY = new Set(['christmas', 'newyear']);
 
-/** Party bunting: little triangle flags strung in swags (along the top of the back wall, or on poles). */
-function bunting(k, x0, x1, y, z, sag = 1.4) {
-  const n = Math.max(2, Math.round((x1 - x0) / 14));
-  for (let s = 0; s < n; s++) {
-    const a = x0 + (x1 - x0) * s / n, b = x0 + (x1 - x0) * (s + 1) / n;
+/** Strings of glowing party bulbs hung in swags (along the top of the back wall, or between poles).
+ *  The wire goes in k, the bulbs in the unlit neon kit n so they glow. */
+function stringLights(k, n, x0, x1, y, z, sag = 1.4) {
+  const segs = Math.max(2, Math.round((x1 - x0) / 14));
+  for (let s = 0; s < segs; s++) {
+    const a = x0 + (x1 - x0) * s / segs, b = x0 + (x1 - x0) * (s + 1) / segs;
     for (let i = 0; i <= 9; i++) {
       const t = i / 9, px = a + (b - a) * t, py = y - Math.sin(t * PI) * sag;
-      if (i < 9) k.box('#f4f7fb', (b - a) / 9 + 0.05, 0.06, 0.06, [px + (b - a) / 18, py - Math.cos(t * PI) * sag * PI / 18, z]);
-      if (i > 0 && i < 9) k.cyl(BRIGHT[(s * 9 + i) % 6], 0, 0.9, 1.0, [px, py - 0.55, z], [PI, 0, 0], 3);
+      if (i < 9) k.box('#1d0b38', (b - a) / 9 + 0.05, 0.07, 0.07, [px + (b - a) / 18, py - Math.cos(t * PI) * sag * PI / 18, z]);
+      if (i > 0 && i < 9) { k.cyl('#2b2340', 0.22, 0.22, 0.25, [px, py - 0.18, z], null, 6); n.sphere(BRIGHT[(s * 9 + i) % 6], 0.5, [px, py - 0.5, z], [1, 1.25, 1], 6); }
     }
   }
 }
 
 // Ceiling light pools painted onto the floor texture (cheap fake lighting).
 export function floorLighting(c, theme, W, H, ppc) {
+  if (!HOLIDAY.has(theme)) {
+    // Neon spill from the trim and signs: soft pink and teal glows along the edges of the floor.
+    const pools = [];
+    for (let x = ppc * 8; x < W; x += ppc * 22) pools.push([x, ppc * 2, 'rgba(255,46,136,.16)'], [x + ppc * 11, H - ppc * 2, 'rgba(25,227,209,.12)']);
+    for (let y = ppc * 10; y < H; y += ppc * 24) pools.push([ppc * 2, y, 'rgba(155,92,255,.14)'], [W - ppc * 2, y + ppc * 12, 'rgba(255,138,61,.1)']);
+    for (const [x, y, col] of pools) {
+      const g = c.createRadialGradient(x, y, 0, x, y, ppc * 12);
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(x - ppc * 12, y - ppc * 12, ppc * 24, ppc * 24);
+    }
+  }
   if (theme === 'school') {
     for (let y = ppc * 10; y < H; y += ppc * 20) for (let x = ppc * 12; x < W; x += ppc * 24) {
       const g = c.createRadialGradient(x, y, 0, x, y, ppc * 11);
-      g.addColorStop(0, 'rgba(255,255,240,.20)'); g.addColorStop(1, 'rgba(255,255,240,0)');
+      g.addColorStop(0, 'rgba(200,190,255,.10)'); g.addColorStop(1, 'rgba(200,190,255,0)');
       c.fillStyle = g; c.fillRect(x - ppc * 12, y - ppc * 12, ppc * 24, ppc * 24);
     }
   }
@@ -124,8 +147,8 @@ function drawChalkboard(c) {
   const W = c.canvas.width, H = c.canvas.height;
   c.fillStyle = '#2f4f3f'; c.fillRect(0, 0, W, H);
   for (let i = 0; i < 300; i++) { c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(Math.random() * W, Math.random() * H, 20, 2); }
-  c.fillStyle = '#f4f4f0'; c.font = '28px "Comic Sans MS", cursive'; c.fillText('LAST DAY! Happy summer!!', 20, 44);
-  c.font = '24px "Comic Sans MS", cursive'; c.fillText('Dart war @ 3:00', 30, 100); c.fillText('Homework: none!!', 30, 150);
+  c.fillStyle = '#f4f4f0'; c.font = '28px "Comic Sans MS", cursive'; c.fillText('Toy Town after dark!!', 20, 44);
+  c.font = '24px "Comic Sans MS", cursive'; c.fillText('Foam dart war @ midnight', 30, 100); c.fillText('Homework: none!!', 30, 150);
   c.strokeStyle = '#ffd23f'; c.lineWidth = 3;                  // doodle of Coral
   c.beginPath(); c.ellipse(400, 140, 50, 38, 0, 0, 7); c.stroke();
   c.beginPath(); c.moveTo(350, 140); c.lineTo(320, 115); c.lineTo(320, 165); c.closePath(); c.stroke();
@@ -134,24 +157,24 @@ function drawChalkboard(c) {
 }
 function drawWindowView(c) {
   const W = c.canvas.width, H = c.canvas.height;
-  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#6ec6ff'); g.addColorStop(1, '#d6f0ff');
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d0422'); g.addColorStop(0.55, '#3b1266'); g.addColorStop(0.8, '#ff2e88'); g.addColorStop(1, '#ff8a3d');
   c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#fff'; for (const [x, y] of [[60, 40], [250, 30]]) { c.beginPath(); c.arc(x, y, 18, 0, 7); c.arc(x + 20, y - 8, 22, 0, 7); c.arc(x + 44, y, 18, 0, 7); c.fill(); }
-  c.fillStyle = '#7bd33f'; c.fillRect(0, H * 0.72, W, H * 0.28);
-  for (const tx of [40, 120, 330]) { c.fillStyle = '#6b3f1f'; c.fillRect(tx - 5, H * 0.5, 10, H * 0.25); c.fillStyle = '#2e8b3e'; c.beginPath(); c.arc(tx, H * 0.45, 30, 0, 7); c.fill(); }
-  // School bus.
-  c.fillStyle = '#ffc107'; c.fillRect(170, H * 0.58, 130, 46); c.fillRect(290, H * 0.64, 26, 32);
-  c.fillStyle = '#9ad0ff'; for (let i = 0; i < 5; i++) c.fillRect(178 + i * 23, H * 0.61, 16, 14);
-  c.fillStyle = '#222'; c.fillRect(170, H * 0.58 + 30, 146, 4);
-  for (const wx of [195, 290]) { c.beginPath(); c.arc(wx, H * 0.58 + 48, 9, 0, 7); c.fill(); }
-  c.fillStyle = '#222'; c.font = 'bold 12px sans-serif'; c.fillText('SCHOOL BUS', 200, H * 0.58 + 26);
+  for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,240,255,${0.3 + Math.random() * 0.7})`; c.fillRect(Math.random() * W, Math.random() * H * 0.5, 1.5, 1.5); }
+  c.fillStyle = '#fff4d6'; c.beginPath(); c.arc(W * 0.8, H * 0.22, 18, 0, 7); c.fill();               // crescent moon
+  c.fillStyle = '#0d0422'; c.beginPath(); c.arc(W * 0.8 + 8, H * 0.22 - 5, 16, 0, 7); c.fill();
+  // Town skyline in silhouette with lit windows and a neon sign.
+  c.fillStyle = '#1d0b38';
+  for (const [x, w, h] of [[0, 60, 70], [55, 40, 110], [100, 70, 60], [175, 50, 95], [230, 80, 75], [315, 69, 120]]) c.fillRect(x, H - h, w, h);
+  for (let i = 0; i < 40; i++) { c.fillStyle = ['#ffd23f', '#19e3d1', '#ff8a3d'][i % 3]; c.globalAlpha = 0.8; c.fillRect(Math.random() * W, H - Math.random() * 100, 5, 6); }
+  c.globalAlpha = 1;
+  c.save(); c.shadowColor = '#ff2e88'; c.shadowBlur = 10; c.strokeStyle = '#ff2e88'; c.lineWidth = 3; c.font = 'bold 22px sans-serif'; c.strokeText('TOYS', 238, H - 40); c.restore();
 }
 function drawBulletin(c) {
   const W = c.canvas.width, H = c.canvas.height;
   c.fillStyle = '#c69c6d'; c.fillRect(0, 0, W, H);
   for (let i = 0; i < 600; i++) { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
   const cards = [
-    ['#fff', 'MY SUMMER', d => { d.fillStyle = '#18c2ff'; d.fillRect(10, 40, 70, 20); d.fillStyle = '#ffd23f'; d.beginPath(); d.arc(65, 25, 10, 0, 7); d.fill(); }],
+    ['#fff', 'MY TOYS', d => { d.fillStyle = '#ff2e88'; d.fillRect(14, 36, 26, 26); d.fillStyle = '#19e3d1'; d.beginPath(); d.arc(66, 48, 13, 0, 7); d.fill(); }],
     ['#fff9c4', 'SPELLING TEST  A+', d => { d.fillStyle = '#e01e37'; d.font = 'bold 26px sans-serif'; d.fillText('A+', 30, 60); }],
     ['#fff', 'MY PET FISH', d => { d.fillStyle = '#ff7a1a'; d.beginPath(); d.ellipse(45, 45, 22, 13, 0, 0, 7); d.fill(); d.fillStyle = '#fff'; d.fillRect(40, 33, 6, 24); }],
     ['#e3f2fd', 'CLASS RULES', d => { d.fillStyle = '#333'; d.font = '9px sans-serif'; ['1. Be kind', '2. No paint fights', '3. Have fun'].forEach((t, i) => d.fillText(t, 8, 34 + i * 13)); }],
@@ -169,13 +192,13 @@ function drawBulletin(c) {
 }
 function drawPennant(c) {
   const W = c.canvas.width, H = c.canvas.height;
-  c.fillStyle = '#3a7bd5'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, H / 2); c.lineTo(0, H); c.fill();
-  c.fillStyle = '#fff'; c.font = 'bold 18px sans-serif'; c.fillText('SUMMER!', 6, H / 2 + 6);
+  c.fillStyle = '#ff2e88'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, H / 2); c.lineTo(0, H); c.fill();
+  c.fillStyle = '#fff'; c.font = 'bold 18px sans-serif'; c.fillText('GO TEAM!', 6, H / 2 + 6);
 }
 function drawAlphabet(c) {
   const W = c.canvas.width, H = c.canvas.height;
-  const cols = ['#e01e37', '#ff7a00', '#ffd23f', '#7bd33f', '#18c2ff', '#9b5de5'];
-  const letters = 'HAPPY SUMMER! SEE YA! ☀';
+  const cols = ['#ff2e88', '#ff8a3d', '#ffd23f', '#19e3d1', '#3a7bff', '#9b5cff'];
+  const letters = 'NEON TOY TOWN ★ DART CLUB ★';
   const cw = W / letters.length;
   for (let i = 0; i < letters.length; i++) {
     c.fillStyle = cols[i % cols.length]; c.fillRect(i * cw + 2, 2, cw - 4, H - 4);
@@ -193,7 +216,7 @@ export function buildDecor(scene, info, theme, material, { density = 1, seed = 1
   const live = [];
 
   // ---- Floor clutter on free cells (not walls, nests, or the item spawn).
-  const items = HOLIDAY.has(theme) ? CLUTTER[theme] : [...(CLUTTER[theme] || []), ...SUMMER, ...SUMMER];
+  const items = HOLIDAY.has(theme) ? CLUTTER[theme] : [...(CLUTTER[theme] || []), ...TOYS, ...TOYS];
   if (items && items.length) {
     const k = new Kit(scene, root);
     const { w, h, walls, nests } = info;
@@ -209,16 +232,18 @@ export function buildDecor(scene, info, theme, material, { density = 1, seed = 1
     if (m) { m.isPickable = false; m.freezeWorldMatrix(); meshes.push(m); }
   }
 
-  // ---- Party bunting over the back of the stage.
+  // ---- Strings of glowing party bulbs over the back of the stage.
   if (!HOLIDAY.has(theme) && theme !== 'school') {   // the classroom has its own banner
-    const k = new Kit(scene, root);
+    const k = new Kit(scene, root), nk = new Kit(scene, root);
     const SUR = SURROUND[theme];
     if (SUR?.open) {
-      for (const px of [0, info.w / 2, info.w]) k.cyl('#f4f7fb', 0.3, 0.3, 9, [px, 4.5, 1.5], null, 6);
-      bunting(k, 0, info.w, 8.8, 1.5, 1.8);
-    } else bunting(k, 0, info.w, 10.4, -1.15, 1.2);
-    const m = k.merge('bunting', material);
+      for (const px of [0, info.w / 2, info.w]) { k.cyl('#2b2340', 0.3, 0.3, 9, [px, 4.5, 1.5], null, 6); nk.sphere('#ffd23f', 0.7, [px, 9.1, 1.5], null, 6); }
+      stringLights(k, nk, 0, info.w, 8.8, 1.5, 1.8);
+    } else stringLights(k, nk, 0, info.w, 10.4, -1.15, 1.2);
+    const m = k.merge('lightWire', material);
     if (m) { m.isPickable = false; m.freezeWorldMatrix(); meshes.push(m); }
+    const nm = nk.merge('lightBulbs', neonMaterial(scene));
+    if (nm) { nm.isPickable = false; nm.freezeWorldMatrix(); meshes.push(nm); }
   }
 
   // ---- Wall decor.

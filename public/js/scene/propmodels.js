@@ -30,6 +30,19 @@ const MAP = {
 };
 const BUILDINGS = ['building-a', 'building-c', 'building-e', 'building-g', 'building-i', 'building-k', 'building-m', 'building-skyscraper-a', 'building-skyscraper-c', 'low-detail-building-a', 'low-detail-building-d', 'low-detail-building-g'];
 
+// Shiny toy plastic: the modelled props get crisp highlights (albedo unchanged), once per material.
+function glossy(mat) {
+  if (!mat || mat._toyGloss) return;
+  mat._toyGloss = true;
+  if (mat instanceof B.PBRMaterial) {
+    mat.roughness = 0.3; mat.metallic = Math.min(mat.metallic ?? 0, 0.05);
+    mat.clearCoat.isEnabled = true; mat.clearCoat.intensity = 0.35; mat.clearCoat.roughness = 0.15;
+    if (!mat.reflectionTexture && mat.getScene()._stageEnv) mat.reflectionTexture = mat.getScene()._stageEnv;
+    mat.environmentIntensity = Math.min(mat.environmentIntensity ?? 1, 0.6);
+  } else if (mat instanceof B.StandardMaterial) {
+    mat.specularColor = new B.Color3(0.6, 0.6, 0.6); mat.specularPower = 96;
+  } else if (mat.subMaterials) for (const sm of mat.subMaterials) glossy(sm);
+}
 const cache = new WeakMap();   // scene -> { 'pack/file': Promise<AssetContainer> }
 function load(scene, pack, file) {
   let c = cache.get(scene); if (!c) cache.set(scene, c = {});
@@ -89,7 +102,7 @@ export async function upgradeArena(scene, arena, info, { heights = {}, quality =
         const base = pm.round ? B.MeshBuilder.CreateCylinder('plinth_' + type, { diameter: w * 0.98, height: Math.min(H * 0.34, 2.6), tessellation: 16 }, scene)
           : B.MeshBuilder.CreateBox('plinth_' + type, { width: w * 0.98, height: Math.min(H * 0.34, 2.6), depth: d * 0.98 }, scene);
         base.parent = holder; base.position.y = Math.min(H * 0.34, 2.6) / 2;
-        const bm = scene.getMaterialByName('plinthMat') || (() => { const m = new B.StandardMaterial('plinthMat', scene); m.diffuseColor = new B.Color3(0.24, 0.26, 0.33); m.specularColor = B.Color3.Black(); return m; })();
+        const bm = scene.getMaterialByName('plinthMat') || (() => { const m = new B.StandardMaterial('plinthMat', scene); m.diffuseColor = new B.Color3(0.2, 0.14, 0.34); m.specularColor = new B.Color3(0.6, 0.6, 0.6); m.specularPower = 96; return m; })();
         base.material = bm; made.push(base);
       }
       // Paint coat: same shapes, drawn with the paint material so painted sides show.
@@ -100,7 +113,7 @@ export async function upgradeArena(scene, arena, info, { heights = {}, quality =
         sk.position.copyFrom(m.position); sk.rotationQuaternion = m.rotationQuaternion?.clone() || null; if (!sk.rotationQuaternion) sk.rotation.copyFrom(m.rotation); sk.scaling.copyFrom(m.scaling);
         sk.material = arena.gooMats[1]; sk.isPickable = false; skins.push(sk);
       }
-      for (const m of made) { m.isPickable = false; m.freezeWorldMatrix?.(); }
+      for (const m of made) { m.isPickable = false; m.freezeWorldMatrix?.(); glossy(m.material); }
       // Swap out the code-built version.
       pm.mesh.dispose(); pm.skin?.dispose(); for (const e of pm.extras || []) e.dispose();
       pm.mesh = made[0]; pm.skin = skins[0] || made[0]; pm.extras = [...made.slice(1), ...skins.slice(1)];

@@ -9,23 +9,27 @@ import { WEATHER } from '/shared/config.js';
 const B = BABYLON;
 const PI = Math.PI;
 
+// Neon toy town after dark: deep floors (carpet, wood, tile, foam mats) so team marks and darts pop,
+// dark purple walls and ledges, and glowing neon trim. Holiday levels keep their own night look.
 export const THEMES = {
-  school:   { floor: '#d9d4c7', alt: '#c9c3b4', wall: '#9fd9e8', trim: '#ff8a5c', sky: '#8fd8ff', light: [1, 0.98, 0.92], summer: true },
-  bowling:  { floor: '#d8a464', alt: '#c99357', wall: '#ff7f6b', trim: '#ffd23f', sky: '#8fd8ff', light: [1, 0.98, 0.92], summer: true },
-  rink:     { floor: '#7fd3e6', alt: '#6cc6db', wall: '#2bb5c9', trim: '#ff5fa2', sky: '#9fe0ff', light: [1, 0.98, 0.94], summer: true },
-  mall:     { floor: '#f3ead6', alt: '#e6dbc2', wall: '#fff6e0', trim: '#ff8a5c', sky: '#a9e4ff', light: [1, 1, 0.96] },
-  bedroom:  { floor: '#6fc4e8', alt: '#5fb6dc', wall: '#ffe08a', trim: '#ff5fa2', sky: '#9fe0ff', light: [1, 0.97, 0.9], summer: true },
-  arcade:   { floor: '#5b46c9', alt: '#5240b8', wall: '#7a3fb0', trim: '#ffb347', sky: '#ffb889', light: [1, 0.92, 0.86], summer: true },
+  school:   { floor: '#2b2752', alt: '#25214a', wall: '#2a1150', trim: '#19e3d1', sky: '#2a1150', light: [0.9, 0.88, 1], summer: true },
+  bowling:  { floor: '#5a3426', alt: '#4d2c21', wall: '#2a1150', trim: '#ffd23f', sky: '#2a1150', light: [0.92, 0.86, 1], summer: true },
+  rink:     { floor: '#47305e', alt: '#3e2953', wall: '#1d0b38', trim: '#ff2e88', sky: '#2a1150', light: [0.9, 0.86, 1], summer: true },
+  mall:     { floor: '#332b55', alt: '#2c254b', wall: '#2a1150', trim: '#ff2e88', sky: '#2a1150', light: [0.92, 0.9, 1] },
+  bedroom:  { floor: '#3a2463', alt: '#331f58', wall: '#241046', trim: '#ff2e88', sky: '#2a1150', light: [0.9, 0.86, 1], summer: true },
+  arcade:   { floor: '#170b30', alt: '#13092a', wall: '#1d0b38', trim: '#19e3d1', sky: '#2a1150', light: [0.92, 0.86, 1], summer: true },
   christmas:{ floor: '#8a5a3a', alt: '#7a4e32', wall: '#7a1c1c', trim: '#ffd23f', sky: '#0f1a33', light: [1, 0.92, 0.8] },
-  warehouse:{ floor: '#c9c2b4', alt: '#bdb6a8', wall: '#4fb3d9', trim: '#ffd23f', sky: '#8fd8ff', light: [1, 0.98, 0.92] },
-  docks:    { floor: '#7c8794', alt: '#727d8a', wall: '#3f6c8f', trim: '#ffd23f', sky: '#9fd4ff', light: [1, 0.98, 0.95] },
-  waterpark:{ floor: '#f6e2b3', alt: '#ecd49c', wall: '#37b6e8', trim: '#ff5fa2', sky: '#8fdcff', light: [1, 1, 0.96] },
-  junkyard: { floor: '#a08462', alt: '#937857', wall: '#7a5a3c', trim: '#ffb703', sky: '#ffd9a8', light: [1, 0.93, 0.82] },
-  pirate:   { floor: '#ecd9a4', alt: '#e0cb92', wall: '#2b8aa8', trim: '#ffd23f', sky: '#8fe0ff', light: [1, 0.98, 0.9] },
-  subway:   { floor: '#d9d2c2', alt: '#cdc6b6', wall: '#f4f7fb', trim: '#ff8a5c', sky: '#8fd8ff', light: [1, 0.98, 0.92] },
-  city:     { floor: '#a3aab8', alt: '#979eac', wall: '#7fc8e8', trim: '#ffd23f', sky: '#8fd8ff', light: [1, 0.98, 0.92] },
+  warehouse:{ floor: '#38324f', alt: '#322c48', wall: '#2a1150', trim: '#ffd23f', sky: '#2a1150', light: [0.92, 0.9, 1] },
+  docks:    { floor: '#3a3a5e', alt: '#333354', wall: '#1d0b38', trim: '#19e3d1', sky: '#2a1150', light: [0.9, 0.9, 1] },
+  waterpark:{ floor: '#2c2a5c', alt: '#3a2560', wall: '#1d0b38', trim: '#ff2e88', sky: '#2a1150', light: [0.9, 0.9, 1] },
+  junkyard: { floor: '#3e3040', alt: '#362a38', wall: '#2a1150', trim: '#ff8a3d', sky: '#2a1150', light: [0.95, 0.88, 0.95] },
+  pirate:   { floor: '#4f3446', alt: '#462e3e', wall: '#1d0b38', trim: '#ffd23f', sky: '#2a1150', light: [0.95, 0.9, 1] },
+  subway:   { floor: '#2d2d4c', alt: '#282844', wall: '#2a1150', trim: '#ff8a3d', sky: '#2a1150', light: [0.9, 0.9, 1] },
+  city:     { floor: '#3a3f55', alt: '#343a4f', wall: '#2a1150', trim: '#ffd23f', sky: '#2a1150', light: [0.92, 0.9, 1] },
   newyear:  { floor: '#2a2340', alt: '#241e38', wall: '#0b0618', trim: '#ffd23f', sky: '#05030c', light: [0.85, 0.85, 1] },
 };
+// Signature neon colours of the look.
+export const NEON = { pink: '#ff2e88', teal: '#19e3d1', orange: '#ff8a3d', yellow: '#ffd23f', violet: '#9b5cff' };
 
 // ---------------------------------------------------------------------------
 // Floor texture painters. ppc = pixels per cell.
@@ -42,8 +46,8 @@ const FLOORS = {
     for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) {
       c.fillStyle = ((x + y) / s) % 2 ? T.floor : T.alt; c.fillRect(x, y, s, s);
     }
-    noise(c, W, H, W * H / 40, 0.12);
-    c.strokeStyle = 'rgba(0,0,0,.08)'; c.lineWidth = 1;
+    noise(c, W, H, W * H / 40, 0.08);
+    c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 1;
     for (let y = 0; y < H; y += s) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
     for (let x = 0; x < W; x += s) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
   },
@@ -65,31 +69,22 @@ const FLOORS = {
     const s = ppc * 8;
     for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) {
       c.fillStyle = ((x + y) / s) % 2 ? T.floor : T.alt; c.fillRect(x, y, s, s);
-      c.strokeStyle = 'rgba(120,110,100,.25)'; c.lineWidth = 1.5;
+      c.strokeStyle = 'rgba(200,170,255,.14)'; c.lineWidth = 1.5;
       for (let v = 0; v < 3; v++) {               // marble veins
         c.beginPath(); c.moveTo(x + Math.random() * s, y);
         c.bezierCurveTo(x + Math.random() * s, y + s * 0.3, x + Math.random() * s, y + s * 0.7, x + Math.random() * s, y + s); c.stroke();
       }
     }
-    c.strokeStyle = 'rgba(0,0,0,.15)';
+    c.strokeStyle = 'rgba(0,0,0,.3)';
     for (let y = 0; y < H; y += s) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
     for (let x = 0; x < W; x += s) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
   },
-  bedroom(c, W, H, ppc, T) {                    // fuzzy carpet (you're tiny, so the fibers are big!)
-    c.fillStyle = T.floor; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < W * H / 25; i++) {
-      c.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '20,20,80'},${0.08 + Math.random() * 0.12})`;
-      const x = Math.random() * W, y = Math.random() * H;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.random() * 4 - 2, y + Math.random() * 4 - 2); c.stroke();
-    }
-    // Crumbs & a lost game cartridge.
-    for (let i = 0; i < 40; i++) { c.fillStyle = '#e8c27a'; c.fillRect(Math.random() * W, Math.random() * H, ppc * 0.3, ppc * 0.25); }
-  },
+  bedroom(c, W, H, ppc, T) { FLOORS.carpet(c, W, H, ppc, T); },
   arcade(c, W, H, ppc, T) {                     // neon space carpet
     c.fillStyle = T.floor; c.fillRect(0, 0, W, H);
-    const cols = ['#ff3fa4', '#48e5ff', '#ffd23f', '#9b5de5', '#7bd33f'];
-    for (let i = 0; i < W * H / 2500; i++) {
-      c.strokeStyle = cols[i % cols.length]; c.lineWidth = 2 + Math.random() * 2;
+    const cols = ['#ff2e88', '#19e3d1', '#ffd23f', '#9b5cff', '#ff8a3d'];
+    for (let i = 0; i < W * H / 1600; i++) {
+      c.strokeStyle = cols[i % cols.length]; c.globalAlpha = 0.55; c.lineWidth = 2 + Math.random() * 2;
       const x = Math.random() * W, y = Math.random() * H, s = ppc * (0.6 + Math.random() * 1.2);
       const k = i % 4;
       c.beginPath();
@@ -98,6 +93,60 @@ const FLOORS = {
       else if (k === 2) { c.moveTo(x - s, y); c.quadraticCurveTo(x, y - s, x + s, y); }
       else { c.moveTo(x - s / 2, y); c.lineTo(x + s / 2, y); c.moveTo(x, y - s / 2); c.lineTo(x, y + s / 2); }
       c.stroke();
+    }
+    c.globalAlpha = 1;
+  },
+  aisle(c, W, H, ppc, T) {                      // polished toy-store concrete: big slabs, faint sheen
+    const s = ppc * 10;
+    for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) {
+      c.fillStyle = ((x + y) / s) % 2 ? T.floor : T.alt; c.fillRect(x, y, s, s);
+    }
+    noise(c, W, H, W * H / 30, 0.08);
+    c.strokeStyle = 'rgba(10,0,30,.35)'; c.lineWidth = 2;
+    for (let y = 0; y < H; y += s) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    for (let x = 0; x < W; x += s) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    for (let i = 0; i < 26; i++) {                // soft reflections of the neon overhead
+      const x = Math.random() * W, y = Math.random() * H, r = ppc * (3 + Math.random() * 5);
+      const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, i % 2 ? 'rgba(255,46,136,.07)' : 'rgba(25,227,209,.06)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  },
+  boards(c, W, H, ppc, T) {                     // dark painted floorboards
+    const plank = ppc * 1.6;
+    for (let y = 0; y < H; y += plank) {
+      c.fillStyle = Math.random() < 0.5 ? T.floor : T.alt; c.fillRect(0, y, W, plank);
+      c.fillStyle = 'rgba(8,0,20,.4)'; c.fillRect(0, y, W, Math.max(1, ppc * 0.12));
+      for (let x = Math.random() * 300; x < W; x += 240 + Math.random() * 320) c.fillRect(x, y, Math.max(1, ppc * 0.1), plank);
+    }
+    noise(c, W, H, W * H / 50, 0.07);
+  },
+  foam(c, W, H, ppc, T) {                       // interlocking kids' foam play mat, in night colours
+    const s = ppc * 6, cols = [T.floor, T.alt, '#203a5e', '#3d2252'];
+    for (let y = 0, j = 0; y < H; y += s, j++) for (let x = 0, i = 0; x < W; x += s, i++) {
+      c.fillStyle = cols[(i + j * 3) % 4]; c.fillRect(x, y, s, s);
+    }
+    // Jigsaw tabs along the seams.
+    for (let y = 0, j = 0; y < H; y += s, j++) for (let x = 0, i = 0; x < W; x += s, i++) {
+      c.fillStyle = cols[(i + j * 3) % 4];
+      c.beginPath(); c.arc(x + s, y + s / 2, s * 0.12, 0, 7); c.fill();
+      c.beginPath(); c.arc(x + s / 2, y + s, s * 0.12, 0, 7); c.fill();
+    }
+    c.strokeStyle = 'rgba(8,0,24,.35)'; c.lineWidth = 1.5;
+    for (let y = 0; y < H; y += s) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    for (let x = 0; x < W; x += s) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    noise(c, W, H, W * H / 40, 0.06);
+  },
+  rubber(c, W, H, ppc, T) {                     // speckled playground rubber
+    c.fillStyle = T.floor; c.fillRect(0, 0, W, H);
+    const cols = ['rgba(255,46,136,.22)', 'rgba(25,227,209,.18)', 'rgba(255,210,63,.18)', 'rgba(0,0,0,.25)', 'rgba(255,255,255,.08)'];
+    for (let i = 0; i < W * H / 14; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(Math.random() * W, Math.random() * H, 1.5 + Math.random() * 1.5, 1.5 + Math.random() * 1.5); }
+  },
+  carpet(c, W, H, ppc, T) {                     // plush bedroom carpet (you're tiny, so the fibres are big)
+    c.fillStyle = T.floor; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < W * H / 22; i++) {
+      c.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,200,255' : '10,0,30'},${0.06 + Math.random() * 0.1})`;
+      const x = Math.random() * W, y = Math.random() * H;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.random() * 4 - 2, y + Math.random() * 4 - 2); c.stroke();
     }
   },
   christmas(c, W, H, ppc, T) {                  // warm workshop planks dusted with snow
@@ -114,6 +163,9 @@ const FLOORS = {
     }
   },
 };
+
+// Levels that borrow another level's floor painter.
+const FLOOR_OF = { warehouse: 'aisle', docks: 'boards', pirate: 'boards', waterpark: 'foam', junkyard: 'rubber', subway: 'school', city: 'aisle' };
 
 // Floor decals (walkable props flagged floor: true).
 const DECALS = {
@@ -189,7 +241,7 @@ function paintFloor(canvas, theme, info, ppc) {
   const c = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   const T = THEMES[theme] || THEMES.school;
-  (FLOORS[theme] || FLOORS.school)(c, W, H, ppc, T);
+  (FLOORS[FLOOR_OF[theme] || theme] || FLOORS.school)(c, W, H, ppc, T);
   for (const p of info.props) if (p.floor && DECALS[p.p]) DECALS[p.p](c, p.x * ppc, p.y * ppc, p.w * ppc, p.h * ppc);
   floorLighting(c, theme, W, H, ppc);
   // Soft contact shadows under solid props (offset toward the light).
@@ -217,52 +269,140 @@ function shadeHex(hex, amt) {
   return new B.Color3(f(c.r), f(c.g), f(c.b)).toHexString();
 }
 
-/** Room walls around the arena, with themed details painted on. */
+/** Neon tube lettering: a soft coloured halo, the tube itself and a hot white core. */
+function neonText(c, word, x, y, col, size = 30) {
+  c.save();
+  c.font = `bold ${size}px "Arial Black", sans-serif`; c.lineJoin = 'round';
+  c.shadowColor = col; c.shadowBlur = 18; c.strokeStyle = col; c.lineWidth = 5; c.strokeText(word, x, y);
+  c.shadowBlur = 6; c.lineWidth = 3; c.strokeText(word, x, y);
+  c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.2; c.strokeText(word, x, y);
+  c.restore();
+  return c.measureText(word).width;
+}
+function neonPath(c, col, draw, width = 4) {
+  c.save(); c.lineJoin = c.lineCap = 'round';
+  c.shadowColor = col; c.shadowBlur = 16; c.strokeStyle = col; c.lineWidth = width; c.beginPath(); draw(c); c.stroke();
+  c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.2; c.beginPath(); draw(c); c.stroke();
+  c.restore();
+}
+// Little neon doodles between the signs: a star, a lightning bolt, a ring planet, a die and a dart.
+const DOODLES = [
+  (c, x, y, s) => { for (let i = 0; i <= 10; i++) { const a = -PI / 2 + i * PI / 5, r = i % 2 ? s * 0.42 : s; i ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } },
+  (c, x, y, s) => { c.moveTo(x + s * 0.3, y - s); c.lineTo(x - s * 0.4, y + s * 0.1); c.lineTo(x + s * 0.1, y + s * 0.1); c.lineTo(x - s * 0.3, y + s); c.lineTo(x + s * 0.45, y - s * 0.15); c.lineTo(x - s * 0.05, y - s * 0.15); c.closePath(); },
+  (c, x, y, s) => { c.arc(x, y, s * 0.6, 0, 7); c.moveTo(x + s * 1.1, y); c.ellipse(x, y, s * 1.1, s * 0.3, -0.3, 0, 7); },
+  (c, x, y, s) => { c.rect(x - s * 0.8, y - s * 0.8, s * 1.6, s * 1.6); for (const [dx, dy] of [[-0.4, -0.4], [0, 0], [0.4, 0.4]]) { c.moveTo(x + dx * s + 3, y + dy * s); c.arc(x + dx * s, y + dy * s, 3, 0, 7); } },
+  (c, x, y, s) => { c.moveTo(x - s, y + s * 0.5); c.lineTo(x + s * 0.6, y - s * 0.3); c.moveTo(x + s * 0.6, y - s * 0.3); c.arc(x + s * 0.75, y - s * 0.38, s * 0.18, 0, 7); c.moveTo(x - s, y + s * 0.5); c.lineTo(x - s * 1.2, y + s * 0.15); c.moveTo(x - s, y + s * 0.5); c.lineTo(x - s * 0.8, y + s * 0.85); },
+];
+const SIGNS = {
+  school: ['NIGHT CLASS', 'A+', 'RECESS!', 'DART CLUB'],
+  bowling: ['STRIKE!', 'NEON', 'SNACKS', 'LANES'],
+  rink: ['SKATE', 'ROLL', 'RADICAL', 'NEON'],
+  arcade: ['HI SCORE', 'PLAY', 'TOTALLY', 'ARCADE'],
+  bedroom: ['LEVEL UP', 'RAD', 'SLEEPOVER', 'NO BEDTIME'],
+  mall: ['TOYS', 'GAMES', 'CANDY', 'ARCADE'],
+  newyear: ['PARTY', 'CHEERS', '★', 'MIDNIGHT'],
+};
+
+/** Room walls around the arena: dark purple with neon tube signs and trim (holiday levels keep their own). */
 function wallTexture(scene, theme, lengthUnits) {
   const T = THEMES[theme] || THEMES.school;
   const W = Math.min(2048, Math.round(lengthUnits * 12)), H = 160;
   const t = new B.DynamicTexture('wallTex', { width: W, height: H }, scene, true);
   const c = t.getContext();
   c.fillStyle = T.wall; c.fillRect(0, 0, W, H);
-  c.fillStyle = T.trim; c.fillRect(0, H - 18, W, 18); c.fillRect(0, 0, W, 8);
+  if (theme === 'christmas') {
+    c.fillStyle = T.trim; c.fillRect(0, H - 18, W, 18); c.fillRect(0, 0, W, 8);
+    for (let x = 40; x < W - 120; x += 220) {
+      c.strokeStyle = '#1f8a3a'; c.lineWidth = 14; c.beginPath(); c.arc(x + 60, 75, 34, 0, 7); c.stroke();
+      c.fillStyle = '#e3262f'; c.fillRect(x + 52, 105, 16, 14);
+      c.fillStyle = '#1b2a4a'; c.fillRect(x + 120, 30, 80, 90); c.fillStyle = '#fff';
+      for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(x + 120 + Math.random() * 80, 30 + Math.random() * 90, 2, 0, 7); c.fill(); }
+    }
+    t.update();
+    return t;
+  }
+  // Wallpaper: a darker floor band, faint diagonal pinstripes and scattered tiny stars.
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,.25)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(155,92,255,.10)'; c.lineWidth = 6;
+  for (let x = -H; x < W; x += 28) { c.beginPath(); c.moveTo(x, H); c.lineTo(x + H, 0); c.stroke(); }
+  for (let i = 0; i < W / 6; i++) { c.fillStyle = `rgba(255,255,255,${0.1 + Math.random() * 0.25})`; c.fillRect(Math.random() * W, Math.random() * H * 0.8, 1.5, 1.5); }
+  // Neon tubes along the top and bottom.
+  neonPath(c, NEON.teal, d => { d.moveTo(0, 7); d.lineTo(W, 7); }, 4);
+  neonPath(c, NEON.pink, d => { d.moveTo(0, H - 14); d.lineTo(W, H - 14); }, 5);
+  const cols = [NEON.pink, NEON.teal, NEON.yellow, NEON.orange, NEON.violet];
+  const words = SIGNS[theme] || ['TOY TOWN', 'NEON', 'PLAY', 'DARTS!'];
   const step = 220;
-  for (let x = 40; x < W - 120; x += step) {
-    switch (theme) {
-      case 'school':   // 3D wall decor covers the back wall; side walls get a few posters
-        if ((x / step) % 2 < 1) { c.fillStyle = ['#ffd23f', '#7bd33f', '#ff9fb6'][(x / step) % 3 | 0]; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText(['SUMMER!', 'NO HW!', 'BYE!'][(x / step) % 3 | 0], x + 48, 82); }
-        break;
-      case 'schoolOld':
-        if ((x / step) % 3 < 1) { c.fillStyle = '#2f4f3f'; c.fillRect(x, 30, 160, 90); c.strokeStyle = '#8b5a2b'; c.lineWidth = 6; c.strokeRect(x, 30, 160, 90); c.fillStyle = '#eee'; c.font = '18px sans-serif'; c.fillText('2 + 2 = 🐟', x + 30, 80); }
-        else if ((x / step) % 3 < 2) { c.fillStyle = '#cfefff'; c.fillRect(x + 20, 30, 120, 90); c.strokeStyle = '#fff'; c.lineWidth = 6; c.strokeRect(x + 20, 30, 120, 90); c.beginPath(); c.moveTo(x + 80, 30); c.lineTo(x + 80, 120); c.stroke(); }
-        else { c.fillStyle = '#ffd23f'; c.fillRect(x + 40, 40, 80, 70); c.fillStyle = '#333'; c.font = 'bold 14px sans-serif'; c.fillText('READ!', x + 55, 82); }
-        break;
-      case 'bowling': case 'rink': case 'arcade': case 'newyear': {  // neon signs
-        const cols = theme === 'newyear' ? ['#ff3fa4', '#48e5ff', '#ffd23f', '#9b5de5'] : ['#ffffff', '#ffd23f', '#ff5fa2', '#7ad3ff'];
-        const words = { bowling: ['STRIKE!', 'NEON', 'SNACKS', 'LANES'], rink: ['SKATE', 'NEON', 'ROLL', 'RADICAL'], arcade: ['HI SCORE', 'PLAY', 'TOTALLY', 'ARCADE'], newyear: ['PARTY', 'CHEERS', '★', 'MIDNIGHT'] }[theme];
-        const word = words[(x / step) % 4 | 0];
-        if (theme === 'newyear') { c.shadowColor = cols[(x / step) % 4 | 0]; c.shadowBlur = 16; c.strokeStyle = c.shadowColor; c.lineWidth = 5; c.font = 'bold 34px sans-serif'; c.strokeText(word, x, 90); c.shadowBlur = 0; }
-        else { c.font = 'bold 30px sans-serif'; const tw = c.measureText(word).width; c.fillStyle = cols[(x / step) % 4 | 0]; c.fillRect(x - 10, 56, tw + 20, 46); c.fillStyle = '#222'; c.fillText(word, x, 90); }
-        break;
-      }
-      case 'mall':     // storefronts
-        c.fillStyle = ['#ffb3c6', '#bde0fe', '#caffbf', '#ffd6a5'][(x / step) % 4 | 0]; c.fillRect(x, 24, 180, 112);
-        c.fillStyle = '#eaf6ff'; c.fillRect(x + 12, 56, 156, 72);
-        c.fillStyle = '#333'; c.font = 'bold 18px sans-serif'; c.fillText(['SWIM SHOP', 'SUNGLASSES', 'ICE CREAM', 'SURF'][(x / step) % 4 | 0], x + 30, 48);
-        break;
-      case 'bedroom':  // posters, window, shelf
-        if ((x / step) % 2 < 1) { c.fillStyle = ['#7b5cff', '#ff3fa4', '#18c2ff'][(x / step) % 3 | 0]; c.fillRect(x + 20, 30, 110, 90); c.fillStyle = '#fff'; c.font = 'bold 16px sans-serif'; c.fillText(['SURF TOUR', 'LEVEL UP', 'BEACH!'][(x / step) % 3 | 0], x + 30, 80); }
-        else { c.fillStyle = '#9fd8ff'; c.fillRect(x, 26, 150, 100); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(x, 26, 150, 100); }
-        break;
-      case 'christmas': // wreaths, windows with snow
-        c.strokeStyle = '#1f8a3a'; c.lineWidth = 14; c.beginPath(); c.arc(x + 60, 75, 34, 0, 7); c.stroke();
-        c.fillStyle = '#e3262f'; c.fillRect(x + 52, 105, 16, 14);
-        c.fillStyle = '#1b2a4a'; c.fillRect(x + 120, 30, 80, 90); c.fillStyle = '#fff';
-        for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(x + 120 + Math.random() * 80, 30 + Math.random() * 90, 2, 0, 7); c.fill(); }
-        break;
+  for (let x = 40, i = 0; x < W - 120; x += step, i++) {
+    if (theme === 'school' && i % 2) continue;            // 3D decor covers most of the classroom wall
+    const col = cols[i % cols.length];
+    if (i % 3 === 2) neonPath(c, col, d => DOODLES[i % DOODLES.length](d, x + 70, 74, 26), 4);
+    else {
+      const word = words[i % words.length], size = word.length > 8 ? 24 : 32;
+      const tw = neonText(c, word, x, 88, col, size);
+      neonPath(c, cols[(i + 2) % cols.length], d => d.rect(x - 14, 52, tw + 28, 52), 2.5);     // sign frame
     }
   }
   t.update();
   return t;
+}
+
+/** Synthwave play mat beyond the border: deep purple with a glowing grid (one tiling texture). */
+function gridTexture(scene, base) {
+  const S = 256, t = new B.DynamicTexture('gridTex', { width: S, height: S }, scene, true), c = t.getContext();
+  c.fillStyle = base; c.fillRect(0, 0, S, S);
+  for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,180,255' : '0,0,0'},${Math.random() * 0.08})`; c.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
+  c.strokeStyle = 'rgba(155,92,255,.22)'; c.lineWidth = 2;
+  for (const o of [64, 128, 192]) { c.beginPath(); c.moveTo(o, 0); c.lineTo(o, S); c.moveTo(0, o); c.lineTo(S, o); c.stroke(); }
+  for (const [w, a] of [[14, 0.12], [7, 0.3], [3, 0.95]]) {
+    c.strokeStyle = `rgba(255,46,136,${a})`; c.lineWidth = w;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(S, 0); c.moveTo(0, S); c.lineTo(S, S); c.moveTo(0, 0); c.lineTo(0, S); c.moveTo(S, 0); c.lineTo(S, S); c.stroke();
+  }
+  t.wrapU = t.wrapV = B.Texture.WRAP_ADDRESSMODE;
+  t.update();
+  return t;
+}
+
+/**
+ * A tiny procedural night-sky cube for glossy toy-plastic reflections: dark purple all round, a
+ * magenta-orange horizon band, and a pink and a teal "neon softbox" for crisp glints. 16px faces,
+ * built once per scene; shared with the level models (scene._stageEnv).
+ */
+export function stageEnv(scene) {
+  if (scene._stageEnv) return scene._stageEnv;
+  const S = 16, faces = [];
+  const dirs = [   // right, left, up, down, front, back: face pixel (u, v in -1..1) -> direction
+    (u, v) => [1, -v, -u], (u, v) => [-1, -v, u], (u, v) => [u, 1, v], (u, v) => [u, -1, -v], (u, v) => [u, -v, 1], (u, v) => [-u, -v, -1],
+  ];
+  const lerp = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  for (const dir of dirs) {
+    const px = new Uint8Array(S * S * 4);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const [dx, dy, dz] = dir((x + 0.5) / S * 2 - 1, (y + 0.5) / S * 2 - 1), l = Math.hypot(dx, dy, dz), nx = dx / l, ny = dy / l, nz = dz / l;
+      let c = ny > 0 ? lerp([0.9, 0.3, 0.45], [0.1, 0.04, 0.22], Math.min(1, ny * 2.2)) : lerp([0.35, 0.16, 0.45], [0.08, 0.03, 0.16], Math.min(1, -ny * 3));
+      if (ny > -0.05 && ny < 0.12) c = lerp(c, [1, 0.55, 0.3], 0.5);                          // sunset band
+      if (nx * 0.5 + ny * 0.6 + nz * -0.62 > 0.9) c = [1, 0.75, 0.88];                           // pink-white key softbox
+      else if (nx * -0.55 + ny * 0.45 + nz * 0.7 > 0.93) c = [0.55, 1, 0.95];                    // teal neon rim softbox
+      const o = (y * S + x) * 4; px[o] = c[0] * 255; px[o + 1] = c[1] * 255; px[o + 2] = c[2] * 255; px[o + 3] = 255;
+    }
+    faces.push(px);
+  }
+  const tex = new B.RawCubeTexture(scene, faces, S, B.Engine.TEXTUREFORMAT_RGBA, B.Engine.TEXTURETYPE_UNSIGNED_BYTE, false);
+  tex.gammaSpace = true;
+  scene._stageEnv = tex;
+  return tex;
+}
+/** Shiny toy plastic on a StandardMaterial: crisp white highlights and a faint, fresnel-weighted
+ *  sky reflection (skipped on low quality). Albedo colours stay as they are. */
+function glossify(m, env, { spec = 0.6, power = 96, refl = 0.22 } = {}) {
+  m.specularColor = new B.Color3(spec, spec, spec); m.specularPower = power;
+  if (env) {
+    m.reflectionTexture = env; m.reflectionTexture.coordinatesMode = B.Texture.CUBIC_MODE;
+    m.reflectionFresnelParameters = new B.FresnelParameters();
+    m.reflectionFresnelParameters.bias = refl * 0.35; m.reflectionFresnelParameters.power = 2.4;
+    m.reflectionFresnelParameters.leftColor = new B.Color3(refl * 2.2, refl * 2.2, refl * 2.2); m.reflectionFresnelParameters.rightColor = new B.Color3(refl * 0.35, refl * 0.35, refl * 0.35);
+  }
+  return m;
 }
 
 /**
@@ -288,8 +428,9 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   ground.position.set(w / 2, 0, -h / 2);
   const gm = new B.StandardMaterial('groundMat', scene);
   gm.diffuseTexture = floorTex;
-  gm.specularColor = W.rate ? new B.Color3(0.32, 0.34, 0.38) : new B.Color3(0.08, 0.08, 0.08);   // wet floors shine in the rain
-  if (W.rate) gm.specularPower = 48;
+  // Polished, glossy floor: a tight highlight and a faint sky sheen; kept low enough that the team marks on top stay clear.
+  const env = quality === 'low' ? null : stageEnv(scene);
+  glossify(gm, env, { spec: W.rate ? 0.62 : 0.5, power: 128, refl: W.rate ? 0.16 : 0.11 });
   ground.material = gm;
   ground.parent = root;
   ground.freezeWorldMatrix(); gm.freeze();
@@ -299,19 +440,32 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   outer.position.set(w / 2, -0.05, -h / 2);
   const om = new B.StandardMaterial('outerMat', scene);
   const SUR = SURROUND[theme] || null;
+  const holiday = theme === 'christmas' || theme === 'newyear';
   const surroundTicks = [];
   if (SUR?.ground === 'water') {
-    // Animated sea: a tiling wave texture that drifts.
+    // Night water: deep indigo with pink and teal neon reflections drifting on the ripples.
     const wt = new B.DynamicTexture('seaTex', { width: 256, height: 256 }, scene, true), c = wt.getContext();
-    c.fillStyle = '#1f8fd0'; c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 40; i++) { const y = (i * 37) % 256, x = (i * 91) % 256; c.strokeStyle = i % 3 ? 'rgba(255,255,255,.28)' : 'rgba(10,70,140,.35)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 22, y - 9, x + 44, y); c.stroke(); }
+    c.fillStyle = '#16113f'; c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 46; i++) {
+      const y = (i * 37) % 256, x = (i * 91) % 256;
+      c.strokeStyle = i % 5 === 0 ? 'rgba(255,46,136,.55)' : i % 5 === 1 ? 'rgba(25,227,209,.45)' : i % 3 ? 'rgba(160,140,255,.22)' : 'rgba(5,0,25,.45)';
+      c.lineWidth = i % 5 < 2 ? 2 : 3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 22, y - 9, x + 44, y); c.stroke();
+    }
     wt.update(); wt.uScale = 14; wt.vScale = 14;
-    om.diffuseTexture = wt; om.emissiveColor = new B.Color3(0.12, 0.22, 0.3); om.specularColor = new B.Color3(0.4, 0.4, 0.4);
+    om.diffuseTexture = wt; om.emissiveColor = new B.Color3(0.55, 0.55, 0.6); glossify(om, env, { spec: 0.6, power: 64, refl: 0.2 });
     surroundTicks.push(t => { wt.uOffset = t * 0.012; wt.vOffset = Math.sin(t * 0.3) * 0.02; });
     outer.scaling.set(2.2, 1, 2.2);
     outer.material = om; outer.parent = root;
+  } else if (!holiday) {
+    // A giant synthwave play mat: dark purple with a glowing pink grid, 12 units to a square.
+    const gt = gridTexture(scene, SUR?.ground || '#1b0c36');
+    gt.uScale = (w + 120) * 2.2 / 12; gt.vScale = (h + 120) * 2.2 / 12;
+    gt.anisotropicFilteringLevel = quality === 'low' ? 1 : 8;
+    om.diffuseColor = B.Color3.Black(); om.emissiveTexture = gt; glossify(om, env, { spec: 0.4, power: 72, refl: 0.1 });   // glossy vinyl mat; the grid itself is self-lit
+    outer.scaling.set(2.2, 1, 2.2);
+    outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
   } else {
-    om.diffuseColor = SUR?.ground ? B.Color3.FromHexString(SUR.ground) : T.summer ? B.Color3.FromHexString('#86d06a') : B.Color3.FromHexString(T.alt).scale(0.6); om.specularColor = B.Color3.Black();
+    om.diffuseColor = SUR?.ground ? B.Color3.FromHexString(SUR.ground) : B.Color3.FromHexString(T.alt).scale(0.6); om.specularColor = B.Color3.Black();
     outer.material = om; outer.parent = root; outer.freezeWorldMatrix(); om.freeze();
   }
 
@@ -331,9 +485,11 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   // ---- Room walls (just outside the playable border)
   const wallH = 11.5;
   const wallMat = new B.StandardMaterial('wallMat', scene);
-  wallMat.diffuseTexture = wallTexture(scene, theme, Math.max(w, h));
+  const wallTex = wallTexture(scene, theme, Math.max(w, h));
   wallMat.specularColor = B.Color3.Black();
-  wallMat.emissiveColor = new B.Color3(0.15, 0.15, 0.18);
+  if (theme === 'christmas') { wallMat.diffuseTexture = wallTex; wallMat.emissiveColor = new B.Color3(0.15, 0.15, 0.18); }
+  else { wallMat.diffuseColor = B.Color3.Black(); wallMat.emissiveTexture = wallTex; }   // self-lit neon feature wall (lights only add its glossy glints)
+  glossify(wallMat, env, { spec: 0.5, power: 96, refl: 0.12 });
   // Only the far wall stays as a tall "feature wall" (it carries the big decorations).
   // The other three sides are open: low ledges follow the arena's outline, with scenery beyond.
   if (!SUR?.open) {
@@ -341,36 +497,28 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     m.position.set(w / 2, wallH / 2, 0.5); m.material = wallMat; m.parent = root; m.freezeWorldMatrix();
   }
   const ledgeK = new Kit(scene, root);
+  const neonK = new Kit(scene, root);                           // glowing trim and signs: one unlit mesh
   const ledgeTop = shadeHex(T.wall, -0.12), ledgeSide = shadeHex(T.wall, -0.32);
   for (const e of info.edgeBlocks || []) {
     if (e.y === 0 && e.h === 1 && !SUR) continue;             // the far wall covers the top border row
-    if (SUR) { drawLedge(ledgeK, e, SUR.ledge, T); continue; }
+    if (SUR) { drawLedge(ledgeK, e, SUR.ledge, T, neonK); continue; }
     const tall = (e.w > 3 && e.h > 3) ? 3.6 : 2.6;             // cut-in areas sit a little higher than the thin border
     ledgeK.box(ledgeSide, e.w, tall, e.h, [e.x + e.w / 2, tall / 2, -(e.y + e.h / 2)]);
     ledgeK.box(ledgeTop, e.w + 0.3, 0.35, e.h + 0.3, [e.x + e.w / 2, tall + 0.17, -(e.y + e.h / 2)]);
-    ledgeK.box(T.trim, e.w + 0.34, 0.14, e.h + 0.34, [e.x + e.w / 2, tall - 0.25, -(e.y + e.h / 2)]);
+    neonK.box(T.trim, e.w + 0.36, 0.16, e.h + 0.36, [e.x + e.w / 2, tall - 0.25, -(e.y + e.h / 2)]);
+    neonK.box(NEON.violet, e.w + 0.32, 0.08, e.h + 0.32, [e.x + e.w / 2, 0.3, -(e.y + e.h / 2)]);
   }
   const ledges = ledgeK.merge('ledges', null);
   // Scenery beyond the ledges. Structure levels have their own world out there; the rest get a ring of blocks.
   if (SUR) {
     let seed = (w * 7919 + h * 104729) >>> 0 || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    if (quality !== 'low') SUR.build(ledgeK, { w, h, rand, T });
+    if (quality !== 'low') SUR.build(ledgeK, { w, h, rand, T, neon: neonK });
   } else if (T.summer) {
-    // Summer neighbourhood: beach huts, palm trees, umbrellas and a backyard pool or two on green grass.
-    let seed = (w * 7919 + h * 104729) >>> 0 || 1;
+    // Toy town after dark: giant blocks, dice, crayons, game pawns, a boombox and a toy car on a neon play mat.
+    let seed = (w * 7919 + h * 104729 + [...theme].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 0)) % 2147483646 + 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    if (quality !== 'low') {
-      const cs = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c', '#ff8a5c'];
-      let i = 0;
-      for (let x = 2; x <= w; x += 13 + rand() * 4) SCENERY.hut(ledgeK, x, 12 + rand() * 5, 1.1 + rand() * 0.3, cs[i++ % 5]);
-      for (let z = -h + 4; z <= 0; z += 14 + rand() * 5) { SCENERY.hut(ledgeK, -11 - rand() * 4, z, 1, cs[i++ % 5], PI / 2); SCENERY.hut(ledgeK, w + 11 + rand() * 4, z, 1, cs[i++ % 5], PI / 2); }
-      for (let n = 0; n < 10; n++) SCENERY.palm(ledgeK, rand() * w, 22 + rand() * 10, 1 + rand() * 0.5);
-      for (let n = 0; n < 7; n++) { SCENERY.palm(ledgeK, -24 - rand() * 12, -rand() * h, 0.9 + rand() * 0.5); SCENERY.palm(ledgeK, w + 24 + rand() * 12, -rand() * h, 0.9 + rand() * 0.5); }
-      for (let n = 0; n < 6; n++) SCENERY.umbrella(ledgeK, rand() < 0.5 ? -30 - rand() * 10 : w + 30 + rand() * 10, -rand() * h, 0.9, cs[n % 4]);
-      SCENERY.pool(ledgeK, -36, -h * 0.35, 1.2); SCENERY.pool(ledgeK, w + 36, -h * 0.7, 1.2);
-      for (let x = 4; x < w; x += 18 + rand() * 6) SCENERY.umbrella(ledgeK, x, -h - 9 - rand() * 4, 0.7, cs[i++ % 4]);   // near side stays low
-    }
+    if (quality !== 'low') SCENERY.toyTown(ledgeK, { w, h, rand, T, neon: neonK });
   } else {
     let seed = (w * 7919 + h * 104729) >>> 0 || 1;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -379,7 +527,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
       const bw = 5 + rand() * 9, bd = 5 + rand() * 9, bh = low ? 1.5 + rand() * 3 : 3 + depth * 0.55 + rand() * (4 + depth * 0.5);
       ledgeK.box(cols[Math.floor(rand() * cols.length)], bw, bh, bd, [x, bh / 2 - 0.1, z]);
       if (rand() < 0.6) ledgeK.box(T.trim, bw + 0.1, 0.4, bd + 0.1, [x, bh * (0.55 + rand() * 0.35), z]);     // glowing band
-      if (rand() < 0.35) ledgeK.box(shadeHex(T.sky, 0.1), bw * 0.5, bh * 0.25, bd + 0.12, [x, bh * 0.5, z]);    // big window / sign
+      if (rand() < 0.35) ledgeK.box(rand() < 0.5 ? NEON.pink : NEON.teal, bw * 0.5, bh * 0.25, bd + 0.12, [x, bh * 0.5, z]);    // big window / sign
     };
     for (let ring = 0; ring < 3; ring++) {
       const d = 7 + ring * 11;
@@ -389,16 +537,22 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     }
   }
   const scenery = ledgeK.merge('scenery', null);
+  const neon = neonK.merge('neon', null);
+  if (neon) {
+    const nm = new B.StandardMaterial('neonMat', scene);
+    nm.diffuseColor = B.Color3.Black(); nm.specularColor = B.Color3.Black(); nm.emissiveColor = new B.Color3(1, 1, 1); nm.disableLighting = true;
+    neon.material = nm; neon.useVertexColors = true; neon.isPickable = false; neon.freezeWorldMatrix(); nm.freeze();
+  }
   const ledgeMat = new B.StandardMaterial('ledgeMat', scene);
-  ledgeMat.specularColor = B.Color3.Black(); ledgeMat.emissiveColor = new B.Color3(0.16, 0.16, 0.2);
+  ledgeMat.emissiveColor = new B.Color3(0.2, 0.18, 0.26);
+  glossify(ledgeMat, env, { spec: 0.55, power: 80, refl: 0.18 });
   for (const m of [ledges, scenery]) if (m) { m.material = ledgeMat; m.useVertexColors = true; m.isPickable = false; m.freezeWorldMatrix(); }
   ledgeMat.freeze();
   wallMat.freeze();
 
   // ---- Props
   const propMat = glossMaterial(scene, 'propMat');
-  propMat.specularColor = new B.Color3(0.25, 0.25, 0.25);
-  propMat.specularPower = 32;
+  glossify(propMat, env, { spec: 0.7, power: 110, refl: 0.24 });     // shiny toy plastic
   const live = [];
   const propMeshes = [];
   for (const p of info.props) {
@@ -477,18 +631,25 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
   for (const f of surroundTicks) live.push({ tick: f });
 
   // ---- Lights & sky
-  scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(T0.sky === '#0f1a33' || T0.sky === '#05030c' ? T.sky : '#ff9a5e'), 1);
-  const hemi = new B.HemisphericLight('hemi', new B.Vector3(-0.3, 1, -0.4), scene);
-  hemi.intensity = 0.8 * (W.light ? 1.06 : 1);                  // overcast: flatter, softer light but just as bright
-  hemi.diffuse = new B.Color3(...T.light);
-  hemi.groundColor = new B.Color3(0.3, 0.34, 0.48);             // cool fill from below
-  const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
-  sun.intensity = 0.62 * (W.light || 1); sun.diffuse = W.light ? new B.Color3(0.95, 0.9, 1) : new B.Color3(1, 0.86, 0.74);   // low golden sun (cooler under clouds)
-  hemi.groundColor = new B.Color3(0.36, 0.28, 0.52);            // purple dusk fill from below
-
-  // Sky dome. Night themes keep their own colour; everything else plays at sunset: deep purple
-  // overhead, magenta into orange at the horizon, and a big striped sun low in the sky (one draw call).
+  // Dusk turning to night: a lavender sky fill, a warm pink key from the setting sun and (on capable
+  // devices) a teal neon rim from the far side, so props read in two synthwave tones and stay clear.
   const dusk = T0.sky !== '#0f1a33' && T0.sky !== '#05030c';
+  scene.clearColor = B.Color4.FromColor3(B.Color3.FromHexString(dusk ? '#1d0b38' : T.sky), 1);
+  const hemi = new B.HemisphericLight('hemi', new B.Vector3(-0.3, 1, -0.4), scene);
+  hemi.intensity = 0.84 * (W.light ? 1.06 : 1);                 // overcast: flatter, softer light but just as bright
+  hemi.diffuse = new B.Color3(...T.light);
+  const sun = new B.DirectionalLight('sun', new B.Vector3(0.35, -1, 0.5), scene);
+  sun.intensity = 0.6 * (W.light || 1);
+  sun.diffuse = !dusk ? new B.Color3(1, 0.86, 0.74) : W.light ? new B.Color3(0.92, 0.86, 1) : new B.Color3(1, 0.8, 0.84);   // pink sunset key (cooler under clouds)
+  hemi.groundColor = dusk ? new B.Color3(0.34, 0.22, 0.52) : new B.Color3(0.36, 0.28, 0.52);   // purple fill from below
+  if (dusk && quality !== 'low') {
+    const rim = new B.DirectionalLight('neonRim', new B.Vector3(-0.4, -0.35, -1), scene);
+    rim.intensity = 0.32; rim.diffuse = B.Color3.FromHexString(NEON.teal); rim.specular = new B.Color3(0.1, 0.4, 0.4);
+  }
+
+  // Sky dome. Night themes keep their own colour; everything else is the last minute of sunset: deep
+  // purple night overhead with stars, and magenta into orange only in a band at the horizon, where a
+  // striped synthwave sun is going down (one draw call).
   {
     const sky = B.Color3.FromHexString(T.sky), white = new B.Color3(1, 1, 1);
     const top = new B.Color3(sky.r * 0.6, sky.g * 0.78, Math.min(1, sky.b * 1.04 + 0.03)), horizon = B.Color3.Lerp(sky, white, sky.r + sky.g + sky.b > 1.2 ? 0.42 : 0.16);
@@ -496,16 +657,23 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
     const gr = sc.createLinearGradient(0, 0, 0, 256);
     if (dusk) {
       const wet = !!W.sky;
-      gr.addColorStop(0, wet ? '#3b2d5c' : '#2a1052'); gr.addColorStop(0.26, wet ? '#6a4a7e' : '#6b1f86');
-      gr.addColorStop(0.4, wet ? '#b56a8a' : '#e8457f'); gr.addColorStop(0.47, wet ? '#e8a07a' : '#ffa25a'); gr.addColorStop(1, wet ? '#e8a07a' : '#ffb86b');
+      gr.addColorStop(0, wet ? '#1c1430' : '#0d0422'); gr.addColorStop(0.25, wet ? '#2a1e44' : '#1d0b38');
+      gr.addColorStop(0.36, wet ? '#3f2c5c' : '#3b1266'); gr.addColorStop(0.43, wet ? '#7a4a78' : '#8e1d78');
+      gr.addColorStop(0.475, wet ? '#c0707e' : '#ff2e88'); gr.addColorStop(0.5, wet ? '#d98a6e' : '#ff8a3d'); gr.addColorStop(0.53, wet ? '#3a2850' : '#3a1458'); gr.addColorStop(1, wet ? '#241a38' : '#1d0b38');
     } else { gr.addColorStop(0, top.toHexString()); gr.addColorStop(0.48, horizon.toHexString()); gr.addColorStop(1, horizon.toHexString()); }
     sc.fillStyle = gr; sc.fillRect(0, 0, 512, 256);
     if (dusk) {
-      const cx = 140, cy = 108, r = 26;
-      const sg = sc.createLinearGradient(0, cy - r, 0, cy + r); sg.addColorStop(0, '#fff07a'); sg.addColorStop(1, '#ff4f8b');
-      sc.save(); sc.shadowColor = 'rgba(255,90,140,.9)'; sc.shadowBlur = 18; sc.fillStyle = sg; sc.beginPath(); sc.arc(cx, cy, r, 0, 7); sc.fill(); sc.restore();
+      let sd = 7;
+      const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < (W.sky ? 40 : 180); i++) {
+        const y = rr() * 92, a = (0.25 + rr() * 0.75) * (1 - y / 110);
+        sc.fillStyle = `rgba(255,${230 + rr() * 25 | 0},255,${a})`; sc.fillRect(rr() * 512, y, rr() < 0.15 ? 2 : 1, rr() < 0.15 ? 2 : 1);
+      }
+      const cx = 140, cy = 112, r = 22;
+      const sg = sc.createLinearGradient(0, cy - r, 0, cy + r); sg.addColorStop(0, '#ffd23f'); sg.addColorStop(1, '#ff2e88');
+      sc.save(); sc.shadowColor = 'rgba(255,46,136,.95)'; sc.shadowBlur = 22; sc.fillStyle = sg; sc.beginPath(); sc.arc(cx, cy, r, 0, 7); sc.fill(); sc.restore();
       // Cut the classic stripes through the lower half by repainting the sky over them.
-      for (let i = 0; i < 4; i++) { const y = cy + 4 + i * 6; sc.fillStyle = gr; sc.fillRect(cx - r - 2, y, r * 2 + 4, 1.5 + i * 0.6); }
+      for (let i = 0; i < 4; i++) { const y = cy + 3 + i * 5; sc.fillStyle = gr; sc.fillRect(cx - r - 2, y, r * 2 + 4, 1.4 + i * 0.6); }
     }
     st.update(false);
     const dome = B.MeshBuilder.CreateSphere('skyDome', { diameter: 1000, segments: 16, sideOrientation: B.Mesh.BACKSIDE }, scene);

@@ -16,19 +16,20 @@ const BRIGHTS = ['#ff3fa4', '#18c2ff', '#ffd23f', '#7bd33f', '#ff7a00', '#9b5de5
 
 // ---- Shared pieces for the structure props
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
-const CONT = ['#d1495b', '#2f6fe0', '#2a9d8f', '#f4a261', '#7b5cff', '#e9c46a'];
-const CARS = ['#d1495b', '#2f6fe0', '#f4a261', '#7bdc3c', '#b9c2cf', '#ffd23f'];
+// Neon toy town: toy-box colours on dark purple, with a bright "neon" edge on every deck.
+const CONT = ['#ff2e88', '#19e3d1', '#ff8a3d', '#ffd23f', '#9b5cff', '#3a7bff'];
+const CARS = ['#ff2e88', '#19e3d1', '#ff8a3d', '#ffd23f', '#9b5cff', '#3a7bff'];
 // Per-level colors for decks, ramps and walls.
 const SKIN = {
-  warehouse: { deck: '#f2b632', deckLine: '#d99a1c', deckSide: '#6b7384', edge: '#1d2433', post: '#3d4658', wall: '#b9b2a4', wallCap: '#8f8778' },
-  docks:     { deck: '#c9a36b', deckLine: '#a8844f', deckSide: '#5d6b7a', edge: '#ffd23f', post: '#3d4658', wall: '#9aa3ad', wallCap: '#6f7884' },
-  mall:      { deck: '#fbf7ef', deckLine: '#e2dccf', deckSide: '#cfc8ba', edge: '#18c2ff', post: '#b9b2a4', wall: '#f3efe6', wallCap: '#18c2ff' },
-  waterpark: { deck: '#ffe9b8', deckLine: '#f3d590', deckSide: '#7fd6f2', edge: '#ff5fa2', post: '#f4f7fb', wall: '#bfeaff', wallCap: '#18c2ff' },
-  junkyard:  { deck: '#8f9aa8', deckLine: '#74808f', deckSide: '#5b4636', edge: '#ffb703', post: '#3a3f4c', wall: '#a36a3c', wallCap: '#7a4a26' },
-  pirate:    { deck: '#b98444', deckLine: '#9a6b33', deckSide: '#6e4623', edge: '#ffd23f', post: '#5a3a1e', wall: '#8b5a2b', wallCap: '#5a3a1e' },
-  subway:    { deck: '#d7dbe2', deckLine: '#b9c0ca', deckSide: '#5a6474', edge: '#ffd23f', post: '#3a4252', wall: '#e9eef5', wallCap: '#2f6fe0' },
+  warehouse: { deck: '#ffd23f', deckLine: '#efb92c', deckSide: '#3a2466', edge: '#ff2e88', post: '#19e3d1', wall: '#7b4fe0', wallCap: '#ffd23f' },
+  docks:     { deck: '#ff8a3d', deckLine: '#e9742a', deckSide: '#2a1f5a', edge: '#19e3d1', post: '#1d0b38', wall: '#3a7bff', wallCap: '#ffd23f' },
+  mall:      { deck: '#e6dcff', deckLine: '#cbbdf0', deckSide: '#4a3a80', edge: '#ff2e88', post: '#2a1150', wall: '#6c4bd8', wallCap: '#19e3d1' },
+  waterpark: { deck: '#19e3d1', deckLine: '#13c4b5', deckSide: '#2a1f5a', edge: '#ff2e88', post: '#f4f0ff', wall: '#3a7bff', wallCap: '#ffd23f' },
+  junkyard:  { deck: '#6a6f8a', deckLine: '#585c75', deckSide: '#3b2e3a', edge: '#ff8a3d', post: '#2b2b3a', wall: '#b8562f', wallCap: '#ffd23f' },
+  pirate:    { deck: '#b0703c', deckLine: '#935a2e', deckSide: '#4a2c3a', edge: '#ffd23f', post: '#3a1f2a', wall: '#7a4630', wallCap: '#ff2e88' },
+  subway:    { deck: '#cfc8f0', deckLine: '#b2aade', deckSide: '#2e2a58', edge: '#ffd23f', post: '#1d0b38', wall: '#e9e4ff', wallCap: '#ff2e88' },
   christmas: { deck: '#c8553d', deckLine: '#a63f2b', deckSide: '#7a4e2a', edge: '#ffd23f', post: '#1fa64a', wall: '#f4f7fb', wallCap: '#e3262f' },
-  city:      { deck: '#aeb6c2', deckLine: '#949dab', deckSide: '#6f7b90', edge: '#ffd23f', post: '#4d5565', wall: '#b9b2a4', wallCap: '#8f8778' },
+  city:      { deck: '#aeb6c2', deckLine: '#949dab', deckSide: '#4a4a70', edge: '#ffd23f', post: '#2e2a58', wall: '#8a86b0', wallCap: '#ff2e88' },
 };
 function crateBox(k, w, d, h, x, y, z, c = '#c4914e') {
   k.box(c, w, h, d, [x, y + h / 2, z]);
@@ -423,51 +424,51 @@ export const PROPS = {
   containerStack(k, w, d) { containerBox(k, w, d, 0, pickOf(CONT)); containerBox(k, w, d, 5.0, pickOf(CONT)); },
   // ---- Mall
   storefront(k, w, d) {
-    const c = pickOf(['#ff5fa2', '#18c2ff', '#ffb703', '#7b5cff', '#2ec4b6']);
-    k.box('#f3efe6', w, 6.5, d, [0, 3.25, 0]); k.box(c, w + 0.2, 1.3, d + 0.2, [0, 5.6, 0]);
-    k.box('#9fd8ff', w * 0.8, 3.2, 0.12, [0, 2.2, d / 2 + 0.03]); k.box('#2b2f3a', w * 0.84, 0.16, 0.16, [0, 3.85, d / 2 + 0.05]);
+    const c = pickOf(['#ff2e88', '#19e3d1', '#ff8a3d', '#9b5cff', '#ffd23f']);
+    k.box('#3a2f6a', w, 6.5, d, [0, 3.25, 0]); k.box(c, w + 0.2, 1.3, d + 0.2, [0, 5.6, 0]);
+    k.box('#c8b8ff', w * 0.8, 3.2, 0.12, [0, 2.2, d / 2 + 0.03]); k.box('#2b2f3a', w * 0.84, 0.16, 0.16, [0, 3.85, d / 2 + 0.05]);
     k.box(c, w * 0.9, 0.5, 1.2, [0, 4.5, d / 2 + 0.5], [0.35, 0, 0]);
   },
   kioskBlock(k, w, d) {
-    const c = pickOf(['#ff5fa2', '#18c2ff', '#ffb703', '#7b5cff']);
-    k.box('#e9e4da', w, 3.2, d, [0, 1.6, 0]); k.box(c, w + 0.5, 0.5, d + 0.5, [0, 3.45, 0]);
-    k.box('#fff', w * 0.9, 0.9, d * 0.9, [0, 4.15, 0]); k.box(c, w * 0.6, 0.5, d * 0.6, [0, 4.35, 0]);
+    const c = pickOf(['#ff2e88', '#19e3d1', '#ff8a3d', '#9b5cff']);
+    k.box('#3a2f6a', w, 3.2, d, [0, 1.6, 0]); k.box(c, w + 0.5, 0.5, d + 0.5, [0, 3.45, 0]);
+    k.box('#f4f0ff', w * 0.9, 0.9, d * 0.9, [0, 4.15, 0]); k.box(c, w * 0.6, 0.5, d * 0.6, [0, 4.35, 0]);
     k.box('#2b2f3a', w * 0.7, 1.3, 0.1, [0, 2.2, d / 2 + 0.03]);
   },
   planterWall(k, w, d) {
-    k.box('#d8d2c6', w, 1.9, d, [0, 0.95, 0]); k.box('#b9b2a4', w + 0.2, 0.22, d + 0.2, [0, 1.9, 0]);
+    k.box('#3a2f6a', w, 1.9, d, [0, 0.95, 0]); k.box('#19e3d1', w + 0.2, 0.22, d + 0.2, [0, 1.9, 0]);
     const long = Math.max(w, d), ax = w >= d, n = Math.max(2, Math.round(long / 2.2));
-    for (let i = 0; i < n; i++) { const o = -long / 2 + (long * (i + 0.5)) / n; k.sphere(i % 2 ? '#2ea44f' : '#3fbf63', Math.min(w, d) * 1.05, ax ? [o, 2.1, 0] : [0, 2.1, o], [1, 0.75, 1], 8); }
+    for (let i = 0; i < n; i++) { const o = -long / 2 + (long * (i + 0.5)) / n; k.sphere(i % 2 ? '#1f8a6a' : '#2aa37a', Math.min(w, d) * 1.05, ax ? [o, 2.1, 0] : [0, 2.1, o], [1, 0.75, 1], 8); }
   },
   // ---- Water park
   slideTower(k, w, d) {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#f4f7fb', 0.5, 8, 0.5, [sx * (w / 2 - 0.3), 4, sz * (d / 2 - 0.3)]);
-    k.box('#bfeaff', w * 0.9, 7.8, d * 0.9, [0, 3.9, 0]);              // solid core
-    for (let y = 1.3; y < 7.8; y += 1.3) k.box('#7fd6f2', w * 0.92, 0.12, d * 0.92, [0, y, 0]);
-    for (const y of [2.6, 5.2, 7.8]) k.box('#18c2ff', w, 0.35, d, [0, y, 0]);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#f4f0ff', 0.5, 8, 0.5, [sx * (w / 2 - 0.3), 4, sz * (d / 2 - 0.3)]);
+    k.box('#3a2a7a', w * 0.9, 7.8, d * 0.9, [0, 3.9, 0]);              // solid core
+    for (let y = 1.3; y < 7.8; y += 1.3) k.box('#4a3a90', w * 0.92, 0.12, d * 0.92, [0, y, 0]);
+    for (const y of [2.6, 5.2, 7.8]) k.box('#19e3d1', w, 0.35, d, [0, y, 0]);
     k.box('#ffd23f', w + 0.3, 0.3, d + 0.3, [0, 8.05, 0]);
-    k.box('#ff5fa2', w * 0.9, 1.1, 0.25, [0, 6.6, d / 2 - 0.1]); k.box('#ff5fa2', 0.25, 1.1, d * 0.9, [w / 2 - 0.1, 6.6, 0]);
+    k.box('#ff2e88', w * 0.9, 1.1, 0.25, [0, 6.6, d / 2 - 0.1]); k.box('#ff2e88', 0.25, 1.1, d * 0.9, [w / 2 - 0.1, 6.6, 0]);
     // The slide: a tube curling down one side.
-    for (let i = 0; i < 9; i++) { const a = i * 0.7, y = 7.2 - i * 0.8; k.box(i % 2 ? '#ff5fa2' : '#ffb703', w * 0.55, 0.7, d * 0.3, [Math.cos(a) * w * 0.28, y, Math.sin(a) * d * 0.28], [0, -a, 0.25]); }
+    for (let i = 0; i < 9; i++) { const a = i * 0.7, y = 7.2 - i * 0.8; k.box(i % 2 ? '#ff2e88' : '#ff8a3d', w * 0.55, 0.7, d * 0.3, [Math.cos(a) * w * 0.28, y, Math.sin(a) * d * 0.28], [0, -a, 0.25]); }
   },
   poolRim(k, w, d) {
-    k.box('#f4f7fb', w, 1.1, d, [0, 0.55, 0]); k.box('#18c2ff', w + 0.2, 0.24, d + 0.2, [0, 1.2, 0]);
+    k.box('#3a7bff', w, 1.1, d, [0, 0.55, 0]); k.box('#ffd23f', w + 0.2, 0.24, d + 0.2, [0, 1.2, 0]);
     const long = Math.max(w, d), ax = w >= d;
-    for (let o = -long / 2 + 1; o < long / 2; o += 2) k.box('#0b84c6', ax ? 0.9 : w + 0.22, 0.26, ax ? d + 0.22 : 0.9, ax ? [o, 1.2, 0] : [0, 1.2, o]);
+    for (let o = -long / 2 + 1; o < long / 2; o += 2) k.box('#ff2e88', ax ? 0.9 : w + 0.22, 0.26, ax ? d + 0.22 : 0.9, ax ? [o, 1.2, 0] : [0, 1.2, o]);
   },
   lifeguard(k, w, d) {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#f4f7fb', 0.35, 4.6, 0.35, [sx * (w / 2 - 0.25), 2.3, sz * (d / 2 - 0.25)]);
-    k.box('#e9eef5', w * 0.9, 3.0, d * 0.9, [0, 1.5, 0]);              // boarded-in base
-    for (let y = 0.6; y < 3; y += 0.6) k.box('#cfd8e3', w * 0.92, 0.08, d * 0.92, [0, y, 0]);
-    k.box('#e3262f', w, 0.3, d, [0, 3.0, 0]); k.box('#f4f7fb', w, 1.6, 0.25, [0, 3.9, -d / 2 + 0.15]);
-    k.box('#e3262f', w + 0.6, 0.25, d + 0.6, [0, 4.75, 0]); k.box('#fff', w * 0.5, 0.26, d + 0.62, [0, 4.76, 0]);
-    for (const y of [0.9, 1.8]) k.box('#f4f7fb', w * 0.7, 0.2, 0.25, [0, y, d / 2 - 0.2]);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('#ffd23f', 0.35, 4.6, 0.35, [sx * (w / 2 - 0.25), 2.3, sz * (d / 2 - 0.25)]);
+    k.box('#7b4fe0', w * 0.9, 3.0, d * 0.9, [0, 1.5, 0]);              // boarded-in base
+    for (let y = 0.6; y < 3; y += 0.6) k.box('#6a3fd0', w * 0.92, 0.08, d * 0.92, [0, y, 0]);
+    k.box('#ff2e88', w, 0.3, d, [0, 3.0, 0]); k.box('#f4f0ff', w, 1.6, 0.25, [0, 3.9, -d / 2 + 0.15]);
+    k.box('#ff2e88', w + 0.6, 0.25, d + 0.6, [0, 4.75, 0]); k.box('#19e3d1', w * 0.5, 0.26, d + 0.62, [0, 4.76, 0]);
+    for (const y of [0.9, 1.8]) k.box('#ffd23f', w * 0.7, 0.2, 0.25, [0, y, d / 2 - 0.2]);
   },
   tubeStack(k, w) {
-    const cs = ['#ff5fa2', '#ffd23f', '#18c2ff', '#7bdc3c'];
+    const cs = ['#ff2e88', '#ffd23f', '#19e3d1', '#ff8a3d'];
     // Sized to exactly what blocks you, with a post through the middle so there's no empty-looking hole.
     for (let i = 0; i < 4; i++) k.torus(cs[i], w * 0.7, w * 0.34, [0, 0.3 + i * 0.6, 0], null, 16);
-    k.cyl('#f4f7fb', w * 0.5, w * 0.5, 2.4, [0, 1.2, 0], null, 10); k.sphere('#ff5fa2', w * 0.55, [0, 2.45, 0], [1, 0.5, 1], 8);
+    k.cyl('#9b5cff', w * 0.5, w * 0.5, 2.4, [0, 1.2, 0], null, 10); k.sphere('#ff2e88', w * 0.55, [0, 2.45, 0], [1, 0.5, 1], 8);
   },
   // ---- Junkyard
   car(k, w, d) { carBody(k, w, d, 0, pickOf(CARS)); },
@@ -515,16 +516,16 @@ export const PROPS = {
   trainCar(k, w, d) {
     const ax = w >= d, L = Math.max(w, d), W = Math.min(w, d);
     const b = (c, l, h, t, o, y, s) => k.box(c, ax ? l : t, h, ax ? t : l, ax ? [o, y, s] : [s, y, o]);
-    b('#c9d1dc', L, 4.2, W, 0, 3.0, 0); b('#3a4252', L, 0.9, W * 0.92, 0, 0.55, 0);
+    b('#e9e4ff', L, 4.2, W, 0, 3.0, 0); b('#2a2050', L, 0.9, W * 0.92, 0, 0.55, 0);
     b('#e9eef5', L * 0.98, 0.5, W * 0.9, 0, 5.2, 0);
-    b('#ff7a00', L + 0.04, 0.45, W + 0.06, 0, 2.0, 0); b('#2f6fe0', L + 0.04, 0.3, W + 0.06, 0, 1.45, 0);
+    b('#ff2e88', L + 0.04, 0.45, W + 0.06, 0, 2.0, 0); b('#19e3d1', L + 0.04, 0.3, W + 0.06, 0, 1.45, 0);
     const n = Math.max(3, Math.round(L / 4.5));
-    for (let i = 0; i < n; i++) { const o = -L / 2 + (L * (i + 0.5)) / n; b(i % 3 === 1 ? '#5a6474' : '#8fd3ff', (L / n) * 0.62, i % 3 === 1 ? 3.0 : 1.5, W + 0.1, o, i % 3 === 1 ? 2.5 : 3.6, 0); }
+    for (let i = 0; i < n; i++) { const o = -L / 2 + (L * (i + 0.5)) / n; b(i % 3 === 1 ? '#4a4680' : '#ffe9a8', (L / n) * 0.62, i % 3 === 1 ? 3.0 : 1.5, W + 0.1, o, i % 3 === 1 ? 2.5 : 3.6, 0); }
     for (const e of [-1, 1]) for (const s of [-1, 1]) for (const q of [0.34, 0.44]) k.cyl('#23262e', 1.0, 1.0, 0.4, ax ? [e * L * q, 0.5, s * W * 0.42] : [s * W * 0.42, 0.5, e * L * q], ax ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2], 10);
   },
   ticketBooth(k, w, d) {
-    k.box('#2f6fe0', w, 5, d, [0, 2.5, 0]); k.box('#f4f7fb', w + 0.3, 0.4, d + 0.3, [0, 5.1, 0]);
-    k.box('#9fd8ff', w * 0.8, 1.8, d + 0.06, [0, 3.2, 0]); k.box('#9fd8ff', w + 0.06, 1.8, d * 0.8, [0, 3.2, 0]);
+    k.box('#9b5cff', w, 5, d, [0, 2.5, 0]); k.box('#f4f0ff', w + 0.3, 0.4, d + 0.3, [0, 5.1, 0]);
+    k.box('#ffe9a8', w * 0.8, 1.8, d + 0.06, [0, 3.2, 0]); k.box('#ffe9a8', w + 0.06, 1.8, d * 0.8, [0, 3.2, 0]);
     k.box('#ffd23f', w + 0.1, 0.4, d + 0.1, [0, 1.9, 0]);
   },
   turnstile(k, w, d) {
