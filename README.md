@@ -1,12 +1,17 @@
-# Splat Party 🎨
+# Splat Party 🎯
 
-A 3D online paint-battle party game for the browser. Two teams cover the floor in their color in 3-minute matches; most paint wins. Plays on Chromebooks, PCs, Macs, phones and tablets with no download.
+A 3D online foam-dart party game for the browser, in a neon toy city after dark. Tag the other side with
+foam darts in 3-minute matches; in team modes the first crew to the tag target (or the most tags at the
+buzzer) wins. Plays on Chromebooks, PCs, Macs, phones and tablets with no download.
 
-- **Modes:** 1v1, 2v2, 4v4. Real players are matched first; moderate bots fill empty slots after the lobby timer.
-- **10 characters**: cartoon toy-figure kids in streetwear who morph into paint cuttlefish in ink, each with a small passive ability.
-- **6 paint tools** (Squirt Pistol, Pump Soaker, Tank Blaster, Paint Roller, Paint Brush, Slosh Bucket), 3 subs, 3 specials, plus a dash.
-- **6 stages** + seasonal event stages (Christmas, New Year's), each with its own power-up item and music.
-- **Accounts:** username/password or Google sign-in. Progress: XP, levels, ranks, Turf Points, badges, medals, leaderboard.
+- **Modes:** Crew Clash (4v4 tags), Lone Wolf (free-for-all), Swamp Things (tagged players join the
+  swamp), Duck Heist, Hill Yeah and Hand-Me-Downs. Real players are matched first; bots fill empty
+  slots after the lobby timer.
+- **13 characters**: toy-figure kids in 80s streetwear, each with a small passive ability.
+- **7 blasters** (Spitfire, Longshot, Hailstorm, Bulldozer, Fan Hammer, Mega Puff, Lobster), subs and
+  specials, plus Sprint and **Sugar Rush** (a quick burst of top speed).
+- **14 stages** + seasonal event stages (Christmas, New Year's), each with its own power-up item and music.
+- **Accounts:** username/password or Google sign-in. Progress: XP, levels, ranks, badges, medals, leaderboard.
 - **Social:** friends, online status, parties, "Join & Wait", party voice chat with moderation, block and report.
 - **Training Island** tutorial and offline Practice vs bots.
 
@@ -121,7 +126,7 @@ Babylon.js (Apache-2.0) and ws (MIT). All characters, stages, music and art in t
 
 An open-world campaign for 1 or 2 players (co-op: make a party of two and press "Splat City Co-op").
 Nine districts, each its own level with seven missions (63 total); finishing a district unlocks the next
-and rivals get tougher. Roam freely, hunt golden paint cans, climb rooftops. Missions pay Splat Cash and XP
+and rivals get tougher. Roam freely, hunt golden cans, climb rooftops. Missions pay Splat Cash and XP
 the moment they are done, so progress is saved even if you leave early. Rules live in `shared/career.js`;
 tests in `test/career.js`.
 

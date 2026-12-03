@@ -97,7 +97,7 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
   const s = { ...emptyStats(), ...structuredClone(prev) };
   const breakdown = [];
   let xp = XP_RULES.participation; breakdown.push(['Played', XP_RULES.participation]);
-  const tpXp = Math.round(line.painted * XP_RULES.perTP); xp += tpXp; breakdown.push(['Turf held', tpXp]);
+  const tpXp = Math.round(line.painted * XP_RULES.perTP); xp += tpXp; breakdown.push(['Spots peppered', tpXp]);
   if (line.splats) { const v = line.splats * XP_RULES.perSplat; xp += v; breakdown.push(['Tags', v]); }
   if (line.won) { xp += XP_RULES.win; breakdown.push(['Victory', XP_RULES.win]); }
   else if (line.draw) { xp += XP_RULES.draw; breakdown.push(['Draw', XP_RULES.draw]); }

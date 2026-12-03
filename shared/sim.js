@@ -1,7 +1,7 @@
 // Movement & water helpers shared by the authoritative server and the
 // client's local prediction, so both compute identical movement.
-// Movement states (p.form): 0 = on foot, 1 = sprinting, 2 = belly sliding.
-import { CELL, PLAYER, MAINS, ABILITY, LIQUIDS } from './config.js';
+// Movement states (p.form): 0 = on foot, 1 = sprinting, 2 = Sugar Rush.
+import { CELL, PLAYER, MAINS, ABILITY } from './config.js';
 import { NEST_RADIUS } from './stages.js';
 
 /** Build the nest ownership grid: 0 = none, 1 = team 0 nest, 2 = team 1 nest. */
@@ -76,32 +76,26 @@ export function collides(world, p, x, y) {
 
 /** Nobody hides under the water any more (kept for older callers). */
 export function isSubmerged() { return false; }
-/** Is the ground under the player wet? */
-export const wetUnder = (world, p) => paintUnder(world, p) !== 0;
 
 export function moveSpeed(world, p, firing) {
-  const slide = p.dashT > 0 ? 1 + (PLAYER.slideMul - 1) * Math.min(1, p.dashT / 12) : 1;
+  const slide = p.dashT > 0 ? 1 + (PLAYER.slideMul - 1) * Math.min(1, p.dashT / 5) : 1;   // Sugar Rush: full speed, easing out at the end
   return baseSpeed(world, p, firing) * (p.speedMul || 1) * (p.slowed ? 0.45 : 1) * slide;
 }
 
 /**
- * Sprint and belly slide (shared by server & prediction). Hold Sprint while moving to run
- * faster (no shooting while you sprint). Press Slide while moving to dive into a belly slide:
- * a burst that glides further on wet ground. Sets p.form: 0 on foot, 1 sprint, 2 slide.
+ * Sprint and Sugar Rush (shared by server & prediction). Hold Sprint while moving to run
+ * faster (no shooting while you sprint). Press Rush while moving for a quick burst of speed:
+ * a few fast strides, then back to normal. Sets p.form: 0 on foot, 1 sprint, 2 rush.
  */
 export function stepMoveState(world, p, inp) {
   const ml = Math.hypot(inp.mx || 0, inp.my || 0), moving = ml > 0.2;
   if (inp.ds && !p.prevDs && (p.dashCd || 0) <= 0 && !(p.frog > 0) && moving) {
-    p.dashT = wetUnder(world, p) ? Math.round(PLAYER.slideWetTicks * (LIQUIDS[world.liquid]?.slide || 1)) : PLAYER.slideTicks;
+    p.dashT = PLAYER.slideTicks;
     p.dashCd = Math.round(PLAYER.slideCooldown * (ABILITY.dashCdMul[p.char] || 1));
     p.slx = inp.mx / ml; p.sly = inp.my / ml; p.slideHalf = 0;
   }
   p.prevDs = !!inp.ds;
-  if (p.dashT > 0) {
-    // Wet ground: the slide runs down at half speed.
-    if (wetUnder(world, p)) { p.slideHalf = (p.slideHalf || 0) ^ 1; if (!p.slideHalf) p.dashT--; }
-    else p.dashT--;
-  }
+  if (p.dashT > 0) p.dashT--;
   if (p.dashCd > 0) p.dashCd--;
   p.form = p.dashT > 0 ? 2 : inp.n && moving && !inp.f && !(p.frog > 0) ? 1 : 0;
 }
@@ -134,9 +128,9 @@ function stepHorizontal(world, p, input) {
     if (Math.abs(p.kx) + Math.abs(p.ky) < 0.05) { p.kx = 0; p.ky = 0; }
   }
   if (world.belt && ci0 >= 0 && world.belt[ci0] && (p.z || 0) < 0.35) { const c = world.belt[ci0]; ex += c === 1 ? BELT : c === 2 ? -BELT : 0; ey += c === 3 ? BELT : c === 4 ? -BELT : 0; }
-  // Belly slide: you keep going the way you dove, steering only a little.
+  // Sugar Rush: you keep going the way you started, but can still steer a fair bit (it's running, not gliding).
   if (p.dashT > 0 && p.slx !== undefined) {
-    const k = len > 0.01 ? 0.18 : 0;
+    const k = len > 0.01 ? 0.45 : 0;
     mx = p.slx * (1 - k) + (len > 0.01 ? mx / len : 0) * k; my = p.sly * (1 - k) + (len > 0.01 ? my / len : 0) * k;
   } else if (len < 0.01) {
     // Let go of the stick: brake quickly instead of stopping dead.
@@ -151,7 +145,7 @@ function stepHorizontal(world, p, input) {
   const speed = moveSpeed(world, p, input.f && p.form !== 1);
   const dx = mx * speed, dy = my * speed;
   // Ease into speed and turns (about a sixth of a second), so motion reads as weight, not twitch.
-  // A belly slide is a burst, so it applies at once.
+  // A Sugar Rush is a burst, so it applies at once.
   const acc = p.dashT > 0 ? 1 : 0.38;
   let ox = p.mvx || 0, oy = p.mvy || 0;
   // Starting from (nearly) still: step off at 60% pace, then ease the rest of the way.
@@ -246,7 +240,7 @@ export function lineBlocked(world, x0, y0, x1, y1) {
  * The one input contract shared by people (client -> Match.setInput), bots and prediction:
  *   mx, my  move direction (-1..1)        a   aim yaw (radians)     pt  aim pitch (radians, null = auto)
  *   d       throw distance (px)           f   fire                   n   sprint
- *   ds      slide                         j   jump                   sb  secondary   sp  special
+ *   ds      rush                          j   jump                   sb  secondary   sp  special
  *   seq     input sequence number
  * blankInput() gives every key a safe default, so nothing reads `undefined`.
  */

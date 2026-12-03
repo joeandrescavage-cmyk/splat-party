@@ -177,7 +177,7 @@ function drawBulletin(c) {
     ['#fff', 'MY TOYS', d => { d.fillStyle = '#ff2e88'; d.fillRect(14, 36, 26, 26); d.fillStyle = '#19e3d1'; d.beginPath(); d.arc(66, 48, 13, 0, 7); d.fill(); }],
     ['#fff9c4', 'SPELLING TEST  A+', d => { d.fillStyle = '#e01e37'; d.font = 'bold 26px sans-serif'; d.fillText('A+', 30, 60); }],
     ['#fff', 'MY PET FISH', d => { d.fillStyle = '#ff7a1a'; d.beginPath(); d.ellipse(45, 45, 22, 13, 0, 0, 7); d.fill(); d.fillStyle = '#fff'; d.fillRect(40, 33, 6, 24); }],
-    ['#e3f2fd', 'CLASS RULES', d => { d.fillStyle = '#333'; d.font = '9px sans-serif'; ['1. Be kind', '2. No paint fights', '3. Have fun'].forEach((t, i) => d.fillText(t, 8, 34 + i * 13)); }],
+    ['#e3f2fd', 'CLASS RULES', d => { d.fillStyle = '#333'; d.font = '9px sans-serif'; ['1. Be kind', '2. No dart fights', '3. Have fun'].forEach((t, i) => d.fillText(t, 8, 34 + i * 13)); }],
     ['#fce4ec', 'SCIENCE FAIR', d => { d.fillStyle = '#7bd33f'; d.fillRect(25, 30, 40, 30); d.fillStyle = '#9b5de5'; d.beginPath(); d.arc(45, 30, 12, 0, 7); d.fill(); }],
   ];
   cards.forEach(([bg, title, art], i) => {

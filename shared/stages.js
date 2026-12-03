@@ -61,7 +61,7 @@ export const STAGES = [
     ],
   },
   {
-    id: 'waterpark', name: 'Wet Yourself', theme: 'waterpark',
+    id: 'waterpark', name: 'Tube Town', theme: 'waterpark',
     blurb: 'Slide towers and glowing pools after dark. The giant ducks are watching. Don\'t be weird about it.',
     interactives: [{ t: 'pad', c: [0.30, 0.12] }, { t: 'strip', r: [0.21, 0.52, 0.12, 0.03] }],
     shapes: [

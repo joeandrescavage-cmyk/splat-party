@@ -78,7 +78,11 @@ function saveResults(match, res) {
     if (!p.userId) continue;
     const user = db.userById(p.userId);
     if (!user) continue;
-    const line = res.players.find(l => l.id === p.id);
+    let line = res.players.find(l => l.id === p.id);
+    // Quitting counts as a loss with only what you earned before you left: no win, streak or medals
+    // from the bot that finished your slot.
+    const quit = !!p.disconnected;
+    if (quit) line = { ...line, ...(p.leftWith || {}), won: false, draw: false, medals: [] };
     const won = line.won ?? res.winner === p.team, draw = line.draw ?? res.winner === -1;
     const prog = applyMatch(user.stats, {
       painted: line.painted, splats: line.splats, deaths: line.deaths, specials: line.specials,
@@ -206,7 +210,8 @@ const wss = new WebSocketServer({
 });
 
 wss.on('connection', (ws, req) => {
-  const user = auth.userFromRequest(req);
+  let user = null;
+  try { user = auth.userFromRequest(req); } catch (err) { console.warn('auth on connect failed:', err.message); }   // a bad cookie or DB hiccup: join as a guest
   const client = {
     ws, user, name: user ? user.username : sanitizeName(''),
     loadout: enforceOwnership(sanitizeLoadout(user?.loadout), user?.stats?.owned || null), state: null,

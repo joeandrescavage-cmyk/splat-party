@@ -60,8 +60,8 @@ export class Match {
     this.item = null;
     this.itemSpot = this.centerFloor();
     this.colors = COLOR_PAIRS[Math.floor(Math.random() * COLOR_PAIRS.length)];
-    // Seasonal events: holiday outfits on every stage; holiday paint on the event stage.
-    this.events = activeEvents();
+    // Seasonal events: holiday outfits on every stage; holiday colors on the event stage.
+    this.seasonal = activeEvents();   // kept apart from this.events, the per-snapshot gameplay queue
     const stageEvent = this.stage.event ? eventById(this.stage.event) : null;
     this.outfit = stageEvent?.outfit || null;          // holiday hats belong to the holiday level only
     if (stageEvent) this.colors = stageEvent.colors.slice();
@@ -764,14 +764,12 @@ export class Match {
     for (const mv of moves) {
       const dashBefore = p.dashT;
       stepMoveState(this.world, p, mv);
-      if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id });
+      if (p.dashT > dashBefore) this.events.push({ e: 'dash', v: p.id, x: Math.round(p.x), y: Math.round(p.y) });
       const padBefore = p.padCd || 0;
       stepMovement(this.world, p, mv);
       if ((p.padCd || 0) > padBefore) this.events.push({ e: 'pad', p: p.id, id: p.padHit });
       ejectFromWalls(this.world, p);
     }
-    // Belly slides kick up a little spray where the ground is wet.
-    if (p.form === 2 && this.tick % 3 === 0 && paintUnder(this.world, p)) this.paint(p.x, p.y, 1.2, p.team);
 
     // Drying off: a while after the last hit, the soak meter drains.
     if (this.tick - p.lastHurt > PLAYER.regenDelay * (ABILITY.regenDelayMul[p.char] || 1) && p.hp < p.maxHp) {
@@ -1115,7 +1113,7 @@ export class Match {
     return {
       scores, winner, top, rules: r, target: this.target, mode: this.mode, stage: this.stage.id, stageName: this.stage.name,
       percent: scores,                                   // older clients read this
-      events: this.events.map(e => ({ id: e.id, year: e.year })),
+      events: this.seasonal.map(e => ({ id: e.id, year: e.year })),
       players: this.players.map(p => ({
         id: p.id, name: p.name, team: p.team, bot: p.bot && !p.disconnected,
         painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials, ducks: p.ducks, saves: p.saves, hill: p.hillTime || 0, zombie: !!p.zombie, bestStreak: p.bestStreak,
@@ -1216,6 +1214,8 @@ export class Match {
     if (!p) return;
     // Hand the slot to a bot so the match stays fair for everyone else.
     p.disconnected = true;
+    // Freeze what the player earned themselves; the bot's play after this doesn't count for them.
+    p.leftWith = { painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials };
     p.conn = null;
     p.bot = true;
     p.name = p.name + ' (bot)';

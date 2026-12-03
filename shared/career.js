@@ -2,7 +2,7 @@
 // The story: the sun's going down, the toys are waking up, and every crew in town wants the biggest party.
 // Win each district by tagging the rival crew, peppering the place with darts and grabbing party supplies.
 // The CareerDirector runs inside the match on the server: it tracks the crew's
-// mission, scatters golden paint cans and power-ups, and pays out rewards.
+// mission, scatters golden cans and power-ups, and pays out rewards.
 import { CELL, TICK_RATE, PLAYER } from './config.js';
 
 export const CAREER_RANKS = [
@@ -18,7 +18,7 @@ const DISTRICTS = [
   { id: 'warehouse', name: 'Holy Crate', stage: 'warehouse', ease: 2, intro: 'The Packing Peanuts think their warehouse bash is the best in town. Prove them wrong.' },
   { id: 'docks', name: 'Ship Happens', stage: 'docks', ease: 1, intro: 'The Tide Runners throw a neon pier party every night. Crash it.' },
   { id: 'mall', name: 'What the Mall', stage: 'mall', ease: 1, intro: 'The Food Court Kings are having a party, and you\'re not invited.' },
-  { id: 'waterpark', name: 'Wet Yourself', stage: 'waterpark', ease: 1, intro: 'The Slide Riders took over the slide park and the pool-side arcade.' },
+  { id: 'waterpark', name: 'Tube Town', stage: 'waterpark', ease: 1, intro: 'The Slide Riders took over the slide park and the pool-side arcade.' },
   { id: 'junkyard', name: 'Junk in the Trunk', stage: 'junkyard', ease: 0, intro: 'The Scrap Hounds\' junkyard jam gets loud. Bring extra darts.' },
   { id: 'subway', name: 'Mind the Crap', stage: 'subway', ease: 0, intro: 'The Toy Line crew parties on the last train out of town.' },
   { id: 'pirate', name: 'Booty Call Cove', stage: 'pirate', ease: 0, intro: 'Captain Foambeard\'s shipwreck party has the best loot. Go get it.' },

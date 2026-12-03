@@ -18,7 +18,7 @@ export const EVENTS = [
     stage: 'workshop',
     colors: ['#e3262f', '#1fa64a'],      // Christmas red vs Christmas green
     outfit: 'santa',
-    ammo: 'snow',                        // snowballs, and icy belly slides
+    ammo: 'snow',                        // snowballs
     badgeIcon: '🎅',
   },
   {

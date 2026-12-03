@@ -3,7 +3,7 @@
 //   Right thumb: swipe anywhere to turn your aim.
 //   FIRE:        big button bottom-right (hold to shoot; drag while holding to
 //                keep aiming) plus a small FIRE on the left.
-//   Around FIRE: DASH (jump spot), SWIM (crouch spot), SUB (grenade spot),
+//   Around FIRE: JUMP, RUSH (Sugar Rush), SPRINT, SUB (grenade spot),
 //                SPECIAL on top (glows when charged).
 // Appears automatically on the first touch.
 const AIM_SENS = 0.011;   // radians per pixel of swipe
@@ -27,7 +27,7 @@ export class TouchControls {
       <button class="tbtn fire" aria-label="Fire"><span>🔫</span><small>FIRE</small></button>
       <button class="tbtn fire2" aria-label="Fire"><span>🔫</span></button>
       <button class="tbtn jmp" aria-label="Jump"><span>⤴️</span><small>JUMP</small></button>
-      <button class="tbtn dsh" aria-label="Slide"><span>🛝</span><small>SLIDE</small></button>
+      <button class="tbtn dsh" aria-label="Sugar Rush"><span>🍭</span><small>RUSH</small></button>
       <button class="tbtn swim" aria-label="Sprint"><span>🏃</span><small>SPRINT</small></button>
       <button class="tbtn sub" aria-label="Sub"><span>💣</span><small>SUB</small></button>
       <button class="tbtn spc" aria-label="Special"><span>✨</span><small>SPECIAL</small></button>`;

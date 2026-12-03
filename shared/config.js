@@ -80,20 +80,20 @@ export const PLAYER = {
   stationRadius: 34,       // pixels
   specialCells: 1400,      // special gauge size; filled by soaking people (see chargePerHp)
   chargePerHp: 4.2,        // gauge per point of water you land on an opponent
-  // Belly slide: press while moving. Lasts longer on wet ground.
-  slideTicks: 18,
-  slideWetTicks: 34,
-  slideCooldown: 54,
-  slideMul: 1.9,
+  // Sugar Rush: press while moving for a quick burst of running, a few strides, then back to normal.
+  // (Keys keep their old "slide" names so saved settings and older clients line up.)
+  slideTicks: 11,          // about a third of a second
+  slideCooldown: 45,       // 1.5 s between rushes
+  slideMul: 2.15,          // top speed of the burst, easing back to normal over its last few ticks
   climbRate: 0.42,         // holding Jump against a wall: how fast you clamber up (per tick)
   dryTicks: 12 * 30,       // spilled water dries after this long
 };
 
-// What everyone throws. Plain water most of the year; holiday levels swap it.
-// color: puddles and splashes; alpha: how see-through puddles are; slide: belly slides glide further.
+// Tints for the darts stuck around the floor. Plain most of the year; holiday levels swap it.
+// color: tint; alpha: how see-through; slide: unused (kept for older saves).
 // Weather, picked at random for each match (everyone in the match sees the same sky).
-// Rain is never dark: a soft grey-blue sky, puddles that last longer, and rain sounds.
-//   dry: how much longer spilled water lasts (puddles you can slide through).
+// Rain is never dark: a soft grey-blue sky, and rain sounds.
+//   dry: how much longer stuck darts stay on the floor.
 export const WEATHER = {
   sun:    { name: 'Golden Hour', icon: '🌅', weight: 10, dry: 1 },
   rain:   { name: 'Neon Rain',  icon: '🌧️', weight: 2, dry: 1.6, sky: '#b4cbdc', light: 0.8, rate: 1 },
@@ -188,7 +188,7 @@ export const CHARACTERS = {
   sage:  { name: 'Bounce', species: 'Black satin jacket, pink high-tops', desc: "Falls over constantly. Gets back up faster.", ability: 'Shake It Off', abilityDesc: 'Recovers from hits 50% faster.' },
   atlas: { name: 'Bumper', species: 'Orange windbreaker, navy track pants', desc: "Built like a bumper car with no brakes.", ability: 'Crumple Zone', abilityDesc: '120 health instead of 100.', maxHp: 120 },
   luna:  { name: 'Bolt', species: 'Blue hair, hypercolour tee', desc: "Waits for the lightning. Is the lightning.", ability: 'Storm Front', abilityDesc: 'Enemies who get too close get zapped.' },
-  finn:  { name: 'Rocket', species: 'Teal track suit, white high-tops', desc: "Needs a running start. Then needs a helmet.", ability: 'Full Throttle', abilityDesc: 'Belly slide recharges 25% faster.' },
+  finn:  { name: 'Rocket', species: 'Teal track suit, white high-tops', desc: "Needs a running start. Then needs a helmet.", ability: 'Full Throttle', abilityDesc: 'Sugar Rush recharges 25% faster.' },
   cole:  { name: 'Big Shot', species: 'Navy satin jacket, gold sleeves', desc: "Owns three arcades. In their head.", ability: 'Compound Interest', abilityDesc: 'Secondaries use 25% less ammo.' },
   jax:   { name: 'Rewind', species: 'Pink windbreaker, black bike shorts', desc: "Hits rewind on every bad day. Be kind, rewind.", ability: 'Do-Over', abilityDesc: 'Starts recovering 40% sooner.' },
   mika:  { name: 'Hype', species: 'Hypercolour tee, black leggings', desc: "Basically a walking billboard. Thirty feet tall in spirit.", ability: 'Billboard', abilityDesc: 'Special gauge fills 15% faster.' },

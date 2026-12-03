@@ -65,6 +65,13 @@ try {
   ok((await register('xXsh1tXx')).status === 400, 'bad-word username rejected');
   const me = await (await fetch(`${BASE}/api/me`, { headers: { cookie: a.cookie } })).json();
   ok(me.user?.username === 'Coral_Fan', '/api/me returns the logged-in user');
+  // A malformed cookie must not crash the server (HTTP or WebSocket).
+  const badMe = await fetch(`${BASE}/api/me`, { headers: { cookie: 'sp_session=%E0' } });
+  ok(badMe.status === 200 && !(await badMe.json()).user, 'malformed cookie on HTTP is treated as logged out');
+  const bad = new Client('sp_session=%E0%A4%A'); await bad.open;
+  const hello = await bad.wait(() => true, 4000, 'hello after bad cookie').catch(() => null);
+  ok(!!hello && srv.exitCode === null, 'malformed cookie on WebSocket connects as a guest, server stays up');
+  bad.close();
 
   console.log('Friends & presence');
   const A = new Client(a.cookie), B = new Client(b.cookie);

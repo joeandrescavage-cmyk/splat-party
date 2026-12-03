@@ -1013,7 +1013,7 @@ export class Game {
     if (m.fm && !this.finalMinute) {
       this.finalMinute = true; this.audio?.overdrive(true);
       this.banner('FINAL MINUTE!', 'final');
-      if (!this.init.career) this.toast('Final minute: tanks refill faster and specials charge quicker.');
+      if (!this.init.career) this.toast('Final minute: darts reload faster and specials charge quicker.');
     }
     if (m.sc) this.updateRace(m.sc);
     if (this.state === 'countdown') {
@@ -1177,7 +1177,12 @@ export class Game {
         } else this.feed(`${p.name} is on a ${e.n}-tag streak: ${s.icon} ${s.name}!`, p.team);
         break;
       }
-      case 'dash': if (e.v === this.myId) this.audio?.dash(); break;
+      case 'dash': {           // Sugar Rush: a pop of candy-bright sparkles at the feet
+        if (e.v === this.myId) this.audio?.dash();
+        const t = this.infos.get(e.v)?.team;
+        if (t !== undefined && e.x !== undefined) this.burst(t, e.x, e.y, 6, 0.4, 0.45);
+        break;
+      }
       case 'qc': {
         const p = info(e.p);
         if (!p || p.team !== this.myTeam) break;                     // team callouts only
@@ -1282,7 +1287,7 @@ export class Game {
     if (k.has('arrowright')) this.yaw += 2.6 * step;
     let fire = this.mouse.down || k.has(b.fire2);
     let sprint = k.has(b.swim);          // the 'swim' binding is Sprint now (kept so saved key setups still work)
-    let dash = k.has(b.dash);            // Slide
+    let dash = k.has(b.dash);            // Sugar Rush
     let ads = this.mouse.right;
     let jump = k.has(b.jump);
 
@@ -1312,7 +1317,7 @@ export class Game {
       if (t.special) this.edge.sp = true;
     }
     // ---- Controller: left stick moves, right stick turns, RT shoots, LT aims, L3 or LB sprints, A jumps
-    // (hold to climb), B or X slides, RB secondary, Y or R3 special, d-pad quick chat, View map, Menu leaves.
+    // (hold to climb), B or X Sugar Rush, RB secondary, Y or R3 special, d-pad quick chat, View map, Menu leaves.
     const gp = pad.read();
     this.padFire = false;
     if (gp) {
@@ -1520,14 +1525,13 @@ export class Game {
       view.shadow.position.set(toX(x), surf + 0.06, toZ(y));
       view.air = pz > surf + 0.25;
 
-      // Belly slides leave a wake of rings across wet ground.
       if (false) {          // no wet wakes with foam darts
         view.wakeT = (view.wakeT || 0) + dt;
         if (view.wakeT >= 0.08) { view.wakeT = 0; this.wake(info.team, x, y, surf); }
       }
       const mine = id === this.myId;
       const ally = info.team === this.myTeam;
-      // Movement state: 0 on foot, 1 sprinting, 2 belly sliding, 3 climbing.
+      // Movement state: 0 on foot, 1 sprinting, 2 Sugar Rush, 3 climbing.
       const imp = true;
       view.form = form;
       view.p.tilt.setEnabled(true);
@@ -1582,11 +1586,6 @@ export class Game {
           view.stepAcc = 0; view.foot = !view.foot;
           if (false) this.footprint(x, y, surf, view.mvAng ?? ang, view.foot ? 1 : -1);
         }
-      }
-      // Muzzle spray particles for anyone firing.
-      if ((mine ? this.isFiring() : pb.firing) && imp && Math.random() < 0.35) {
-        const hx = x + Math.cos(ang) * 14, hy = y + Math.sin(ang) * 14;
-        this.burst(info.team, hx, hy, 2, 1.8, 0.5);
       }
       this.setTag(id, view, x, y, pb, info, mine);
     }
@@ -1662,9 +1661,9 @@ export class Game {
     this.stepT = (this.stepT || 0) + 1;
     const w = this.world, ci = Math.floor(me.y / CELL) * w.w + Math.floor(me.x / CELL);
     void own; void ci; void w;
-    if (me.form === 2 && under && this.stepT % 4 === 0) a.bubble();                   // swooshing through puddles
+    if (me.form === 2 && this.stepT % 3 === 0) a.step(false);                         // quick patter of a Sugar Rush
     if (me.climb && this.stepT % 6 === 0) a.squeak();                                  // scrambling up a wall
-    if ((me.form === 0 || me.form === 1) && moving && this.stepT % (me.form === 1 ? 6 : 9) === 0 && under) a.step(true);   // splashy steps
+    if ((me.form === 0 || me.form === 1) && moving && this.stepT % (me.form === 1 ? 6 : 9) === 0 && under) a.step(true);   // footsteps
   }
 
   /** Walk cycle, arm swing, recoil, breathing and waddle: puppets feel alive instead of sliding. */
@@ -1674,7 +1673,7 @@ export class Game {
     // Modelled characters: pick the right skeletal animation for what the player is doing.
     if (p.anim) {
       const zv = view.zv || 0;
-      if (view.form === 2) p.anim('jump', 1, false);                          // belly slide: arms out in front
+      if (view.form === 2) p.anim('sprint', 2.7);                              // Sugar Rush: legs going flat out
       else if (view.form === 3) p.anim('walk', 1.7);                          // scrambling up a wall
       else if (view.form === 1 && !view.air) p.anim('sprint', RUN_RATE(speed));
       else if (view.air) p.anim(zv >= 0 ? 'jump' : 'fall', 1, false);
@@ -1703,9 +1702,9 @@ export class Game {
     // Lean into the run, back when braking or backpedaling; bank into turns and sidesteps.
     const fwdLean = clamp((view.fwd || 0) / 140, 1) * 0.2 + clamp((view.accel || 0) / 900, 1) * 0.1;
     const sideLean = clamp((view.side || 0) / 140, 1) * -0.14 - clamp((view.turnRate || 0) / 9, 1) * 0.12;
-    // Belly slide: dive flat onto your front. Climbing: lean into the wall.
-    const poseLean = view.form === 2 ? 1.32 : view.form === 3 ? 0.35 : fwdLean;
-    p.tilt.rotation.x = lerp(p.tilt.rotation.x, poseLean, view.form === 2 ? Math.min(1, dt * 18) : k);
+    // Sugar Rush: head-down lean into the burst. Climbing: lean into the wall.
+    const poseLean = view.form === 2 ? 0.3 : view.form === 3 ? 0.35 : fwdLean;
+    p.tilt.rotation.x = lerp(p.tilt.rotation.x, poseLean, view.form === 2 ? Math.min(1, dt * 16) : k);
     view.bank = lerp(view.bank || 0, sideLean, k);
     // Weight shift when idle; waddle + hip sway when walking.
     const idleSway = (1 - a) * Math.sin(t * 0.9 + view.p.seed) * 0.035;
@@ -2112,7 +2111,7 @@ export class Game {
       <div class="hud-bottom">
         <div class="ink"><div class="ink-fill"></div><span>DARTS</span></div>
         <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
-        <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🛝</b><span>SLIDE</span></div>
+        <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🍭</b><span>RUSH</span></div>
         <div class="buff"></div>
         ${`<div class="streak" aria-label="Tag streak">${STREAKS.map(s => `<span data-at="${s.at}" title="${s.at} in a row: ${s.name}"><i>${s.icon}</i><small>${s.at}</small></span>`).join('')}<b></b></div>`}
       </div>
@@ -2381,7 +2380,7 @@ export class Game {
     const cd = this.me.dashCd / PLAYER.slideCooldown;
     e.dashFg.style.strokeDashoffset = `${97.4 * cd}`;
     e.dash.classList.toggle('ready', cd <= 0);
-    e.buff.textContent = this.me.giantSecs > 0 ? `🚿 ${this.me.giantSecs}s` : this.me.buffSecs > 0 ? `${this.init.item.icon} ${this.me.buffSecs}s` : '';
+    e.buff.textContent = this.me.giantSecs > 0 ? `💥 ${this.me.giantSecs}s` : this.me.buffSecs > 0 ? `${this.init.item.icon} ${this.me.buffSecs}s` : '';
     if (e.streak) {
       const n = this.me.streak || 0;
       if (n !== this.lastStreakN) {

@@ -7,7 +7,7 @@ const STEPS = [
   { key: 'paint', title: 'Fire darts', text: 'Hold <kbd>Left-click</kbd> to fire. Darts fly to the crosshair, and it goes pink when someone\'s in line.', touch: 'Hold the big 🔫 FIRE button. Drag it to aim while you shoot.' },
   { key: 'aim', title: 'Aim over your shoulder', text: 'Hold <kbd>Right-click</kbd> to zoom in over your shoulder for careful shots.', touch: 'Drag on the right side while you shoot to aim. (On a controller, hold LT.)' },
   { key: 'swim', title: 'Sprint', text: 'Hold <kbd>Shift</kbd> to sprint. You can\'t shoot while sprinting, so let go when the fight starts.', touch: 'Hold the 🏃 SPRINT button while you move.' },
-  { key: 'dash', title: 'Belly slide!', text: 'Press <kbd>F</kbd> while moving to dive into a belly slide. Toys love a good dive.', touch: 'Tap the 🛝 SLIDE button while you move.' },
+  { key: 'dash', title: 'Sugar Rush!', text: 'Press <kbd>F</kbd> while moving for a Sugar Rush: a quick burst of top speed for a few steps. Great for ducking behind cover.', touch: 'Tap the 🍭 RUSH button while you move.' },
   { key: 'refill', title: 'Reload your darts', text: 'Your dart mag is almost empty (bar at the bottom). It reloads slowly by itself, or fast in the ring by an <b>ammo crate</b>. Go reload!', touch: 'Walk into the ring by an ammo crate to reload fast.' },
   { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
   { key: 'climb', title: 'Climb', text: 'Walk into a tall box or low wall and <b>hold</b> <kbd>Space</kbd> to climb up on top.', touch: 'Walk into a tall box and hold ⤴️ JUMP to climb it.' },
@@ -124,7 +124,7 @@ export class Training {
       this.done = true;
       this.el.querySelector('.tr-dots').innerHTML = STEPS.map(() => '<i class="ok"></i>').join('');
       this.el.querySelector('.tr-title').textContent = '🎉 You\'re ready!';
-      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>tag everyone, stay untagged, talk a little trash</b>. Reload at ammo crates, and belly slide to get around fast!';
+      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>tag everyone, stay untagged, talk a little trash</b>. Reload at ammo crates, and Sugar Rush to get out of trouble fast!';
       this.el.querySelector('.tr-skip').remove();
       this.onDone?.();
       return;

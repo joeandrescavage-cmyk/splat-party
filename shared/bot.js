@@ -99,7 +99,7 @@ export class BotBrain {
     return best;
   }
 
-  /** Somewhere to go: the nearest hose or sprinkler when the tank is low, otherwise go hunting. */
+  /** Somewhere to go: the nearest ammo crate when the mag is low, otherwise go hunting. */
   pickTarget(refill) {
     const p = this.p, w = this.m.world, m = this.m;
     if (refill && m.stations?.length) {
@@ -113,9 +113,15 @@ export class BotBrain {
       this.target = { x: m.hill.x + Math.cos(an) * d, y: m.hill.y + Math.sin(an) * d };
       if (this.passable(this.target)) { this.planPath(); return; }
     }
-    // Hunting: head for an opponent (roughly where they are), or roam the middle of the map.
+    // The anchor holds our half instead of roaming.
+    if (this.isAnchor() && Math.random() < 0.85) {
+      const t = this.guardSpot();
+      if (t) { this.target = t; this.planPath(); return; }
+    }
+    // Hunting: nobody in sight, so go find someone (roughly where they are, flanking by lane),
+    // or roam this bot's own lane through the middle of the map.
     const foes = m.players.filter(q => q.alive && q.squad !== p.squad);
-    if (foes.length && Math.random() < 0.6) {
+    if (foes.length && Math.random() < 0.72) {
       const q = foes[Math.floor(Math.random() * foes.length)];
       // Flank: offset sideways from the line between us, by this bot's favourite lane.
       const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
@@ -143,6 +149,32 @@ export class BotBrain {
     }
     this.target = best;
     this.planPath();
+  }
+
+  /**
+   * Team modes (Crew Clash, Duck Heist): one bot per side hangs back and holds the home half, so a
+   * rush doesn't walk straight into an empty base. It's the lowest-numbered bot still on the team,
+   * and only when the team has at least three players. It still fights anything that comes close.
+   */
+  isAnchor() {
+    const p = this.p, m = this.m;
+    if (!(m.rules === 'tdm' || m.rules === 'confirm') || !m.nests?.[p.team]) return false;
+    const mates = m.players.filter(q => q.team === p.team);
+    if (mates.length < 3) return false;
+    const bot = mates.filter(q => q.bot).sort((a, b) => a.id - b.id)[0];
+    return bot === p;
+  }
+
+  /** A spot on our own side, a third of the way from home toward the middle, spread a little. */
+  guardSpot() {
+    const p = this.p, m = this.m, w = m.world, n = m.nests[p.team];
+    const hx = (n.x + 0.5) * CELL, hy = (n.y + 0.5) * CELL, cx = w.w * CELL / 2, cy = w.h * CELL / 2;
+    for (let k = 0; k < 8; k++) {
+      const f = 0.3 + Math.random() * 0.15, j = 70;
+      const t = { x: hx + (cx - hx) * f + (Math.random() - 0.5) * j * 2, y: hy + (cy - hy) * f + (Math.random() - 0.5) * j * 2 };
+      if (this.passable(t)) return t;
+    }
+    return null;
   }
 
   passable(t) {
@@ -180,7 +212,7 @@ export class BotBrain {
     if (this.handicap > 0 && (m.tick + p.id * 17) % 90 < this.handicap * 17) return;
 
     const g = MAINS[p.main];
-    // Water: head for a hose or sprinkler when the tank runs low.
+    // Darts: head for an ammo crate when the mag runs low.
     if (p.ink < 12 && !this.refilling) { this.refilling = true; this.pickTarget(true); }
     if (this.refilling && p.ink > 85) { this.refilling = false; this.pickTarget(false); }
 
@@ -205,7 +237,7 @@ export class BotBrain {
     // Zombies always chase; survivors keep moving.
     if (p.zombie && enemy && m.tick % 20 === 0) { this.target = { x: enemy.x, y: enemy.y }; this.planPath(); }
     // Chase enemies (the braver bots more often).
-    if (enemy && !this.refilling && this.aggression > 0.35 && m.tick % 30 === 0) {
+    if (enemy && !this.refilling && this.aggression > 0.35 && m.tick % 30 === 0 && !(this.isAnchor() && Math.hypot(enemy.x - p.x, enemy.y - p.y) > 160)) {
       this.target = { x: enemy.x, y: enemy.y }; this.planPath();
     }
 
@@ -215,7 +247,7 @@ export class BotBrain {
     if (this.path.length) {
       moveAng = Math.atan2(this.path[0].y - p.y, this.path[0].x - p.x);
     } else if (this.refilling && m.stationAt?.(p)) {
-      moveAng = null;                                  // stand at the hose until the tank is full
+      moveAng = null;                                  // stand at the ammo crate until reloaded
     } else {
       this.pickTarget(this.refilling);
     }
@@ -252,7 +284,7 @@ export class BotBrain {
         // Re-plan a getaway route now and then so it doesn't run itself into a corner.
         if (m.tick % 45 === p.id % 45) { this.target = { x: p.x + Math.cos(away) * 260, y: p.y + Math.sin(away) * 260 }; if (this.passable(this.target)) this.planPath(); else this.target = null; }
         inp.n = zd < 130; // sprint to create separation
-        if (zd < 75 && Math.random() < 0.08) inp.ds = true; // slide away when pressured close
+        if (zd < 75 && Math.random() < 0.08) inp.ds = true; // Sugar Rush away when pressured close
 
         if (this.nerve < 0.5 || zd < 80) {
           inp.a = fa;
@@ -284,7 +316,7 @@ export class BotBrain {
       if (this.stuckT >= 2 && moveAng !== null) { const side = (p.id % 2 ? 1 : -1) * Math.PI / 2; inp.mx = Math.cos(moveAng + side * 0.8); inp.my = Math.sin(moveAng + side * 0.8); }
     }
 
-    // Sprint between fights (and away from them when the tank is dry).
+    // Sprint between fights (and away from them when out of darts).
     if (this.refilling) { inp.n = this.path.length > 1; return; }
     if (!enemy && this.path.length > 2) { inp.n = true; return; }
 
@@ -297,11 +329,12 @@ export class BotBrain {
       if (g.kind === 'roller') { inp.mx = Math.cos(inp.a); inp.my = Math.sin(inp.a); }
       if (p.ink > SUBS[p.sub].cost + 15 && Math.random() < 0.008) inp.sb = true;
     } else {
-      // Nobody in sight: look where we're going and save water.
-      inp.a = moveAng ?? p.a;
+      // Nobody in sight: look where we're going. An anchor at its post watches the middle instead.
+      if (moveAng === null && this.isAnchor()) inp.a = Math.atan2(m.world.h * CELL / 2 - p.y, m.world.w * CELL / 2 - p.x);
+      else inp.a = moveAng ?? p.a;
     }
     if (p.charge >= PLAYER.specialCells && ((enemy && Math.random() < 0.15) || Math.random() < 0.004)) inp.sp = true;
-    // Belly slide into (or out of) a fight now and then.
+    // Sugar Rush into (or out of) a fight now and then.
     if (moveAng !== null && ((m.item && Math.random() < 0.03) || (enemy && Math.random() < (p.hp < 50 ? 0.05 : 0.012)))) inp.ds = true;
   }
 }
