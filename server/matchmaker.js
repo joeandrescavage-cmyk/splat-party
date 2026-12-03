@@ -171,7 +171,8 @@ export class Matchmaker {
       if (g.party) {
         // Leaving a queued party takes the whole party out of the queue.
         g.party.queued = null;
-        for (const c of g.clients) if (c !== client) this.setState(c, { where: 'lobby', code: g.party.code });
+        // Only bring back members still waiting in this queue, never someone who already left or disconnected.
+        for (const c of g.clients) if (c !== client && c.state?.where === 'queue') this.setState(c, { where: 'lobby', code: g.party.code });
         this.broadcastLobby(g.party);
       }
       this.broadcastQueue(mode);
