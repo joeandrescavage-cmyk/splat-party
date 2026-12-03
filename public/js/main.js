@@ -1,6 +1,6 @@
 // Menus, accounts, friends, parties, results: everything outside the match.
 /* global BABYLON */
-import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, PUBLIC_MODES, DEFAULT_MODE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS } from '/shared/config.js';
+import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, PUBLIC_MODES, LAUNCH_PLAYLIST, DEFAULT_MODE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS } from '/shared/config.js';
 const modeName = m => MODES[m]?.name || m;
 import { STAGES, stageById, currentRotation } from '/shared/stages.js';
 import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel, applyMatch, emptyStats } from '/shared/progression.js';
@@ -701,6 +701,7 @@ function showResults(endMsg, game, conn) {
       <h1 class="${won ? 'win' : 'lose'}">${resultTitle(rules, won, draw, meLine, scores, myTeam)}</h1>
       <p class="final-score">${resultScore(rules, scores, myTeam, colors, meLine, res.players.length)}</p>
       <p class="hint">${esc(res.stageName)} · ${esc(modeName(res.mode))}</p>
+      <p class="hint res-count">${(() => { const b = res.players.filter(p => p.bot).length, h = res.players.length - b; return `${h} player${h === 1 ? '' : 's'}${b ? ` + ${b} 🤖 bot${b === 1 ? '' : 's'}` : ''}`; })()}</p>
     </div>
     ${podium}
     <div class="res-players">${teamBlock(myTeam)}${teamBlock(1 - myTeam)}</div>
@@ -1003,6 +1004,8 @@ window.addEventListener('sp-stale', () => {
 
 net.on('welcome', async m => {
   if (refreshIfStale(m.build)) return;
+  // The server decides the launch playlist (it can be switched on in .env); use the same one here.
+  if (m.playlist) { Object.assign(LAUNCH_PLAYLIST, m.playlist); renderPlay(); }
   S.rotation = m.rotation;
   S.ice = m.ice;
   if (m.user && !S.user) await refreshMe();
@@ -1187,9 +1190,11 @@ function renderDaily() {
 async function shareInvite(code) {
   const url = `${location.origin}/?join=${code}`;
   try {
-    if (navigator.share && isTouchDevice()) await navigator.share({ title: 'Splat Party', text: 'Join my foam dart fight!', url });
-    else { await navigator.clipboard.writeText(url); toast('🔗 Invite link copied! Paste it to a friend.', 'party'); }
-  } catch { modal(`<h2>Invite link</h2><p>Copy this and send it to a friend:</p><input value="${url}" readonly style="width:100%" onfocus="this.select()">`); }
+    if (navigator.share && isTouchDevice()) { await navigator.share({ title: 'Splat Party', text: 'Join my foam dart fight!', url }); toast('🔗 Invite sent! We\'ll tell you when they join.', 'party'); }
+    else { await navigator.clipboard.writeText(url); toast('🔗 Link copied! Paste it to a friend. We\'ll tell you when they join.', 'party'); }
+  } catch (e) {
+    if (e?.name === 'AbortError') return;   // closed the share sheet
+    modal(`<h2>Invite link</h2><p>Copy this and send it to a friend:</p><input value="${url}" readonly style="width:100%" onfocus="this.select()">`); }
 }
 $('#party-invite').onclick = () => {
   const inv = S.party?.invite; if (!inv) return;

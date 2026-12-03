@@ -66,6 +66,8 @@ The recommended setup is one Linux VPS (e.g. Hetzner Cloud CX22, 2 vCPU / 4 GB, 
 | `TURN_URL` / `TURN_USER` / `TURN_PASS` | | TURN relay for voice chat behind strict firewalls |
 | `EVENT_TIMEZONE` | America/New_York | Time zone that holiday events start and end in |
 | `ALLOWED_ORIGINS` | | Optional comma-separated list of allowed site origins |
+| `LAUNCH_PLAYLIST` | off | `1` limits public matchmaking to the launch playlist (Practice and private parties keep everything). The server log says at startup whether it's on |
+| `LAUNCH_MODES` / `LAUNCH_STAGES` | see `shared/config.js` | Optional comma-separated ids to override the playlist's modes and stages |
 
 ### Google sign-in
 

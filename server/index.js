@@ -7,7 +7,8 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { TICK_RATE, sanitizeLoadout, sanitizeName } from '../shared/config.js';
+import { TICK_RATE, sanitizeLoadout, sanitizeName, LAUNCH_PLAYLIST, MODES } from '../shared/config.js';
+import { matchmakingModes } from '../shared/season.js';
 import { enforceOwnership } from '../shared/shop.js';
 import { currentRotation, STAGES } from '../shared/stages.js';
 import { Matchmaker } from './matchmaker.js';
@@ -34,6 +35,17 @@ const ICE_SERVERS = [{ urls: env('STUN_URL', 'stun:stun.l.google.com:19302') }];
 if (env('TURN_URL')) ICE_SERVERS.push({ urls: env('TURN_URL'), username: env('TURN_USER', ''), credential: env('TURN_PASS', '') });
 const DATA_DIR = env('DATA_DIR', path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data'));
 const TRUST_PROXY = env('TRUST_PROXY', '0') === '1';
+// Launch playlist (see shared/config.js). LAUNCH_PLAYLIST=1 turns it on; LAUNCH_MODES and
+// LAUNCH_STAGES (comma-separated ids) override the lists. Unknown ids are ignored.
+{
+  const list = (k, ok) => String(env(k, '')).split(',').map(x => x.trim()).filter(ok);
+  const v = String(env('LAUNCH_PLAYLIST', '')).toLowerCase();
+  if (v) LAUNCH_PLAYLIST.on = ['1', 'true', 'on', 'yes'].includes(v);
+  const modes = list('LAUNCH_MODES', m => MODES[m] && !MODES[m].hidden);
+  if (modes.length) LAUNCH_PLAYLIST.modes = modes;
+  const stages = list('LAUNCH_STAGES', id => STAGES.some(st => st.id === id && !st.event && !st.career && !st.classic));
+  if (stages.length >= 2) LAUNCH_PLAYLIST.stages = stages;
+}
 const COOKIE_SECURE = env('COOKIE_SECURE') === undefined ? undefined : env('COOKIE_SECURE') === '1';
 
 const log = {
@@ -234,6 +246,7 @@ wss.on('connection', (ws, req) => {
 
   client.send({
     t: 'welcome', build: BUILD, rotation: currentRotation(), now: Date.now(), tickRate: TICK_RATE, user: publicProfile(user),
+    playlist: { on: LAUNCH_PLAYLIST.on, modes: LAUNCH_PLAYLIST.modes, featured: LAUNCH_PLAYLIST.featured, stages: LAUNCH_PLAYLIST.stages },
     ice: ICE_SERVERS,
   });
   social.onConnect(client);
@@ -309,7 +322,12 @@ function loop() {
 }
 loop();
 
-server.listen(PORT, HOST, () => log.info(`Splat Party listening on http://${HOST}:${PORT}`));
+server.listen(PORT, HOST, () => {
+  log.info(`Splat Party listening on http://${HOST}:${PORT}`);
+  log.info(LAUNCH_PLAYLIST.on
+    ? `Launch playlist ON: matchmaking modes ${matchmakingModes().join(', ')} (this week); stages ${LAUNCH_PLAYLIST.stages.join(', ')}. Practice and private parties keep everything.`
+    : 'Launch playlist off: every public mode and stage is in matchmaking (set LAUNCH_PLAYLIST=1 in .env to narrow it).');
+});
 
 // ------------------------------------------------------------------ Graceful shutdown
 function shutdown(signal) {

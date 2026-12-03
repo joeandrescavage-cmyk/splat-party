@@ -1,6 +1,6 @@
 name: CI
 on:
-  push: { branches: [main] }
+  push:              # every branch, so a broken commit shows up before it reaches main and the droplet
   pull_request:
 jobs:
   test:

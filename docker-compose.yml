@@ -17,6 +17,11 @@ services:
       - TURN_USER=${TURN_USER:-}
       - TURN_PASS=${TURN_PASS:-}
       - EVENT_TIMEZONE=${EVENT_TIMEZONE:-America/New_York}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+      # Launch playlist (see README): LAUNCH_PLAYLIST=1 narrows public matchmaking.
+      - LAUNCH_PLAYLIST=${LAUNCH_PLAYLIST:-}
+      - LAUNCH_MODES=${LAUNCH_MODES:-}
+      - LAUNCH_STAGES=${LAUNCH_STAGES:-}
       # Sized for a 1 CPU / 2 GB server: plenty of headroom (one core runs ~200 4v4 matches).
       - MAX_MATCHES=${MAX_MATCHES:-120}
       - MAX_CONNECTIONS=${MAX_CONNECTIONS:-1500}
