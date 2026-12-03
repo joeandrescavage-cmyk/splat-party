@@ -139,8 +139,7 @@ const mm = new Matchmaker({
 social = createSocial({ db, mm, log, voiceSweepMs: Number(env('VOICE_SWEEP_MS', '5000')) || 5000 });
 mm.canShareParty = social.canShareParty;
 mm.friendOfMember = social.friendOfMember;
-// Parties made by under-13 accounts start friends-only (invite links only work for friends).
-mm.defaultAccess = c => (c.user && db.voice(c.user.id).age_group === 'under13' ? 'friends' : 'link');
+mm.defaultAccess = social.defaultAccess;
 const startedAt = Date.now();
 let draining = false;
 
@@ -276,6 +275,7 @@ wss.on('connection', (ws, req) => {
       case 'queue': mm.enqueue(client, String(msg.mode)); break;
       case 'vote': mm.vote(client, String(msg.stage)); break;
       case 'cancel': case 'leave': mm.removeEverywhere(client); client.send({ t: 'menu' }); break;
+      case 'rejoin': mm.rejoin(client, msg.token); break;
       case 'unqueue': mm.unqueue(client); break;
       case 'create': mm.createLobby(client, String(msg.mode)); break;
       case 'join': mm.joinLobby(client, msg.code); break;
@@ -287,7 +287,7 @@ wss.on('connection', (ws, req) => {
       default: social.handle(client, msg);
     }
   });
-  ws.on('close', () => { mm.removeEverywhere(client); social.onDisconnect(client); });
+  ws.on('close', () => { mm.removeEverywhere(client, { dropped: true }); social.onDisconnect(client); });
   ws.on('error', () => {});
 });
 

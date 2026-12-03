@@ -28,6 +28,7 @@ const displayName = c => (c.user ? c.user.username : c.name);
 const INVITE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I: easy to read out and type
 const INVITE_MS = 30 * 60 * 1000;                          // invite links work for 30 minutes
 const INVITE_BAD = 'That invite isn\'t valid. Ask your friend for a new link.';
+const REJOIN_MS = 20000;   // how long a dropped player's match slot waits for them
 const JOIN_PER_MIN = 10;                                   // join attempts per connection per minute (twice that per address)
 
 /** Three stages to vote on while waiting: holiday stages first, then the rotation, then a wildcard. */
@@ -50,7 +51,7 @@ export function voteWinner(options, votes, clients) {
 }
 
 export class Matchmaker {
-  constructor({ botFillSeconds = 30, matchSeconds, countdownSeconds, maxMatches = 500, log = console, onResult, onStatus, onCareerReward, careerDone }) {
+  constructor({ botFillSeconds = 30, matchSeconds, countdownSeconds, maxMatches = 500, log = console, onResult, onStatus, onCareerReward, careerDone, rejoinMs }) {
     this.onCareerReward = onCareerReward; this.careerDone = careerDone;
     this.botFillMs = botFillSeconds * 1000;
     this.matchSeconds = matchSeconds;
@@ -65,6 +66,8 @@ export class Matchmaker {
     this.invites = new Map(); // invite code -> lobby
     this.joinByIp = new Map(); // address -> recent join attempt times
     this.matches = new Set();
+    this.rejoins = new Map();   // rejoin token -> { match, playerId, userId, code, until }
+    this.rejoinMs = rejoinMs ?? REJOIN_MS;
     this.draining = false;
   }
 
@@ -342,7 +345,7 @@ export class Matchmaker {
       crew = lobby.members.slice();
     } else this.removeEverywhere(client);
     const ids = new Set(MISSIONS.map(m => m.id));
-    const done = client.user ? (this.careerDone?.(client) || []) : (Array.isArray(guestDone) ? guestDone.filter(x => ids.has(x)).slice(0, 20) : []);
+    const done = client.user ? (this.careerDone?.(client) || []) : (Array.isArray(guestDone) ? [...new Set(guestDone)].filter(x => ids.has(x)).slice(0, MISSIONS.length) : []);
     let ch = Number.isInteger(chapter) ? chapter : currentChapter(done);
     if (!CHAPTERS[ch] || !chapterUnlocked(done, ch)) ch = currentChapter(done);
     this.startMatch('career', [crew, []], lobby ? [lobby] : [], true, { stageId: CHAPTERS[ch].stage, seconds: CAREER_SECONDS, countdown: 3, career: { done, chapter: ch } });
@@ -417,10 +420,16 @@ export class Matchmaker {
     match.parties = parties;
     this.matches.add(match);
     for (const p of parties) { p.match = match; p.queued = null; }
+    match.rejoinTokens = [];
     match.players.forEach(p => {
       if (!p.conn) return;
       this.setState(p.conn, { where: 'match', match, playerId: p.id, code: p.conn.state?.code });
-      p.conn.send(match.initMessage(p));
+      // A private token that lets this player's next connection take the slot back after a drop.
+      const token = crypto.randomBytes(16).toString('base64url');
+      this.rejoins.set(token, { match, playerId: p.id, userId: p.conn.user?.id ?? null, code: p.conn.state?.code || null, until: 0 });
+      match.rejoinTokens.push(token);
+      p.conn.rejoinToken = token;
+      p.conn.send({ ...match.initMessage(p), rejoin: token });
     });
     for (const p of parties) this.broadcastLobby(p); // members waiting in the party see "in match"
     this.log.info?.(`match ${match.id} start mode=${mode} stage=${stageId} humans=${humans.length}`);
@@ -428,6 +437,7 @@ export class Matchmaker {
 
   endMatch(match) {
     if (!this.matches.delete(match)) return;
+    for (const t of match.rejoinTokens || []) this.rejoins.delete(t);
     // Free the parties first, so anything that runs while players are moved back sees them as idle.
     for (const lobby of match.parties || []) lobby.match = null;
     for (const p of match.players) {
@@ -480,21 +490,57 @@ export class Matchmaker {
     if (s?.where === 'match' && Number.isInteger(targetId)) s.match.teleport(s.playerId, targetId);
   }
 
-  /** Leave whatever the client is doing (queue, party, match). */
-  removeEverywhere(client) {
+  /** Leave whatever the client is doing (queue, party, match). `dropped`: the connection closed
+   *  (not a quit), so a match slot is kept for a little while in case they reconnect. */
+  removeEverywhere(client, { dropped = false } = {}) {
     const s = client.state;
     if (!s) return;
     if (s.where === 'queue') this.removeFromQueue(client);
-    if (s.where === 'match') s.match.playerLeft(s.playerId);
+    if (s.where === 'match') {
+      const ticket = client.rejoinToken && this.rejoins.get(client.rejoinToken);
+      if (dropped && ticket && ticket.match === s.match) {
+        ticket.until = Date.now() + this.rejoinMs;
+        s.match.playerLeft(s.playerId, { graceMs: this.rejoinMs });
+      } else {
+        if (client.rejoinToken) this.rejoins.delete(client.rejoinToken);
+        s.match.playerLeft(s.playerId);
+      }
+    }
     const lobby = s.code ? this.lobbies.get(s.code) : null;
     if (lobby) this.leaveLobby(client, lobby);
     this.setState(client, null);
+  }
+
+  /** A new connection hands in the token from its last match: within the time limit, and from the
+   *  same account (or, for a guest, just the private token), it takes its slot back from the bot. */
+  rejoin(client, token) {
+    const t = this.rejoins.get(String(token || ''));
+    const fail = () => client.send({ t: 'rejoinFail' });
+    if (!t || !t.until || Date.now() > t.until || !this.matches.has(t.match)) return fail();
+    if (t.userId !== (client.user?.id ?? null)) return fail();
+    if (client.state) this.removeEverywhere(client);
+    if (!t.match.playerRejoined(t.playerId, client)) return fail();
+    t.until = 0;
+    client.rejoinToken = token;
+    // Back into the party too, if it's still there and has room.
+    const lobby = t.code ? this.lobbies.get(t.code) : null;
+    let code = null;
+    if (lobby && lobby.match === t.match && lobby.members.length < 8 && !(this.canShareParty && !this.canShareParty(client, lobby))) {
+      if (!lobby.members.includes(client)) lobby.members.push(client);
+      code = lobby.code;
+    }
+    this.setState(client, { where: 'match', match: t.match, playerId: t.playerId, code });
+    const p = t.match.players[t.playerId - 1];
+    client.send({ ...t.match.initMessage(p), rejoin: token, rejoined: true });
+    if (lobby && code) this.broadcastLobby(lobby);
+    this.log?.info?.(`match ${t.match.id} player ${t.playerId} rejoined`);
   }
 
   /** Quit a match early but stay in the party. */
   leaveMatch(client) {
     const s = client.state;
     if (s?.where !== 'match') return;
+    if (client.rejoinToken) this.rejoins.delete(client.rejoinToken);
     s.match.playerLeft(s.playerId);
     this.setState(client, s.code && this.lobbies.has(s.code) ? { where: 'lobby', code: s.code } : null);
     const lobby = this.lobbyOf(client);

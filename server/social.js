@@ -370,6 +370,13 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
     return lobby.members.some(m => m.user && areFriends(client.user.id, m.user.id));
   }
 
+  /** Matchmaker hook: how a new party starts. Friends-only (invite links only work for friends)
+   *  unless the account said it is 13+; accounts that haven't answered count as under 13.
+   *  Guests keep link parties (Joe's call, Round 6). */
+  function defaultAccess(client) {
+    return client.user && db.voice(client.user.id).age_group !== '13plus' ? 'friends' : 'link';
+  }
+
   /** Matchmaker hook: blocked players can't share a party. */
   function canShareParty(client, lobby) {
     if (!client.user) return true;
@@ -379,5 +386,5 @@ export function createSocial({ db, mm, log, voiceSweepMs = 5000 }) {
   /** The age answer was saved (POST /api/age): tell every open tab of that player. */
   function pushVoiceStatus(userId) { sendToUser(userId, { t: 'voiceStatus', ...voiceStatus(userId) }); }
 
-  return { canShareParty, friendOfMember, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, revokeVoice, pushVoiceStatus, online };
+  return { canShareParty, friendOfMember, defaultAccess, onConnect, onDisconnect, onStatus, handle, statusOf, voiceStatus, revokeVoice, pushVoiceStatus, online };
 }

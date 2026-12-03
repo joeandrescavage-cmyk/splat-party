@@ -190,3 +190,52 @@ function cellOf(w, x, y) { return Math.floor(y / CELL) * w.w + Math.floor(x / CE
     assert.ok(m.world.paint.reduce((a, v) => a + (v === s.team + 1), 0) - before > 100, 'sprinkler barely painted'); assert.equal(o.capTeam, -1, 'totem did not reset'); }
   ok('bounce pads, speed strips, belts, grates, paint barrels and the plaza totem all work');
 }
+// Bots use height: told to reach a deck, a bot walks the floor to a ramp (or climbs a side, holding
+// Jump) and gets up there; told to go back to the floor, it steps off. Line of sight follows height.
+{
+  const { Match } = await import('../shared/match.js');
+  const { sightBlocked } = await import('../shared/sim.js');
+  const lo = { main: 'pistol', sub: 'balloon', special: 'storm', char: 'kai' };
+  const D = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] };
+  const solo = stageId => {
+    const m = new Match({ mode: '2v2', stageId, players: Array.from({ length: 4 }, (_, i) => ({ bot: true, name: 'b' + i, loadout: lo })) });
+    const me = m.players[0];
+    for (const q of m.players) { q.squad = me.squad; if (q !== me) q.brain.think = () => { q.input = { mx: 0, my: 0, a: 0, j: false }; }; }
+    me.brain.aggression = 0;
+    return [m, me];
+  };
+  const reach = (m, me, tgt, secs, high) => {
+    me.brain.order = tgt; me.brain.target = null;
+    for (let t = 0; t < secs * 30; t++) { m.step(); if ((high ? me.z >= tgt.z - 0.3 : me.z < 0.5) && Math.hypot(me.x - tgt.x, me.y - tgt.y) < 70) return t; }
+    return -1;
+  };
+  // Up a ramp onto the Docks bridge.
+  { const [m, me] = solo('docks');
+    const rp = m.world.ramps.find(r => !(r.h0 > 0) && r.h1 >= 6);
+    const [dx, dy] = D[rp.dir], half = dx ? rp.w / 2 : rp.h / 2;
+    const tgt = { x: (rp.x + rp.w / 2 + dx * (half + 4)) * 8, y: (rp.y + rp.h / 2 + dy * (half + 4)) * 8, z: rp.h1 };
+    const t = reach(m, me, tgt, 40, true);
+    assert.ok(t >= 0, `bot did not get up the Docks ramp in 40 s (ended z=${me.z.toFixed(1)})`);
+    ok(`a bot takes the ramp up onto the Docks bridge (${(t / 30).toFixed(1)} s)`);
+    const down = reach(m, me, { x: m.world.w * 8 / 2, y: m.world.h * 8 * 0.2, z: 0 }, 40, false);
+    assert.ok(down >= 0, 'bot could not get back down to the floor');
+    ok(`and comes back down to the floor (${(down / 30).toFixed(1)} s)`); }
+  // A deck with no ramp at all: the bot has to climb (Jump held, not tapped).
+  { const [m, me] = solo('warehouse');
+    m.world.ramps = [];
+    const w = m.world, deck = { x: 0, y: 0, z: 0 };
+    for (let c = 0; c < w.w * w.h; c++) if (w.walls[c] && Math.abs(w.heights[c] - 4.8) < 0.01 && c % w.w > 20 && c % w.w < w.w / 2) { deck.x = (c % w.w + 0.5) * 8; deck.y = (((c / w.w) | 0) + 0.5) * 8; deck.z = 4.8; break; }
+    assert.ok(deck.z, 'no deck found on the warehouse');
+    let held = 0, maxHeld = 0; const think = me.brain.think.bind(me.brain);
+    me.brain.think = () => { think(); held = me.input.j ? held + 1 : 0; maxHeld = Math.max(maxHeld, held); };
+    const t = reach(m, me, deck, 40, true);
+    assert.ok(t >= 0, `bot did not climb onto a deck in 40 s (ended z=${me.z.toFixed(1)})`);
+    assert.ok(maxHeld > 5, 'bot never held Jump long enough to climb');
+    ok(`with no ramp, a bot climbs a deck by holding Jump (${(t / 30).toFixed(1)} s)`); }
+  // Sight follows height: a crate between two players on the floor blocks; from a deck you see over it.
+  { const w = { w: 40, h: 10, walls: new Uint8Array(400), heights: new Float32Array(400) };
+    w.walls[5 * 40 + 20] = 1; w.heights[5 * 40 + 20] = 2.4;
+    assert.ok(sightBlocked(w, 10 * 8, 5.5 * 8, 1.8, 30 * 8, 5.5 * 8, 1.8), 'a crate should block sight on the floor');
+    assert.ok(!sightBlocked(w, 10 * 8, 5.5 * 8, 4.8 + 1.8, 30 * 8, 5.5 * 8, 4.8 + 1.8), 'two players on decks should see over a crate');
+    ok('bot sight uses the dart rule: crates block on the floor, not over the top'); }
+}

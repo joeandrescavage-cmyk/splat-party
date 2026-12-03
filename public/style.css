@@ -146,6 +146,8 @@ h2 small { font-size: 14px; color: var(--muted); font-weight: 600; }
 /* ============ In-game HUD ============ */
 #game { position: fixed; inset: 0; z-index: 30; background: #000; }
 #view { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+/* Menus can be zoomed (accessibility); the game itself never pinch-zooms or scrolls mid-match. */
+#game { touch-action: none; }
 #hud { position: absolute; inset: 0; pointer-events: none; user-select: none; }
 #quit { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; z-index: 5; }
 .hud-top { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; }
@@ -1466,3 +1468,21 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 .invite-opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .invite-opts[hidden] { display: none; }
 #party-code { letter-spacing: .06em; }
+
+/* Dropped connection mid-match: countdown while the server holds your spot. */
+.reconnect { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(10,4,24,.55); backdrop-filter: blur(2px); }
+.reconnect > div { background: var(--ink2, #1b1033); border-radius: 16px; padding: 18px 22px; text-align: center; box-shadow: 0 6px 0 rgba(0,0,0,.35); }
+.reconnect b { font-size: 22px; display: block; }
+.reconnect p { margin: 6px 0 12px; opacity: .8; }
+/* Blaster stat bars in the Locker (damage, range, fire rate as 1-5 pips). */
+.gear-bars { display: grid; gap: 3px; width: 100%; margin-top: 4px; }
+.gear-bars .gb { display: grid; grid-template-columns: 62px repeat(5, 1fr); gap: 3px; align-items: center; }
+.gear-bars i { font-style: normal; font-size: 11px; color: var(--mute); text-align: left; }
+.gear-bars b { height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); font-size: 0; }
+.gear-bars b.on { background: var(--lime); }
+.li-stat { display: inline-block; margin-left: 4px; color: #0b0d12; background: var(--gold); border-radius: 999px; padding: 1px 8px; font-size: 13px; font-weight: 800; }
+/* Training chooser: Quick start or Full training. */
+.train-pick { display: grid; gap: 10px; }
+.train-pick button { display: grid; gap: 4px; text-align: left; padding: 14px 16px; }
+.train-pick button span { font-weight: 500; font-size: 14px; opacity: .85; }
+.lk-card .lk-stat { font-size: 12px; font-weight: 800; color: var(--lime); }

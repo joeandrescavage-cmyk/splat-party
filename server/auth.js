@@ -284,7 +284,7 @@ export function createAuth({ db, log, cookieSecure, trustProxy, google, publicUr
         // The token came straight from Google over TLS, so its payload is trusted;
         // still check audience and issuer.
         const payload = JSON.parse(Buffer.from(tok.id_token.split('.')[1], 'base64url').toString());
-        if (payload.aud !== google.clientId || !['accounts.google.com', 'https://accounts.google.com'].includes(payload.iss))
+        if (payload.aud !== google.clientId || !['accounts.google.com', 'https://accounts.google.com'].includes(payload.iss) || !(payload.exp * 1000 > Date.now()))
           return fail('Google sign-in failed.');
         const googleKey = `google$${sha('g:' + payload.sub)}`;
         let user = db.userByGoogle(googleKey);

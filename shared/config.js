@@ -201,19 +201,19 @@ export const SPECIALS = {
 // Playable characters: cartoon toy-figure kids in streetwear. In ink they morph
 // into a paint cuttlefish to swim and refill. Each has one small passive ability.
 export const CHARACTERS = {
-  kai:   { name: 'Zoomer', species: 'Purple satin jacket, acid-wash jeans', desc: "Was late once, in 1987. Never again.", ability: 'Fast Feet', abilityDesc: 'Runs 10% faster.' },
-  rook:  { name: 'Statue', species: 'Silver hair, purple track suit', desc: "Plays freeze tag at a professional level.", ability: 'Hold Still', abilityDesc: 'Takes 15% less damage while standing still.' },
-  nova:  { name: 'Snack Pack', species: 'Hypercolour tee, teal bike shorts', desc: "Pockets full of snacks. Also darts. Mostly snacks.", ability: 'Deep Pockets', abilityDesc: '20% bigger dart mag.' },
-  juno:  { name: 'Snooze', species: 'Colour-block windbreaker, acid-wash jeans', desc: "Sleeps through everything. Even getting tagged.", ability: 'Power Nap', abilityDesc: 'Respawns 1 second faster.' },
-  zuri:  { name: 'Know-It-All', species: 'Hypercolour tee, hot pink leggings', desc: "Read the last page first. Every single time.", ability: 'Spoilers', abilityDesc: 'Main gear reaches 12% farther.' },
-  dex:   { name: 'Live Wire', species: 'Red satin jacket, acid-wash jeans', desc: "Runs on six sodas and zero sleep. Pops when tagged.", ability: 'Overload', abilityDesc: 'When tagged out, pops like a foam grenade and darts everyone nearby.' },
-  sage:  { name: 'Bounce', species: 'Black satin jacket, pink high-tops', desc: "Falls over constantly. Gets back up faster.", ability: 'Shake It Off', abilityDesc: 'Recovers from hits 50% faster.' },
-  atlas: { name: 'Bumper', species: 'Orange windbreaker, navy track pants', desc: "Built like a bumper car with no brakes.", ability: 'Crumple Zone', abilityDesc: '120 health instead of 100.', maxHp: 120 },
-  luna:  { name: 'Bolt', species: 'Blue hair, hypercolour tee', desc: "Waits for the lightning. Is the lightning.", ability: 'Storm Front', abilityDesc: 'Enemies who get too close get zapped.' },
-  finn:  { name: 'Rocket', species: 'Teal track suit, white high-tops', desc: "Needs a running start. Then needs a helmet.", ability: 'Full Throttle', abilityDesc: 'Sugar Rush recharges 25% faster.' },
-  cole:  { name: 'Big Shot', species: 'Navy satin jacket, gold sleeves', desc: "Owns three arcades. In their head.", ability: 'Compound Interest', abilityDesc: 'Secondaries use 25% less ammo.' },
-  jax:   { name: 'Rewind', species: 'Pink windbreaker, black bike shorts', desc: "Hits rewind on every bad day. Be kind, rewind.", ability: 'Do-Over', abilityDesc: 'Starts recovering 40% sooner.' },
-  mika:  { name: 'Hype', species: 'Hypercolour tee, black leggings', desc: "Basically a walking billboard. Thirty feet tall in spirit.", ability: 'Billboard', abilityDesc: 'Special gauge fills 15% faster.' },
+  kai:   { name: 'Zoomer', species: 'Purple satin jacket, acid-wash jeans', desc: "Was late once, in 1987. Never again.", ability: 'Fast Feet', abilityDesc: 'Runs 10% faster.', stat: '+10% speed' },
+  rook:  { name: 'Statue', species: 'Silver hair, purple track suit', desc: "Plays freeze tag at a professional level.", ability: 'Hold Still', abilityDesc: 'Takes 15% less damage while standing still.', stat: '−15% damage while still' },
+  nova:  { name: 'Snack Pack', species: 'Hypercolour tee, teal bike shorts', desc: "Pockets full of snacks. Also darts. Mostly snacks.", ability: 'Deep Pockets', abilityDesc: '20% bigger dart mag.', stat: '+20% dart mag' },
+  juno:  { name: 'Snooze', species: 'Colour-block windbreaker, acid-wash jeans', desc: "Sleeps through everything. Even getting tagged.", ability: 'Power Nap', abilityDesc: 'Respawns 1 second faster.', stat: '−1 s respawn' },
+  zuri:  { name: 'Know-It-All', species: 'Hypercolour tee, hot pink leggings', desc: "Read the last page first. Every single time.", ability: 'Spoilers', abilityDesc: 'Main gear reaches 12% farther.', stat: '+12% range' },
+  dex:   { name: 'Live Wire', species: 'Red satin jacket, acid-wash jeans', desc: "Runs on six sodas and zero sleep. Pops when tagged.", ability: 'Overload', abilityDesc: 'When tagged out, pops like a foam grenade and darts everyone nearby.', stat: 'Pops when tagged out' },
+  sage:  { name: 'Bounce', species: 'Black satin jacket, pink high-tops', desc: "Falls over constantly. Gets back up faster.", ability: 'Shake It Off', abilityDesc: 'Recovers from hits 50% faster.', stat: '+50% recovery speed' },
+  atlas: { name: 'Bumper', species: 'Orange windbreaker, navy track pants', desc: "Built like a bumper car with no brakes.", ability: 'Crumple Zone', abilityDesc: '120 health instead of 100.', stat: '+20% health (120)', maxHp: 120 },
+  luna:  { name: 'Bolt', species: 'Blue hair, hypercolour tee', desc: "Waits for the lightning. Is the lightning.", ability: 'Storm Front', abilityDesc: 'Enemies who get too close get zapped.', stat: 'Zaps enemies up close' },
+  finn:  { name: 'Rocket', species: 'Teal track suit, white high-tops', desc: "Needs a running start. Then needs a helmet.", ability: 'Full Throttle', abilityDesc: 'Sugar Rush recharges 25% faster.', stat: '−25% Sugar Rush cooldown' },
+  cole:  { name: 'Big Shot', species: 'Navy satin jacket, gold sleeves', desc: "Owns three arcades. In their head.", ability: 'Compound Interest', abilityDesc: 'Secondaries use 25% less ammo.', stat: '−25% secondary ammo' },
+  jax:   { name: 'Rewind', species: 'Pink windbreaker, black bike shorts', desc: "Hits rewind on every bad day. Be kind, rewind.", ability: 'Do-Over', abilityDesc: 'Starts recovering 40% sooner.', stat: 'Recovery starts 40% sooner' },
+  mika:  { name: 'Hype', species: 'Hypercolour tee, black leggings', desc: "Basically a walking billboard. Thirty feet tall in spirit.", ability: 'Billboard', abilityDesc: 'Special gauge fills 15% faster.', stat: '+15% special charge' },
 };
 
 // Numeric tuning for character abilities (used by server and client prediction).

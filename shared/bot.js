@@ -1,7 +1,7 @@
 // Server-side bot AI. Bots fill empty slots and replace players who disconnect.
 // They produce the same input object a human client would.
 import { CELL, MAINS, SUBS, PLAYER } from './config.js';
-import { lineBlocked, blankInput } from './sim.js';
+import { lineBlocked, sightBlocked, blankInput, cellIndex, standAt, groundAt, JUMP } from './sim.js';
 
 const COARSE = 4; // cells per pathfinding node
 
@@ -26,6 +26,52 @@ function coarseGrid(match, team) {
     }
   }
   return (match._coarse[team] = { cw, ch, pass });
+}
+
+// ---------------------------------------------------------------- height
+// The path grid above is floor only. Decks, bridges and crate tops are "high regions": a flood fill
+// of cells at about the same standing height. To get up, a bot walks the floor to the foot of a ramp
+// (or to the side of something it can climb), goes up, then walks across the top. To get down it
+// walks to an edge and steps off.
+const HIGH = 1.2;                   // standing higher than this counts as up on something
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const surface = (w, c) => { const g = groundAt(w, c); return Math.max(w.upper ? w.upper[c] : 0, g < 90 ? g : 0); };
+const cellPt = (w, c) => ({ x: (c % w.w + 0.5) * CELL, y: (((c / w.w) | 0) + 0.5) * CELL });
+
+/** Which ramp (if any) covers each cell. Cached per match. */
+function rampAt(m, c) {
+  const w = m.world;
+  if (!m._rampMask) {
+    m._rampMask = new Int16Array(w.w * w.h).fill(-1);
+    (w.ramps || []).forEach((r, k) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (x >= 0 && y >= 0 && x < w.w && y < w.h) m._rampMask[y * w.w + x] = k; });
+  }
+  return c < 0 ? -1 : m._rampMask[c];
+}
+
+/** The high region someone standing at (x, y, z) is on, or null on the floor (or on a ramp). Cached per match. */
+function regionAt(m, x, y, z) {
+  const w = m.world, c = cellIndex(w, x, y);
+  if (c < 0) return null;
+  const ht = standAt(w, c, z || 0);
+  if (ht < HIGH || ht >= 90 || rampAt(m, c) >= 0) return null;
+  m._regions ??= new Map();
+  const key = c * 2 + (w.upper && w.upper[c] && ht === w.upper[c] ? 1 : 0);
+  if (m._regions.has(key)) return m._regions.get(key);
+  const cells = [], seen = new Set([c]), q = [c];
+  while (q.length && cells.length < 6000) {
+    const k = q.pop(); cells.push(k);
+    const kx = k % w.w, ky = (k / w.w) | 0;
+    for (const [dx, dy] of N4) {
+      const nx = kx + dx, ny = ky + dy;
+      if (nx < 0 || ny < 0 || nx >= w.w || ny >= w.h) continue;
+      const n = ny * w.w + nx;
+      if (seen.has(n) || Math.abs(surface(w, n) - ht) > 0.75) continue;
+      seen.add(n); q.push(n);
+    }
+  }
+  const r = { ht, cells, has: seen };
+  for (const k of cells) m._regions.set(k * 2 + (w.upper && w.upper[k] && ht === w.upper[k] ? 1 : 0), r);
+  return r;
 }
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
@@ -93,7 +139,7 @@ export class BotBrain {
       if (!q.alive || q.squad === p.squad) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d > bd) continue;
-      if (lineBlocked(this.m.world, p.x, p.y, q.x, q.y)) continue;
+      if (sightBlocked(this.m.world, p.x, p.y, (p.z || 0) + 1.8, q.x, q.y, (q.z || 0) + 1.8)) continue;
       best = q; bd = d;
     }
     return best;
@@ -102,6 +148,7 @@ export class BotBrain {
   /** Somewhere to go: the nearest ammo crate when the mag is low, otherwise go hunting. */
   pickTarget(refill) {
     const p = this.p, w = this.m.world, m = this.m;
+    if (this.order) { this.target = { ...this.order }; this.planPath(); return; }
     if (refill && m.stations?.length) {
       let st = null, sd = Infinity;
       for (const s of m.stations) { if (s.t >= 0 && s.t !== p.team) continue; const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < sd) { sd = d; st = s; } }
@@ -123,6 +170,8 @@ export class BotBrain {
     const foes = m.players.filter(q => q.alive && q.squad !== p.squad);
     if (foes.length && Math.random() < 0.72) {
       const q = foes[Math.floor(Math.random() * foes.length)];
+      // Up on a deck or a bridge: go up after them (by the nearest ramp, or climb).
+      if ((q.z || 0) > HIGH) { this.target = { x: q.x, y: q.y, z: q.z }; this.planPath(); return; }
       // Flank: offset sideways from the line between us, by this bot's favourite lane.
       const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len; // perpendicular to approach line
@@ -132,6 +181,15 @@ export class BotBrain {
         y: q.y + ny * lat + (Math.random() - 0.5) * 90,
       };
       if (this.passable(this.target)) { this.planPath(); return; }
+    }
+    // Now and then, take the high ground: up a ramp onto a deck or bridge near this bot's lane.
+    if (w.ramps?.length && Math.random() < 0.18) {
+      const D = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] };
+      const tops = w.ramps.filter(r => !(r.h0 > 0)).map(r => {
+        const [dx, dy] = D[r.dir] || [0, 0], half = dx ? r.w / 2 : r.h / 2;
+        return { x: (r.x + r.w / 2 + dx * (half + 4)) * CELL, y: (r.y + r.h / 2 + dy * (half + 4)) * CELL, z: r.h1 };
+      }).filter(t => Math.abs(t.y / CELL / w.h - this.lane) < 0.3 && Math.hypot(t.x - p.x, t.y - p.y) < 900);
+      if (tops.length) { this.target = tops[Math.floor(Math.random() * tops.length)]; this.planPath(); return; }
     }
     let best = null, bs = -Infinity;
     for (let k = 0; k < 50; k++) {
@@ -184,9 +242,113 @@ export class BotBrain {
 
   planPath() {
     if (!this.target) return;
-    const p = this.p, g = coarseGrid(this.m, p.team);
+    const p = this.p, m = this.m, t = this.target;
+    const mine = (p.z || 0) > HIGH ? regionAt(m, p.x, p.y, p.z) : null;
+    const theirs = (t.z || 0) > HIGH ? regionAt(m, t.x, t.y, t.z) : null;
+    if (!mine && !theirs) return this.planFloor(p, t);
+    const pts = [];
+    let from = { x: p.x, y: p.y };
+    if (mine && mine === theirs) { this.path = [t]; this.repath = 45; return; }
+    if (mine) {                                       // step off the nearest sensible edge first
+      const down = this.wayDown(mine, theirs ? null : t);
+      if (down) { pts.push(...down); from = down[down.length - 1]; }
+    }
+    if (theirs) {
+      // The cheapest way up whose foot we can actually walk to (some climb spots are boxed in).
+      for (const up of this.waysUp(theirs, from, t).slice(0, 6)) {
+        if (up.length === 1) { pts.push(...up); break; }
+        const route = this.floorRoute(from, up[0]);
+        if (!route.length && Math.hypot(up[0].x - from.x, up[0].y - from.y) > COARSE * CELL * 3) continue;
+        pts.push(...route, ...up); break;
+      }
+    } else pts.push(...this.floorRoute(from, t));
+    this.path = pts; this.path.push(t);
+    this.repath = 45;
+  }
+
+  /** Floor route between two points (empty if there isn't one). Either end may sit somewhere the
+   *  coarse grid calls blocked (next to a deck, in a tight corner): then the nearest open node is used. */
+  floorRoute(a, b) {
+    const g = coarseGrid(this.m, this.p.team);
+    const node = (pt) => {
+      const x = Math.floor(pt.x / CELL / COARSE), y = Math.floor(pt.y / CELL / COARSE);
+      for (let r = 0; r <= 3; r++) {
+        let best = null, bd = Infinity;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= g.cw || ny >= g.ch || !g.pass[ny * g.cw + nx]) continue;
+          const d = Math.hypot((nx + 0.5) * COARSE * CELL - pt.x, (ny + 0.5) * COARSE * CELL - pt.y);
+          if (d < bd) { bd = d; best = [nx, ny]; }
+        }
+        if (best) return best;
+      }
+      return null;
+    };
+    const s = node(a), t = node(b);
+    if (!s || !t) return [];
+    return bfsPath(g, s[0], s[1], t[0], t[1], this.dirs) || [];
+  }
+
+  /** Ways up onto a high region (ramps and climbable sides), shortest trip first. Each is a list of
+   *  waypoints starting on the floor (the foot of the ramp, or next to the wall to climb). */
+  waysUp(r, from, t) {
+    const w = this.m.world, enemyNest = c => !w.openNests && w.nest[c] && w.nest[c] !== this.p.team + 1;
+    const all = [];
+    const D = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] };
+    const onRamp = rampAt(this.m, cellIndex(w, from.x, from.y));
+    for (const [k, rp] of (w.ramps || []).entries()) {
+      if ((rp.h0 || 0) > 0.5 || Math.abs(rp.h1 - r.ht) > 0.8) continue;
+      const [dx, dy] = D[rp.dir] || [0, 0], cx = rp.x + rp.w / 2, cy = rp.y + rp.h / 2;
+      const half = dx ? rp.w / 2 : rp.h / 2;
+      const top = { x: (cx + dx * (half + 1.5)) * CELL, y: (cy + dy * (half + 1.5)) * CELL };
+      const foot = { x: (cx - dx * (half + 2.5)) * CELL, y: (cy - dy * (half + 2.5)) * CELL };
+      const tc = cellIndex(w, top.x, top.y);
+      if (tc < 0 || !r.has.has(tc)) continue;
+      if (k === onRamp) return [[top]];                // already on the way up this one
+      all.push({ cost: Math.hypot(foot.x - from.x, foot.y - from.y) + Math.hypot(t.x - top.x, t.y - top.y), pts: [foot, top] });
+    }
+    // Climb: a side of the region that is a solid thing (not a bridge deck) with open floor next to it.
+    for (let k = 0; k < r.cells.length; k += 1) {
+      const c = r.cells[k];
+      if (!w.walls[c] || Math.abs(groundAt(w, c) - r.ht) > 0.75) continue;
+      const cx = c % w.w, cy = (c / w.w) | 0;
+      for (const [dx, dy] of N4) {
+        const nx = cx + dx, ny = cy + dy, n = ny * w.w + nx;
+        if (nx < 1 || ny < 1 || nx >= w.w - 1 || ny >= w.h - 1 || w.walls[n] || (w.upper && w.upper[n]) || enemyNest(n)) continue;
+        const foot = { x: (nx + 0.5 + dx * 1.2) * CELL, y: (ny + 0.5 + dy * 1.2) * CELL }, top = cellPt(w, c);
+        all.push({ cost: Math.hypot(foot.x - from.x, foot.y - from.y) + Math.hypot(t.x - top.x, t.y - top.y) + 60, pts: [foot, { ...top, climb: true }] });
+      }
+    }
+    // Neighbouring edge cells give near-identical options: keep the best few that are spread out.
+    all.sort((a, b) => a.cost - b.cost);
+    const picked = [];
+    for (const o of all) { if (picked.every(q => Math.hypot(q.pts[0].x - o.pts[0].x, q.pts[0].y - o.pts[0].y) > 48)) picked.push(o); if (picked.length >= 6) break; }
+    return picked.map(o => o.pts);
+  }
+
+  /** Off a high region toward a point (or the nearest edge): the edge cell, then the floor beside it. */
+  wayDown(r, t) {
+    const w = this.m.world, p = this.p;
+    let best = null, bc = Infinity;
+    for (const c of r.cells) {
+      const cx = c % w.w, cy = (c / w.w) | 0;
+      for (const [dx, dy] of N4) {
+        const nx = cx + dx, ny = cy + dy, n = ny * w.w + nx;
+        if (nx < 1 || ny < 1 || nx >= w.w - 1 || ny >= w.h - 1 || w.walls[n] || r.has.has(n)) continue;
+        const edge = cellPt(w, c), off = { x: (nx + 0.5 + dx * 1.5) * CELL, y: (ny + 0.5 + dy * 1.5) * CELL };
+        const cost = Math.hypot(edge.x - p.x, edge.y - p.y) + (t ? Math.hypot(t.x - off.x, t.y - off.y) : 0);
+        if (cost < bc) { bc = cost; best = [edge, off]; }
+      }
+    }
+    return best;
+  }
+
+  /** Floor to floor: the original path finder. */
+  planFloor(p, t) {
+    const g = coarseGrid(this.m, p.team);
     const sx = Math.floor(p.x / CELL / COARSE), sy = Math.floor(p.y / CELL / COARSE);
-    const tx = Math.floor(this.target.x / CELL / COARSE), ty = Math.floor(this.target.y / CELL / COARSE);
+    const tx = Math.floor(t.x / CELL / COARSE), ty = Math.floor(t.y / CELL / COARSE);
     let path = bfsPath(g, sx, sy, tx, ty, this.dirs);
     // Standing somewhere the coarse grid calls blocked (tight corners, next to props): route from the
     // nearest open node instead of walking straight at the target into a wall.
@@ -235,10 +397,10 @@ export class BotBrain {
       if (duck && Math.random() < 0.8) { this.target = { x: duck.x, y: duck.y }; this.planPath(); }
     }
     // Zombies always chase; survivors keep moving.
-    if (p.zombie && enemy && m.tick % 20 === 0) { this.target = { x: enemy.x, y: enemy.y }; this.planPath(); }
+    if (p.zombie && enemy && m.tick % 20 === 0) { this.target = { x: enemy.x, y: enemy.y, z: enemy.z }; this.planPath(); }
     // Chase enemies (the braver bots more often).
     if (enemy && !this.refilling && this.aggression > 0.35 && m.tick % 30 === 0 && !(this.isAnchor() && Math.hypot(enemy.x - p.x, enemy.y - p.y) > 160)) {
-      this.target = { x: enemy.x, y: enemy.y }; this.planPath();
+      this.target = { x: enemy.x, y: enemy.y, z: enemy.z }; this.planPath();
     }
 
     // Follow path.
@@ -310,8 +472,22 @@ export class BotBrain {
       this.lastPos = { x: p.x, y: p.y };
     }
     if (this.stuckT > 0 && moveAng === null) { inp.mx = Math.cos(this.wander); inp.my = Math.sin(this.wander); }
-    // Still stuck: hop (clears crates, bollards and barrels) and slide sideways along whatever is in the way.
-    if (this.stuckT >= 1) {
+    // Climbing takes Jump held (not tapped) while pushing into the wall: hold it for a climb waypoint,
+    // or when stuck against something climbable and the place we want is up there.
+    const wp = this.path[0];
+    if (wp?.climb && Math.hypot(wp.x - p.x, wp.y - p.y) < 40) this.climbT = Math.max(this.climbT || 0, 3);
+    if (this.stuckT >= 1 && moveAng !== null && !(this.climbT > 0)) {
+      const ax = p.x + Math.cos(moveAng) * (PLAYER.radius + 6), ay = p.y + Math.sin(moveAng) * (PLAYER.radius + 6);
+      const c = cellIndex(m.world, ax, ay), top = c < 0 ? 99 : groundAt(m.world, c);
+      if (top > JUMP.step && top < 90 && (top <= (this.target?.z || 0) + 0.8 || this.stuckT >= 2)) this.climbT = 16;
+    }
+    if (this.climbT > 0) {
+      this.climbT--;
+      inp.j = true;
+      if (moveAng === null && wp) moveAng = Math.atan2(wp.y - p.y, wp.x - p.x);
+      if (moveAng !== null) { inp.mx = Math.cos(moveAng); inp.my = Math.sin(moveAng); }
+    } else if (this.stuckT >= 1) {
+      // Still stuck: hop (clears crates, bollards and barrels) and slide sideways along whatever is in the way.
       if ((m.tick + p.id * 5) % 24 < 2) inp.j = true;
       if (this.stuckT >= 2 && moveAng !== null) { const side = (p.id % 2 ? 1 : -1) * Math.PI / 2; inp.mx = Math.cos(moveAng + side * 0.8); inp.my = Math.sin(moveAng + side * 0.8); }
     }

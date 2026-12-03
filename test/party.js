@@ -57,3 +57,49 @@ ok('match results include each player\'s character for the podium');
   assert.equal(mm2.createLobby(kidHost, '2v2').access, 'friends');
   ok('parties made by under-13 accounts start friends-only');
 }
+
+// Reconnecting: a dropped player gets their own slot back (same id, same score) within the window.
+{
+  const mm3 = new Matchmaker({ countdownSeconds: 0, log: { warn() {}, info() {} }, rejoinMs: 300 });
+  const p1 = mk('Ann'), p2 = mk('Bo');
+  p1.user = { id: 7, username: 'Ann' }; p2.user = { id: 8, username: 'Bo' };
+  const L = mm3.createLobby(p1, '2v2'); mm3.joinLobby(p2, L.invite.code);
+  mm3.startLobby(p1, true);
+  const match = L.match, me = p1.state.playerId;
+  const token = p1.sent.find(m => m.t === 'start').rejoin;
+  assert.ok(token && token.length >= 20, 'no private rejoin token in the start message');
+  for (let i = 0; i < 40; i++) match.step();
+  match.players[me - 1].splats = 3;
+  mm3.removeEverywhere(p1, { dropped: true });              // Wi-Fi blip
+  assert.ok(match.players[me - 1].bot && match.state !== 'done', 'a bot should hold the slot');
+  for (let i = 0; i < 20; i++) match.step();
+  const stranger = mk('Eve'); stranger.user = { id: 99 };
+  mm3.rejoin(stranger, token);
+  assert.ok(stranger.sent.some(m => m.t === 'rejoinFail') && match.players[me - 1].bot, 'another account took the slot with the token');
+  const back = mk('Ann'); back.user = { id: 7, username: 'Ann' };
+  mm3.rejoin(back, token);
+  const st = back.sent.find(m => m.t === 'start');
+  assert.ok(st && st.rejoined && st.you === me && back.state.match === match && back.state.playerId === me, 'did not get the same slot back');
+  const slot = match.players[me - 1];
+  assert.ok(!slot.bot && slot.conn === back && slot.splats === 3 && slot.name === 'Ann', 'the slot is not theirs again with their score');
+  assert.ok(L.members.includes(back), 'not back in their party');
+  ok('a dropped player reconnects into the same slot, with their score, and back into their party');
+
+  mm3.removeEverywhere(back, { dropped: true });
+  await new Promise(r => setTimeout(r, 350));
+  const late = mk('Ann'); late.user = { id: 7 }; mm3.rejoin(late, token);
+  assert.ok(late.sent.some(m => m.t === 'rejoinFail'), 'rejoined after the window closed');
+  ok('after the window, the slot stays with the bot');
+
+  const solo = mk('Solo'); solo.user = { id: 11 };
+  mm3.startCareer(solo, [], 0);
+  const sm = solo.state.match, stok = solo.sent.find(m => m.t === 'start').rejoin;
+  mm3.removeEverywhere(solo, { dropped: true });
+  assert.ok(sm.state !== 'done', 'a match with nobody left ended before the window closed');
+  const solo2 = mk('Solo'); solo2.user = { id: 11 }; mm3.rejoin(solo2, stok);
+  assert.ok(solo2.state?.match === sm, 'solo player could not get back into their match');
+  mm3.leaveMatch(solo2); mm3.removeEverywhere(solo2);
+  const solo3 = mk('Solo'); solo3.user = { id: 11 }; mm3.rejoin(solo3, stok);
+  assert.ok(solo3.sent.some(m => m.t === 'rejoinFail'), 'quitting on purpose still allowed a rejoin');
+  ok('a solo match waits for its player; quitting on purpose ends the chance to rejoin');
+}

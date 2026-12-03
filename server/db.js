@@ -126,9 +126,9 @@ export function openDb(dataDir) {
     strike: db.prepare('INSERT INTO voice_strikes (user_id, at, category, word) VALUES (?,?,?,?)'),
     strikes: db.prepare('SELECT at, category, word FROM voice_strikes WHERE user_id = ? ORDER BY at DESC LIMIT 50'),
     report: db.prepare('INSERT INTO reports (reporter_id, reported_id, at, reason) VALUES (?,?,?,?)'),
-    openReports: db.prepare(`SELECT r.id, r.at, r.reason, a.username reporter, b.username reported,
+    openReports: db.prepare(`SELECT r.id, r.at, r.reason, COALESCE(a.username, '(deleted account)') reporter, COALESCE(b.username, '(deleted account)') reported,
       (SELECT strikes FROM voice WHERE user_id = r.reported_id) strikes
-      FROM reports r JOIN users a ON a.id = r.reporter_id JOIN users b ON b.id = r.reported_id
+      FROM reports r LEFT JOIN users a ON a.id = r.reporter_id LEFT JOIN users b ON b.id = r.reported_id
       WHERE r.resolved = 0 ORDER BY r.at`),
     resolve: db.prepare('UPDATE reports SET resolved = 1 WHERE id = ?'),
   };
@@ -199,7 +199,13 @@ export function openDb(dataDir) {
     report(reporter, reported, reason) { vq.report.run(reporter, reported, Date.now(), String(reason || '').slice(0, 200)); },
     openReports: () => vq.openReports.all(),
     resolveReport: id => vq.resolve.run(id),
-    deleteUser: id => db.prepare('DELETE FROM users WHERE id = ?').run(id),
+    // Deleting an account: reports the player made go with it; reports about them stay for
+    // moderation history but no longer point at anyone (reported_id 0 = deleted account).
+    deleteUser: id => {
+      db.prepare('DELETE FROM reports WHERE reporter_id = ?').run(id);
+      db.prepare('UPDATE reports SET reported_id = 0 WHERE reported_id = ?').run(id);
+      return db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    },
     close: () => db.close(),
   };
 }

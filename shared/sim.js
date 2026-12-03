@@ -224,6 +224,21 @@ export function ejectFromWalls(world, p) {
   }
 }
 
+/** Can someone at height h0 see (and hit) someone at height h1? Same rule as a dart flying between
+ *  them: the line's height goes straight from one to the other, and only something taller than the
+ *  line at that point gets in the way. So you can see over a crate, and onto a deck from below. */
+export function sightBlocked(world, x0, y0, h0, x1, y1, h1) {
+  const d = Math.hypot(x1 - x0, y1 - y0);
+  const steps = Math.ceil(d / (CELL / 2));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const c = cellIndex(world, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    if (c < 0) return true;
+    if (world.walls[c] && (world.heights ? world.heights[c] : 99) > h0 + (h1 - h0) * t) return true;
+  }
+  return false;
+}
+
 /** Does the straight line between two points cross a wall? */
 export function lineBlocked(world, x0, y0, x1, y1) {
   const d = Math.hypot(x1 - x0, y1 - y0);

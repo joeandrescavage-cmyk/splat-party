@@ -17,9 +17,13 @@ const STEPS = [
   { key: 'item', title: 'Grab the level item', text: 'Each level has a special item that shows up mid-match. Run over it for a power-up!', touch: 'Run over the glowing item.' },
 ];
 
+// Quick start: the five things you need for a first match. Full training keeps all of them.
+export const QUICK_STEPS = ['move', 'aim', 'paint', 'swim', 'splat'];
+
 export class Training {
-  constructor(local, { onDone }) {
-    this.local = local; this.onDone = onDone;
+  constructor(local, { onDone, quick = false }) {
+    this.local = local; this.onDone = onDone; this.quick = quick;
+    this.steps = quick ? QUICK_STEPS.map(k => STEPS.find(s => s.key === k)) : STEPS;
     this.i = 0; this.t = 0; this.moved = 0; this.swimT = 0;
     this.last = null; this.el = null; this.done = false;
   }
@@ -46,10 +50,10 @@ export class Training {
   }
 
   render() {
-    const s = STEPS[this.i];
+    const s = this.steps[this.i];
     if (!s || !this.el) return;
     const touch = this.game?.touch?.active;
-    this.el.querySelector('.tr-dots').innerHTML = STEPS.map((_, k) => `<i class="${k < this.i ? 'ok' : k === this.i ? 'on' : ''}"></i>`).join('');
+    this.el.querySelector('.tr-dots').innerHTML = this.steps.map((_, k) => `<i class="${k < this.i ? 'ok' : k === this.i ? 'on' : ''}"></i>`).join('');
     this.el.querySelector('.tr-title').textContent = `${this.i + 1}. ${s.title}`;
     this.el.querySelector('.tr-text').innerHTML = touch ? s.touch : s.text;
     this.el.classList.remove('ok');
@@ -105,7 +109,7 @@ export class Training {
   onInput(inp, game) {
     if (this.done) return;
     this.ensureUI(game);
-    const s = STEPS[this.i];
+    const s = this.steps[this.i];
     // Keep training relaxed: plenty of darts unless the step is about refilling.
     if (s.key !== 'refill' && s.key !== 'sub' && this.me.ink < 30) this.me.ink = 60;
     if (this.check(s.key, inp)) {
@@ -120,11 +124,13 @@ export class Training {
   next() {
     this.i++;
     this.last = null; this.moved = 0; this.swimT = 0;
-    if (this.i >= STEPS.length) {
+    if (this.i >= this.steps.length) {
       this.done = true;
-      this.el.querySelector('.tr-dots').innerHTML = STEPS.map(() => '<i class="ok"></i>').join('');
+      this.el.querySelector('.tr-dots').innerHTML = this.steps.map(() => '<i class="ok"></i>').join('');
       this.el.querySelector('.tr-title').textContent = '🎉 You\'re ready!';
-      this.el.querySelector('.tr-text').innerHTML = 'Remember: <b>tag everyone, stay untagged, talk a little trash</b>. Reload at ammo crates, and Sugar Rush to get out of trouble fast!';
+      this.el.querySelector('.tr-text').innerHTML = this.quick
+        ? 'That\'s all you need. <b>Your first match starts now!</b>'
+        : 'Remember: <b>tag everyone, stay untagged, talk a little trash</b>. Reload at ammo crates, and Sugar Rush to get out of trouble fast!';
       this.el.querySelector('.tr-skip').remove();
       this.onDone?.();
       return;

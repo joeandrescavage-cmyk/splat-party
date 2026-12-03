@@ -39,6 +39,7 @@ export class Match {
     this.stage = stageById(stageId);
     this.world = {
       w: stage.w, h: stage.h, walls: stage.walls, heights: stage.heights, upper: stage.upper,
+      ramps: (stage.props || []).filter(pr => pr.p === 'ramp'),   // bots use these to get up onto decks and bridges
       grate: stage.grate, strip: stage.strip, belt: stage.belt,
       pads: (stage.interactives || []).filter(it => it.t === 'pad').map(it => ({ id: it.id, x: it.x * CELL, y: it.y * CELL, r: it.r * CELL })),
       paint: new Uint8Array(stage.w * stage.h),
@@ -688,6 +689,9 @@ export class Match {
   // ---------------------------------------------------------------- tick
   step() {
     if (this.state === 'done') return;
+    if (this.emptyDeadline && Date.now() > this.emptyDeadline && this.players.every(q => !q.conn)) {
+      this.state = 'done'; this.onEnd?.(this); return;
+    }
     if (this.state === 'countdown') {
       // Everyone stays put; inputs are dropped (but acknowledged) until GO.
       for (const p of this.players) if (p.inQ?.length) { p.lastSeq = p.inQ[p.inQ.length - 1].seq; p.inQ.length = 0; }
@@ -1209,21 +1213,39 @@ export class Match {
     this.onEnd?.(this);
   }
 
-  playerLeft(playerId) {
+  /** A player left. A bot plays their slot. With `graceMs` (their connection dropped, they didn't
+   *  quit) the slot can be given back by playerRejoined, and a match with nobody left waits that
+   *  long before it ends, in case they come back. */
+  playerLeft(playerId, { graceMs = 0 } = {}) {
     const p = this.players[playerId - 1];
-    if (!p) return;
+    if (!p || p.disconnected) return;
     // Hand the slot to a bot so the match stays fair for everyone else.
     p.disconnected = true;
     // Freeze what the player earned themselves; the bot's play after this doesn't count for them.
     p.leftWith = { painted: p.painted, splats: p.splats, deaths: p.deaths, specials: p.specials };
     p.conn = null;
     p.bot = true;
+    p.realName = p.name;
     p.name = p.name + ' (bot)';
     p.brain = new BotBrain(p, this);
     if (this.players.every(q => !q.conn)) {
+      if (graceMs > 0 && this.state !== 'done') { this.emptyDeadline = Date.now() + graceMs; return; }
       this.state = 'done';
       this.onEnd?.(this);
     }
+  }
+
+  /** The player's connection came back in time: they take their slot back from the bot, with the
+   *  score they had when they dropped. Returns false if the slot can't be given back. */
+  playerRejoined(playerId, conn) {
+    const p = this.players[playerId - 1];
+    if (!p || !p.disconnected || this.state === 'done') return false;
+    p.disconnected = false; p.bot = false; p.brain = null; p.conn = conn;
+    p.name = p.realName || p.name;
+    Object.assign(p, p.leftWith || {}); p.leftWith = null;
+    p.input = blankInput(p.a); p.inQ = []; p.lastSeq = 0;   // the new game counts inputs from 1 again
+    this.emptyDeadline = null;
+    return true;
   }
 
   humanCount() { return this.players.filter(p => p.conn).length; }

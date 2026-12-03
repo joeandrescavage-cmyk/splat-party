@@ -1,6 +1,6 @@
 // Menus, accounts, friends, parties, results: everything outside the match.
 /* global BABYLON */
-import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, PUBLIC_MODES, LAUNCH_PLAYLIST, DEFAULT_MODE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS } from '/shared/config.js';
+import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, PUBLIC_MODES, LAUNCH_PLAYLIST, DEFAULT_MODE, TICK_RATE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS } from '/shared/config.js';
 const modeName = m => MODES[m]?.name || m;
 import { STAGES, stageById, currentRotation } from '/shared/stages.js';
 import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel, applyMatch, emptyStats } from '/shared/progression.js';
@@ -365,14 +365,22 @@ const STARTER_ICON = { pistol: '🎯', roller: '🚧', balloon: '💣', storm: '
 let lockerTab = 'char';
 const lockerLook = () => ({ ...S.loadout, ...(S.tryOn ? { [S.tryOn.kind]: S.tryOn.id || null } : {}) });
 function lockerItems(kind) {
-  if (kind === 'char') return Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, color: CHAR_COLORS[id] }));
+  if (kind === 'char') return Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, stat: c.stat, color: CHAR_COLORS[id] }));
   const src = { main: MAINS, sub: SUBS, special: SPECIALS }[kind];
-  if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨' }));
+  if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨', bars: kind === 'main' ? gearBars(id) : '' }));
   const cat = { perk: 'perks', hat: 'hats', wrap: 'wraps', outfit: 'outfits', pet: 'pets' }[kind];
   return [{ id: '', name: 'None', desc: kind === 'perk' ? 'No boost.' : kind === 'pet' ? 'Go solo.' : 'Keep it simple.', icon: '✖️' },
     ...CATALOG.filter(i => i.cat === cat).map(i => ({ id: i.id.split(':')[1], name: i.name, desc: i.desc, key: i.id, icon: i.icon, colors: i.colors }))];
 }
 const lockerOwned = it => !it.key || owns(it.key);
+// Blaster stats as 1-5 pips, relative to the best blaster at each: damage per dart, range, shots per second.
+function gearBars(id) {
+  const all = Object.values(MAINS), g = MAINS[id];
+  const rate = x => TICK_RATE / x.cooldown;
+  const pips = (v, max) => Math.max(1, Math.min(5, Math.round(v / max * 5)));
+  const row = (label, n) => `<span class="gb"><i>${label}</i>${'<b class="on"></b>'.repeat(n)}${'<b></b>'.repeat(5 - n)}</span>`;
+  return `<span class="gear-bars">${row('Damage', pips(g.damage, Math.max(...all.map(x => x.damage))))}${row('Range', pips(g.range, Math.max(...all.map(x => x.range))))}${row('Fire rate', pips(rate(g), Math.max(...all.map(rate))))}</span>`;
+}
 function lockerStageShow(opts = {}) { S.lockerStage?.show(lockerLook(), opts); }
 function renderLockerInfo() {
   const l = S.loadout, look = lockerLook(), c = CHARACTERS[look.char];
@@ -382,7 +390,7 @@ function renderLockerInfo() {
       <button id="try-back" class="secondary">Back to my look</button></div>` : '';
   const chip = (k, src) => `<span>${esc(src[l[k]]?.name || '')}</span>`;
   $('#locker-info').innerHTML = `${tryBox}<div class="li-name">${esc(c.name)}</div>
-    <div class="li-ab"><b>${esc(c.ability)}</b> ${esc(c.abilityDesc)}</div>
+    <div class="li-ab"><b>${esc(c.ability)}</b> ${esc(c.abilityDesc)}${c.stat ? ` <span class="li-stat">${esc(c.stat)}</span>` : ''}</div>
     <div class="li-gear">${chip('main', MAINS)}${chip('sub', SUBS)}${chip('special', SPECIALS)}${l.perk ? `<span>${esc(ITEMS['perk:' + l.perk]?.name || '')}</span>` : ''}</div>`;
   $('#try-get')?.addEventListener('click', () => { audio.click(); if (!S.user) return authModal('register'); renderShop(it.cat); show('shop'); });
   $('#try-back')?.addEventListener('click', () => { audio.click(); S.tryOn = null; lockerStageShow(); renderLocker(); });
@@ -402,7 +410,7 @@ function renderLocker() {
       : `<span class="lk-icon">${it.icon}</span>`;
     return `<button class="lk-card r-${rar} ${on ? 'on' : ''} ${have ? '' : 'locked'} ${trying ? 'trying' : ''}" data-id="${esc(it.id)}">
       ${it.key ? `<span class="lk-rar">${RARITY[rar].name}</span>` : ''}${art}
-      <b>${esc(it.name)}</b>${it.tag ? `<span class="ab">${esc(it.tag)}</span>` : ''}<small>${esc(it.desc)}</small>
+      <b>${esc(it.name)}</b>${it.tag ? `<span class="ab">${esc(it.tag)}</span>` : ''}${it.stat ? `<span class="lk-stat">${esc(it.stat)}</span>` : ''}<small>${esc(it.desc)}</small>${it.bars || ''}
       ${on ? '<span class="lk-eq">✔ Equipped</span>' : have ? '' : `<span class="lock">🔒 ${(ITEMS[it.key]?.price || 0).toLocaleString()} 💰</span>`}</button>`;
   }).join('');
   const visual = ['char', 'main', 'hat', 'wrap', 'outfit', 'pet'].includes(kind);
@@ -499,7 +507,17 @@ $('#btn-practice').onclick = () => modal(`<h2>Practice vs Bots</h2><p class="hin
     startLocal({ mode: fd.get('mode'), stageId: fd.get('stage') });
   };
 });
-$('#btn-train').onclick = () => { audio.click(); audio.ensure(); startTraining(); };
+$('#btn-train').onclick = () => { audio.click(); audio.ensure(); trainingMenu(); };
+function trainingMenu() {
+  modal(`<h2>🏝️ Training</h2>
+    <div class="train-pick">
+      <button id="tr-quick"><b>⚡ Quick start</b><span>5 steps, about a minute: move, aim, shoot, sprint, tag a dummy. Then straight into a match with bots.</span></button>
+      <button id="tr-full" class="secondary"><b>🏝️ Full training</b><span>All 12 steps on Training Island: jumping, climbing, reloading, secondaries, specials and more.</span></button>
+    </div>`, b => {
+    b.querySelector('#tr-quick').onclick = () => { closeModal(); startTraining(true); };
+    b.querySelector('#tr-full').onclick = () => { closeModal(); startTraining(false); };
+  });
+}
 
 // Career mode: Splat City. Online it runs on the server (saves rewards, allows co-op); offline it runs in the browser.
 const careerDoneLocal = id => { const d = store.get('sp_career', []); if (!d.includes(id)) { d.push(id); store.set('sp_career', d); } };
@@ -534,11 +552,16 @@ function startLocal(opts) {
   const off = local.on('start', init => { off(); startGame(init, local); });
 }
 
-function startTraining() {
+function startTraining(quick = false) {
   const local = new LocalServer({ mode: '1v1', stageId: 'homeroom', loadout: S.loadout, name: displayName(), seconds: 3600, passiveBots: true });
-  const off = local.on('start', init => { off(); startGame(init, local, new Training(local, { onDone: () => {
-    toast('Training complete! You are ready to blast. 🎉', 'friend');
+  const off = local.on('start', init => { off(); startGame(init, local, new Training(local, { quick, onDone: () => {
     store.set('sp_trained', true);
+    if (quick) {
+      // Straight into a real match with bots (the same as pressing Play).
+      setTimeout(() => { local.stop(); endGameToHome(); $('#btn-play').click(); }, 1800);
+      return;
+    }
+    toast('Training complete! You are ready to blast. 🎉', 'friend');
     setTimeout(() => { local.stop(); endGameToHome(); }, 2500);
   } })); });
 }
@@ -596,7 +619,12 @@ function startGame(init, conn, tutorial) {
   $('#view').focus?.();
   updateMic();
 }
-net.on('start', init => startGame(init, net));
+net.on('start', init => {
+  stopReconnect();
+  S.rejoinToken = init.rejoin || null;
+  startGame(init, net);
+  if (init.rejoined) toast("You're back in!", 'friend');
+});
 
 $('#quit').onclick = () => {
   if (!S.game) return;
@@ -613,6 +641,7 @@ $('#quit').onclick = () => {
 };
 
 function endGameToHome() {
+  stopReconnect(); S.rejoinToken = null;
   if (S.game) { S.game.destroy(); S.game = null; }
   S.fsOverlay?.(); S.fsOverlay = null; updateMic();
   if (S.party) showParty(); else show('home');
@@ -1022,7 +1051,29 @@ net.on('welcome', async m => {
   if (!$('#home').classList.contains('hidden')) refreshHome();
   $('#loading').classList.add('hidden');
 });
-net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lost. Reconnecting...', 'error'); endGameToHome(); } });
+// Dropped mid-match: the server keeps your slot for 20 seconds (a bot plays it meanwhile). Show a
+// countdown over the game and hand the rejoin token back as soon as the connection returns.
+const REJOIN_SECONDS = 20;
+function stopReconnect() { clearInterval(S.reconnect?.timer); S.reconnect?.el.remove(); S.reconnect = null; }
+function giveUpReconnect(msg) { stopReconnect(); S.rejoinToken = null; if (S.game?.net === net) { toast(msg, 'error'); endGameToHome(); } }
+net.on('close', () => {
+  if (!(S.game && S.game.net === net)) return;
+  if (!S.rejoinToken) { toast('Connection lost. Reconnecting...', 'error'); endGameToHome(); return; }
+  if (S.reconnect) return;
+  const el = document.createElement('div');
+  el.className = 'reconnect';
+  el.innerHTML = `<div><b>Reconnecting… <span>${REJOIN_SECONDS}</span></b><p>A bot is keeping your spot.</p><button class="secondary">Leave match</button></div>`;
+  $('#game').appendChild(el);
+  const until = Date.now() + REJOIN_SECONDS * 1000;
+  S.reconnect = { el, timer: setInterval(() => {
+    const left = Math.ceil((until - Date.now()) / 1000);
+    if (left <= 0) giveUpReconnect('Connection lost. A bot finished your match.');
+    else el.querySelector('span').textContent = left;
+  }, 250) };
+  el.querySelector('button').onclick = () => { net.send({ t: 'leave' }); giveUpReconnect('You left the match.'); };
+});
+net.on('welcome', () => { if (S.reconnect && S.rejoinToken) net.send({ t: 'rejoin', token: S.rejoinToken }); });
+net.on('rejoinFail', () => { if (S.reconnect) giveUpReconnect('Connection lost. The match went on without you.'); });
 
 (async () => {
   await refreshMe();
@@ -1037,7 +1088,7 @@ net.on('close', () => { if (S.game && S.game.net === net) { toast('Connection lo
     onPlay: () => {
       audio.ensure(); audio.click();
       if (!$('#home').classList.contains('hidden') && !S.game) startPreview();
-      if (!store.get('sp_trained', false) && !isRookie()) setTimeout(() => toast('New here? Try Training Island. It takes 3 minutes!', 'party', [['Start training', startTraining]]), 1200);
+      if (!store.get('sp_trained', false) && !isRookie()) setTimeout(() => toast('New here? Quick start takes about a minute.', 'party', [['Quick start', () => startTraining(true)]]), 1200);
     },
   });
 })();

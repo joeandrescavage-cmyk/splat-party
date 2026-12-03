@@ -11,7 +11,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - run: node scripts/bench.js 50 5
+      - run: node scripts/bench.js 20 20 10   # 10 s warm-up, then 20 s of real fighting (fails if nobody gets tagged)
   image:
     # Builds the server image and publishes it to GitHub Container Registry.
     needs: test
