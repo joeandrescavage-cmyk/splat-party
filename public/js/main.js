@@ -770,7 +770,7 @@ function showResults(endMsg, game, conn) {
   for (const b of $$('.addf')) b.onclick = () => { if (kidOff('friends')) return kidNote('friends'); net.send({ t: 'friendAdd', username: b.dataset.name }); b.disabled = true; b.textContent = 'Sent'; };
   for (const b of $$('.blockp')) b.onclick = () => confirmBlock(b.dataset.name, () => { b.disabled = true; b.textContent = 'Blocked'; });
   $('#res-signup')?.addEventListener('click', () => authModal('register'));
-  $('#res-home').onclick = () => { if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
+  $('#res-home').onclick = () => { clearInterval(S.resTimer); S.resTimer = null; if (S.party) net.send({ t: 'leave' }); S.party = null; show('home'); };
   $('#res-party')?.addEventListener('click', showParty);
   $('#res-invite')?.addEventListener('click', () => inviteFromResults(res.mode));
   $('#res-again')?.addEventListener('click', () => {

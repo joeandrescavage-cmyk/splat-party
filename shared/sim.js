@@ -154,8 +154,12 @@ function stepHorizontal(world, p, input) {
   const dx = mx * speed, dy = my * speed;
   // Ease into speed and turns (about a sixth of a second), so motion reads as weight, not twitch.
   // A Sugar Rush is a burst, so it applies at once.
-  const acc = p.dashT > 0 ? 1 : 0.38;
+  // Round 14 numbers: running the way you face picks up a touch quicker than strafing or
+  // back-pedalling; a sprint winds up and winds down instead of switching on (same top speeds).
   let ox = p.mvx || 0, oy = p.mvy || 0;
+  const fwd = typeof input.a === 'number' ? Math.abs(mx * Math.cos(input.a) + my * Math.sin(input.a)) / (l2 > 1 ? 1 : l2 || 1) : 1;
+  const carried = Math.hypot(ox, oy);
+  const acc = p.dashT > 0 ? 1 : p.form === 1 ? 0.28 : carried > speed * 1.08 ? 0.3 : 0.34 + 0.08 * fwd;
   // Starting from (nearly) still: step off at 60% pace, then ease the rest of the way.
   if (Math.hypot(ox, oy) < speed * 0.6) { ox = dx * 0.6; oy = dy * 0.6; }
   if (acc < 1) {
@@ -165,8 +169,10 @@ function stepHorizontal(world, p, input) {
     const ux = dx / (speed || 1), uy = dy / (speed || 1);
     let along = ox * ux + oy * uy;
     const sx = ox - along * ux, sy = oy - along * uy;
-    if (along < 0) along *= 0.32;                                  // reversing: the stop brake
-    const side = 0.45;                                             // sideways speed kept per tick
+    if (along < 0) along *= 0.2;                                   // reversing: harder than the stop brake
+    // Sideways speed kept per tick. With the trigger down you're planted: drift from the run you
+    // were on dies at once, so the first darts go where the crosshair is, not where you were sliding.
+    const side = input.f && p.form !== 1 ? 0.25 : 0.45;
     ox = along * ux + sx * side; oy = along * uy + sy * side;
   }
   p.mvx = ox + (dx - ox) * acc; p.mvy = oy + (dy - oy) * acc;

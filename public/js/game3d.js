@@ -4,7 +4,7 @@
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
 import { CELL, TICK_RATE, FINAL_MINUTE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, WEATHER, ABILITY, maxHpFor } from '/shared/config.js';
-import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex, shotRoll, stepTrigger, INK_EPS } from '/shared/sim.js';
+import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex, shotRoll, stepTrigger, INK_EPS, sightBlocked } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
 import { upgradeArena } from './scene/propmodels.js';
 import { ITEM_CODES, ITEMS } from '/shared/items.js';
@@ -30,6 +30,7 @@ const loadSens = () => { try { return Number(localStorage.getItem('sp_sens')) ||
 const lerp = (a, b, t) => a + (b - a) * t;
 // Feet stay planted: play the stride clips at the rate that matches ground speed (px/s).
 // Measured from the model: one walk cycle covers ~2 units/s at 1x, one run cycle ~7 units/s.
+const INPUT_HISTORY = 120;   // inputs kept for replay after a snapshot: movement and trigger share it, so they can't drift apart
 const WALK_RATE = s => Math.max(0.6, Math.min(2.4, s / 16)), RUN_RATE = s => Math.max(0.75, Math.min(2.7, s / 56));
 // Aim pitch in radians (up is positive). Level-ish by default: darts fly flat across the room.
 // Recoil per shot by blaster (arm kick and body rock). Longshot thumps; Hailstorm rattles.
@@ -1089,8 +1090,13 @@ export class Game {
         this.me.z = meZ || 0; this.me.vz = meVz || 0; this.me.prevJ = false;
         this.pending = this.pending.filter(p => p.s > m.ack);
         this.me.prevDs = false;
-        for (const p of this.pending) this.predictStep(p);
-        if (this.trigSrv) this.syncTrigger(m.ack, this.trigSrv);
+        // Replay my inputs since the server's last one: each is move, then trigger from that
+        // replayed position (the same ordered unit the server runs).
+        // A new blaster in this same snapshot (Hand-Me-Downs): switch first, so the inputs still in
+        // flight replay against the new blaster's mag, not the old one's.
+        for (const e of m.ev) if (e.e === 'regun' && e.p === this.myId && MAINS[e.main]) this.me.main = e.main;
+        const replayTrig = this.trigSrv ? this.syncTrigger(m.ack, this.trigSrv) : null;
+        for (const p of this.pending) { this.predictStep(p); replayTrig?.(p); }
         if (this.havePos && wasAlive) {
           // Smooth out the correction instead of snapping.
           const dx = before.x - this.me.x, dy = before.y - this.me.y;
@@ -1462,12 +1468,17 @@ export class Game {
       const info = this.infos.get(id);
       if (!info || info.team === this.myTeam || p.life <= 0 || p.hidden) continue;
       const dx = p.x - this.me.x, dy = p.y - this.me.y, d = Math.hypot(dx, dy);
-      if (d < 12 || d > 300) continue;
+      if (d < 12 || d > 300 || this.cantSee(p)) continue;
       const sp = B.Vector3.Project(new B.Vector3(toX(p.x), (p.z || 0) + 2.4, toZ(p.y)), B.Matrix.Identity(), tm, vp);
       if (sp.z < 0 || sp.z > 1) continue;                                   // behind the camera
       out.push({ sx: r.left + sp.x * k, sy: r.top + sp.y * k, yaw: Math.atan2(dy, dx), pitch: Math.atan2((p.z || 0) - (this.me.z || 0), d / CELL) });
     }
     return out;
+  }
+
+  /** Is this player behind something from where I stand? The same height-aware check the bots use. */
+  cantSee(p) {
+    return sightBlocked(this.world, this.me.x, this.me.y, (this.me.z || 0) + 1.8, p.x, p.y, (p.z || 0) + 1.8);
   }
 
   /** Light mobile aim assist: nudge toward a visible enemy close to where you're aiming. */
@@ -1483,7 +1494,11 @@ export class Game {
       let off = Math.atan2(dy, dx) - a;
       off = Math.atan2(Math.sin(off), Math.cos(off));
       if (Math.abs(off) > 0.45) continue;           // ~26 degrees
-      const score = Math.abs(off) + d / 2000;
+      // Height counts: someone on a deck above or the street below isn't "near the crosshair" just
+      // because they line up on the map. And never pull toward anyone behind a wall.
+      const up = Math.abs(Math.atan2((p.z || 0) - (this.me.z || 0), Math.max(1, d / CELL)) - (this.me.aimPt ?? 0));
+      if (up > 0.4 || this.cantSee(p)) continue;
+      const score = Math.abs(off) + up * 0.8 + d / 2000;
       if (score < bestScore) { bestScore = score; best = off; }
     }
     // Settings: Off / Low / Medium (share of the gap closed per tick). It used to close 35% a tick,
@@ -1775,7 +1790,7 @@ export class Game {
         this.tickBack = sx * sx + sy * sy < 30 * 30 ? { x: sx, y: sy, z: bz - (this.me.z || 0) } : null;
         this.tickAt = clockNow();
       }
-      if (this.pending.length > 90) this.pending.shift();
+      if (this.pending.length > INPUT_HISTORY) this.pending.shift();
       this.tutorial?.onInput?.(inp, this);
     } catch (err) { console.error(err); }
   }
@@ -2077,24 +2092,33 @@ export class Game {
     // inputs. Snapshots rewind this to the server's state and replay the inputs since (syncTrigger).
     const o = this.trigOpts(g);
     (this.trigO ||= new Map()).set(inp.s, o);
-    if (this.trigO.size > 120) this.trigO.delete(this.trigO.keys().next().value);
+    if (this.trigO.size > INPUT_HISTORY) this.trigO.delete(this.trigO.keys().next().value);
     const wasReloading = t.reload > 0;
     const ev = this.runTrigger(t, inp, o, g, true);
     if (ev === 1) { this.audio?.reloadStart?.(); }
     else if (ev === 2) this.audio?.reloadDone?.();
     // Pulling the trigger on an empty or reloading blaster: a dry click, so you know without looking.
-    if (inp.f && !this.prevTrig && (wasReloading || t.reload > 0) && !o.free) this.audio?.dry?.();
+    // Same click when the mag runs out mid-burst and the reload starts with the trigger still down.
+    if (inp.f && !o.free && ((!this.prevTrig && (wasReloading || t.reload > 0)) || (ev === 1 && this.prevTrig))) this.audio?.dry?.();
     this.prevTrig = !!inp.f;
   }
 
   /** What the trigger rules need to know about this input (kept so it can be replayed). */
   trigOpts(g) {
     const me = this.me;
-    const station = (this.init.stations || []).some(st => Math.hypot(me.x - st.x, me.y - st.y) < PLAYER.stationRadius) && (me.z || 0) < 1.5;
     const surge = !this.init.career && this.state === 'play' && this.left <= FINAL_MINUTE * TICK_RATE;
     const free = me.giantSecs > 0 || !!me.frog || (me.buffSecs > 0 && this.init.item?.effect === 'ink');
     // Rollers and lobbers aren't drawn ahead of the server: for them this just mirrors its state.
-    return { station, rate: (station ? PLAYER.stationReloadMul : 1) * (surge ? 1.2 : 1), free, form: me.form, predict: g.kind === 'shot' && !(me.giantSecs > 0) && !me.frog };
+    return this.trigPlace({ surge, free, predict: g.kind === 'shot' && !(me.giantSecs > 0) && !me.frog });
+  }
+
+  /** The parts that depend on where I am on this input (recomputed when an input is replayed). */
+  trigPlace(o) {
+    const me = this.me;
+    o.station = (me.z || 0) < 1.5 && (this.init.stations || []).some(st => Math.hypot(me.x - st.x, me.y - st.y) < PLAYER.stationRadius);
+    o.rate = (o.station ? PLAYER.stationReloadMul : 1) * (o.surge ? 1.2 : 1);
+    o.form = me.form;
+    return o;
   }
 
   runTrigger(t, inp, o, g, live) {
@@ -2110,13 +2134,14 @@ export class Game {
     });
   }
 
-  /** Server trigger state at the input it last processed; replay my inputs since then. */
+  /** Server trigger state at the input it last processed. Returns the replay step for one input,
+   *  to run right after that input's movement replay. */
   syncTrigger(ack, st) {
     const g = MAINS[this.me.main];
     const t = this.trig = { ink: st.ink, reload: st.reload, reloadT: st.reloadT || 1, lastShot: st.lastShot, cooldown: st.cooldown || 0 };
-    if (!g) return;
+    if (!g) return null;
     for (const k of (this.trigO || new Map()).keys()) if (k <= ack) this.trigO.delete(k);
-    for (const p of this.pending) { const o = this.trigO?.get(p.s); if (o) this.runTrigger(t, p, o, g, false); }
+    return p => { const o = this.trigO?.get(p.s); if (o) this.runTrigger(t, p, this.trigPlace(o), g, false); };
   }
 
   /** A server dart of mine (fired on input #seq) just showed up: the predicted dart for that input, if any. */
@@ -2146,17 +2171,8 @@ export class Game {
     const ang = inp.a + (shotRoll(inp.s) - 0.5) * 2 * g.spread;
     const h0 = (me.z || 0) + 1.8, pt = typeof inp.pt === 'number' ? inp.pt : null;
     const d = { seq: inp.s, x0: me.x, y0: me.y, ang, h0, speed: g.speed, range, team: this.myTeam, kind: g.proj, born: clockNow(), trav: 10, main: me.main };
-    // The server's soft lock-on, against what I can see.
-    let best = Infinity;
-    for (const q of this.drawnEnemies()) {
-      const dist = Math.hypot(q.x - me.x, q.y - me.y);
-      if (dist > range * 1.05 || dist < 12 || dist >= best) continue;
-      let da = Math.atan2(q.y - me.y, q.x - me.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(da) > 0.22) continue;
-      if (pt !== null && Math.abs(Math.atan2(q.z + 1.8 - h0, dist / CELL) - pt) > 0.3) continue;
-      best = dist; d.hT = q.z + 1.8; d.dT = Math.max(20, dist);
-    }
-    if (d.dT === undefined) { if (pt === null) { d.hT = h0 > 3 ? 1.4 : h0; d.dT = Math.max(20, range); } else d.sl = Math.tan(pt); }
+    // Same path the server flies: straight along my pitch, no lock-on (the aim solve did the work).
+    if (pt === null) { d.hT = h0 > 3 ? 1.4 : h0; d.dT = Math.max(20, range); } else d.sl = Math.tan(pt);
     // Leave from the barrel: start at the hand, ease onto the true path over ~0.12 s.
     const start = this.dartPos(d, 10), dir = new B.Vector3(Math.cos(ang), 0, -Math.sin(ang));
     const hand = this.puppets.get(this.myId)?.p?.hand;
@@ -2175,6 +2191,9 @@ export class Game {
     if (!this.reducedMotion) this.puff(this.muzzlePs, muzzle, me.main === 'soaker' ? 6 : 3, dir);
     const view = this.puppets.get(this.myId);
     if (view) view.recoil = Math.min(1.4, (view.recoil || 0) + (KICK[me.main] || 0.5));
+    // The view feels it too: a Longshot thumps the lens out a touch, a Hailstorm barely tickles it.
+    // (Field of view only, so the crosshair and the aim never move.)
+    if (!this.reducedMotion && this.cam) this.cam.fov = Math.min(1.12, this.cam.fov + (KICK[me.main] || 0.5) * 0.022);
     if (me.main === 'soaker' && !this.reducedMotion) this.shake = Math.max(this.shake || 0, 0.05);
   }
 
@@ -2270,7 +2289,21 @@ export class Game {
     const cp = this.camPitch - PITCH0;
     const camZ = (this.camZ = lerp(this.camZ || 0, md.z, Math.min(1, dt * 6)));
     const P = new B.Vector3(tx, 1.6 + camZ, tz);
-    const dist = CAM.dist * pull * (1 - zm * 0.42) * (1 - Math.max(0, cp) * 0.12), shoulder = 0.9 + zm * 1.5 + Math.max(0, cp) * 1.6;   // always a touch over the right shoulder, so you never cover the crosshair            // right = (fz, -fx)
+    const dist = CAM.dist * pull * (1 - zm * 0.42) * (1 - Math.max(0, cp) * 0.12), shoulderR = 0.9 + zm * 1.5 + Math.max(0, cp) * 1.6;   // always a touch over the right shoulder, so you never cover the crosshair            // right = (fz, -fx)
+    // Right shoulder against a wall (hugging a corner, back to a crate)? Slide over to the left
+    // shoulder, and come back once the right side has been clear for a moment.
+    {
+      const w = this.world, tall = camZ + 2.6;
+      const wallAt = side => [1.3, 2.6].some(r => {
+        const gx = Math.floor(tx + fz * r * side), gy = Math.floor(-(tz - fx * r * side));
+        return gx < 0 || gy < 0 || gx >= w.w || gy >= w.h || (w.walls[gy * w.w + gx] && w.heights[gy * w.w + gx] > tall);
+      });
+      const rightBlocked = wallAt(1);
+      this.sideClearT = rightBlocked ? 0 : (this.sideClearT ?? 1) + dt;
+      if (rightBlocked && !wallAt(-1)) this.sideWant = -1; else if (this.sideClearT > 0.35) this.sideWant = 1;
+      this.camSide = lerp(this.camSide ?? 1, this.sideWant ?? 1, Math.min(1, dt * 7));
+    }
+    const shoulder = shoulderR * this.camSide;
     let cx = tx - fx * dist + fz * shoulder, cz = tz - fz * dist - fx * shoulder;
     // Keep the camera inside the room so walls never block the view.
     const m = 1.6;
@@ -2282,14 +2315,19 @@ export class Game {
     // Walk from you toward where the camera wants to be; if something tall is in the way, stop in
     // front of it and rise a little instead of ending up inside it.
     {
-      const w = this.world, y0 = 3.2 + camZ, steps = 14;
-      let ok = 1;
-      for (let i = 2; i <= steps; i++) {
-        const t = i / steps, gx = tx + (goalPos.x - tx) * t, gz = tz + (goalPos.z - tz) * t;
+      // A fine, even sweep (a third of a cell per sample, with the camera's own width), so the
+      // stopping point moves smoothly as you turn instead of hopping between coarse samples.
+      const w = this.world, y0 = 3.2 + camZ, run = Math.hypot(goalPos.x - tx, goalPos.z - tz) || 1, steps = Math.max(14, Math.ceil(run / 0.34));
+      const px = -(goalPos.z - tz) / run * 0.45, pz = (goalPos.x - tx) / run * 0.45;
+      const solid = (gx, gz, y) => {
         const cxI = Math.floor(gx), cyI = Math.floor(-gz);
-        if (cxI < 0 || cyI < 0 || cxI >= w.w || cyI >= w.h) break;
-        const hgt = w.walls[cyI * w.w + cxI] ? Math.min(w.heights[cyI * w.w + cxI], 14) : 0;
-        if (hgt > y0 + (goalPos.y - y0) * t - 0.8) { ok = Math.max(0.22, (i - 1.3) / steps); break; }
+        if (cxI < 0 || cyI < 0 || cxI >= w.w || cyI >= w.h) return false;
+        return w.walls[cyI * w.w + cxI] && Math.min(w.heights[cyI * w.w + cxI], 14) > y - 0.8;
+      };
+      let ok = 1;
+      for (let i = Math.ceil(steps * 0.14); i <= steps; i++) {
+        const t = i / steps, gx = tx + (goalPos.x - tx) * t, gz = tz + (goalPos.z - tz) * t, y = y0 + (goalPos.y - y0) * t;
+        if (solid(gx, gz, y) || solid(gx + px, gz + pz, y) || solid(gx - px, gz - pz, y)) { ok = Math.max(0.22, t - 0.9 / run); break; }
       }
       this.camClear = lerp(this.camClear ?? 1, ok, ok < (this.camClear ?? 1) ? Math.min(1, dt * 14) : Math.min(1, dt * 3));
       const c = this.camClear;
@@ -2554,7 +2592,7 @@ export class Game {
     const of = this.init.ladder?.length || 7, last = e.n === of - 1;
     if (e.p === this.myId) {
       this.me.main = e.main;
-      this.trig = { ink: this.me.inkMax || 100, reload: 0, reloadT: 1, lastShot: null, cooldown: 8 }; this.trigO?.clear();   // a full mag of the new blaster
+      // The dart count was already set from this snapshot (full mag of the new blaster, plus my inputs in flight).
       this.banner(last ? `🪜 LAST ONE: ${g.name.toUpperCase()}. ONE TAG WINS!` : `🪜 ${g.name.toUpperCase()} · BLASTER ${e.n + 1}/${of}`, last ? 'final' : 'good');
       this.toast(g.desc); this.audio?.fanfare(last); pad.rumble(200, 0.6, 0.6);
     } else {

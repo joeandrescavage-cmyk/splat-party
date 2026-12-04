@@ -3,7 +3,8 @@
 // Run: node test/feel.js
 import { Match } from '../shared/match.js';
 import { shotRoll, stepVertical, JUMP, stepTrigger } from '../shared/sim.js';
-import { MAINS, TICK_RATE } from '../shared/config.js';
+import { MAINS, TICK_RATE, PLAYER, CELL } from '../shared/config.js';
+const PLAYER_STATION = PLAYER.stationRadius;
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`); if (!cond) failures++; };
@@ -172,6 +173,88 @@ console.log('Game feel');
     let t = 0; while (p.reload > 0 && t < 200) { tick(m); t++; }
     ok(fired === g.mag && Math.abs(t - g.reload) <= 1 && p.ink === p.inkMax, `${g.name}: ${fired}/${g.mag} darts, then a ${(t / TICK_RATE).toFixed(1)} s reload`);
   }
+}
+{
+  // 8. Each input is one unit: move, then fire from there (Round 14). A bunch of inputs handled in one
+  // tick must give the same darts, from the same places, as the same inputs one per tick (which is
+  // what the shooter's screen predicted).
+  const play = (inputs, bunched, setup) => {
+    const m = make(), p = m.players[0]; m.surge = () => false;
+    p.cooldown = 0; p.ink = p.inkMax; p.reload = 0; setup?.(m, p);
+    const darts = [], ss = m.spawnShot.bind(m);
+    m.spawnShot = (q, ...a) => { const r = ss(q, ...a); if (q === p && r) darts.push(`${p.input.seq}@${r.x.toFixed(2)},${r.y.toFixed(2)}`); return r; };
+    let seq = 20000; const msgs = inputs.map(i => ({ s: ++seq, mx: 0, my: 0, a: 0, pt: 0, ...i }));
+    if (bunched) { for (const x of msgs) m.setInput(1, x); p.inTokens = 6; m.step(); }
+    else for (const x of msgs) { m.setInput(1, x); m.step(); }
+    return { darts: darts.join(' '), reload: +p.reload.toFixed(3), ink: +p.ink.toFixed(3), x: +p.x.toFixed(2), y: +p.y.toFixed(2) };
+  };
+  const same = (inputs, setup) => { const a = play(inputs, true, setup), b = play(inputs, false, setup); return { ok: JSON.stringify(a) === JSON.stringify(b), a, b }; };
+  let r = same([{ mx: 1, f: true }, { my: 1, f: true }, { mx: 1, n: true }], (m, p) => { MAINS.pistol.cooldown = 1; });
+  MAINS.pistol.cooldown = 3;
+  ok(r.ok && r.a.darts.split(' ').length === 2, `[move+fire, strafe+fire, sprint] in one bunch: both darts leave from where the player was on that input (${r.a.darts})`);
+  r = same([{ mx: 1, n: true }, { mx: 1, n: true }, { mx: 1, f: true }, { mx: 1, f: true }]);
+  ok(r.ok, `[sprint, sprint, fire, fire]: same darts either way (${r.a.darts || 'none'})`);
+  // Crossing the edge of an ammo crate's ring mid-bunch: the reload runs fast only for the inputs inside it.
+  const edge = (m, p) => { const st = m.stations[0]; p.x = st.x + PLAYER_STATION - 3; p.y = st.y; p.z = 0; p.ink = 0; p.reload = 30; p.reloadT = 36; };
+  r = same([{ mx: 1 }, { mx: 1 }, { mx: 1 }, { mx: 1 }], edge);
+  const inside = play([{}, {}, {}, {}], true, edge), outside = play([{}, {}, {}, {}], true, (m, p) => { edge(m, p); p.x += 40; });
+  ok(r.ok && r.a.reload > inside.reload && r.a.reload < outside.reload, `walking out of an ammo crate ring mid-bunch: reload left ${r.a.reload} (all inside ${inside.reload}, all outside ${outside.reload}), same as one input per tick (${r.b.reload})`);
+}
+{
+  // 9. No lock-on for players who send their pitch (Round 14): the dart flies the line the shooter's
+  // screen drew, wherever the target has run to in the 120-150 ms the input took to arrive.
+  const path = (h0, pt, u) => h0 + Math.tan(pt) * u - 0.0016 * u * u;      // the client's dartPos()
+  let worst = 0, bent = 0, n = 0;
+  for (const tz of [0, 2.5, 5]) for (const lag of [4, 5]) for (const pt of [-0.08, 0, 0.12]) {
+    const m = make(), p = m.players[0], q = m.players.find(x => x.squad !== p.squad); m.surge = () => false;
+    for (const o of m.players) if (o !== p && o !== q) o.alive = false;
+    p.cooldown = 0; p.ink = p.inkMax; p.reload = 0;
+    const a = 0.3, x0 = p.x, y0 = p.y, h0 = (p.z || 0) + 1.8;
+    // The target runs across the crosshair, a little off the line, at its own height.
+    const put = t => { q.x = p.x + Math.cos(a + 0.1) * 150 + t * 4; q.y = p.y + Math.sin(a + 0.1) * 150 - t * 3; q.z = tz; q.vz = 0; q.alive = true; q.input = { mx: 0, my: 0 }; };
+    for (let t = 0; t < lag; t++) { put(t); m.setInput(1, { s: 30000 + t, mx: 0, my: 0, a, pt }); m.step(); p.x = x0; p.y = y0; }
+    put(lag); const before = new Set(m.projectiles.map(x => x.id));
+    m.setInput(1, { s: 30100, mx: 0, my: 0, a, pt, f: true, d: 400 }); m.step(); p.x = x0; p.y = y0;
+    const pr = m.projectiles.find(x => x.owner === p && !before.has(x.id));
+    if (!pr) { ok(false, `no dart at height ${tz}, lag ${lag}`); continue; }
+    if (pr.dT !== undefined) bent++;
+    const ang = a + (shotRoll(30100) - 0.5) * 2 * MAINS[p.main].spread;      // what the screen rolled for this input
+    for (let t = 0; t < 12 && m.projectiles.includes(pr); t++) {
+      const along = Math.hypot(pr.x - x0, pr.y - y0);
+      worst = Math.max(worst, Math.abs(pr.h - path(h0, pt, along / CELL)), Math.abs(Math.atan2(pr.y - y0, pr.x - x0) - ang) * along);
+      n++; put(lag + t + 1); m.step(); p.x = x0; p.y = y0;
+    }
+  }
+  ok(bent === 0 && n > 50 && worst < 0.05, `darts with a pitch never bend toward a moving target: ${n} samples at 3 heights and 133-167 ms lag, worst gap from the predicted line ${worst.toFixed(4)}`);
+  // Bots (no pitch) keep the soft lock-on.
+  const m = make(), p = m.players[0], q = m.players.find(x => x.squad !== p.squad);
+  q.x = p.x + 150; q.y = p.y + 8; q.z = 4; q.alive = true;
+  const pr = m.spawnShot({ ...p, input: {} }, MAINS.pistol, 0, MAINS.pistol.range);
+  ok(pr.dT !== undefined && Math.abs(pr.hT - 5.8) < 1e-6, 'bots and old clients (no pitch) still get the soft lock-on');
+}
+{
+  // 10. A new blaster (Hand-Me-Downs) landing in the same snapshot as a correction (Round 14): the
+  // screen switches blaster first, takes the server's dart count, then replays the inputs still in
+  // flight with the NEW blaster. It must end where the server ends once those inputs arrive.
+  const m = make(), p = m.players[0]; m.stationAt = () => null; m.surge = () => false;
+  p.main = 'pistol'; p.ink = p.inkMax * 0.2; p.cooldown = 0; p.reload = 0;
+  let seq = 40000; const sent = [];
+  const send = f => { const mv = { s: ++seq, mx: 0, my: 0, a: 0, pt: 0, f }; sent.push(mv); return mv; };
+  const feed = mv => { m.setInput(1, mv); m.step(); };
+  for (let i = 0; i < 6; i++) feed(send(true));
+  // The tag that hands over the next blaster happens on the server now; 5 more inputs are in flight.
+  p.main = 'soaker'; p.cooldown = 8; p.ink = p.inkMax; p.reload = 0; p.reloadT = 0;
+  const ack = seq, snap = { ink: p.ink, reload: p.reload, reloadT: p.reloadT || 1, lastShot: p.lastShot, cooldown: p.cooldown };
+  const flight = Array.from({ length: 5 }, () => send(true));
+  for (let i = 0; i < 9; i++) flight.push(send(true));
+  // Screen: regun first, then sync + replay.
+  const g = MAINS.soaker, c = { ...snap }; let darts = 0;
+  for (const mv of flight) stepTrigger(c, mv, { g, inkMax: p.inkMax, now: mv.s, rate: 1, station: false, form: 0, free: false, next: g.cost,
+    fire: () => { if (c.cooldown > 0 || c.ink < g.cost - 1e-6) return; c.ink = Math.max(0, c.ink - g.cost); c.cooldown = g.cooldown; darts++; } });
+  const before = new Set(m.projectiles.map(x => x.id)); let real = 0;
+  for (const mv of flight) { feed(mv); for (const x of m.projectiles) if (x.owner === p && !before.has(x.id)) { before.add(x.id); real++; } }
+  ok(Math.abs(c.ink - p.ink) < 1e-6 && c.cooldown === p.cooldown && Math.abs(c.reload - p.reload) < 1e-6 && darts === real && real > 0,
+    `new blaster + correction in one snapshot: screen and server agree after the inputs in flight (${real} darts, ${Math.round(p.ink / g.cost)} left)`);
 }
 console.log(failures ? `${failures} check(s) failed` : 'All game-feel checks passed');
 process.exit(failures ? 1 : 0);

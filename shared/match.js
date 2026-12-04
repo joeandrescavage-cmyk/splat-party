@@ -785,6 +785,15 @@ export class Match {
     p.a = inp.a;
 
     if (!moves.length) { p.vx = 0; p.vy = 0; }
+    if (p.giant > 0) { p.giant--; p.ink = p.inkMax; p.reload = 0; }
+    // Each input is one ordered unit, exactly as the shooter's own screen predicts it: move, then
+    // pull the trigger from THAT position with that input's sprint state and ammo-crate reach
+    // (stepTrigger in shared/sim.js). So when inputs arrive in a bunch, every dart still leaves from
+    // where the player was on that input, and a reload runs at the right speed for each one.
+    // Empty mag, R, or a long pause starts a reload; no firing until it's done. An ammo crate reloads
+    // twice as fast (and tops you up as soon as you stop shooting there).
+    const frog = p.frog > 0, gm = MAINS[p.main], surgeMul = this.surge() ? 1.2 : 1;
+    const free = p.giant > 0 || p.buff?.effect === 'ink';
     for (const mv of moves) {
       const dashBefore = p.dashT;
       stepMoveState(this.world, p, mv);
@@ -793,7 +802,17 @@ export class Match {
       stepMovement(this.world, p, mv);
       if ((p.padCd || 0) > padBefore) this.events.push({ e: 'pad', p: p.id, id: p.padHit });
       ejectFromWalls(this.world, p);
+      if (frog) continue;
+      const station = !!this.stationAt(p), now = p.bot ? this.tick : mv.seq;
+      const next = gm.kind === 'roller' ? (Math.hypot(p.vx, p.vy) > 0.5 ? gm.cost : gm.flickCost) : gm.cost;
+      const ev = stepTrigger(p, mv, {
+        g: gm, inkMax: p.inkMax, now, rate: (station ? PLAYER.stationReloadMul : 1) * surgeMul, station, form: p.form, free, next,
+        fire: () => { p.input = mv; p.a = mv.a; p.spawnShield = 0; this.fireMain(p); },
+      });
+      if (ev) this.events.push({ e: 'reload', p: p.id, s: ev === 1 ? 1 : 0 });
     }
+    if (frog) { if (p.cooldown > 0) p.cooldown--; p.reload = 0; this.stepFrog(p); }
+    else { p.input = inp; p.a = inp.a; if (free) { p.ink = p.inkMax; p.reload = 0; } }
 
     // Drying off: a while after the last hit, the soak meter drains.
     if (this.tick - p.lastHurt > PLAYER.regenDelay * (ABILITY.regenDelayMul[p.char] || 1) && p.hp < p.maxHp) {
@@ -807,29 +826,6 @@ export class Match {
     }
 
     if (p.buff?.effect === 'skates' && Math.hypot(p.vx, p.vy) > 0.5) this.credit(p, this.paint(p.x, p.y, 1.8, p.team));
-    if (p.giant > 0) { p.giant--; p.ink = p.inkMax; p.reload = 0; }
-    if (p.frog > 0) { if (p.cooldown > 0) p.cooldown--; p.reload = 0; this.stepFrog(p); }
-    else {
-      // Trigger and reload run once per input received, in order, exactly like movement and with
-      // the same rules as the shooter's own screen (stepTrigger in shared/sim.js): it draws the dart
-      // the moment they fire, so both must agree on every dart and every reload, even when inputs
-      // arrive in a bunch. Empty mag, R, or a long pause starts a reload; no firing until it's done.
-      // An ammo crate reloads twice as fast (and tops you up as soon as you stop shooting there).
-      const gm = MAINS[p.main], station = !!this.stationAt(p);
-      const rate = (station ? PLAYER.stationReloadMul : 1) * (this.surge() ? 1.2 : 1);
-      const free = p.giant > 0 || p.buff?.effect === 'ink';
-      for (const mv of moves) {
-        const now = p.bot ? this.tick : mv.seq;
-        const next = gm.kind === 'roller' ? (Math.hypot(p.vx, p.vy) > 0.5 ? gm.cost : gm.flickCost) : gm.cost;
-        const ev = stepTrigger(p, mv, {
-          g: gm, inkMax: p.inkMax, now, rate, station, form: p.form, free, next,
-          fire: () => { p.input = mv; p.a = mv.a; p.spawnShield = 0; this.fireMain(p); },
-        });
-        if (ev) this.events.push({ e: 'reload', p: p.id, s: ev === 1 ? 1 : 0 });
-      }
-      p.input = inp; p.a = inp.a;
-      if (free) { p.ink = p.inkMax; p.reload = 0; }
-    }
 
     if (p.bubble > 0) p.bubble--;
 
@@ -883,27 +879,26 @@ export class Match {
   }
 
   spawnShot(p, g, ang, range) {
-    // Darts fly where you point them: pitch (mouse up/down) sets the climb, and a gentle drop
-    // brings them back down at the end of their range. A soft lock-on still lifts or dips a dart
-    // toward an enemy who's close to your crosshair, so decks and ramps stay fair.
+    // Darts fly where you point them: when the client sends its pitch, the dart follows the
+    // crosshair exactly (the client already solved the aim), so what you predicted is what the
+    // server flies. Bots and old clients send no pitch and keep the soft lock-on.
     const h0 = (p.z || 0) + 1.8;
     const pt = typeof p.input?.pt === 'number' ? p.input.pt : null;
-    let hT = h0 > 3 ? 1.4 : h0, dT = range, best = Infinity, lock = false;
-    for (const q of this.players) {
+    let hT = h0 > 3 ? 1.4 : h0, dT = range, best = Infinity;
+    if (pt === null) for (const q of this.players) {
       if (!q.alive || q.squad === p.squad) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d > range * 1.05 || d < 12 || d >= best) continue;
       let da = Math.atan2(q.y - p.y, q.x - p.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) > 0.22) continue;
-      if (pt !== null && Math.abs(Math.atan2((q.z || 0) + 1.8 - h0, d / CELL) - pt) > 0.3) continue;
-      best = d; hT = (q.z || 0) + 1.8; dT = d; lock = true;
+      best = d; hT = (q.z || 0) + 1.8; dT = d;
     }
     const pr = {
       id: this.nextEnt++, k: g.proj, owner: p, team: p.team, g,
       x: p.x + Math.cos(ang) * 10, y: p.y + Math.sin(ang) * 10, h: h0, h0, trav: 10,
       vx: Math.cos(ang) * g.speed, vy: Math.sin(ang) * g.speed, left: range,
     };
-    if (pt === null || lock) { pr.hT = hT; pr.dT = Math.max(20, dT); }
+    if (pt === null) { pr.hT = hT; pr.dT = Math.max(20, dT); }
     else pr.sl = Math.tan(pt);
     this.projectiles.push(pr);
     return pr;

@@ -108,34 +108,40 @@ export function applyMatch(prev, line, today = new Date().toISOString().slice(0,
   }
 
   const levelBefore = s.level;
-  s.matches++;
   s.xp += xp;
   s.level = levelFromXp(s.xp);
-  s.turf += line.painted;
-  s.splats += line.splats;
-  s.deaths += line.deaths;
-  // Private matches (Joe's call, Round 13): XP and half cash only. No Splat Pass points, no weekly
-  // or daily challenge progress, and they don't touch your win streak or the featured-mode bonus.
+  // Private matches (Joe's call, Rounds 13-14): XP and half cash only. They don't count toward your
+  // lifetime record (matches, wins, tags, maps, blasters won with), so they can't be used to farm
+  // awards with friends; no Splat Pass points, challenge progress, win streak or event badges
+  // either. They keep their own tally, and the one award made for them: Party Animal.
   const pub = !line.private;
-  if (line.won) {
-    s.wins++; if (pub) { s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); }
-    if (!s.mainsWon.includes(line.main)) s.mainsWon.push(line.main);
-    if (!s.modesWon.includes(line.mode)) s.modesWon.push(line.mode);
-    s.modeWins[line.mode] = (s.modeWins[line.mode] || 0) + 1;
-  } else {
-    if (pub) s.streak = 0;
-    if (line.draw) s.draws++; else s.losses++;
-  }
-  if (!s.stages.includes(line.stage)) s.stages.push(line.stage);
-
   const newAwards = [];
-  // Limited-time seasonal badges.
-  for (const ev of line.events || []) {
-    const id = `event:${ev.id}:${ev.year}`;
-    if (!s.awards.includes(id)) { s.awards.push(id); newAwards.push(id); }
+  if (pub) {
+    s.matches++;
+    s.turf += line.painted;
+    s.splats += line.splats;
+    s.deaths += line.deaths;
+    if (line.won) {
+      s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak);
+      if (!s.mainsWon.includes(line.main)) s.mainsWon.push(line.main);
+      if (!s.modesWon.includes(line.mode)) s.modesWon.push(line.mode);
+      s.modeWins[line.mode] = (s.modeWins[line.mode] || 0) + 1;
+    } else {
+      s.streak = 0;
+      if (line.draw) s.draws++; else s.losses++;
+    }
+    if (!s.stages.includes(line.stage)) s.stages.push(line.stage);
+    // Limited-time seasonal badges.
+    for (const ev of line.events || []) {
+      const id = `event:${ev.id}:${ev.year}`;
+      if (!s.awards.includes(id)) { s.awards.push(id); newAwards.push(id); }
+    }
+  } else {
+    s.partyMatches = (s.partyMatches || 0) + 1;
+    if (line.won) s.partyWins = (s.partyWins || 0) + 1;
   }
   for (const a of AWARDS) {
-    if (s.awards.includes(a.id)) continue;
+    if (s.awards.includes(a.id) || (!pub && a.id !== 'party_animal')) continue;
     if (a.check(s, line)) { s.awards.push(a.id); newAwards.push(a.id); }
   }
   // Featured mode and win streaks pay extra cash.

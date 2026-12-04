@@ -78,5 +78,19 @@ ok('featured mode and win streaks pay more; a match feeds the pass and the weekl
   assert.equal(priv.stats.streak, 2, 'a private win counted toward the win streak');
   assert.equal(applyMatch(base, { ...line, won: false, private: true }, day).stats.streak, 2, 'a private loss reset the win streak');
   assert.ok(pub.passPts > 0 && pub.stats.streak === 3);
+  // Round 14: a private win can't farm awards or the lifetime record.
+  {
+    const fresh = emptyStats();
+    const big = { ...line, won: true, splats: 12, deaths: 0, specials: 5, private: true, events: [{ id: 'neon_snow', year: 2026 }] };
+    const r = applyMatch(fresh, big, day);
+    assert.ok(r.xpGained > 0 && r.cashGained > 0, 'a private win still pays XP and cash');
+    assert.deepEqual(r.newAwards, ['party_animal'], `private win awards: ${r.newAwards}`);
+    assert.equal(r.stats.wins, 0); assert.equal(r.stats.matches, 0); assert.equal(r.stats.splats, 0);
+    assert.equal(r.stats.stages.length, 0); assert.equal(r.stats.mainsWon.length, 0); assert.deepEqual(r.stats.modeWins, {});
+    assert.equal(r.stats.partyWins, 1);
+    const p2 = applyMatch(r.stats, { ...big, private: false }, day);
+    assert.ok(p2.newAwards.includes('first_win') && p2.newAwards.includes('event:neon_snow:2026') && p2.stats.wins === 1, 'the same match in public earns them');
+    ok('private win: XP and half cash, Party Animal only, lifetime record and event badges untouched');
+  }
   ok('private matches: XP and half cash; no pass points, weekly or daily progress, win streak untouched');
 }
