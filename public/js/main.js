@@ -1,6 +1,6 @@
 // Menus, accounts, friends, parties, results: everything outside the match.
 /* global BABYLON */
-import { MAINS, SUBS, SPECIALS, CHARACTERS, MODES, PUBLIC_MODES, LAUNCH_PLAYLIST, DEFAULT_MODE, TICK_RATE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS, RESULTS_SECONDS } from '/shared/config.js';
+import { MAINS, SUBS, SPECIALS, CHARACTERS, ROSTER, MODES, PUBLIC_MODES, LAUNCH_PLAYLIST, DEFAULT_MODE, TICK_RATE, DEFAULT_LOADOUT, sanitizeLoadout, CAREER_SECONDS, RESULTS_SECONDS } from '/shared/config.js';
 const modeName = m => MODES[m]?.name || m;
 import { STAGES, stageById, currentRotation } from '/shared/stages.js';
 import { AWARDS, MEDALS, RANKS, xpForLevel, levelFromXp, rankForLevel, applyMatch, emptyStats } from '/shared/progression.js';
@@ -320,7 +320,7 @@ function startPreview() {
     }
     let p = null, t = 0; const crew = [];
     const want = { char: S.loadout.char, gear: S.loadout.main };
-    const others = Object.keys(CHARACTERS).filter(c => c !== want.char).sort(() => Math.random() - 0.5).slice(0, 2);
+    const others = ROSTER.filter(c => c !== want.char).sort(() => Math.random() - 0.5).slice(0, 2);
     loadCharModels(scene, [want.char, ...others], [want.gear, 'soaker', 'tank']).then(() => {
       if (scene.isDisposed) return;
       p = buildModelPuppet(scene, { char: want.char, teamColor: TEAM, gear: want.gear, id: 1, material: mat, outfit,
@@ -366,7 +366,7 @@ const STARTER_ICON = { pistol: '🎯', roller: '🚧', balloon: '💣', storm: '
 let lockerTab = 'char';
 const lockerLook = () => ({ ...S.loadout, ...(S.tryOn ? { [S.tryOn.kind]: S.tryOn.id || null } : {}) });
 function lockerItems(kind) {
-  if (kind === 'char') return Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, stat: c.stat, color: CHAR_COLORS[id] }));
+  if (kind === 'char') return ROSTER.map(id => [id, CHARACTERS[id]]).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, stat: c.stat, color: CHAR_COLORS[id] }));
   const src = { main: MAINS, sub: SUBS, special: SPECIALS }[kind];
   if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨', bars: kind === 'main' ? gearBars(id) : '' }));
   const cat = { perk: 'perks', hat: 'hats', wrap: 'wraps', outfit: 'outfits', pet: 'pets' }[kind];

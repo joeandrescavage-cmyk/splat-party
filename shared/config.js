@@ -224,6 +224,11 @@ export const CHARACTERS = {
   mika:  { name: 'Hype', species: 'Hypercolour tee, black leggings', desc: "Basically a walking billboard. Thirty feet tall in spirit.", ability: 'Billboard', abilityDesc: 'Special gauge fills 15% faster.', stat: '+15% special charge' },
 };
 
+// The playable cast (Round 10, Joe's call): three boys, three girls and one that's neither, each with
+// its own silhouette. The other six stay defined above so old saves and replays still load, but
+// they can't be picked: a saved loadout that names one falls back to the default character.
+export const ROSTER = ['kai', 'finn', 'jax', 'nova', 'zuri', 'luna', 'rook'];
+
 // Numeric tuning for character abilities (used by server and client prediction).
 export const ABILITY = {
   swimMul: { kai: 1.10 },          // Quick Feet: all movement (name kept for saved perk data)
@@ -249,7 +254,7 @@ export function sanitizeLoadout(l) {
     main: MAINS[l.main] ? l.main : DEFAULT_LOADOUT.main,
     sub: SUBS[l.sub] ? l.sub : DEFAULT_LOADOUT.sub,
     special: SPECIALS[l.special] ? l.special : DEFAULT_LOADOUT.special,
-    char: CHARACTERS[l.char] ? l.char : DEFAULT_LOADOUT.char,
+    char: ROSTER.includes(l.char) ? l.char : DEFAULT_LOADOUT.char,
     // Shop cosmetics and perk (ids without prefix; ownership is checked by the server).
     hat: null,                                   // hats are retired
     outfit: typeof l.outfit === 'string' && /^[a-z]{2,16}$/.test(l.outfit) ? l.outfit : null,

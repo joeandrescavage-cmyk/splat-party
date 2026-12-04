@@ -19,7 +19,7 @@ export const THEMES = {
   bedroom:  { floor: '#3a2463', alt: '#331f58', wall: '#241046', trim: '#ff2e88', sky: '#2a1150', light: [0.9, 0.86, 1], summer: true },
   arcade:   { floor: '#170b30', alt: '#13092a', wall: '#1d0b38', trim: '#19e3d1', sky: '#2a1150', light: [0.92, 0.86, 1], summer: true },
   christmas:{ floor: '#8a5a3a', alt: '#7a4e32', wall: '#7a1c1c', trim: '#ffd23f', sky: '#0f1a33', light: [1, 0.92, 0.8] },
-  warehouse:{ floor: '#6c6496', alt: '#625a8a', wall: '#2a1150', trim: '#ffd23f', sky: '#2a1150', light: [0.92, 0.9, 1] },
+  warehouse:{ floor: '#38324f', alt: '#322c48', wall: '#2a1150', trim: '#ffd23f', sky: '#2a1150', light: [0.92, 0.9, 1] },
   docks:    { floor: '#3a3a5e', alt: '#333354', wall: '#1d0b38', trim: '#19e3d1', sky: '#2a1150', light: [0.9, 0.9, 1] },
   waterpark:{ floor: '#2c2a5c', alt: '#3a2560', wall: '#1d0b38', trim: '#ff2e88', sky: '#2a1150', light: [0.9, 0.9, 1] },
   junkyard: { floor: '#3e3040', alt: '#362a38', wall: '#2a1150', trim: '#ff8a3d', sky: '#2a1150', light: [0.95, 0.88, 0.95] },
@@ -239,29 +239,46 @@ const DECALS = {
 };
 
 /** Paint the floor canvas: base, decals, baked soft shadows under props. */
-// Round 10: the stages that have had the full graphics pass. Others follow once the look is signed off.
-const SHOWCASE = new Set(['warehouse']);
+// Round 10 graphics pass: every stage except the two holiday ones (they keep their own night look).
+const SHOWCASE = { has: theme => theme !== 'christmas' && theme !== 'newyear' };
+// Each stage's main light: the colour of the lamps overhead, baked onto the floor as soft pools.
+// Warm where it's cosy (arcade, bedroom, bowling), cool where it's open or wet (docks, subway).
+const LAMPS = {
+  warehouse: [255, 200, 130], docks: [150, 220, 255], mall: [255, 232, 200], waterpark: [130, 240, 235], junkyard: [255, 170, 100],
+  pirate: [255, 205, 120], subway: [190, 215, 255], school: [215, 225, 255], bowling: [255, 190, 130], rink: [255, 150, 210],
+  bedroom: [255, 196, 150], arcade: [255, 160, 130], city: [255, 196, 130],
+};
+/** Lift a dark floor colour to a mid-tone (same hue), so shadows and characters have something to read against. */
+function midTone(hex, target = 0.37) {
+  const c = B.Color3.FromHexString(hex), lum = 0.3 * c.r + 0.55 * c.g + 0.15 * c.b;
+  const k = Math.max(1, Math.min(2.4, target / Math.max(0.05, lum)));
+  return new B.Color3(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)).toHexString();
+}
 
 function paintFloor(canvas, theme, info, ppc) {
   const c = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
-  const T = THEMES[theme] || THEMES.school;
+  const T0 = THEMES[theme] || THEMES.school;
+  const T = SHOWCASE.has(theme) ? { ...T0, floor: midTone(T0.floor), alt: midTone(T0.alt, 0.34) } : T0;
   (FLOORS[FLOOR_OF[theme] || theme] || FLOORS.school)(c, W, H, ppc, T);
   for (const p of info.props) if (p.floor && DECALS[p.p]) DECALS[p.p](c, p.x * ppc, p.y * ppc, p.w * ppc, p.h * ppc);
   floorLighting(c, theme, W, H, ppc);
-  if (SHOWCASE.has(theme)) {
-    // Warehouse floor paint: yellow lane lines and hazard chevrons, worn through in places.
+  if (theme === 'warehouse') {
+    // Warehouse floor paint: yellow lane lines.
     c.save();
     c.strokeStyle = 'rgba(255,210,63,.5)'; c.lineWidth = ppc * 0.45; c.setLineDash([ppc * 5, ppc * 2.2]);
     for (let y = ppc * 20; y < H - ppc * 10; y += ppc * 40) { c.beginPath(); c.moveTo(ppc * 6, y); c.lineTo(W - ppc * 6, y); c.stroke(); }
     for (let x = ppc * 30; x < W - ppc * 10; x += ppc * 60) { c.beginPath(); c.moveTo(x, ppc * 6); c.lineTo(x, H - ppc * 6); c.stroke(); }
     c.setLineDash([]);
     c.restore();
-    // Warm lamps hanging over the aisles: pools of amber light on the cool floor. This is the
+  }
+  if (SHOWCASE.has(theme)) {
+    // Lamps hanging overhead: pools of light on the floor in the stage's own colour. This is the
     // stage's main light: everything else (pink, teal) is neon spill around the edges.
+    const [lr, lg, lb] = LAMPS[theme] || LAMPS.warehouse;
     for (let y = ppc * 14, r = 0; y < H; y += ppc * 30, r++) for (let x = ppc * (r % 2 ? 30 : 15); x < W; x += ppc * 30) {
       const R = ppc * 13, g = c.createRadialGradient(x, y, 0, x, y, R);
-      g.addColorStop(0, 'rgba(255,206,140,.34)'); g.addColorStop(0.45, 'rgba(255,180,120,.14)'); g.addColorStop(1, 'rgba(255,160,100,0)');
+      g.addColorStop(0, `rgba(${lr},${lg},${lb},.34)`); g.addColorStop(0.45, `rgba(${lr},${lg},${lb},.14)`); g.addColorStop(1, `rgba(${lr},${lg},${lb},0)`);
       c.fillStyle = g; c.fillRect(x - R, y - R, R * 2, R * 2);
     }
     // Ambient occlusion where things meet the floor: a tight dark line hugging every base, and a

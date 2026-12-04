@@ -7,7 +7,7 @@ import { toonMaterial, Kit } from './scene/materials.js';
 const SQUAD = [
   { char: 'kai', gear: 'pistol', team: 0, x: 0, z: 0, s: 1.15 },
   { char: 'nova', gear: 'soaker', team: 0, x: -5.2, z: 3.2, s: 1 },
-  { char: 'cole', gear: 'roller', team: 0, x: 5.2, z: 3.2, s: 1 },
+  { char: 'finn', gear: 'roller', team: 0, x: 5.2, z: 3.2, s: 1 },
   { char: 'zuri', gear: 'brush', team: 1, x: -10.5, z: 7, s: 0.95 },
   { char: 'jax', gear: 'tank', team: 1, x: 10.5, z: 7, s: 0.95 },
 ];

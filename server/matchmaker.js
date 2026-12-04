@@ -6,7 +6,7 @@
 //   even while it is mid-match and wait; everyone returns to the party when
 //   the match ends. The leader can queue the whole party into public
 //   matchmaking (party members always share a team) or start a private match.
-import { MODES, DEFAULT_MODE, COUNTDOWN_SECONDS, CAREER_SECONDS, LAUNCH_PLAYLIST } from '../shared/config.js';
+import { MODES, DEFAULT_MODE, COUNTDOWN_SECONDS, CAREER_SECONDS, LAUNCH_PLAYLIST, ROSTER } from '../shared/config.js';
 // Any mode but career can be queued (the hidden 1v1/2v2/4v4 presets are for practice and tests).
 const playable = mode => !!MODES[mode] && MODES[mode].rules !== 'career';
 import { MISSIONS, CHAPTERS, chapterUnlocked, currentChapter } from '../shared/career.js';
@@ -22,7 +22,7 @@ const SPS = ['storm', 'bubble', 'frog'];
 const BOT_HATS = ['cap', 'beanie', 'bucket', 'headphones', 'goggles', 'visor', 'shades', 'straw', 'hardhat', 'specs'];
 const BOT_PETS = ['dog', 'cat', 'bunny', 'chick', 'pig', 'penguin', 'fox', 'panda', 'koala', 'monkey', 'crab', 'parrot', 'bee', 'cow', 'hog', 'beaver'];
 const BOT_OUTFITS = ['midnight', 'snow', 'camo', 'neon', 'sunset'];
-const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'mika', 'finn', 'cole', 'jax'];
+const CHARS = ROSTER;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 // The name other players see: kid accounts are shown under a generated name (set at connect).
 const displayName = c => (c.user ? c.user.shownName || c.user.username : c.name);

@@ -168,6 +168,109 @@ const ANIM_ALIAS = { sprint: 'run', 'holding-right-shoot': 'shoot', 'holding-rig
 // ---- Hat models (CC0: Quaternius, KayKit, Kenney; see models/hats/LICENSE.txt).
 // Each file has its origin at the bottom centre with the front facing +Z. Seats are in head-node
 // units (the head is about 2.5 wide; its top is at y = 1): w = width, y = bottom, z = forward, p = pitch.
+/**
+ * Each character's own thing (Round 10): one bold piece you can pick out from across the map, built
+ * from the idea behind the character and not from the shared body. Same head space as the hair.
+ */
+const SIGNATURE = {
+  // Zoomer: racing goggles pushed up on the forehead, with little speed wings on the strap.
+  kai(k) {
+    k.torus('#ff2e88', 2.42, 0.2, [0, 0.6, -0.02], [0.3, 0, 0], 20);
+    for (const sx of [-1, 1]) {
+      k.cyl('#19e3d1', 0.62, 0.62, 0.22, [sx * 0.4, 0.92, 1.0], [Math.PI / 2 - 0.35, 0, 0], 14);
+      k.cyl('#1d0b38', 0.44, 0.44, 0.26, [sx * 0.4, 0.92, 1.03], [Math.PI / 2 - 0.35, 0, 0], 12);
+      k.sphere('#e9f6ff', 0.14, [sx * 0.4 + 0.1, 1.02, 1.16], null, 6);
+      for (let i = 0; i < 3; i++) k.box('#ffd23f', 0.1, 0.2 - i * 0.03, 0.75 - i * 0.16, [sx * 1.3, 0.62 - i * 0.2, -0.45 - i * 0.1], [0.35, 0, 0]);
+    }
+  },
+  // Rocket: a thruster over each ear, nose cone forward and a flame out the back.
+  finn(k) {
+    for (const sx of [-1, 1]) {
+      const x = sx * 1.34, y = -0.1;
+      k.cyl('#f4f0ff', 0.56, 0.56, 1.0, [x, y, -0.1], [Math.PI / 2, 0, 0], 12);
+      k.cyl('#ff3d3d', 0, 0.58, 0.55, [x, y, 0.68], [Math.PI / 2, 0, 0], 12);
+      k.cyl('#ff3d3d', 0.6, 0.6, 0.16, [x, y, -0.22], [Math.PI / 2, 0, 0], 12);
+      k.cyl('#3a3550', 0.5, 0.36, 0.2, [x, y, -0.68], [Math.PI / 2, 0, 0], 10);
+      k.cyl('#ffd23f', 0.34, 0, 0.6, [x, y, -1.05], [Math.PI / 2, 0, 0], 8);
+      k.cyl('#ff8a3d', 0.2, 0, 0.36, [x, y, -0.95], [Math.PI / 2, 0, 0], 6);
+      k.box('#ff3d3d', 0.07, 0.5, 0.4, [x, y + 0.36, -0.42]);
+    }
+  },
+  // Rewind: chunky headphones, the kind that came with a tape deck.
+  jax(k) {
+    for (let i = 0; i <= 8; i++) { const a = Math.PI * (0.12 + 0.76 * i / 8); k.box('#1d0b38', 0.5, 0.22, 0.46, [Math.cos(a) * 1.52, Math.sin(a) * 1.52 - 0.1, -0.05], [0, 0, a - Math.PI / 2]); }
+    for (const sx of [-1, 1]) {
+      k.cyl('#ff2e88', 1.0, 1.0, 0.42, [sx * 1.36, -0.12, -0.02], [0, 0, Math.PI / 2], 16);
+      k.cyl('#19e3d1', 0.6, 0.6, 0.46, [sx * 1.4, -0.12, -0.02], [0, 0, Math.PI / 2], 14);
+      k.cyl('#1d0b38', 0.26, 0.26, 0.5, [sx * 1.42, -0.12, -0.02], [0, 0, Math.PI / 2], 10);
+    }
+  },
+  // Snack Pack: a sprinkle doughnut worn round her bun.
+  nova(k) {
+    const y = 1.5, z = -0.12;
+    k.torus('#e9b06a', 1.5, 0.52, [0, y, z], null, 18);
+    k.torus('#ff5fb4', 1.5, 0.44, [0, y + 0.14, z], null, 18);
+    const cols = ['#19e3d1', '#ffd23f', '#f4f0ff', '#9b5cff'];
+    for (let i = 0; i < 12; i++) { const a = i * 0.55 + 0.2, r = 0.75 + (i % 3 - 1) * 0.1; k.box(cols[i % 4], 0.2, 0.07, 0.07, [Math.cos(a) * r, y + 0.36, z + Math.sin(a) * r], [0, i * 1.3, 0]); }
+  },
+  // Know-It-All: big round glasses and a pencil behind the ear.
+  zuri(k) {
+    for (const sx of [-1, 1]) {
+      k.torus('#ffd23f', 0.72, 0.11, [sx * 0.43, 0.0, 1.08], [Math.PI / 2, 0, 0], 16);
+      k.box('#ffd23f', 0.08, 0.08, 0.9, [sx * 0.95, 0.04, 0.6], [0, sx * 0.25, 0]);
+    }
+    k.box('#ffd23f', 0.2, 0.08, 0.08, [0, 0.04, 1.12]);
+    k.cyl('#ffb347', 0.12, 0.12, 1.25, [1.22, 0.3, 0.1], [Math.PI / 2 - 0.25, 0, 0], 6);
+    k.cyl('#ff5fb4', 0.13, 0.13, 0.16, [1.22, 0.13, -0.5], [Math.PI / 2 - 0.25, 0, 0], 6);
+    k.cyl('#3a3550', 0, 0.12, 0.2, [1.22, 0.48, 0.8], [Math.PI / 2 - 0.25, 0, 0], 6);
+  },
+  // Bolt: two lightning bolts crackling up off her cap.
+  luna(k) {
+    for (const sx of [-1, 1]) {
+      const x = sx * 0.62;
+      k.box('#ffd23f', 0.3, 0.75, 0.16, [x, 1.3, -0.1], [0, 0, sx * 0.5]);
+      k.box('#ffd23f', 0.52, 0.2, 0.16, [x + sx * 0.12, 1.62, -0.1], [0, 0, -sx * 0.2]);
+      k.box('#fff3a8', 0.26, 0.8, 0.16, [x + sx * 0.3, 2.0, -0.1], [0, 0, sx * 0.5]);
+      k.cyl('#fff3a8', 0, 0.26, 0.4, [x + sx * 0.56, 2.52, -0.1], [0, 0, -sx * 0.5], 4);
+    }
+  },
+  // Statue: a gold laurel wreath, like the marble ones.
+  rook(k) {
+    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const a = Math.PI * (0.62 + 0.36 * i / 5) * sx - Math.PI / 2 * (sx - 1) * 0, ang = Math.PI / 2 + sx * (0.5 + i * 0.42);
+      const x = Math.cos(ang) * 1.2, z = Math.sin(ang) * 1.2 - 0.05;
+      k.sphere(i % 2 ? '#ffd23f' : '#efb92c', 0.5, [x, 0.5 + i * 0.07, z], [0.42, 1.25, 0.8], 6, [0.2, -ang, sx * (0.5 - i * 0.05)]);
+    }
+    k.sphere('#ffd23f', 0.24, [0, 0.86, -1.36], null, 6);
+  },
+};
+
+// Toy-battle kit (Round 10): every kid is dressed for a foam dart war: a chest protector, knee pads
+// and wrist guards, in their own two colours. [plate, trim].
+const KIT_COLS = {
+  kai: ['#ff8a3d', '#19e3d1'], finn: ['#f4f0ff', '#ff3d3d'], jax: ['#ff2e88', '#19e3d1'], nova: ['#ff5fb4', '#ffd23f'],
+  zuri: ['#ffd23f', '#9b5cff'], luna: ['#3a7bff', '#ffd23f'], rook: ['#d6dbe6', '#ffd23f'],
+};
+const KIT_TUNE = { s: 1 };   // adjusted while previewing
+function battleKit(scene, attach, char, id, material, full) {
+  const [c1, c2] = KIT_COLS[char] || KIT_COLS.kai, out = [];
+  const piece = (bone, pos, build) => { const n = attach(bone, pos); const k = new Kit(scene, n); build(k); const m = k.merge('kit' + bone + id, material); if (m) { m.isPickable = false; out.push(m); } };
+  // Chest protector: a chunky plate with a badge, shoulder straps over the top.
+  piece('UpperChest', [0, 0, 0], k => {
+    k.sphere(c1, 1.3, [0, -0.08, 0.42], [1, 0.82, 0.42], 10);
+    k.box(c2, 1.1, 0.16, 0.2, [0, -0.52, 0.5]);
+    k.box('#f4f0ff', 0.44, 0.44, 0.2, [0, -0.04, 0.62], [0, 0, Math.PI / 4]);
+    k.box(c2, 0.24, 0.24, 0.24, [0, -0.04, 0.63], [0, 0, Math.PI / 4]);
+    for (const sx of [-1, 1]) { k.box(c2, 0.24, 0.16, 1.05, [sx * 0.4, 0.4, 0]); k.box(c2, 0.24, 0.6, 0.14, [sx * 0.4, 0.1, -0.48]); }
+  });
+  if (!full) return out;
+  for (const side of ['Left', 'Right']) {
+    piece(side + 'Leg', [0, 0, 0], k => { k.sphere(c1, 0.62, [0, 0, 0.22], [1, 1.15, 0.6], 8); k.sphere('#f4f0ff', 0.36, [0, 0, 0.34], [1, 1.15, 0.5], 6); k.torus(c2, 0.62, 0.12, [0, 0.18, 0], null, 10); });
+    piece(side + 'ForeArm', [0, 0, 0], k => { k.cyl(c1, 0.44, 0.4, 0.42, [0, -0.3, 0], null, 10); k.cyl(c2, 0.48, 0.48, 0.1, [0, -0.12, 0], null, 10); });
+  }
+  return out;
+}
+
 export const HAT_MODELS = {
   crown:      { f: 'crown',      w: 1.9, y: 1.3, z: -0.05, gold: true },
   headphones: { f: 'headphones', w: 2.75, y: -1.0, z: -0.05 },
@@ -473,6 +576,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     sr.parent = up; sr.rotationQuaternion = null; sr.rotation.set(0, 0, 0);
     for (const m of sr.getChildMeshes(false)) { m.isPickable = false; applyWrap(scene, m, wrap); extras.push(m); }
   }
+  if (KID_CHARS.includes(char)) extras.push(...battleKit(scene, attach, char, id, material, Kit.charDetail >= 0.9));
   let gauge = null;
   if (wantGauge) {
     const H = 1.0;
@@ -512,6 +616,8 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     // Matte, so the hair reads as a molded piece instead of a shiny dome.
     const hmat = scene._hairMat ||= Object.assign(new B.StandardMaterial('hairMat', scene), { specularColor: B.Color3.Black() });
     const hm = kh.merge('hair' + id, hmat); if (hm) { hm.isPickable = false; extras.push(hm); }
+    const sig = SIGNATURE[KID_CHARS.includes(char) ? char : ''];
+    if (sig) { const ks = new Kit(scene, hn); sig(ks); const sm = ks.merge('sig' + id, material); if (sm) { sm.isPickable = false; extras.push(sm); } }
   }
   // Team marker: a little coloured triangle floating over your head.
   let marker = null;
