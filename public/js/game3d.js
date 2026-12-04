@@ -198,6 +198,13 @@ export class Game {
     // Shared effect resources.
     this.blobTex = blobTexture(scene, 'blob', 'rgba(255,255,255,1)', 'rgba(255,255,255,0)');
     this.shadowTex = blobTexture(scene, 'shadow', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0)');
+    {
+      // Blob shadow under every character, on every quality level: a dark core right at the feet
+      // and a soft edge, so you can always read where someone stands and how high they've jumped.
+      const sm = this.charShadowMat = new B.StandardMaterial('charShadowMat', scene);
+      sm.diffuseColor = B.Color3.Black(); sm.specularColor = B.Color3.Black(); sm.emissiveColor = new B.Color3(0.02, 0, 0.07);
+      sm.opacityTexture = this.blobTex; sm.alpha = 0.92; sm.disableLighting = true; sm.zOffset = -2;
+    }
     this.teamMats = this.colors.map((c, i) => {
       const m = new B.StandardMaterial('teamMat' + i, scene);
       m.diffuseColor = B.Color3.FromHexString(c);
@@ -1632,6 +1639,7 @@ export class Game {
       const ci = cellIndex(this.world, x, y), surf = ci < 0 ? 0 : Math.min(standAt(this.world, ci, pz), 20);
       view.p.root.position.set(toX(x), pz, toZ(y));
       view.shadow.position.set(toX(x), surf + 0.06, toZ(y));
+      { const up = Math.max(0, pz - surf), k = 1 / (1 + up * 0.22); view.shadow.scaling.set(k, 1, k); view.shadow.visibility = Math.max(0.35, 1 - up * 0.12); }   // jump: the shadow shrinks and fades, the gap tells you the height
       const wasAir = view.air;
       view.air = pz > surf + 0.25;
       // Landing from a real drop: a little ring of dust at your feet.
@@ -1944,10 +1952,8 @@ export class Game {
     const outlined = [];      // the modelled characters read clearly without outlines
     if (!this.outlinesOff) for (const m of outlined) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
     if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
-    const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4, height: 4 }, this.scene);
-    const sm = new B.StandardMaterial('shMat' + id, this.scene);
-    sm.diffuseTexture = this.shadowTex; sm.useAlphaFromDiffuseTexture = true; sm.opacityTexture = this.shadowTex; sm.disableLighting = true;
-    shadow.material = sm; shadow.isPickable = false;
+    const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4.6, height: 4.6 }, this.scene);
+    shadow.material = this.charShadowMat; shadow.isPickable = false;
     const bubble = B.MeshBuilder.CreateSphere('bubble' + id, { diameter: (SPECIALS.bubble.radius * 2) * U, segments: 16 }, this.scene);
     const bm = new B.StandardMaterial('bubMat' + id, this.scene);
     bm.diffuseColor = B.Color3.FromHexString(this.colors[info.team]); bm.alpha = 0.22; bm.emissiveColor = bm.diffuseColor.scale(0.6);

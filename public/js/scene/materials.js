@@ -292,10 +292,23 @@ export class Kit {
     return this._place(B.MeshBuilder.CreateDisc('p' + this.n++, { radius: r, tessellation: Math.max(6, this._seg(tess, r * 2, 0.6)), sideOrientation: B.Mesh.DOUBLESIDE }, this.scene), color, pos, rot);
   }
   /** Merge everything added so far into a single mesh. */
-  merge(name, material) {
+  merge(name, material, ao = 0) {
     if (!this.parts.length) return null;
     for (const p of this.parts) p.computeWorldMatrix(true);
     const m = B.Mesh.MergeMeshes(this.parts, true, true, undefined, false, false);
+    if (ao > 0) {
+      // Fake ambient occlusion, baked once into the vertex colours: everything darkens toward the
+      // floor it stands on (and a touch toward purple, like the bounce off the floor), so props
+      // look planted instead of floating. Costs nothing per frame.
+      const pos = m.getVerticesData(B.VertexBuffer.PositionKind), col = m.getVerticesData(B.VertexBuffer.ColorKind);
+      if (pos && col) {
+        for (let i = 0, n = pos.length / 3; i < n; i++) {
+          const t = Math.max(0, Math.min(1, pos[i * 3 + 1] / 2.4)), k = 1 - ao * (1 - t) * (1 - t);
+          col[i * 4] *= k * (0.96 + 0.04 * t); col[i * 4 + 1] *= k * (0.92 + 0.08 * t); col[i * 4 + 2] *= k;
+        }
+        m.setVerticesData(B.VertexBuffer.ColorKind, col);
+      }
+    }
     m.name = name;
     m.material = material;
     if (this.parent) m.parent = this.parent;   // parts were built in the parent's local space

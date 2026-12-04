@@ -37,6 +37,16 @@ function crateBox(k, w, d, h, x, y, z, c = '#c4914e') {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(f, t, h + 0.04, t, [x + sx * (w / 2 - t / 2 + 0.03), y + h / 2, z + sz * (d / 2 - t / 2 + 0.03)]);
   for (const yy of [t / 2, h - t / 2]) for (const s of [-1, 1]) { k.box(f, w + 0.06, t, t, [x, y + yy, z + s * (d / 2 - t / 2 + 0.03)]); k.box(f, t, t, d + 0.06, [x + s * (w / 2 - t / 2 + 0.03), y + yy, z]); }
   for (const s of [-1, 1]) k.box(f, Math.hypot(w, h) * 0.92, t * 0.8, 0.06, [x, y + h / 2, z + s * (d / 2 + 0.02)], [0, 0, s * Math.atan2(h, w)]);
+  // Toy-store shipping labels: a bright sticker and a stripe of packing tape, different on every
+  // crate, so a wall of boxes reads as stock for a toy shop and not just brown cubes.
+  const col = pickOf(CONT), col2 = pickOf(CONT.filter(v => v !== col)), sx = Math.random() < 0.5 ? -1 : 1;
+  const lw = Math.min(w * 0.34, 1.5), lh = Math.min(h * 0.3, 0.8);
+  for (const s of [-1, 1]) {
+    k.box('#f4f0ff', lw, lh, 0.05, [x + sx * s * w * 0.2, y + h * 0.66, z + s * (d / 2 + 0.07)]);
+    k.box(col, lw * 0.9, lh * 0.42, 0.06, [x + sx * s * w * 0.2, y + h * 0.66 + lh * 0.2, z + s * (d / 2 + 0.08)]);
+    k.box(col2, lw * 0.3, lh * 0.22, 0.06, [x + sx * s * (w * 0.2 - lw * 0.28), y + h * 0.66 - lh * 0.24, z + s * (d / 2 + 0.08)]);
+  }
+  if (Math.min(w, d) > 1.6) k.box(col2, w * 0.2, 0.05, d + 0.1, [x - sx * w * 0.18, y + h + 0.03, z]);          // tape over the lid
 }
 function containerBox(k, w, d, y, c) {
   const ax = w >= d, L = Math.max(w, d), W = Math.min(w, d), H = 5.0;

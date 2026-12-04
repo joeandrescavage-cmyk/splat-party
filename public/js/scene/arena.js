@@ -19,7 +19,7 @@ export const THEMES = {
   bedroom:  { floor: '#3a2463', alt: '#331f58', wall: '#241046', trim: '#ff2e88', sky: '#2a1150', light: [0.9, 0.86, 1], summer: true },
   arcade:   { floor: '#170b30', alt: '#13092a', wall: '#1d0b38', trim: '#19e3d1', sky: '#2a1150', light: [0.92, 0.86, 1], summer: true },
   christmas:{ floor: '#8a5a3a', alt: '#7a4e32', wall: '#7a1c1c', trim: '#ffd23f', sky: '#0f1a33', light: [1, 0.92, 0.8] },
-  warehouse:{ floor: '#38324f', alt: '#322c48', wall: '#2a1150', trim: '#ffd23f', sky: '#2a1150', light: [0.92, 0.9, 1] },
+  warehouse:{ floor: '#6c6496', alt: '#625a8a', wall: '#2a1150', trim: '#ffd23f', sky: '#2a1150', light: [0.92, 0.9, 1] },
   docks:    { floor: '#3a3a5e', alt: '#333354', wall: '#1d0b38', trim: '#19e3d1', sky: '#2a1150', light: [0.9, 0.9, 1] },
   waterpark:{ floor: '#2c2a5c', alt: '#3a2560', wall: '#1d0b38', trim: '#ff2e88', sky: '#2a1150', light: [0.9, 0.9, 1] },
   junkyard: { floor: '#3e3040', alt: '#362a38', wall: '#2a1150', trim: '#ff8a3d', sky: '#2a1150', light: [0.95, 0.88, 0.95] },
@@ -239,6 +239,9 @@ const DECALS = {
 };
 
 /** Paint the floor canvas: base, decals, baked soft shadows under props. */
+// Round 10: the stages that have had the full graphics pass. Others follow once the look is signed off.
+const SHOWCASE = new Set(['warehouse']);
+
 function paintFloor(canvas, theme, info, ppc) {
   const c = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
@@ -246,9 +249,41 @@ function paintFloor(canvas, theme, info, ppc) {
   (FLOORS[FLOOR_OF[theme] || theme] || FLOORS.school)(c, W, H, ppc, T);
   for (const p of info.props) if (p.floor && DECALS[p.p]) DECALS[p.p](c, p.x * ppc, p.y * ppc, p.w * ppc, p.h * ppc);
   floorLighting(c, theme, W, H, ppc);
+  if (SHOWCASE.has(theme)) {
+    // Warehouse floor paint: yellow lane lines and hazard chevrons, worn through in places.
+    c.save();
+    c.strokeStyle = 'rgba(255,210,63,.5)'; c.lineWidth = ppc * 0.45; c.setLineDash([ppc * 5, ppc * 2.2]);
+    for (let y = ppc * 20; y < H - ppc * 10; y += ppc * 40) { c.beginPath(); c.moveTo(ppc * 6, y); c.lineTo(W - ppc * 6, y); c.stroke(); }
+    for (let x = ppc * 30; x < W - ppc * 10; x += ppc * 60) { c.beginPath(); c.moveTo(x, ppc * 6); c.lineTo(x, H - ppc * 6); c.stroke(); }
+    c.setLineDash([]);
+    c.restore();
+    // Warm lamps hanging over the aisles: pools of amber light on the cool floor. This is the
+    // stage's main light: everything else (pink, teal) is neon spill around the edges.
+    for (let y = ppc * 14, r = 0; y < H; y += ppc * 30, r++) for (let x = ppc * (r % 2 ? 30 : 15); x < W; x += ppc * 30) {
+      const R = ppc * 13, g = c.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, 'rgba(255,206,140,.34)'); g.addColorStop(0.45, 'rgba(255,180,120,.14)'); g.addColorStop(1, 'rgba(255,160,100,0)');
+      c.fillStyle = g; c.fillRect(x - R, y - R, R * 2, R * 2);
+    }
+    // Ambient occlusion where things meet the floor: a tight dark line hugging every base, and a
+    // wider soft one falling away from the light.
+    c.save();
+    for (const [blur, a, ox, oy] of [[ppc * 0.7, 0.75, 0, 0], [ppc * 2.4, 0.55, ppc * 0.7, ppc * 0.9]]) {
+      c.shadowColor = `rgba(4,0,18,${a})`; c.shadowBlur = blur; c.fillStyle = 'rgba(4,0,18,.5)';
+      for (const p of info.props) {
+        if (p.floor) continue;
+        c.shadowOffsetX = ox; c.shadowOffsetY = oy;                 // the filled footprint itself is hidden under the prop
+        const round = /^(barrel|pillar|fountain)/.test(p.p), inset = round ? 0.12 : 0.3;
+        c.beginPath();
+        if (round) c.ellipse((p.x + p.w / 2) * ppc, (p.y + p.h / 2) * ppc, (p.w / 2) * (1 - inset) * ppc, (p.h / 2) * (1 - inset) * ppc, 0, 0, 7);
+        else c.rect((p.x + inset) * ppc, (p.y + inset) * ppc, (p.w - inset * 2) * ppc, (p.h - inset * 2) * ppc);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
   // Soft contact shadows under solid props (offset toward the light).
   for (const p of info.props) {
-    if (p.floor) continue;
+    if (p.floor || SHOWCASE.has(theme)) continue;
     const cx = (p.x + p.w / 2 + 0.6) * ppc, cy = (p.y + p.h / 2 + 0.8) * ppc;
     const rx = (p.w / 2 + 1.2) * ppc, ry = (p.h / 2 + 1.2) * ppc;
     const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry));
@@ -590,7 +625,7 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
       },
     };
     builder(k, p.w, p.h, helpers);
-    const mesh = k.merge('propMesh_' + p.p, propMat);
+    const mesh = k.merge('propMesh_' + p.p, propMat, SHOWCASE.has(theme) && !p.floor ? 0.42 : 0);
     if (!mesh) continue;
     // Paint coat skin sharing the same geometry (shows paint on climbable walls).
     const skin = mesh.clone('skin_' + p.p);
