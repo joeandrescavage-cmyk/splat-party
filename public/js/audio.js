@@ -12,61 +12,6 @@ const pat = str => [...str.replace(/\s/g, '')].map(c => c !== '.');
 //   guitar: 16-step strum pattern through distortion ('x' ring, 'm' palm-mute)
 //   bass808, hatRoll, brass, chicka, strings, chip (8-bit drums), bell, fx: 'arcade'
 const STYLES = {
-  // Early-2000s mall-punk anthem: minor key, palm-muted power chords, shout-along lead.
-  homeroom: {
-    name: 'Pop-Punk Anthem', bpm: 164, kick: 'x.....x.x.....x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
-    bass: [seq('D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2'), seq('A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1 A#1'),
-           seq('F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2 F2'), seq('C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 E2 E2 E2 E2')], bassWave: 'sawtooth',
-    chords: [[50, 57, 62], [46, 53, 58], [53, 60, 65], [48, 55, 60]], guitar: 'x.mmx.mmx.mmx.x.',
-    lead: seq('D5 - D5 - A4 - F4 - A4 - - - D5 - - -  D5 - D5 - A#4 - F4 - A#4 - - - C5 - D5 -  C5 - C5 - A4 - F4 - A4 - - - C5 - - -  E5 - E5 - C5 - G4 - E5 - D5 - C5 - - -'),
-    leadWave: 'square', leadAlways: true, leadVol: 0.05,
-  },
-  // 70s disco: four on the floor, octave-hopping bass, "chicka" guitar, string stabs, falsetto-high hook.
-  strikezone: {
-    name: '70s Disco Fever', bpm: 112, kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', openHat: true, clap: true,
-    bass: [seq('E2 - E3 E2 - E3 E2 E3 E2 - E3 E2 - G2 A2 B2'), seq('A2 - A3 A2 - A3 A2 A3 A2 - A3 A2 - G2 F#2 E2'),
-           seq('D2 - D3 D2 - D3 D2 D3 D2 - D3 D2 - E2 F#2 A2'), seq('B1 - B2 B1 - B2 B1 B2 B1 - B2 B1 - D2 D#2 E2')], bassWave: 'triangle', bassVol: 0.26,
-    chords: [[64, 67, 71, 74], [57, 61, 64, 67], [62, 66, 69, 73], [59, 62, 66, 69]], strings: 'x..x..x...x..x..', chicka: true,
-    lead: seq('B5 - - B5 - A5 G5 - E5 - - - - - - -  E5 - G5 - A5 - B5 - C#6 - - A5 - - - -  A5 - - A5 - F#5 D5 - F#5 - - - - - - -  D5 - F#5 - A5 - B5 - - - A5 - F#5 - - -'),
-    leadWave: 'triangle', leadAlways: true, leadVol: 0.07,
-  },
-  // Atlanta skate-night trap: booming 808s, rolling hi-hats, royal brass stabs, minor-key bell hook.
-  rollerrink: {
-    name: 'ATL Skate-Night Trap', gain: 1.7, bpm: 76, kick: 'x.....x...x..x..', snare: '........x.......', hat: 'xxxxxxxxxxxxxxxx', clap: true, hatRoll: [6, 7, 14, 15], swing: 0,
-    bass: [seq('C2 - - - - - C2 - - - D#2 - - C2 - -'), seq('G#1 - - - - - G#1 - - - - - G#1 - A#1 -'),
-           seq('F1 - - - - - F1 - - - G#1 - - F1 - -'), seq('G1 - - - - - G1 - - - - - B1 - D2 -')], bass808: true,
-    chords: [[60, 63, 67], [56, 60, 63], [53, 56, 60], [55, 59, 62]], brass: 'x.....x.x.......',
-    lead: seq('G5 - D#5 - C5 - - - G5 - D#5 - C5 - D5 D#5  G5 - D#5 - C5 - - - G#5 - G5 - D#5 - - -  F5 - C5 - G#4 - - - F5 - C5 - G#4 - A#4 C5  D5 - - - B4 - - - G5 - - - D5 - B4 -'),
-    leadWave: 'triangle', leadAlways: true, bell: true, leadVol: 0.06,
-  },
-  // Bright, fast pop-punk: major key, racing drums, octave guitar riff.
-  foodcourt: {
-    name: 'Pop-Punk Rush', bpm: 184, kick: 'x...x.x.x...x.x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
-    bass: [seq('C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2 C2'), seq('G1 G1 G1 G1 G1 G1 G1 G1 G1 G1 G1 G1 G1 G1 G1 G1'),
-           seq('A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1'), seq('F1 F1 F1 F1 F1 F1 F1 F1 F1 F1 F1 F1 G1 G1 G1 G1')], bassWave: 'sawtooth',
-    chords: [[48, 55, 60], [43, 50, 55], [45, 52, 57], [41, 48, 53]], guitar: 'xmxmxmxmxmxmxxxx',
-    lead: seq('E5 - G5 - C6 - G5 - E5 - G5 - C6 - B5 -  D5 - G5 - B5 - G5 - D5 - G5 - B5 - A5 -  C5 - E5 - A5 - E5 - C5 - E5 - A5 - G5 -  A5 - A5 - G5 - F5 - E5 - D5 - C5 - D5 -'),
-    leadWave: 'sawtooth', leadAlways: true, leadVol: 0.045,
-  },
-  // 8-bit game soundtrack: pulse-wave melody, bleepy arps, crunchy noise drums.
-  gamingden: {
-    name: 'Arcade Overture', gain: 1.15, bpm: 144, kick: 'x...x...x..xx...', snare: '....x.......x.x.', hat: 'x.xxx.xxx.xxx.xx', chip: true,
-    bass: [seq('F2 - F3 - F2 - F3 - F2 - F3 - F2 F3 F2 -'), seq('G2 - G3 - G2 - G3 - G2 - G3 - G2 G3 G2 -'),
-           seq('E2 - E3 - E2 - E3 - E2 - E3 - E2 E3 E2 -'), seq('A2 - A3 - A2 - A3 - A2 - A3 - G2 - E2 -')], bassWave: 'triangle', bassVol: 0.24,
-    chords: [[65, 69, 72], [67, 71, 74], [64, 67, 71], [69, 72, 76]], chordWave: 'square', arp: true,
-    lead: seq('C6 - A5 - F5 - A5 - C6 - - - D6 C6 A5 -  D6 - B5 - G5 - B5 - D6 - - - E6 D6 B5 -  B5 - G5 - E5 - G5 - B5 - - - C6 B5 G5 -  A5 - C6 - E6 - - - D6 - C6 - B5 - G5 -'),
-    leadWave: 'square', leadAlways: true, leadVol: 0.045,
-  },
-  // A symphony of arcade sounds: orchestral swells and timpani under coins, lasers, power-ups and 1-ups.
-  arcade: {
-    name: 'Pixel Palace Symphony', gain: 1.15, bpm: 132, kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', chip: true, fx: 'arcade', timpani: true,
-    bass: [seq('D2 - - D2 - - D2 - D2 - - D2 - - A1 -'), seq('A#1 - - A#1 - - A#1 - A#1 - - A#1 - - F1 -'),
-           seq('C2 - - C2 - - C2 - C2 - - C2 - - G1 -'), seq('A1 - - A1 - - A1 - A1 - - C#2 - - E2 -')], bassWave: 'triangle', bassVol: 0.24,
-    chords: [[62, 65, 69, 74], [58, 62, 65, 70], [60, 64, 67, 72], [57, 61, 64, 69]], strings: 'x.......x.......', chordWave: 'square', arp: true,
-    lead: seq('D6 - - A5 - - F5 - A5 - D6 - F6 - - -  D6 - - A#5 - - F5 - A#5 - D6 - F6 - E6 D6  E6 - - C6 - - G5 - C6 - E6 - G6 - - -  A6 - G6 - E6 - C#6 - E6 - - - A5 - - -'),
-    counter: seq('F4 - - - A4 - - - D5 - - - A4 - - -  F4 - - - A#4 - - - D5 - - - A#4 - - -  G4 - - - C5 - - - E5 - - - C5 - - -  E4 - - - A4 - - - C#5 - - - E5 - - -'),
-    leadWave: 'square', leadAlways: true, leadVol: 0.04,
-  },
   // Christmas: the same "Jingle Bells" arrangement (public domain), now on soft bells and
   // warm pads with a harmony line instead of beepy square waves.
   workshop: {
@@ -85,20 +30,74 @@ const STYLES = {
     lead: seq('E6 - E6 - D6 - C6 - D6 - - - A5 - - - C6 - C6 - B5 - G5 - B5 - - - E5 - - -'), leadWave: 'sawtooth',
   },
 };
-// Menus: an original K-pop electro-dance party track. Four-on-the-floor kick, off-beat open hats,
-// a galloping synth bass, brass stabs and a bouncy call-and-answer synth hook.
-STYLES.menu = {
-  name: 'Lobby Party', bpm: 128, kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', openHat: true, clap: true, riser: true,
-  bass: [seq('A1 - A1 A1 A1 - A1 A1 A1 - A1 A1 A1 - C2 E2'), seq('F1 - F1 F1 F1 - F1 F1 F1 - F1 F1 F1 - A1 C2'),
-         seq('C2 - C2 C2 C2 - C2 C2 C2 - C2 C2 C2 - E2 G2'), seq('G1 - G1 G1 G1 - G1 G1 G1 - G1 G1 B1 - D2 E2')], bassWave: 'sawtooth', bassVol: 0.2,
-  chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], brass: 'x..x..x...x.x...',
-  lead: seq('E5 - E5 - C5 - A4 - C5 - E5 - G5 - E5 -  F5 - F5 - C5 - A4 - - - C5 - F5 - - -  G5 - E5 - C5 - E5 - G5 - - - C6 - B5 -  B5 - G5 - D5 - G5 - B5 - A5 - G5 - E5 -'),
-  counter: seq('- - - - - - - - - - - - A5 - C6 -  - - - - - - - - - - - - - - - -  - - - - - - - - - - - - E6 - D6 -  - - - - - - - - - - - - - - - -'),
-  leadWave: 'square', leadAlways: true, leadVol: 0.045, gain: 0.85,
+// ---------------------------------------------------------------------------------------------
+// Radio pop. These are written like songs, not loops: a quiet verse, a pre-chorus that builds and
+// drops out for a beat, then a full chorus with the hook sung by a vocal-style synth. The kick
+// "pumps" the rest of the band (sidechain), claps land on 2 and 4, and nothing bleeps.
+//   chords: one per bar · bassPat: 'x' root, 'o' octave up, '5' fifth · comp: where the chords hit
+//   compInst: keys | stab | guitar | marimba · leadInst: vox | bell | marimba
+//   hook: the chorus melody (64 steps) · verse: the verse melody (64 steps)
+const POP = {
+  // Bright dance-pop for the menus.
+  summer: {
+    name: 'Summer on Repeat', bpm: 118, gain: 1.05, kick: 'x...x...x...x...', hat: '..x...x...x...x.', bassPat: 'x..x..x.x..x..o.',
+    chords: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], comp: 'x..x..x...x..x..', compInst: 'keys', leadInst: 'vox',
+    hook: seq('E5 - E5 G5 - E5 - D5 C5 - - - - - G4 A4  B4 - B4 D5 - B4 - A4 G4 - - - - - G4 A4  C5 - C5 E5 - C5 - A4 C5 - E5 - G5 - - -  A5 - G5 - E5 - C5 D5 - - C5 - - - - -'),
+    verse: seq('E4 - - G4 - - E4 - - - D4 - C4 - - -  D4 - - G4 - - D4 - - - B3 - D4 - - -  C4 - - E4 - - A4 - - - G4 - E4 - - -  F4 - - A4 - - C5 - - - A4 - G4 - - -'),
+  },
+  // 80s-flavoured synth-pop: pulsing bass, plucked chords, big gated snare.
+  neon: {
+    name: 'Neon Crush', bpm: 116, kick: 'x...x...x...x...', hat: 'x.x.x.x.x.x.x.x.', bassPat: 'x.x.x.x.x.x.x.o.', gated: true,
+    chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]], comp: 'x.x.x.x.x.x.x.x.', compInst: 'stab', leadInst: 'vox',
+    hook: seq('A4 - C5 - E5 - - D5 - - C5 - - - - -  A4 - C5 - F5 - - E5 - - C5 - - - - -  G4 - C5 - E5 - - G5 - - E5 - - - D5 -  D5 - - - B4 - - - G4 - B4 - D5 - - -'),
+    verse: seq('A3 - - - C4 - - - E4 - - D4 - - - -  A3 - - - C4 - - - F4 - - E4 - - - -  G3 - - - C4 - - - E4 - - G4 - - - -  D4 - - - B3 - - - G3 - - B3 - - - -'),
+  },
+  // Bubblegum pop with house piano.
+  sugar: {
+    name: 'Sugar High', bpm: 126, kick: 'x...x...x...x...', hat: '..x...x...x...x.', bassPat: 'x.....x.x..x..o.',
+    chords: [[53, 57, 60], [50, 53, 57], [46, 50, 53], [48, 52, 55]], comp: '..x..x....x..x.x', compInst: 'keys', leadInst: 'vox', compUp: 12,
+    hook: seq('A4 - C5 - C5 - A4 - C5 - D5 - C5 - - -  A4 - D5 - D5 - A4 - D5 - F5 - D5 - - -  D5 - F5 - F5 - D5 - F5 - G5 - F5 - D5 -  E5 - - - G5 - - - E5 - D5 - C5 - - -'),
+    verse: seq('F4 - - - A4 - - C5 - - A4 - - - - -  F4 - - - A4 - - D5 - - A4 - - - - -  D4 - - - F4 - - A#4 - - F4 - - - - -  E4 - - - G4 - - C5 - - G4 - E4 - - -'),
+  },
+  // Slow-jam R&B pop: electric piano, finger snaps, deep bass, a bell hook.
+  slowjam: {
+    name: 'Skate Night Slow Jam', bpm: 92, gain: 1.9, swing: 0.16, kick: 'x......x..x.....', hat: 'x.x.x.x.x.x.x.x.', bassPat: 'x......x..x.....', sub: true,
+    chords: [[60, 63, 67, 70], [56, 60, 63, 67], [63, 67, 70, 74], [58, 62, 65, 68]], comp: 'x.....x.........', compInst: 'keys', leadInst: 'bell',
+    hook: seq('G5 - - D#5 - - C5 - - - D#5 - G5 - - -  G#5 - - D#5 - - C5 - - - D#5 - C5 - - -  A#5 - - G5 - - D#5 - - - G5 - A#5 - - -  A#5 - - F5 - - D5 - F5 - - - D5 - - -'),
+    verse: seq('C4 - - - D#4 - - - G4 - - - D#4 - - -  C4 - - - D#4 - - - G#4 - - - D#4 - - -  D#4 - - - G4 - - - A#4 - - - G4 - - -  D4 - - - F4 - - - A#4 - - - F4 - - -'),
+  },
+  // Pop-rock: strummed guitars and a driving beat, with the hook sung over the top.
+  windows: {
+    name: 'Windows Down', bpm: 150, kick: 'x.....x.x.....x.', hat: 'x.x.x.x.x.x.x.x.', bassPat: 'x.x.x.x.x.x.x.x.', rock: true,
+    chords: [[50, 54, 57], [45, 49, 52], [47, 50, 54], [43, 47, 50]], comp: 'x.x.x.xxx.x.x.xx', compInst: 'guitar', leadInst: 'vox',
+    hook: seq('F#5 - F#5 - A5 - F#5 - E5 - D5 - - - - -  E5 - E5 - A5 - E5 - C#5 - A4 - - - - -  D5 - D5 - F#5 - D5 - B4 - D5 - F#5 - - -  G5 - - - F#5 - - - E5 - D5 - - - - -'),
+    verse: seq('F#4 - - - F#4 - A4 - - - F#4 - - - - -  E4 - - - E4 - A4 - - - E4 - - - - -  D4 - - - D4 - F#4 - - - B4 - - - - -  B4 - - - A4 - - - G4 - - - D4 - - -'),
+  },
+  // Funk-pop: octave bass, clean rhythm guitar, strings on the chorus.
+  glitter: {
+    name: 'Glitter Ball', bpm: 114, kick: 'x...x...x...x...', hat: 'xxxxxxxxxxxxxxxx', bassPat: 'x.ox.oxox.ox.5o.', funk: true,
+    chords: [[64, 67, 71, 74], [57, 61, 64, 67], [62, 66, 69, 73], [59, 62, 66, 69]], comp: '..x..x.x..x..x.x', compInst: 'stab', leadInst: 'vox',
+    hook: seq('B5 - - B5 - A5 G5 - E5 - - - - - - -  E5 - G5 - A5 - B5 - C#6 - - A5 - - - -  A5 - - A5 - F#5 D5 - F#5 - - - - - - -  D5 - F#5 - A5 - B5 - - - A5 - F#5 - - -').map(n => n && n - 12),
+    verse: seq('E4 - - - G4 - - B4 - - - - G4 - - -  E4 - - - A4 - - C#5 - - - - A4 - - -  D4 - - - F#4 - - A4 - - - - F#4 - - -  B3 - - - D4 - - F#4 - - A4 - F#4 - - -'),
+  },
+  // Island pop: bouncy beat and a marimba hook.
+  island: {
+    name: 'Island Hours', bpm: 102, gain: 1.15, kick: 'x..x..x.x..x..x.', hat: 'x.x.x.x.x.x.x.x.', bassPat: 'x..x..x.x..x..5.', rim: true,
+    chords: [[55, 59, 62], [50, 54, 57], [52, 55, 59], [48, 52, 55]], comp: '..x...x...x...x.', compInst: 'marimba', leadInst: 'marimba', compUp: 12,
+    hook: seq('B4 - D5 - - B4 - G4 - - A4 - B4 - - -  A4 - D5 - - A4 - F#4 - - A4 - D5 - - -  G4 - B4 - - E5 - D5 - - B4 - G4 - - -  E5 - - G5 - - E5 - D5 - C5 - - - - -').map(n => n && n + 12),
+    verse: seq('G4 - - - B4 - - - D5 - - - B4 - - -  F#4 - - - A4 - - - D5 - - - A4 - - -  E4 - - - G4 - - - B4 - - - G4 - - -  E4 - - - G4 - - - C5 - - - D5 - - -'),
+  },
 };
-STYLES.default = STYLES.homeroom;
-// Structure levels borrow the existing soundtracks.
-Object.assign(STYLES, { warehouse: STYLES.rollerrink, docks: STYLES.homeroom, mall: STYLES.foodcourt, waterpark: STYLES.strikezone, junkyard: STYLES.foodcourt, pirate: STYLES.arcade, subway: STYLES.rollerrink, splatcity: STYLES.gamingden });
+for (const k of Object.keys(POP)) POP[k].pop = true;
+Object.assign(STYLES, {
+  menu: POP.summer, default: POP.windows,
+  homeroom: POP.windows, docks: POP.windows,
+  strikezone: POP.glitter, waterpark: POP.glitter,
+  rollerrink: POP.slowjam, warehouse: POP.slowjam, subway: POP.slowjam,
+  foodcourt: POP.sugar, mall: POP.sugar, junkyard: POP.sugar,
+  gamingden: POP.neon, splatcity: POP.neon,
+  arcade: POP.island, pirate: POP.island,
+});
 export const MUSIC_STYLES = Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.name]));
 
 export class Audio {
@@ -128,6 +127,9 @@ export class Audio {
     this.master = this.ctx.createGain(); this.master.gain.value = 0.7; this.master.connect(this.comp);
     this.music = this.ctx.createGain(); this.music.gain.value = this.musicVol * 0.45; this.music.connect(this.master);
     this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.sfxVol; this.sfx.connect(this.master);
+    // Everything but the drums goes through this, and the kick dips it: the "pump" of a pop record.
+    this.duck = this.ctx.createGain();
+    const band = this.ctx.createGain(); band.gain.value = 1.9; this.duck.connect(band); band.connect(this.music);
     // A short room reverb gives sound effects space and polish (no dry beeps).
     const irLen = Math.floor(this.ctx.sampleRate * 0.9), ir = this.ctx.createBuffer(2, irLen, this.ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 3.2); }
@@ -252,8 +254,8 @@ export class Audio {
     this.style = st;
     this.music.gain.value = this.musicVol * 0.45 * (st.gain || 1);   // quieter styles get a boost so every track is about as loud
     this.playing = true; this.beatN = 0; this.overdriveOn = false;
-    const P = { kick: pat(st.kick), snare: pat(st.snare), hat: pat(st.hat) };
-    const M = this.music, L = st.lead.length, lv = st.leadVol || 0.04;
+    const P = st.pop ? {} : { kick: pat(st.kick), snare: pat(st.snare), hat: pat(st.hat) };
+    const M = this.music, L = st.lead?.length, lv = st.leadVol || 0.04;
     let next = this.ctx.currentTime + 0.05;
     const schedule = () => {
       if (!this.playing) return;
@@ -271,6 +273,7 @@ export class Audio {
         const swing = st.swing && beat % 2 === 1 ? six * st.swing : 0;
         const when = next - this.ctx.currentTime + swing;
         const od = this.overdriveOn;
+        if (st.pop) { this.popStep(st, i, when, six); next += six; continue; }
         // ---- Drums
         if (P.kick[beat]) this.kick(when, st.soft);
         if (P.snare[beat]) {
@@ -337,6 +340,125 @@ export class Audio {
     schedule();
   }
 
+  // ------------------------------------------------------------------ radio-pop band
+  /** Punchy pop kick with a click on the front. With `pump`, it dips the rest of the band for a moment. */
+  popKick(when, vol = 0.7, pump = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.1);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    o.connect(g); g.connect(this.music); o.start(t); o.stop(t + 0.32);
+    this.hiss(0.012, vol * 0.12, 3200, when, this.music, 'highpass');
+    if (pump) { const d = this.duck.gain; d.cancelScheduledValues(t); d.setValueAtTime(0.4, t); d.linearRampToValueAtTime(1, t + pump); }
+  }
+  /** Hand clap: a few quick bursts and a short tail. */
+  clap(when, vol = 0.2) { for (let j = 0; j < 3; j++) this.hiss(0.04, vol, 1500, when + j * 0.012, this.music); this.hiss(0.16, vol * 0.6, 1900, when + 0.03, this.music); }
+  /** Finger snap. */
+  snap(when, vol = 0.12) { this.hiss(0.035, vol, 2600, when, this.music); this.tone(1900, 0.03, 'sine', vol * 0.25, when, this.music); }
+  /** Piano / electric piano chord. */
+  keys(notes, when, dur, vol, dest) {
+    for (const n of notes) { const f = hz(n); this.tone(f, dur, 'triangle', vol, when, dest); this.tone(f * 2, dur * 0.5, 'sine', vol * 0.3, when, dest); this.tone(f * 1.004, dur * 0.8, 'sine', vol * 0.5, when, dest); }
+  }
+  /** Marimba note: a round, woody pluck. */
+  marimba(n, when, vol, dest) { const f = hz(n); this.tone(f, 0.38, 'sine', vol, when, dest); this.tone(f * 4, 0.07, 'sine', vol * 0.3, when, dest); this.tone(f * 2, 0.16, 'triangle', vol * 0.25, when, dest); }
+  /**
+   * A sung-sounding lead: two saws through vowel filters ("ah" or "oh"), with a little scoop up
+   * into each note and vibrato on the long ones.
+   */
+  vox(freq, when, dur, vol, dest, oh) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + when, g = c.createGain(), pre = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03);
+    g.gain.setValueAtTime(vol, t + Math.max(0.04, dur - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.14);
+    g.connect(dest);
+    for (const [f, a] of oh ? [[430, 1], [820, 0.55], [2600, 0.18]] : [[760, 1], [1180, 0.65], [2800, 0.28]]) {
+      const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 4.5;
+      const bg = c.createGain(); bg.gain.value = a; pre.connect(b); b.connect(bg); bg.connect(g);
+    }
+    const end = t + dur + 0.2, lfo = c.createOscillator(), lg = c.createGain();
+    lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(dur > 0.3 ? freq * 0.008 : 0, t + Math.min(0.4, dur));
+    lfo.connect(lg); lfo.start(t); lfo.stop(end);
+    for (const det of [-8, 8]) {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = det;
+      o.frequency.setValueAtTime(freq * 0.945, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.045);
+      lg.connect(o.frequency); o.connect(pre); o.start(t); o.stop(end);
+    }
+    const body = c.createOscillator(), bg = c.createGain(); body.type = 'sine'; body.frequency.value = freq; bg.gain.value = 0.12;
+    body.connect(bg); bg.connect(g); body.start(t); body.stop(end);
+  }
+
+  /** One sixteenth-note of a pop song. The form is 8 bars of verse, 8 of pre-chorus, 16 of chorus. */
+  popStep(st, i, when, six) {
+    const D = this.duck, M = this.music, beat = i % 16, bar = Math.floor(i / 16), od = this.overdriveOn;
+    const sb = od ? 16 + bar % 16 : bar % 32;                  // the final minute stays on the chorus
+    const sec = sb < 8 ? 'verse' : sb < 16 ? 'pre' : 'chorus', big = sb >= 24;
+    const build = sb === 15, hush = build && beat >= 12;       // the last bar before the chorus builds, then takes a breath
+    const ch = st.chords[bar % st.chords.length], root = 28 + ((ch[0] - 28) % 12 + 12) % 12;
+    const up = st.compUp || 0;
+    // ---- Drums
+    if (build) {
+      if (beat < 12 && (beat % 2 === 0 || beat >= 8)) { this.hiss(0.09, 0.07 + beat * 0.013, 1900, when, M); this.tone(200, 0.07, 'triangle', 0.04 + beat * 0.005, when, M, 150); }
+      if (beat < 12) this.hiss(six * 1.3, 0.008 + beat * 0.005, 500 + beat * 420, when, M);
+    } else {
+      const kp = sec === 'chorus' ? st.kick : sec === 'pre' ? 'x.......x.......' : st.rock || st.sub ? 'x.........x.....' : 'x...............';
+      if (kp[beat] === 'x') this.popKick(when, sec === 'chorus' ? 0.72 : 0.5, sec === 'chorus' ? six * 3.2 : six * 2);
+      if (beat === 4 || beat === 12) {
+        if (sec === 'verse') this.snap(when, 0.13);
+        else if (st.rim && sec !== 'chorus') { this.tone(820, 0.03, 'triangle', 0.09, when, M); this.snap(when, 0.06); }
+        else {
+          this.clap(when, sec === 'chorus' ? 0.17 : 0.11);
+          if (sec === 'chorus') { this.tone(200, 0.1, 'triangle', 0.1, when, M, 150); this.hiss(st.gated ? 0.26 : 0.14, st.gated ? 0.2 : 0.16, st.gated ? 1400 : 2100, when, M); }
+        }
+      }
+      if (sec !== 'verse' || st.sub) {
+        const sixteenths = big && !st.sub, on = sixteenths ? true : st.hat[beat] === 'x';
+        if (on) this.hiss(0.028, (sec === 'chorus' ? 0.05 : 0.03) * (beat % 4 === 0 ? 1.25 : beat % 2 ? 0.6 : 1), 8600, when, M, 'highpass');
+        if (sec === 'chorus' && beat % 4 === 2 && !st.sub && !st.rock) this.hiss(0.14, 0.04, 7200, when, M, 'highpass');
+        if (st.sub && big && (beat === 14 || beat === 15) && bar % 2) for (let j = 1; j < 3; j++) this.hiss(0.02, 0.03, 8600, when + j * six / 3, M, 'highpass');
+      }
+      if (st.funk && sec !== 'verse' && beat % 2 === 1) this.hiss(0.025, 0.035, beat % 4 === 1 ? 2300 : 3100, when, D);
+    }
+    if (sb === 16 && beat === 0 || od && bar % 8 === 0 && beat === 0) this.hiss(1.4, 0.07, 6500, when, M, 'highpass');   // crash into the chorus
+    if (hush) return;
+    // ---- Bass
+    const bp = sec === 'verse' ? (beat === 0 ? 'x' : beat === 10 ? 'x' : '.') : build ? (beat % 2 ? '.' : 'x') : st.bassPat[beat];
+    if (bp !== '.' && !(sec === 'verse' && sb < 4 && !st.sub && !st.rock && beat)) {
+      const n = root + (bp === 'o' ? 12 : bp === '5' ? 7 : 0), len = sec === 'verse' ? six * 7 : six * 1.6, v = sec === 'chorus' ? 0.2 : 0.15;
+      if (st.sub) { this.tone(hz(n + 12) * 1.4, sec === 'verse' ? 0.9 : 0.6, 'sine', v * 1.6, when, D, hz(n + 12)); this.tone(hz(n + 24), 0.18, 'triangle', 0.04, when, D); }
+      else { this.synth(hz(n + 12), when, len, v, { waves: ['sawtooth'], attack: 0.006, release: 0.08, cutoff: sec === 'chorus' ? 760 : 480, sweep: 0.03, q: 1.3, dest: D }); this.synth(hz(n), when, len, v * 0.9, { waves: ['sine'], attack: 0.006, release: 0.1, cutoff: 500, dest: D }); }
+    }
+    // ---- Chords
+    if (beat === 0 && sec !== 'verse') for (const n of ch) this.synth(hz(n + 12), when, six * 15.5, sec === 'chorus' ? 0.013 : 0.009 + (sb - 8) * 0.0006, { waves: ['sawtooth', 'sawtooth', 'sawtooth'], detune: 12, attack: 0.2, release: 0.5, cutoff: sec === 'chorus' ? 2400 : 900 + (sb - 8) * 180, dest: D });
+    if (sec === 'verse') {
+      if (beat === 0 || beat === 6 || (beat === 10 && sb >= 4)) {
+        if (st.compInst === 'marimba') ch.forEach((n, j) => this.marimba(n + 12, when + j * 0.02, 0.05, D));
+        else if (st.compInst === 'guitar') for (const n of ch) this.tone(hz(n), six * 0.5, 'sawtooth', 0.3, when, this.drive);
+        else this.keys(ch, when, six * (beat === 0 ? 6 : 4), 0.045, D);
+      }
+    } else {
+      const hit = sec === 'pre' ? (st.rock ? beat % 2 === 0 : beat === 0 || beat === 6 || beat === 12) : st.comp[beat] === 'x';
+      if (hit) {
+        if (st.compInst === 'keys') this.keys(ch.map(n => n + up), when, six * (st.sub ? 7 : 2.4), sec === 'chorus' ? 0.05 : 0.04, D);
+        else if (st.compInst === 'stab') this.stab(ch.map(n => hz(n + (st.funk ? 12 : 0))), when, six * (st.funk ? 1.1 : 1.7), sec === 'chorus' ? 0.03 : 0.02, sec === 'chorus' ? 3400 : 1500 + (sb - 8) * 200, D);
+        else if (st.compInst === 'marimba') ch.forEach((n, j) => this.marimba(n + up, when + j * 0.012, 0.055, D));
+        else if (st.compInst === 'guitar') { const ring = sec === 'chorus' && (beat === 0 || beat === 8 || st.comp[(beat + 1) % 16] === 'x'); for (const n of ch) this.tone(hz(n), ring ? six * 2.4 : six * 0.5, 'sawtooth', sec === 'chorus' ? 0.42 : 0.3, when, this.drive); }
+      }
+    }
+    if (st.funk && sec === 'chorus' && big && beat === 0) for (const n of ch) this.synth(hz(n + 24), when, six * 14, 0.008, { waves: ['sawtooth', 'sawtooth'], detune: 10, attack: 0.1, release: 0.4, cutoff: 3600, dest: D });
+    // ---- Melody: the verse line on keys, "oh"s through the pre-chorus, and the hook on the chorus
+    const line = sec === 'chorus' ? st.hook : sec === 'verse' ? st.verse : null;
+    if (sec === 'pre' && beat === 0 && sb >= 12 && sb < 15) this.vox(hz(ch[1] + 12), when, six * 14, 0.11, D, true);
+    const n = line?.[i % line.length];
+    if (!n || (sec === 'verse' && sb < 2)) return;
+    let hold = 1; while (hold < 8 && !line[(i + hold) % line.length]) hold++;
+    const dur = six * Math.min(6, hold) * 0.9, f = hz(n);
+    if (sec === 'verse') { if (st.leadInst === 'marimba') this.marimba(n, when, 0.06, D); else { this.tone(f, dur + 0.25, 'triangle', 0.05, when, D); this.tone(f * 2, dur * 0.6, 'sine', 0.018, when, D); } return; }
+    const lv = (st.leadVol || 1) * (od ? 1.15 : 1);
+    if (st.leadInst === 'marimba') { this.marimba(n, when, 0.11 * lv, D); if (big) this.marimba(n + 12, when, 0.04 * lv, D); }
+    else if (st.leadInst === 'bell') { this.tone(f, six * 5, 'sine', 0.07 * lv, when, D); this.tone(f * 2, six * 2.5, 'sine', 0.024 * lv, when, D); this.tone(f * 3, six * 1.2, 'sine', 0.009 * lv, when, D); if (big) this.vox(f / 2, when, dur, 0.1 * lv, D, true); }
+    else { this.vox(f, when, dur, 0.2 * lv, D); if (big) this.vox(f * 2, when, dur, 0.06 * lv, D, true); }
+  }
+
   /** Suspense: a snare roll that speeds up. */
   drumroll(dur = 2.7) {
     this.ensure(); if (!this.ctx) return;
@@ -382,14 +504,14 @@ export class Audio {
     this.tone(freq * 3.98, dur * 0.3, 'sine', vol * 0.14, when);
   }
   /** Warm synth chord stab: detuned saws through a closing filter. */
-  stab(notes, when = 0, dur = 0.5, vol = 0.05, cutoff = 3800) {
+  stab(notes, when = 0, dur = 0.5, vol = 0.05, cutoff = 3800, dest) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + when;
     const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 2;
     f.frequency.setValueAtTime(cutoff, t); f.frequency.exponentialRampToValueAtTime(500, t + dur);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    f.connect(g); g.connect(this.sfx);
+    f.connect(g); g.connect(dest || this.sfx);
     for (const n of notes) for (const det of [-9, 9]) {
       const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = n; o.detune.value = det;
       o.connect(f); o.start(t); o.stop(t + dur + 0.05);

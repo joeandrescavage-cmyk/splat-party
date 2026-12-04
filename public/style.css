@@ -992,7 +992,7 @@ input:focus, select:focus { outline: 2px solid var(--lime); outline-offset: 1px;
 /* ---- Controller ---- */
 .pad-focus { outline: 3px solid var(--lime) !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(200,255,26,.25) !important; transform: translateY(-2px) scale(1.02); z-index: 3; position: relative; }
 body.pad-on .touch { display: none !important; }                   /* a controller is in use: hide the on-screen buttons */
-body.pad-on #hud .special b { font-size: 0; } body.pad-on #hud .special b::after { content: 'Y'; font-size: 18px; }
+body.pad-on #hud .special b { font-size: 0; } body.pad-on #hud .special b::after { content: 'Y'; font-size: 14px; }
 body.pad-on .goal-tip::after { content: '  ·  RT shoot · LT swim · A jump · B dash'; opacity: .8; }
 
 /* ---- The judges: two dogs, two flags, one bar ---- */
@@ -1552,3 +1552,37 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 @keyframes luInR { from { opacity: 0; transform: translateX(60px) scale(.7); } }
 @media (max-width: 760px), (max-height: 500px) { .lineup { gap: 6px; top: 106px; } .lu-kid { width: 54px; padding: 4px 2px; } .lu-kid i { width: 42px; height: 42px; } .lu-kid span { font-size: 10px; } .lu-vs { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .lu-kid { animation: none; } }
+
+/* Drawn gear icons (blasters, gadgets, specials). */
+svg.gi { width: 1.5em; height: 1.5em; display: inline-block; vertical-align: middle; filter: drop-shadow(0 3px 0 rgba(0,0,0,.3)); }
+.lk-icon svg.gi { width: 50px; height: 50px; display: block; margin: -4px auto -2px; }
+.si-icon svg.gi { width: 66px; height: 66px; display: block; margin: -6px auto -4px; }
+.rv-icon svg.gi { width: 150px; height: 150px; display: block; margin: 0 auto; }
+/* HUD special: the icon fills the ring, dim until charged; the key sits on a small badge. */
+.special .sp-ico { position: absolute; inset: 11px; opacity: .45; filter: saturate(.3); transition: opacity .2s, filter .2s; }
+.special .sp-ico svg.gi { width: 100%; height: 100%; display: block; filter: none; }
+.special.full .sp-ico { opacity: 1; filter: none; animation: pulse .8s infinite; }
+.special b { inset: auto -4px -4px auto; width: 24px; height: 24px; border-radius: 8px; background: #1b1036; border: 2px solid rgba(255,255,255,.35); font-size: 14px; opacity: .85; }
+.special.full b { animation: none; border-color: var(--gold); }
+#hud.touch-on .special b { display: none; }
+.tbtn span svg.gi { width: 34px; height: 34px; display: block; }
+
+/* HUD polish: every in-match panel shares one look (deep purple glass, soft light edge, one drop). */
+#hud { --hud-panel: rgba(24, 13, 52, .8); --hud-edge: rgba(255, 255, 255, .24); --hud-drop: 0 4px 0 rgba(0, 0, 0, .38); }
+#hud .hud-top { background: var(--hud-panel); border: 2px solid var(--hud-edge); box-shadow: var(--hud-drop); backdrop-filter: none; }
+#hud .timer::before { display: none; }
+#hud .timer { -webkit-text-stroke: 0; text-shadow: 0 3px 0 rgba(0, 0, 0, .45); padding: 2px 18px; }
+#hud .team-dot { border: 3px solid #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .4); }
+#hud .rb { height: 17px; background: rgba(0, 0, 0, .42); border: 2px solid rgba(255, 255, 255, .16); }
+#hud .rb.lead { border-color: #fff; }
+#hud .ammo, #hud .streak, #hud .soak { background: var(--hud-panel); border: 2px solid var(--hud-edge); box-shadow: var(--hud-drop); border-radius: 16px; }
+#hud .ammo.low { border-color: var(--red); }
+#hud .special circle, #hud .dash circle { fill: var(--hud-panel); }
+#hud .special .bg, #hud .dash .bg { stroke: var(--hud-edge); }
+#hud .hud-bottom { align-items: center; gap: 12px; }
+#hud .streak { align-self: center; margin-bottom: 0; padding: 7px 10px; gap: 7px; }
+#hud .streak span { filter: grayscale(1) brightness(1.7) opacity(.6); background: rgba(255, 255, 255, .1); }
+#hud .streak span.on { filter: none; }
+#hud .streak span small { background: #1b1036; border: 1px solid var(--hud-edge); }
+#hud .streak.hot { border-color: rgba(255, 170, 40, .9); }
+#hud .minimap { border: 2px solid var(--hud-edge) !important; box-shadow: var(--hud-drop); }

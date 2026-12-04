@@ -3,6 +3,7 @@
 // effects, and the in-match HUD.
 /* global BABYLON */
 import { NEST_RADIUS } from '/shared/stages.js';
+import { gearIcon } from './icons.js';
 import { CELL, TICK_RATE, FINAL_MINUTE, MAINS, SUBS, SPECIALS, CHARACTERS, PLAYER, LIQUIDS, MODES, STREAKS, WEATHER, ABILITY, maxHpFor } from '/shared/config.js';
 import { buildNestGrid, stepMovement, stepMoveState, ejectFromWalls, paintUnder, isSubmerged, groundAt, standAt, cellIndex, shotRoll, stepTrigger, INK_EPS, sightBlocked } from '/shared/sim.js';
 import { stageById, buildStage, PROP_HEIGHTS } from '/shared/stages.js';
@@ -1337,6 +1338,10 @@ export class Game {
     });
     // Touch controls (phones, tablets, touchscreen Chromebooks).
     this.touch = new TouchControls(this.hud, { onPress: () => this.audio?.ensure() });
+    {   // the touch buttons show the gadget and special you actually brought
+      const me = this.init.players.find(p => p.id === this.init.you) || {};
+      for (const [cls, key] of [['sub', 'sub:' + me.sub], ['spc', 'special:' + me.special]]) { const ic = gearIcon(key), el = this.hud.querySelector(`.tbtn.${cls} span`); if (ic && el) el.innerHTML = ic; }
+    }
     this.disposers.push(() => this.touch.destroy());
     // Gamepad support comes for free via the Gamepad API.
   }
@@ -1865,8 +1870,9 @@ export class Game {
       }
       view.recoil = Math.max(0, (view.recoil || 0) - dt * 7);
       // Reloading: blaster tipped down across the body with a little shake as the darts go in.
-      if (view.reloading) p.aim?.(!view.air, -0.62 + Math.sin(t * 15) * 0.07);
-      else p.aim?.((firing || view.holdAim || view.recoil > 0.05) && !view.air, view.aimPt + view.recoil * 0.22);   // each shot kicks the blaster up
+      // The gun arm is its own layer, so it stays on target through a jump and on landing.
+      if (view.reloading) p.aim?.(true, -0.62 + Math.sin(t * 15) * 0.07);
+      else p.aim?.(firing || view.holdAim || view.recoil > 0.05, view.aimPt + view.recoil * 0.22);   // each shot kicks the blaster up
     }
     // Walk phase advances with actual ground speed (px/s), so steps match movement.
     const pace = moving ? Math.min(1.6, speed / 90) : 0;
@@ -1883,11 +1889,12 @@ export class Game {
     const sideLean = clamp((view.side || 0) / 140, 1) * -0.14 - clamp((view.turnRate || 0) / 9, 1) * 0.12;
     // Sugar Rush: head-down lean into the burst. Climbing: lean into the wall.
     const poseLean = view.form === 2 ? 0.3 : view.form === 3 ? 0.35 : fwdLean;
-    p.tilt.rotation.x = lerp(p.tilt.rotation.x, poseLean, view.form === 2 ? Math.min(1, dt * 16) : k) - (view.recoil || 0) * 0.05;   // and rocks the body back a touch
+    const flinch = Math.max(0, view.hitT || 0);                                   // a dart landed: rock back and twist away for a moment
+    p.tilt.rotation.x = lerp(p.tilt.rotation.x, poseLean, view.form === 2 ? Math.min(1, dt * 16) : k) - (view.recoil || 0) * 0.05 - flinch * 0.16;   // and rocks the body back a touch
     view.bank = lerp(view.bank || 0, sideLean, k);
     // Weight shift when idle; waddle + hip sway when walking.
     const idleSway = (1 - a) * Math.sin(t * 0.9 + view.p.seed) * 0.035;
-    p.tilt.rotation.z = s * 0.07 * a * pm + view.bank + idleSway * pm + (footless ? Math.sin(t * 2.2) * 0.05 : 0);
+    p.tilt.rotation.z = s * 0.07 * a * pm + view.bank + idleSway * pm + (footless ? Math.sin(t * 2.2) * 0.05 : 0) + flinch * 0.1 * (view.p.seed % 2 < 1 ? 1 : -1);
     p.tilt.rotation.y = Math.cos(view.walk) * (0.12 + 0.08 * Math.min(1, pace / 1.2)) * a * pm;   // shoulders twist against the hips
     // Head stays steadier than the body and glances around when idle.
     if (L.head) {
@@ -2489,7 +2496,7 @@ export class Game {
       <div class="lineup hide"></div>
       <div class="hud-bottom">
         <div class="ammo" role="button" aria-label="Darts left. Tap to reload."><div class="ammo-num"><b>0</b><small>/0</small></div><div class="ammo-bar"><i></i></div><span class="ammo-tip">DARTS</span></div>
-        <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
+        <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><i class="sp-ico"></i><b>E</b><span class="sp-name"></span></div>
         <div class="dash"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>🍭</b><span>RUSH</span></div>
         <div class="buff"></div>
         ${`<div class="streak" aria-label="Tag streak">${STREAKS.map(s => `<span data-at="${s.at}" title="${s.at} in a row: ${s.name}"><i>${s.icon}</i><small>${s.at}</small></span>`).join('')}<b></b></div>`}
@@ -2511,6 +2518,7 @@ export class Game {
       map: q('.minimap'), hurt: q('.hurt'), xhair: q('.xhair'), hitmark: q('.hitmark'), dmgdir: q('.dmgdir'), owls: q('.owls'), tip: q('.goal-tip'), dash: q('.dash'), dashFg: q('.dash .fg'),
     };
     q('.sp-name').textContent = SPECIALS[this.infos.get(this.myId).special]?.name || '';
+    q('.sp-ico').innerHTML = gearIcon('special:' + this.infos.get(this.myId).special);
     this.hudEls.inkBox.style.setProperty('--team', '#ffd23f');   // the dart magazine
     this.hudEls.inkBox.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); if (this.edge) this.edge.r = true; });   // tap the counter to reload
     this.hudEls.special.style.setProperty('--team', this.colors[this.myTeam]);

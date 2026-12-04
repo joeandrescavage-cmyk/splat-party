@@ -459,6 +459,51 @@ function glossify(m, env, { spec = 0.6, power = 96, refl = 0.22 } = {}) {
 }
 
 /**
+ * Hero landmarks: one giant toy standing behind the far wall of the indoor levels, tall enough to
+ * see from anywhere on the floor, so each place has a shape you remember it by. (The outdoor
+ * levels already have their own world out there.) `k` is lit, `n` glows. Each stands on a toy block.
+ */
+const LANDMARKS = {
+  // A giant pencil and an apple on a stack of books.
+  school(k, n, x, z) {
+    k.cyl('#ffd23f', 4, 4, 15, [x - 5, 18.5, z], null, 6); k.cyl('#f2c79a', 0.9, 4, 4, [x - 5, 28, z], null, 6); k.cyl('#2a1b3d', 0.05, 0.9, 1.3, [x - 5, 30.6, z], null, 6);
+    n.cyl(NEON.pink, 4.15, 4.15, 0.5, [x - 5, 12.2, z], null, 6);
+    [['#ff2e88', 0], ['#19e3d1', 0.25], ['#9b5cff', -0.18]].forEach(([c, r], i) => { k.box(c, 10, 2.4, 8, [x + 6, 12.2 + i * 2.5, z], [0, r, 0]); k.box('#fff6e8', 9.6, 1.6, 0.2, [x + 6 - Math.sin(r) * 4, 12.2 + i * 2.5, z - 4.05 * Math.cos(r)], [0, r, 0]); });
+    k.sphere('#ff3d3d', 7, [x + 6, 22.4, z], [1, 0.92, 1], 10); k.cyl('#5a3a1c', 0.4, 0.5, 2, [x + 6, 26.2, z], [0, 0, 0.2], 5); k.sphere('#5fe36a', 2.6, [x + 7.6, 26.6, z], [1, 0.25, 0.55], 6, [0, 0, 0.4]);
+  },
+  // A giant bowling pin and ball.
+  bowling(k, n, x, z) {
+    k.sphere('#fff6e8', 9, [x - 5, 17, z], [1, 1.45, 1], 12); k.cyl('#fff6e8', 3, 5.4, 5, [x - 5, 24, z], null, 12); k.sphere('#fff6e8', 5.2, [x - 5, 27.6, z], null, 10);
+    n.torus(NEON.pink, 4.3, 0.55, [x - 5, 23.4, z]); n.torus(NEON.pink, 3.6, 0.5, [x - 5, 24.8, z]);
+    k.sphere('#19b8e3', 10, [x + 7, 16.2, z], null, 14);
+    for (const [dx, dy] of [[-1.3, 1.6], [1.3, 1.6], [0, -0.4]]) k.sphere('#0e1030', 1.7, [x + 7 + dx, 17.6 + dy, z - 4.5], [1, 1, 0.4], 6);
+    n.torus(NEON.yellow, 10.6, 0.3, [x + 7, 16.2, z], [0.5, 0, 0.3]);
+  },
+  // A giant mirror ball with a neon ring, and a pair of stars.
+  rink(k, n, x, z) {
+    k.cyl('#6a6f9a', 0.7, 0.7, 6, [x, 14, z], null, 6);
+    k.sphere('#dfe6ff', 12, [x, 22.5, z], null, 12);
+    for (let i = 0; i < 26; i++) { const a = i * 2.4, yy = Math.sin(i * 0.9) * 4.6, rr = Math.sqrt(36 - yy * yy) + 0.05; n.box([NEON.pink, NEON.teal, NEON.yellow, '#ffffff'][i % 4], 1.1, 1.1, 0.2, [x + Math.cos(a) * rr, 22.5 + yy, z + Math.sin(a) * rr], [0, -a + Math.PI / 2, 0]); }
+    n.torus(NEON.pink, 17, 0.5, [x, 22.5, z], [0.45, 0, 0.25], 28); n.torus(NEON.teal, 20, 0.35, [x, 22.5, z], [-0.3, 0, -0.35], 28);
+  },
+  // A giant lava lamp.
+  bedroom(k, n, x, z) {
+    k.cyl('#c9cfe6', 4.2, 7.5, 5, [x, 13.5, z], null, 14); k.cyl('#c9cfe6', 2.4, 3.6, 3.4, [x, 31.7, z], null, 12);
+    n.cyl('#7b3dff', 3.6, 6.6, 14, [x, 23, z], null, 16);
+    for (const [dy, r, dx, dz] of [[-4.2, 3.6, -1.6, -1.6], [0.5, 2.8, 1.5, -1.1], [4, 2, -0.6, -0.9], [-1.5, 2.2, 2.2, 0.8], [2.4, 1.6, -1.7, 0.6]]) n.sphere(NEON.pink, r, [x + dx, 23 + dy, z + dz], [1, 1.25, 1], 8);
+    n.torus(NEON.teal, 7.9, 0.35, [x, 11.4, z]);
+  },
+  // A giant arcade joystick with two buttons.
+  arcade(k, n, x, z) {
+    k.box('#2a1b52', 15, 4, 10, [x, 13, z]); n.box(NEON.teal, 15.2, 0.4, 10.2, [x, 11.4, z]); n.box(NEON.pink, 15.2, 0.4, 10.2, [x, 14.8, z]);
+    k.cyl('#14102a', 4.6, 5.4, 1.2, [x - 3, 15.6, z], null, 14);
+    k.cyl('#c9cfe6', 1.1, 1.1, 10, [x - 2, 20.6, z], [0, 0, -0.2], 8);
+    n.sphere('#ff3d5a', 5.4, [x - 1, 26, z], null, 12); k.sphere('#ffffff', 1.2, [x - 2.2, 27.3, z - 2], [1, 1, 0.4], 6);
+    n.cyl(NEON.yellow, 3, 3, 1.3, [x + 3.4, 15.7, z - 1.5], null, 12); n.cyl(NEON.teal, 3, 3, 1.3, [x + 5.6, 15.7, z + 2], null, 12);
+  },
+};
+
+/**
  * Build the arena. info = { w, h, walls, nests, props, theme }
  * Returns { root, propMeshes: [{mesh, skin, box}], live: [{tex, draw}], ground, paintTex, paintData, gooMats }
  */
@@ -594,6 +639,10 @@ export function buildArena(scene, info, { colors, quality, liquid = { color: '#5
       for (let z = -h - d; z <= d * 0.2; z += 9 + rand() * 5) { spot(-d - rand() * 4, z, d); spot(w + d + rand() * 4, z, d); }   // left and right
       for (let x = -d; x <= w + d; x += 10 + rand() * 6) spot(x, 6 + d + rand() * 4, d + 8);      // behind the feature wall
     }
+  }
+  if (LANDMARKS[theme] && !SUR?.open) {
+    ledgeK.box(shadeHex(T.wall, -0.3), 26, 11, 11, [w / 2, 5.5, 8]);                 // the toy block it stands on
+    LANDMARKS[theme](ledgeK, neonK, w / 2, 8);
   }
   const scenery = ledgeK.merge('scenery', null);
   const neon = neonK.merge('neon', null);

@@ -13,6 +13,7 @@ import { seasonInfo, weekInfo, passReward, PASS_TIERS, PASS_POINTS_PER_TIER, mat
 import { pad, startMenuNav } from './gamepad.js';
 import { Game, detectQuality, loadBinds, saveBinds, DEFAULT_BINDS, loadPadSens } from './game3d.js';
 import { Audio } from './audio.js';
+import { gearIcon } from './icons.js';
 import { Training } from './training.js';
 import { Voice } from './voice.js';
 import { CHAR_COLORS } from './scene/puppet3d.js';
@@ -368,7 +369,7 @@ const lockerLook = () => ({ ...S.loadout, ...(S.tryOn ? { [S.tryOn.kind]: S.tryO
 function lockerItems(kind) {
   if (kind === 'char') return ROSTER.map(id => [id, CHARACTERS[id]]).map(([id, c]) => ({ id, name: c.name, desc: c.abilityDesc, tag: '⭐ ' + c.ability, stat: c.stat, color: CHAR_COLORS[id] }));
   const src = { main: MAINS, sub: SUBS, special: SPECIALS }[kind];
-  if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨', bars: kind === 'main' ? gearBars(id) : '' }));
+  if (src) return Object.entries(src).map(([id, g]) => ({ id, name: g.name, desc: g.desc, key: `${kind}:${id}`, icon: gearIcon(`${kind}:${id}`) || ITEMS[`${kind}:${id}`]?.icon || STARTER_ICON[id] || '🎨', bars: kind === 'main' ? gearBars(id) : '' }));
   const cat = { perk: 'perks', hat: 'hats', wrap: 'wraps', outfit: 'outfits', pet: 'pets' }[kind];
   return [{ id: '', name: 'None', desc: kind === 'perk' ? 'No boost.' : kind === 'pet' ? 'Go solo.' : 'Keep it simple.', icon: '✖️' },
     ...CATALOG.filter(i => i.cat === cat).map(i => ({ id: i.id.split(':')[1], name: i.name, desc: i.desc, key: i.id, icon: i.icon, colors: i.colors }))];
@@ -464,7 +465,7 @@ function renderShop(tab = shopTab) {
       : !S.user ? `<button data-signup>Sign up to buy</button>`
       : `<button data-buy="${i.id}" ${afford ? '' : 'disabled'}>${afford ? 'Buy' : 'Need'} ${i.price.toLocaleString()} 💰</button>`;
     const sw = i.colors ? `<span class="swatches">${Object.values(i.colors).map(c => `<i style="background:${c}"></i>`).join('')}</span>` : '';
-    return `<div class="shop-item ${have ? 'have' : ''}"><div class="si-icon">${i.icon}</div><b>${esc(i.name)}</b>${sw}<small>${esc(i.desc)}</small>${btn}</div>`;
+    return `<div class="shop-item ${have ? 'have' : ''}"><div class="si-icon">${gearIcon(i.id) || i.icon}</div><b>${esc(i.name)}</b>${sw}<small>${esc(i.desc)}</small>${btn}</div>`;
   }).join('');
   for (const b of $$('#shop-grid [data-signup]')) b.onclick = () => authModal('register');
   for (const b of $$('#shop-grid [data-buy]')) b.onclick = async () => {
@@ -480,7 +481,7 @@ function renderShop(tab = shopTab) {
       const slot = { main: 'main', sub: 'sub', special: 'special', perk: 'perk', hat: 'hat', outfit: 'outfit', wrap: 'wrap', pet: 'pet' }[kind];
       S.loadout = sanitizeLoadout({ ...S.loadout, [slot]: id }); saveLoadout();
       renderShop();
-      revealReward({ kicker: 'Yours!', icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to blast.' }, { sound: () => audio.fanfare?.(true) });
+      revealReward({ kicker: 'Yours!', icon: gearIcon(it.id) || it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'Equipped and ready to blast.' }, { sound: () => audio.fanfare?.(true) });
     } catch { toast('Could not reach the server.', 'error'); b.disabled = false; }
   };
 }
@@ -1245,7 +1246,7 @@ function revealPass(rewards) {
   const list = rewards || [];
   for (const r of list.filter(r => r.item && ITEMS[r.item])) {
     const it = ITEMS[r.item];
-    revealReward({ kicker: `Splat Pass · Tier ${r.tier}`, icon: it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'It\'s in your Locker.' }, { sound: () => audio.fanfare?.(true) });
+    revealReward({ kicker: `Splat Pass · Tier ${r.tier}`, icon: gearIcon(it.id) || it.icon, name: it.name, rarity: RARITY[rarityOf(it.id)], sub: 'It\'s in your Locker.' }, { sound: () => audio.fanfare?.(true) });
   }
   const cash = list.filter(r => !r.item || !ITEMS[r.item]);
   if (cash.length) {
