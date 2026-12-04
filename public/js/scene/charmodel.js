@@ -175,11 +175,12 @@ const ANIM_ALIAS = { sprint: 'run', 'holding-right-shoot': 'shoot', 'holding-rig
 const SIGNATURE = {
   // Zoomer: racing goggles pushed up on the forehead, with little speed wings on the strap.
   kai(k) {
-    k.torus('#ff2e88', 2.42, 0.2, [0, 0.6, -0.02], [0.3, 0, 0], 20);
+    k.torus('#ff2e88', 2.42, 0.2, [0, 0.62, -0.02], [-0.26, 0, 0], 20);
     for (const sx of [-1, 1]) {
-      k.cyl('#19e3d1', 0.62, 0.62, 0.22, [sx * 0.4, 0.92, 1.0], [Math.PI / 2 - 0.35, 0, 0], 14);
-      k.cyl('#1d0b38', 0.44, 0.44, 0.26, [sx * 0.4, 0.92, 1.03], [Math.PI / 2 - 0.35, 0, 0], 12);
-      k.sphere('#e9f6ff', 0.14, [sx * 0.4 + 0.1, 1.02, 1.16], null, 6);
+      k.cyl('#19e3d1', 0.62, 0.62, 0.22, [sx * 0.4, 0.92, 1.2], [Math.PI / 2 - 0.35, 0, 0], 14);
+      // Amber lenses with a glare stripe, so they read as goggles and not as a second pair of eyes.
+      k.cyl('#ff9a3d', 0.46, 0.46, 0.26, [sx * 0.4, 0.92, 1.23], [Math.PI / 2 - 0.35, 0, 0], 12);
+      k.box('#fff3d6', 0.34, 0.07, 0.04, [sx * 0.4, 0.99, 1.39], [-0.35, 0, 0.7]);
       for (let i = 0; i < 3; i++) k.box('#ffd23f', 0.1, 0.2 - i * 0.03, 0.75 - i * 0.16, [sx * 1.3, 0.62 - i * 0.2, -0.45 - i * 0.1], [0.35, 0, 0]);
     }
   },
@@ -272,10 +273,10 @@ function faceless(scene, url) {
 }
 const EXPR = {
   //        eyes [sx, sy]    brows dy    mouth [sx, sy]
-  idle:  { eye: [1, 0.9],     brow: 0,     mouth: [1, 1] },
+  idle:  { eye: [1, 1],       brow: 0,     mouth: [1, 1] },
   hit:   { eye: [1.05, 0.25], brow: -0.14, mouth: [0.5, -0.7] },      // squeezed shut, mouth flipped to an "ow"
   out:   { eye: [1, 0.12],    brow: -0.06, mouth: [0.7, -0.5] },
-  cheer: { eye: [1.05, 0.55], brow: 0.14,  mouth: [1.2, 1.25] },      // laughing eyes, huge grin
+  cheer: { eye: [1.05, 0.82], brow: 0.14,  mouth: [1.2, 1.25] },      // laughing eyes, huge grin
   aim:   { eye: [1, 0.7],     brow: -0.1,  mouth: [0.8, 0.8] },
 };
 function buildFace(scene, hn, char, id, material, live) {
@@ -285,16 +286,27 @@ function buildFace(scene, hn, char, id, material, live) {
   const EY = 0.02, EZ = 0.98;
   const eyes = mk('eyes', EY, k => {
     for (const sx of [-1, 1]) {
-      const x = sx * 0.43;
-      k.sphere('#1b1220', 0.7, [x, 0, EZ - 0.05], [1, 1.12, 0.3], 10);                 // dark rim: reads as an outline
-      k.sphere('#ffffff', 0.64, [x, 0, EZ], [1, 1.12, 0.36], 10);
-      k.sphere(iris, 0.54, [x + sx * -0.03, -0.03, EZ + 0.09], [1, 1.05, 0.3], 8);
-      k.sphere('#140c18', 0.34, [x + sx * -0.03, -0.03, EZ + 0.14], [1, 1.05, 0.3], 6);
-      k.sphere('#ffffff', 0.15, [x + 0.08, 0.1, EZ + 0.19], [1, 1, 0.4], 5);            // the sparkle
-      if (lashes) for (const a of [0.5, 0.95]) k.box('#1b1220', 0.22, 0.07, 0.06, [x + sx * 0.3, 0.2 + a * 0.12, EZ - 0.02], [0, 0, sx * a]);
+      // Big almond eyes: wide, tapering to the corners, tipped up a little at the outside, with a
+      // dark upper lid line that ends in a flick.
+      const x = sx * 0.45, tilt = [0, 0, sx * 0.14];
+      k.sphere('#1b1220', 0.7, [x, 0, EZ - 0.05], [1.36, 0.98, 0.3], 10, tilt);
+      k.sphere('#ffffff', 0.62, [x, 0, EZ], [1.36, 0.96, 0.36], 10, tilt);
+      k.sphere(iris, 0.5, [x - sx * 0.04, 0, EZ + 0.09], [1, 1, 0.3], 8);
+      k.sphere('#140c18', 0.3, [x - sx * 0.04, 0, EZ + 0.14], [1, 1, 0.3], 6);
+      k.sphere('#ffffff', 0.14, [x + 0.08, 0.1, EZ + 0.19], [1, 1, 0.4], 5);            // the sparkle
+      // The upper lid: a dark line that follows the curve of the eye and ends in a little flick.
+      for (let i = 0; i < 5; i++) {
+        const a = Math.PI * (0.22 + 0.5 * i / 4), cx = Math.cos(a) * 0.44 * sx, cy = Math.sin(a) * 0.31;
+        k.box('#1b1220', 0.2, 0.07, 0.08, [x + cx, cy + cx * sx * 0.14, EZ + 0.1 - Math.abs(cx) * 0.2], [0, 0, sx * (Math.atan2(-Math.cos(a) * 0.31, Math.sin(a) * 0.44) + 0.14)]);
+      }
+      k.box('#1b1220', 0.2, 0.07, 0.08, [x + sx * 0.47, 0.2, EZ], [0, 0, sx * 0.55]);
+      if (lashes) k.box('#1b1220', 0.2, 0.06, 0.06, [x + sx * 0.5, 0.36, EZ - 0.02], [0, 0, sx * 0.95]);
     }
   });
-  const brows = mk('brows', 0.46, k => { for (const sx of [-1, 1]) k.box(brow, 0.44, 0.1, 0.12, [sx * 0.45, 0, EZ + 0.02], [0, 0, -sx * 0.3]); });
+  const brows = mk('brows', 0.56, k => { for (const sx of [-1, 1]) {   // a soft arch, high over the eye: open and friendly
+    k.box(brow, 0.26, 0.09, 0.12, [sx * 0.33, 0, EZ + 0.02], [0, 0, sx * 0.3]);
+    k.box(brow, 0.26, 0.09, 0.12, [sx * 0.56, 0.02, EZ - 0.02], [0, 0, -sx * 0.22]);
+  } });
   const mouth = mk('mouth', -0.52, k => {
     // A big happy smile: a curved line turning up at both ends, with a row of teeth showing inside it.
     const R = 0.5, cy = 0.34;
