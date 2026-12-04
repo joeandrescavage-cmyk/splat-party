@@ -769,3 +769,36 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   if (pet) makePet(scene, pet, root, { id, side: petSide }).then(p => { if (dead) p?.dispose(); else out.pet = p; }).catch(() => {});
   return out;
 }
+
+/**
+ * First-person view of your own blaster: the same model the kid carries, with a gloved hand on
+ * the grip, built under `parent` (a node fixed to the camera, +z forward). Drawn in its own
+ * pass on top of the world, so it never pokes through a wall you are standing against.
+ */
+export function buildViewBlaster(scene, parent, { gear, char, teamColor, material, wrap }) {
+  const M = scene._models, meshes = [];
+  const node = new B.TransformNode('vmGun', scene); node.parent = parent;
+  const [c1, c2] = KIT_COLS[char] || KIT_COLS.kai;
+  if (BLASTERS[gear] && M?.blasters[BLASTERS[gear]]) {
+    const bh = new B.TransformNode('vmB', scene); bh.parent = node; bh.scaling.setAll(1.9);
+    const bi = M.blasters[BLASTERS[gear]].instantiateModelsToScene(n => `${n}_vm`, false);
+    const bm = bi.rootNodes[0]; bm.parent = bh; bm.rotationQuaternion = null; bm.rotation.set(0, Math.PI, 0);
+    for (const m of bm.getChildMeshes(false)) { applyWrap(scene, m, wrap); meshes.push(m); }
+    const kt = new Kit(scene, node); kt.sphere(teamColor, 0.14, [0, 0.42, 0.1], null, 8);
+    const bulb = kt.merge('vmBulb', material); if (bulb) meshes.push(bulb);
+  } else {
+    const gn = new B.TransformNode('vmG', scene); gn.parent = node; gn.scaling.setAll(0.42); gn.position.set(0, -0.1, 0.2);
+    const kg = new Kit(scene, gn); buildGear(kg, gear, teamColor, [0, 0, 0], kg);
+    const g = kg.merge('vmGear', material); if (g) meshes.push(g);
+  }
+  // The glove on the grip and a bit of sleeve running back out of view.
+  const kh = new Kit(scene, node);
+  kh.sphere(c2, 0.36, [0, -0.3, -0.1], [1, 1.15, 1.1], 8);
+  kh.sphere(c2, 0.17, [-0.15, -0.17, 0.02], [1, 1, 1.5], 6);
+  kh.cyl(c1, 0.3, 0.36, 0.6, [0.05, -0.5, -0.48], [1.15, 0, -0.1], 8);
+  kh.torus('#fff6e8', 0.34, 0.07, [0.03, -0.4, -0.27], [1.15, 0, -0.1], 10);
+  const hand = kh.merge('vmHand', material); if (hand) meshes.push(hand);
+  const muzzle = new B.TransformNode('vmMuzzle', scene); muzzle.parent = node; muzzle.position.set(0, 0.1, 1.2);
+  for (const m of meshes) { m.renderingGroupId = 1; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; }
+  return { node, meshes, muzzle, dispose() { for (const m of meshes) m.dispose(); node.dispose(false); } };
+}

@@ -1586,3 +1586,6 @@ svg.gi { width: 1.5em; height: 1.5em; display: inline-block; vertical-align: mid
 #hud .streak span small { background: #1b1036; border: 1px solid var(--hud-edge); }
 #hud .streak.hot { border-color: rgba(255, 170, 40, .9); }
 #hud .minimap { border: 2px solid var(--hud-edge) !important; box-shadow: var(--hud-drop); }
+
+/* First person: the blaster owns the bottom-right corner, so the map moves up to the top left. */
+#hud:not(.touch-on) .minimap:not(.big) { bottom: auto; right: auto; left: 12px; top: 58px; width: 150px; }

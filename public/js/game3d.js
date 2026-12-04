@@ -13,7 +13,7 @@ import { Kit, glossMaterial, toonMaterial, blobTexture, setupPostFX } from './sc
 import { pad } from './gamepad.js';
 import { buildArena } from './scene/arena.js';
 import { buildFrog } from './scene/puppet3d.js';
-import { loadCharModels, buildModelPuppet } from './scene/charmodel.js';
+import { loadCharModels, buildModelPuppet, buildViewBlaster } from './scene/charmodel.js';
 import { Ultra, strongGPU } from './scene/ultra.js';
 import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
 import { TouchControls, loadAssist } from './touch.js';
@@ -36,6 +36,9 @@ const WALK_RATE = s => Math.max(0.6, Math.min(2.4, s / 16)), RUN_RATE = s => Mat
 // Aim pitch in radians (up is positive). Level-ish by default: darts fly flat across the room.
 // Recoil per shot by blaster (arm kick and body rock). Longshot thumps; Hailstorm rattles.
 const KICK = { pistol: 0.45, soaker: 1.2, tank: 0.28, bubbler: 0.7 };
+const EYE = 3.9;            // eye height of a kid, in world units
+/** Vertical field of view (radians) for the player's chosen horizontal one (degrees), on this screen shape. */
+export const loadFov = () => { let v = 95; try { v = Number(JSON.parse(localStorage.getItem('sp_fov') ?? '95')) || 95; } catch { /* default */ } return Math.max(80, Math.min(110, v)); };
 const PITCH0 = 0.03, clampPitch = v => Math.max(-0.75, Math.min(0.8, v));
 const lerpAng = (a, b, t) => { let d = ((b - a + PI) % (2 * PI)) - PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -186,7 +189,7 @@ export class Game {
 
     // Camera.
     const cam = new B.UniversalCamera('cam', new B.Vector3(this.w / 2, 27, -this.h / 2 - 27), scene);
-    cam.fov = 0.95; cam.minZ = 0.5; cam.maxZ = 600;
+    cam.fov = 0.95; cam.minZ = 0.12; cam.maxZ = 600;
     cam.inputs.clear();
     this.cam = cam;
     this.camTarget = new B.Vector3(this.w / 2, 0, -this.h / 2);
@@ -1872,7 +1875,14 @@ export class Game {
       // Reloading: blaster tipped down across the body with a little shake as the darts go in.
       // The gun arm is its own layer, so it stays on target through a jump and on landing.
       if (view.reloading) p.aim?.(true, -0.62 + Math.sin(t * 15) * 0.07);
-      else p.aim?.(firing || view.holdAim || view.recoil > 0.05, view.aimPt + view.recoil * 0.22);   // each shot kicks the blaster up
+      else {
+        // Blaster up and pointing ahead whenever you are on your feet: held at the ready when not
+        // shooting, so it never swings out to the side with the run. Only a flat-out sprint or a
+        // cheer lets the arm go.
+        const shooting = firing || view.holdAim || view.recoil > 0.05;
+        const loose = view.form === 1 || view.form === 2 || ((view.cheerUntil || 0) > performance.now() && !firing);
+        p.aim?.(shooting || !loose, shooting ? view.aimPt + view.recoil * 0.22 : (view.aimPt || 0) * 0.5 - 0.12);
+      }   // each shot kicks the blaster up
     }
     // Walk phase advances with actual ground speed (px/s), so steps match movement.
     const pace = moving ? Math.min(1.6, speed / 90) : 0;
@@ -2210,8 +2220,9 @@ export class Game {
     if (pt === null) { d.hT = h0 > 3 ? 1.4 : h0; d.dT = Math.max(20, range); } else d.sl = Math.tan(pt);
     // Leave from the barrel: start at the hand, ease onto the true path over ~0.12 s.
     const start = this.dartPos(d, 10), dir = new B.Vector3(Math.cos(ang), 0, -Math.sin(ang));
-    const hand = this.puppets.get(this.myId)?.p?.hand;
-    const muzzle = hand ? hand.getAbsolutePosition().add(dir.scale(1.1)) : new B.Vector3(start.wx, start.h, start.wz);
+    const hand = this.puppets.get(this.myId)?.p?.hand, vmz = this.fp && this.vm?.node.isEnabled() ? this.vm.muzzle : null;
+    if (vmz) { this.cam.computeWorldMatrix(true); vmz.computeWorldMatrix(true); }
+    const muzzle = vmz ? vmz.getAbsolutePosition().clone() : hand ? hand.getAbsolutePosition().add(dir.scale(1.1)) : new B.Vector3(start.wx, start.h, start.wz);
     d.off = muzzle.subtract(new B.Vector3(start.wx, start.h, start.wz));
     if (d.off.length() > 4) d.off.setAll(0);
     const tpl = this.projTemplates[d.kind]?.[d.team];
@@ -2228,7 +2239,7 @@ export class Game {
     if (view) view.recoil = Math.min(1.4, (view.recoil || 0) + (KICK[me.main] || 0.5));
     // The view feels it too: a Longshot thumps the lens out a touch, a Hailstorm barely tickles it.
     // (Field of view only, so the crosshair and the aim never move.)
-    if (!this.reducedMotion && this.cam) this.cam.fov = Math.min(1.12, this.cam.fov + (KICK[me.main] || 0.5) * 0.022);
+    if (!this.reducedMotion && this.cam) this.cam.fov = Math.min(1.5, this.cam.fov + (KICK[me.main] || 0.5) * 0.022);
     if (me.main === 'soaker' && !this.reducedMotion) this.shake = Math.max(this.shake || 0, 0.05);
   }
 
@@ -2293,119 +2304,133 @@ export class Game {
   }
 
   updateCamera(dt) {
-    // Dash kick: the view widens a touch while you dash, then eases back.
     const live = this.state === 'play' && this.me?.alive && !this.reducedMotion;
-    // Aim zoom: hold right-click (or LT) to pull in over the right shoulder with a narrower view.
+    // Aim zoom: hold right-click (or LT) to bring the blaster up to your eye with a narrower view.
     this.aimZoom = lerp(this.aimZoom || 0, live && this.aiming ? 1 : 0, Math.min(1, dt * 12));
     const zm = this.aimZoom;
     const sliding = live && this.me.form === 2, sprinting = live && this.me.form === 1;
-    const fovGoal = (sliding ? 1.04 : sprinting ? 1.0 : 0.95) - zm * 0.24;
+    // Field of view: the player's wide setting is horizontal, so every screen shape sees the same
+    // width. Sugar Rush opens it a touch more; aiming narrows it.
+    const aspect = this.engine.getRenderWidth() / Math.max(1, this.engine.getRenderHeight());
+    const hf = (this.fovDeg || (this.fovDeg = loadFov())) * Math.PI / 180;
+    const base = Math.min(1.5, 2 * Math.atan(Math.tan(hf / 2) / Math.max(1, aspect)));
+    const fovGoal = base * ((sliding ? 1.1 : sprinting ? 1.04 : 1) - zm * 0.26);
     this.cam.fov += (fovGoal - this.cam.fov) * Math.min(1, dt * (sliding ? 12 : 7));
     const md = this.meDraw(), tx = toX(md.x), tz = toZ(md.y);
     if (!this.havePos || this.overview) {
       // Whole-arena view (before spawning and while the judges decide).
+      this.fp = false;
       const goalPos = new B.Vector3(this.w / 2, Math.max(this.w, this.h) * 0.75, -this.h / 2 - this.h * 0.62);
       const k = this.overview ? 1 - Math.pow(0.05, dt) : 1;
       this.cam.position = B.Vector3.Lerp(this.cam.position, goalPos, k);
       this.camTarget = B.Vector3.Lerp(this.camTarget, new B.Vector3(this.w / 2, 0, -this.h / 2), k);
       this.cam.setTarget(this.camTarget);
+      this.updateViewModel(dt);
       return;
     }
-    // Chase camera: behind & above you, looking the way you aim.
-    const aspect = this.engine.getRenderWidth() / this.engine.getRenderHeight();
-    const pull = aspect < 1 ? 1.35 : aspect < 1.4 ? 1.12 : aspect > 1.95 ? 1.2 : 1;     // portrait phones, and very wide short screens, see a bit more
-    const lift = this.touch?.active ? 1.16 : 1;                                       // touch: look down over your head, not at the back of your hat
-    // The view turns exactly with your aim (mouse, stick or thumb): no easing, so the crosshair
-    // never swims and a flick stops when your hand does. Only position bumps are smoothed below.
+    // First person: the camera is your eyes, and it turns exactly with your aim (mouse, stick or
+    // thumb) with no easing, so a flick stops when your hand does.
     this.camYaw = this.yaw ?? 0;
     const fx = Math.cos(this.camYaw), fz = -Math.sin(this.camYaw);
-    // Pitch orbits the camera: aim up and it sinks behind your shoulder, aim down and it rises over you.
     this.camPitch = this.pitch ?? PITCH0;
-    const cp = this.camPitch - PITCH0;
-    const camZ = (this.camZ = lerp(this.camZ || 0, md.z, Math.min(1, dt * 6)));
+    const camZ = (this.camZ = lerp(this.camZ || 0, md.z, Math.min(1, dt * 16)));
+    const view = this.puppets.get(this.myId), big = view?.big || 1;
     const P = new B.Vector3(tx, 1.6 + camZ, tz);
-    const dist = CAM.dist * pull * (1 - zm * 0.42) * (1 - Math.max(0, cp) * 0.12), shoulderR = 0.9 + zm * 1.5 + Math.max(0, cp) * 1.6;   // always a touch over the right shoulder, so you never cover the crosshair            // right = (fz, -fx)
-    // Right shoulder against a wall (hugging a corner, back to a crate)? Slide over to the left
-    // shoulder, and come back once the right side has been clear for a moment.
-    {
-      const w = this.world, tall = camZ + 2.6;
-      const wallAt = side => [1.3, 2.6].some(r => {
-        const gx = Math.floor(tx + fz * r * side), gy = Math.floor(-(tz - fx * r * side));
-        return gx < 0 || gy < 0 || gx >= w.w || gy >= w.h || (w.walls[gy * w.w + gx] && w.heights[gy * w.w + gx] > tall);
-      });
-      const rightBlocked = wallAt(1);
-      this.sideClearT = rightBlocked ? 0 : (this.sideClearT ?? 1) + dt;
-      if (rightBlocked && !wallAt(-1)) this.sideWant = -1; else if (this.sideClearT > 0.35) this.sideWant = 1;
-      this.camSide = lerp(this.camSide ?? 1, this.sideWant ?? 1, Math.min(1, dt * 7));
-    }
-    const shoulder = shoulderR * this.camSide;
-    let cx = tx - fx * dist + fz * shoulder, cz = tz - fz * dist - fx * shoulder;
-    // Keep the camera inside the room so walls never block the view.
-    const m = 1.6;
-    cx = Math.max(m, Math.min(this.w - m, cx)); cz = Math.max(-this.h + m, Math.min(-m, cz));
-    // Backed against a wall: what the camera loses in distance it gains in height, so you never fill the screen.
-    const lost = Math.hypot(tx - fx * dist + fz * shoulder - cx, tz - fz * dist - fx * shoulder - cz);
-    const camH = CAM.height * pull * lift * (1 - zm * 0.38) * (1 - Math.max(0, cp) * 0.7 - Math.min(0, cp) * 0.7);
-    const goalPos = new B.Vector3(cx, Math.max(2.4, camH) + camZ + Math.min(2.5, lost * 0.3), cz);
-    // Walk from you toward where the camera wants to be; if something tall is in the way, stop in
-    // front of it and rise a little instead of ending up inside it.
-    {
-      // A fine, even sweep (a third of a cell per sample, with the camera's own width), so the
-      // stopping point moves smoothly as you turn instead of hopping between coarse samples.
-      const w = this.world, y0 = 3.2 + camZ, run = Math.hypot(goalPos.x - tx, goalPos.z - tz) || 1, steps = Math.max(14, Math.ceil(run / 0.34));
-      const px = -(goalPos.z - tz) / run * 0.45, pz = (goalPos.x - tx) / run * 0.45;
-      const solid = (gx, gz, y) => {
-        const cxI = Math.floor(gx), cyI = Math.floor(-gz);
-        if (cxI < 0 || cyI < 0 || cxI >= w.w || cyI >= w.h) return false;
-        return w.walls[cyI * w.w + cxI] && Math.min(w.heights[cyI * w.w + cxI], 14) > y - 0.8;
-      };
-      let ok = 1;
-      for (let i = Math.ceil(steps * 0.14); i <= steps; i++) {
-        const t = i / steps, gx = tx + (goalPos.x - tx) * t, gz = tz + (goalPos.z - tz) * t, y = y0 + (goalPos.y - y0) * t;
-        if (solid(gx, gz, y) || solid(gx + px, gz + pz, y) || solid(gx - px, gz - pz, y)) { ok = Math.max(0.22, t - 0.9 / run); break; }
-      }
-      this.camClear = lerp(this.camClear ?? 1, ok, ok < (this.camClear ?? 1) ? Math.min(1, dt * 14) : Math.min(1, dt * 3));
-      const c = this.camClear;
-      if (c < 0.995) { goalPos.x = tx + (goalPos.x - tx) * c; goalPos.z = tz + (goalPos.z - tz) * c; goalPos.y += (1 - c) * 5.5; }
-    }
+    // A small dip on landing and a gentle bob with each step (none with reduced motion).
+    this.fpDip = lerp(this.fpDip || 0, 0, Math.min(1, dt * 9));
+    if (view && !view.air && this.fpWasAir) this.fpDip = 0.5;
+    this.fpWasAir = !!view?.air;
+    const pace = Math.min(1, (view?.spd || 0) / 70) * (view?.air ? 0 : 1);
+    this.fpPace = lerp(this.fpPace || 0, pace, Math.min(1, dt * 8));
+    this.fpStep = (this.fpStep || 0) + dt * (6 + 7 * pace) * (pace > 0.05 ? 1 : 0);
+    const bob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.fpStep)) * 0.09 * this.fpPace - (this.reducedMotion ? 0 : this.fpDip);
+    // The view is centred on the point your next dart reaches about 20 m out, so the crosshair
+    // sits in the middle of the screen and tells the truth.
+    const D = 22, pt = this.camPitch;
+    const eye = new B.Vector3(tx + fx * 0.3, camZ + EYE * big + bob, tz + fz * 0.3);
+    const look = new B.Vector3(tx + fx * D, camZ + 1.8 + Math.tan(pt) * D - 0.0016 * D * D + (EYE - 1.8) * 0.55, tz + fz * D);
     if (this.state === 'countdown' && this.fly) {
       const u = Math.min(1, (performance.now() - this.fly.start) / this.fly.dur);
       if (u < 1) {
-        // Start high over the far side, sweep across the middle, then swoop down behind you.
+        // Start high over the far side, sweep across the middle, then swoop down into your own eyes.
+        this.fp = false;
         const W = this.w, H = this.h, ease = t => t * t * (3 - 2 * t);
         const far = new B.Vector3(W - tx + (tx < W / 2 ? 24 : -24), Math.max(W, H) * 0.3, -H - tz - H * 0.3);
         const mid = new B.Vector3(W / 2, Math.max(W, H) * 0.42, -H / 2 - H * 0.5);
         const centre = new B.Vector3(W / 2, 0, -H / 2);
-        const chaseT = new B.Vector3(tx + fx * CAM.lookAhead, CAM.lookY + camZ * 0.8, tz + fz * CAM.lookAhead);
+        const behind = new B.Vector3(tx - fx * 9, camZ + 6.5, tz - fz * 9);
         let pos, tgt;
         if (u < 0.5) { const t = ease(u / 0.5); pos = B.Vector3.Lerp(far, mid, t); tgt = centre; }
-        else { const t = ease((u - 0.5) / 0.5); pos = B.Vector3.Lerp(mid, goalPos, t); tgt = B.Vector3.Lerp(centre, chaseT, t); }
-        this.cam.position = pos; this.camTarget = tgt; this.cam.setTarget(tgt); this.camSnapped = true;
+        else if (u < 0.88) { const t = ease((u - 0.5) / 0.38); pos = B.Vector3.Lerp(mid, behind, t); tgt = B.Vector3.Lerp(centre, P, t); }
+        else { const t = ease((u - 0.88) / 0.12); pos = B.Vector3.Lerp(behind, eye, t); tgt = B.Vector3.Lerp(P, look, t); }
+        this.cam.position = pos; this.camTarget = tgt; this.cam.setTarget(tgt);
+        this.updateViewModel(dt);
         return;
       }
       this.fly = null;
     }
-    // Smooth only the bumps (stepping onto a deck, sliding along a wall), relative to you, so the
-    // smoothing never drags the view behind a turn.
-    const rel = goalPos.subtract(new B.Vector3(tx, camZ, tz));
-    if (!this.camSnapped || !this.camRel) this.camRel = rel.clone();
-    const dl = rel.length() - this.camRel.length();
-    const kk = 1 - Math.pow(0.00002, dt);
-    const len = this.camRel.length() + dl * kk;
-    this.camRel = rel.normalize().scale(len);
-    this.camSnapped = true;
-    this.cam.position = new B.Vector3(tx, camZ, tz).add(this.camRel);
-    const ahead = Math.max(3, CAM.lookAhead - lost * 1.1);            // squeezed against a wall: look closer in so you stay in frame
-    const lookY = Math.max(0.3, CAM.lookY + Math.tan(cp) * ahead * (cp > 0 ? 0.6 : 1));
-    this.camTarget = new B.Vector3(tx + fx * ahead + fz * shoulder, lookY + camZ * 0.8, tz + fz * ahead - fx * shoulder);
-    this.cam.setTarget(this.camTarget);
+    if (this.me && !this.me.alive && this.state === 'play') {
+      // Tagged out: step back out of your own head and watch the time-out from behind.
+      this.fp = false;
+      const m = 1.6;
+      const goal = new B.Vector3(Math.max(m, Math.min(this.w - m, tx - fx * 9)), camZ + 7, Math.max(-this.h + m, Math.min(-m, tz - fz * 9)));
+      const k = 1 - Math.pow(0.004, dt);
+      this.cam.position = B.Vector3.Lerp(this.cam.position, goal, k);
+      this.camTarget = B.Vector3.Lerp(this.camTarget, new B.Vector3(tx, camZ + 2.4, tz), k);
+      this.cam.setTarget(this.camTarget);
+      this.hudEls?.xhair?.classList.add('off');
+      this.updateViewModel(dt);
+      return;
+    }
+    this.fp = true;
+    this.cam.position = eye; this.camTarget = look; this.cam.setTarget(look);
     this.placeCrosshair(tx, tz, camZ);
-    if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(B.Vector3.Distance(this.cam.position, P)); }
+    if (this.ultra?.on) { this.ultra.follow(P); this.ultra.setFocus(12); }
     // Light shake on getting splatted.
     if (this.shake > 0) {
       this.shake -= dt;
-      if (!this.reducedMotion) this.cam.position.addInPlace(new B.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6));
+      if (!this.reducedMotion) this.cam.position.addInPlace(new B.Vector3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.12));
     }
+    this.updateViewModel(dt);
+  }
+
+  /**
+   * Your own blaster in first person. It rides low and to the right, comes up to the middle when
+   * you aim, kicks with each shot, tips down to reload and drops out of the way when you sprint.
+   * Your own body is hidden while you are looking out of its eyes (its shadow stays).
+   */
+  updateViewModel(dt) {
+    const view = this.puppets.get(this.myId), fp = !!this.fp;
+    if (view?.p && view.p._fpHidden !== fp) {
+      view.p._fpHidden = fp;
+      const mask = fp ? 0 : 0x0FFFFFFF;
+      for (const m of [...(view.p.parts || []), view.p.marker, ...(view.p.root?.getChildMeshes?.(false) || [])]) if (m && m !== view.p.ring && 'layerMask' in m) m.layerMask = mask;
+    }
+    const me = this.me, info = this.infos?.get(this.myId);
+    const key = info ? `${me?.main || info.main}|${info.char}|${this.modelsReady ? 1 : 0}` : '';
+    if (info && this.modelsReady && this.vmKey !== key) {
+      this.vm?.dispose(); this.vmKey = key;
+      if (!this.vmRoot) { this.vmRoot = new B.TransformNode('vmRoot', this.scene); this.vmRoot.parent = this.cam; }
+      this.vm = buildViewBlaster(this.scene, this.vmRoot, { gear: me?.main || info.main, char: info.char, teamColor: this.colors[info.team], material: this.charMat, wrap: info.wrap });
+    }
+    if (!this.vm) return;
+    const show = fp && !(me?.frog) && this.state !== 'over';
+    this.vm.node.setEnabled(show);
+    if (!show) return;
+    const zm = this.aimZoom || 0, form = me?.form || 0, run = form === 1 || form === 2 ? 1 : 0;
+    this.vmRun = lerp(this.vmRun || 0, run, Math.min(1, dt * 9));
+    this.vmReload = lerp(this.vmReload || 0, view?.reloading ? 1 : 0, Math.min(1, dt * 10));
+    const rec = this.reducedMotion ? 0 : Math.min(1.4, view?.recoil || 0), r = this.vmRun, rl = this.vmReload, t = this.time || 0;
+    // Sway: the blaster trails a turn by a hair and settles, which sells the weight.
+    let dy = (this.yaw ?? 0) - (this.vmYaw ?? this.yaw ?? 0); dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.vmYaw = this.yaw ?? 0;
+    this.vmSway = lerp(this.vmSway || 0, this.reducedMotion ? 0 : Math.max(-0.12, Math.min(0.12, dy * 1.6)), Math.min(1, dt * 10));
+    const step = this.reducedMotion ? 0 : this.fpPace || 0, sw = Math.sin((this.fpStep || 0));
+    const n = this.vm.node;
+    n.position.set(
+      lerp(0.58, 0, zm) + sw * 0.03 * step - r * 0.18 - rl * 0.2,
+      lerp(-0.56, -0.5, zm) - Math.abs(sw) * 0.035 * step - r * 0.28 - rl * 0.34 + rec * 0.03,
+      lerp(1.45, 1.5, zm) - rec * 0.22);
+    n.rotation.set(-rec * 0.13 + r * 0.25 + rl * (0.55 + Math.sin(t * 15) * 0.05), -0.05 * (1 - zm) - r * 0.75 - rl * 0.3 + this.vmSway, -this.vmSway * 0.6 - rl * 0.25);
   }
 
   /** Put the crosshair where your next dart will be about 20 m out, and light it up over an enemy. */

@@ -991,6 +991,7 @@ $('#btn-settings').onclick = () => {
     <label>Music <input type="range" id="st-music" min="0" max="1" step="0.05" value="${audio.musicVol}"></label><br>
     <label>Sound effects <input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${audio.sfxVol}"></label><br>
     <label>Mouse sensitivity <input type="range" id="st-sens" min="0.2" max="3" step="0.05" value="${store.get('sp_sens', 1)}"></label>
+    <label>Field of view <span class="range-val" id="st-fov-val">${store.get('sp_fov', 95)}°</span> <input type="range" id="st-fov" min="80" max="110" step="1" value="${store.get('sp_fov', 95)}"></label>
     <label>Controller sensitivity <input type="range" id="st-padsens" min="0.4" max="2.2" step="0.1" value="${loadPadSens()}"></label>
     <label>Aim assist (touch and controller) <select id="st-assist"><option value="off">Off</option><option value="low">Low</option><option value="medium">Medium</option></select></label>
     ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', false) ? 'checked' : ''}> Auto-fire: aiming shoots by itself, and pushing the stick all the way forward sprints</label>` : ''}
@@ -1015,6 +1016,10 @@ $('#btn-settings').onclick = () => {
         if (S.game && id === 'st-sens') S.game.mouseSens = Number(inp.value);
         if (S.game && id === 'st-padsens') S.game.padSens = Number(inp.value);
       });
+    }
+    {   // field of view: shows its number and applies straight away
+      const f = b.querySelector('#st-fov'), fv = b.querySelector('#st-fov-val');
+      f.addEventListener('input', () => { fv.textContent = f.value + '°'; store.set('sp_fov', Number(f.value)); if (S.game) S.game.fovDeg = Number(f.value); });
     }
     const place = b.querySelector('#st-place');
     if (place) {
