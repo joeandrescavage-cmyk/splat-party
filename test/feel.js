@@ -151,14 +151,14 @@ console.log('Game feel');
   }
 }
 {
-  // 7. Reload edge cases (Round 13): giant blaster, Mecha-Frog, sprint, Sugar Rush, death and respawn.
+  // 7. Reload edge cases (Round 13): giant blaster, Stomper Mech, sprint, Sugar Rush, death and respawn.
   const mk = () => { const m = make(), p = m.players[0]; m.stationAt = () => null; m.surge = () => false; p.cooldown = 0; return { m, p }; };
   let seq = 9000;
   const tick = (m, mv = {}) => { m.setInput(1, { s: ++seq, mx: 0, my: 0, a: 0, ...mv }); m.step(); };
   { const { m, p } = mk(); p.ink = 10; p.reload = 30; p.reloadT = 36; p.giant = 60; tick(m, { f: true });
     ok(p.reload === 0 && p.ink === p.inkMax, 'the giant blaster cancels a reload and never runs dry'); }
   { const { m, p } = mk(); p.ink = 10; p.reload = 30; p.frog = 60; tick(m);
-    ok(p.reload === 0 && p.ink === p.inkMax, 'riding the Mecha-Frog: no reload, full mag'); }
+    ok(p.reload === 0 && p.ink === p.inkMax, 'riding the Stomper Mech: no reload, full mag'); }
   { const { m, p } = mk(); p.ink = 0; p.reload = 10; p.reloadT = 36; p.form = 1;
     for (let i = 0; i < 12; i++) tick(m, { n: true, mx: 1 });
     ok(p.reload === 0 && p.ink === p.inkMax, 'a reload keeps going while you sprint'); }

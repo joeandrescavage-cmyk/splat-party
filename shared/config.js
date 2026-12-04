@@ -194,16 +194,16 @@ export const MAINS = {
 for (const g of Object.values(MAINS)) if (g.mag) g.cost = 100 / g.mag;
 
 export const SUBS = {
-  balloon: { name: 'Foam Grenade', desc: 'Bounces off walls, then bursts into darts.', cost: 65, fuse: 45, speed: 6, radius: 6, damage: 100 },
-  beetle:  { name: 'Crab Drone', desc: 'A wind-up crab that scuttles forward and pops a dart burst near enemies.', cost: 60, life: 100, speed: 3.2, radius: 5, damage: 90 },
-  sprinkler: { name: 'Dart Trap', desc: 'Plant it and walk away. It handles the rest.', cost: 55, life: 360, radius: 9 },
+  balloon: { name: 'Dart Frag', desc: 'Lob it. It bounces off walls, then bursts into darts.', cost: 65, fuse: 45, speed: 6, radius: 6, damage: 100 },
+  beetle:  { name: 'RC Buggy', desc: 'A radio-control buggy that drives ahead and pops a dart burst near enemies.', cost: 60, life: 100, speed: 3.2, radius: 5, damage: 90 },
+  sprinkler: { name: 'Trip Mine', desc: 'Plant it and walk away. Anyone who wanders close gets darted.', cost: 55, life: 360, radius: 9 },
 };
 
 // Specials ----------------------------------------------------------------
 export const SPECIALS = {
-  storm:  { name: 'Dart Storm', desc: 'Your own personal cloud that rains darts, parked over their heads.', duration: 150, radius: 11, range: 220 },
-  bubble: { name: 'Foam Wall', desc: 'A foam dome that blocks the other team\'s darts for you and your crew.', duration: 180, radius: 46 },
-  frog:   { name: 'Mecha-Frog', desc: 'Ride a giant robot frog. Stomp everything.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
+  storm:  { name: 'Air Raid', desc: 'A toy bomber circles over their heads and rains darts.', duration: 150, radius: 11, range: 220 },
+  bubble: { name: 'Bunker Dome', desc: 'A pop-up foam bunker that blocks the other team\'s darts for you and your crew.', duration: 180, radius: 46 },
+  frog:   { name: 'Stomper Mech', desc: 'Climb into a giant toy mech. Stomp everything.', duration: 240, stompEvery: 18, radius: 7, damage: 110 },
 };
 
 // Playable characters: cartoon toy-figure kids in streetwear. In ink they morph

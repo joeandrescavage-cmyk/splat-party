@@ -11,7 +11,7 @@ const STEPS = [
   { key: 'refill', title: 'Reload your darts', text: 'Your dart mag is almost empty (counter at the bottom). Press <b>R</b> to reload. You can\'t shoot while you reload, and it\'s twice as fast in the ring by an <b>ammo crate</b>.', touch: 'Tap the dart counter at the bottom to reload. An empty mag reloads by itself.' },
   { key: 'jump', title: 'Jump', text: 'Press <kbd>Space</kbd> to jump. Hop up onto a desk!', touch: 'Tap ⤴️ JUMP. Hop up onto a desk!' },
   { key: 'climb', title: 'Climb', text: 'Walk into a tall box or low wall and <b>hold</b> <kbd>Space</kbd> to climb up on top.', touch: 'Walk into a tall box and hold ⤴️ JUMP to climb it.' },
-  { key: 'sub', title: 'Throw your secondary', text: 'Press <kbd>Q</kbd> or <kbd>Middle-click</kbd> to throw your secondary (a foam grenade to start).', touch: 'Tap the 💣 SUB button.' },
+  { key: 'sub', title: 'Throw your secondary', text: 'Press <kbd>Q</kbd> or <kbd>Middle-click</kbd> to throw your secondary (a dart frag to start).', touch: 'Tap the 💣 SUB button.' },
   { key: 'special', title: 'Use your Special', text: 'Tagging people charges your Special. It\'s full, so press <kbd>E</kbd>!', touch: 'Tap the ✨ SPECIAL button.' },
   { key: 'splat', title: 'Tag the practice dummy', text: 'Blast this guy until their hit meter fills. Tagged-out players sit out for a few seconds. Embarrassing.', touch: 'Aim at the dummy and shoot!' },
   { key: 'item', title: 'Grab the level item', text: 'Each level has a special item that shows up mid-match. Run over it for a power-up!', touch: 'Run over the glowing item.' },

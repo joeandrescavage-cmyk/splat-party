@@ -119,14 +119,17 @@ export class Match {
       return p;
     });
     for (const p of this.players) this.spawn(p);
-    // Fairness: when one team is all bots and the other has humans, the all-bot
-    // team plays a little easier (humans + bots vs pure bots felt lopsided).
+    // Fairness: in a match with people in it, every bot plays a notch easier, on BOTH sides. Easing
+    // only the other team left a new player's own bot teammates at full strength, and they won the
+    // match for her 39-8. Bots fill seats; the people decide the result.
     const humans = [0, 1].map(t => this.players.filter(p => p.team === t && !p.bot).length);
-    for (const p of this.players) if (p.bot && humans[p.team] === 0 && humans[1 - p.team] > 0) p.brain.easier();
-    // Brand-new players (every human in the match is on their first few games): the other team's bots go gentle.
+    const anyPeople = humans[0] + humans[1] > 0;
+    if (anyPeople) for (const p of this.players) if (p.bot) p.brain.easier();
+    // Brand-new players (every human in the match is on their first few games): all bots go two
+    // notches gentler still, the same on both sides, so first tags come easily without a walkover.
     const people = players.filter(pl => !pl.bot);
     this.rookieMatch = people.length > 0 && people.every(pl => pl.rookie);
-    if (this.rookieMatch) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) { p.brain.easier(); p.brain.easier(); }
+    if (this.rookieMatch) for (const p of this.players) if (p.bot) { p.brain.easier(); p.brain.easier(); }
     // A duel against a bot is one-on-one with nowhere to hide: that bot plays gentler still.
     if (m.perTeam === 1) for (const p of this.players) if (p.bot && humans[1 - p.team] > 0) p.brain.easier();
     this.revealed = new Set();
@@ -169,10 +172,9 @@ export class Match {
     const humans = teams.map(ps => ps.filter(p => !p.bot).length);
     const goal = this.target || 40;
     for (const t of [0, 1]) {
-      // Any team that's ahead of a side with people on it: all-bot teams fully, mixed teams at half
-      // strength (their humans are earning it; their bots shouldn't pile on).
+      // Any team that's ahead of a side with people on it: its bots ease off (people never do).
       const lead = humans[1 - t] ? (this.scores[t] - this.scores[1 - t]) / goal * 100 : 0;
-      const hh = humans[t] ? Math.floor(h(lead) / 2) : h(lead);
+      const hh = h(lead);            // a mixed team's bots ease off in full too: they must not carry a runaway
       for (const p of teams[t]) if (p.brain) p.brain.handicap = hh;
     }
   }

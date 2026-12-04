@@ -348,17 +348,29 @@ export class Game {
       return k.merge('rocket', this.charMat);
     });
     this.setupSplashFx();
+    // Toy-soldier gear: army green plastic with a band of your team's colour.
+    const ARMY = '#5f8a3c', ARMY2 = '#7fa04f', STEEL = '#c9cfe6', TYRE = '#2a2440';
+    // Dart Frag: a grooved toy grenade with a lever and a pull ring.
     mk('balloon', t => {
       const k = new Kit(s, null);
-      k.sphere(this.colors[t], 1.8, [0, 0.9, 0], [1, 1.15, 1], 10);
-      k.cyl(this.colors[t], 0.4, 0, 0.4, [0, 0.0, 0], null, 6);
+      k.sphere(ARMY, 1.7, [0, 0.95, 0], [1, 1.2, 1], 10);
+      for (const y of [0.6, 0.95, 1.3]) k.torus(ARMY2, 1.72 - Math.abs(y - 0.95) * 0.5, 0.1, [0, y, 0], null, 12);
+      k.cyl(this.colors[t], 1.76, 1.76, 0.22, [0, 0.95, 0], null, 12);
+      k.cyl(STEEL, 0.6, 0.7, 0.45, [0, 2.1, 0], null, 8);
+      k.box(STEEL, 0.22, 1.1, 0.4, [0.5, 1.75, 0], [0, 0, 0.35]);
+      k.torus('#ffd23f', 0.6, 0.09, [-0.5, 2.2, 0], [Math.PI / 2, 0, 0], 10);
       const m = k.merge('balloon', this.charMat); return m;
     });
+    // RC Buggy: a radio-control car with a dart charge on its back and a whip aerial.
     mk('beetle', t => {
       const k = new Kit(s, null);
-      k.sphere(this.colors[t], 1.4, [0, 0.4, 0], [1, 0.55, 1.3], 8);
-      k.sphere('#222', 0.7, [0, 0.4, 0.8], null, 6);
-      for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) k.cyl('#222', 0.08, 0.08, 0.6, [sx * 0.6, 0.2, -0.4 + i * 0.4], [0, 0, sx * 1.2], 4);
+      k.box(ARMY, 1.3, 0.45, 2.0, [0, 0.5, 0]);
+      k.box(ARMY2, 1.0, 0.4, 0.8, [0, 0.9, 0.3]);
+      k.box(this.colors[t], 1.34, 0.14, 2.04, [0, 0.5, 0]);
+      k.cyl(this.colors[t], 0.55, 0.55, 0.9, [0, 0.95, -0.55], [Math.PI / 2, 0, 0], 8);
+      for (const sx of [-1, 1]) for (const sz of [-0.65, 0.65]) k.cyl(TYRE, 0.7, 0.7, 0.3, [sx * 0.75, 0.35, sz], [0, 0, Math.PI / 2], 8);
+      k.cyl(STEEL, 0.04, 0.06, 1.6, [0.4, 1.6, -0.8], [0.25, 0, 0], 4);
+      k.box(this.colors[t], 0.04, 0.3, 0.45, [0.4, 2.3, -1.15]);
       return k.merge('beetle', this.charMat);
     });
     mk('bowl', t => {
@@ -383,11 +395,13 @@ export class Game {
     });
     // Gadgets.
     this.gadgetTemplates = {
+      // Trip Mine: a flat disc with a warning light and two feelers (it turns slowly, scanning).
       sprinkler: this.colors.map((c, t) => {
         const k = new Kit(s, null);
-        k.cyl('#555', 1.2, 1.4, 0.6, [0, 0.3, 0], null, 10);
-        k.cyl(c, 0.3, 0.3, 1.2, [0, 1.0, 0], null, 6);
-        k.box(c, 2.2, 0.2, 0.3, [0, 1.6, 0]);
+        k.cyl(ARMY, 2.0, 2.4, 0.45, [0, 0.22, 0], null, 12);
+        k.cyl(ARMY2, 1.3, 1.6, 0.3, [0, 0.58, 0], null, 10);
+        k.sphere(c, 0.8, [0, 0.8, 0], [1, 0.7, 1], 8);
+        for (const sx of [-1, 1]) { k.cyl(STEEL, 0.05, 0.07, 1.5, [sx * 0.9, 1.2, 0], [0, 0, -sx * 0.5], 4); k.sphere('#ffd23f', 0.22, [sx * 1.26, 1.86, 0], null, 5); }
         const m = k.merge('sprinkler', this.charMat); m.setEnabled(false); return m;
       }),
       // Streak: a sprinkler turret that turns to face whoever it's spraying.
@@ -400,10 +414,17 @@ export class Game {
         k.cyl('#ffffff', 0.62, 0.62, 0.3, [0, 2.6, 2.0], [Math.PI / 2, 0, 0], 10);
         const m = k.merge('turret', this.charMat); m.setEnabled(false); return m;
       }),
+      // Air Raid: a toy bomber circling overhead (the whole thing turns slowly), darts falling under it.
       storm: this.colors.map((c, t) => {
-        const k = new Kit(s, null);
-        for (let i = 0; i < 7; i++) k.sphere(i % 2 ? '#e8e8f0' : '#d0d0dc', 4 + (i % 3), [Math.cos(i) * 3, 12 + (i % 2), Math.sin(i * 1.3) * 2.5], [1, 0.7, 1], 8);
-        for (let i = 0; i < 18; i++) k.cyl(c, 0.12, 0.12, 2.4, [Math.cos(i * 2.3) * 4, 6 + (i % 4) * 1.5, Math.sin(i * 1.7) * 4], null, 4);
+        const k = new Kit(s, null), R = 5.5, Y = 12.5;
+        k.sphere(ARMY, 2.2, [R, Y, 0], [1, 1, 3.6], 10);                                   // fuselage, nose toward +z
+        k.box(ARMY2, 9.5, 0.3, 2.2, [R, Y + 0.1, 0.8]);                                    // wings
+        k.box(c, 1.6, 0.34, 2.24, [R - 3.6, Y + 0.1, 0.8]); k.box(c, 1.6, 0.34, 2.24, [R + 3.6, Y + 0.1, 0.8]);
+        k.box(ARMY2, 3.6, 0.25, 1.1, [R, Y + 0.2, -3.3]); k.box(ARMY, 0.25, 1.6, 1.2, [R, Y + 0.9, -3.4]);   // tail
+        k.sphere('#19e3d1', 1.3, [R, Y + 0.7, 1.9], [1, 0.8, 1.5], 8);                     // cockpit glass
+        k.cyl(STEEL, 0.5, 0.2, 0.6, [R, Y, 4.2], [Math.PI / 2, 0, 0], 6); k.box('#ffd23f', 3.2, 0.3, 0.08, [R, Y, 4.5], [0, 0, 0.6]);   // propeller
+        for (const sx of [-1, 1]) k.cyl(ARMY, 0.8, 0.8, 1.6, [R + sx * 2.2, Y - 0.35, 1.0], [Math.PI / 2, 0, 0], 8);   // engines
+        for (let i = 0; i < 16; i++) { const x = Math.cos(i * 2.3) * 4, z = Math.sin(i * 1.7) * 4, y = 4.5 + (i % 4) * 1.6; k.cyl('#ff8a3d', 0.16, 0.16, 1.5, [x, y, z], null, 4); k.sphere(c, 0.34, [x, y - 0.85, z], null, 5); }
         const m = k.merge('storm', this.charMat); m.setEnabled(false); return m;
       }),
     };
@@ -2427,8 +2448,8 @@ export class Game {
     const step = this.reducedMotion ? 0 : this.fpPace || 0, sw = Math.sin((this.fpStep || 0));
     const n = this.vm.node;
     n.position.set(
-      lerp(0.58, 0, zm) + sw * 0.03 * step - r * 0.18 - rl * 0.2,
-      lerp(-0.56, -0.5, zm) - Math.abs(sw) * 0.035 * step - r * 0.28 - rl * 0.34 + rec * 0.03,
+      lerp(0.52, 0, zm) + sw * 0.03 * step - r * 0.18 - rl * 0.2,
+      lerp(-0.5, -0.4, zm) - Math.abs(sw) * 0.035 * step - r * 0.28 - rl * 0.34 + rec * 0.03,
       lerp(1.45, 1.5, zm) - rec * 0.22);
     n.rotation.set(-rec * 0.13 + r * 0.25 + rl * (0.55 + Math.sin(t * 15) * 0.05), -0.05 * (1 - zm) - r * 0.75 - rl * 0.3 + this.vmSway, -this.vmSway * 0.6 - rl * 0.25);
   }

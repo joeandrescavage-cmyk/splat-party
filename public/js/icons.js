@@ -1,6 +1,6 @@
 // Gear icons: every blaster, gadget and special drawn as a chunky toy in one style (thick dark
 // outline, flat neon colours, one highlight) so the Locker, the Shop and the HUD match.
-const O = '#1b1036', OR = '#ff8a3d', TL = '#19e3d1', PK = '#ff2e88', YL = '#ffd23f', PU = '#7b4dff', WH = '#fff6e8', GR = '#5fe36a';
+const O = '#1b1036', OR = '#ff8a3d', TL = '#19e3d1', PK = '#ff2e88', YL = '#ffd23f', PU = '#7b4dff', WH = '#fff6e8', GR = '#5fe36a', AG = '#5f8a3c';
 const r = (x, y, w, h, f, rx = 3, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${extra}/>`;
 const c = (x, y, rad, f, extra = '') => `<circle cx="${x}" cy="${y}" r="${rad}" fill="${f}" ${extra}/>`;
 const p = (d, f, extra = '') => `<path d="${d}" fill="${f}" ${extra}/>`;
@@ -25,18 +25,18 @@ const ART = {
   'main:bubbler': grip(13, 28, PK) + r(5, 13, 25, 17, TL, 8) + r(27, 15, 6, 13, PU, 2) + c(38, 21, 7.5, WH) + shine('M10 18c3-2 8-2 12-1') + shine('M35 18c1.5-1.5 3.5-1.5 5-.5'),
   // Lobster: a tube tipped up, lobbing a ball over.
   'main:bucket': `<g transform="rotate(-32 20 30)">${r(6, 24, 28, 12, OR, 4)}${r(30, 22, 6, 16, PK, 2)}${shine('M10 28h14')}</g>` + grip(13, 33, PU) + `<path d="M34 17c4-7 9-7 11-1" fill="none" stroke="${O}" stroke-width="2.4" stroke-dasharray="1 4.5"/>` + c(42, 23, 4.5, YL),
-  // Foam Grenade: a bouncy ball with a pull-cap.
-  'sub:balloon': c(23, 28, 14, PK) + r(18, 8, 10, 8, YL, 2.5) + `<path d="M28 11c6-2 10 1 11 6" fill="none"/>` + c(39.5, 19.5, 3, 'none') + p('M23 21l2.2 4.6 5 .6-3.7 3.5 1 5-4.5-2.5-4.5 2.5 1-5-3.7-3.5 5-.6z', WH, 'stroke-width="2"') + shine('M12 24c1-4 4-7 7-8'),
-  // Crab Drone: a wind-up crab.
-  'sub:beetle': p('M10 27c-6-2-8-8-4-13 1 4 3 6 7 7z', OR) + p('M38 27c6-2 8-8 4-13-1 4-3 6-7 7z', OR) + `<ellipse cx="24" cy="29" rx="14" ry="9.5" fill="${PK}"/>` + `<path d="M13 37l-4 5M19 39l-2 5M29 39l2 5M35 37l4 5" fill="none"/>` + `<path d="M19 20v-6M29 20v-6" fill="none"/>` + c(19, 12, 3, WH) + c(29, 12, 3, WH) + c(19, 12, 1, O, NS) + c(29, 12, 1, O, NS) + `<path d="M18 30c3 3 9 3 12 0" fill="none" stroke-width="2.4"/>`,
-  // Dart Trap: a little turret on three legs, darts pointing out.
-  'sub:sprinkler': `<path d="M24 30l-12 13M24 30l12 13M24 30v13" fill="none" stroke-width="3.4"/>` + p('M12 30a12 11 0 0 1 24 0z', TL) + r(9, 28, 30, 6, PU, 3) + dart(9, 17, -150) + dart(39, 17, -30) + dart(24, 9, -90) + shine('M17 24c2-3 5-4 8-4'),
-  // Dart Storm: a cloud raining darts.
-  'special:storm': p('M12 25a7 7 0 0 1 1-14 10 10 0 0 1 19-2 8 8 0 0 1 4 16z', WH) + dart(15, 35, 100) + dart(25, 38, 100) + dart(35, 35, 100) + shine('M15 15c2-3 5-4 8-4'),
-  // Foam Wall: a dome.
-  'special:bubble': p('M5 38a19 19 0 0 1 38 0z', TL, 'fill-opacity=".85"') + r(3, 36, 42, 6, PU, 3) + `<path d="M24 19v17M14 24l4 12M34 24l-4 12" fill="none" stroke-width="2" stroke-opacity=".45"/>` + shine('M12 30c1-6 5-10 10-11'),
-  // Mecha-Frog: a robot frog's head.
-  'special:frog': `<path d="M24 12v-7" fill="none"/>` + c(24, 5, 2.5, YL) + c(13, 15, 7, GR) + c(35, 15, 7, GR) + r(5, 15, 38, 26, GR, 12) + c(13, 15, 3.4, WH) + c(35, 15, 3.4, WH) + c(13, 15, 1.4, O, NS) + c(35, 15, 1.4, O, NS) + `<path d="M12 30c7 6 17 6 24 0" fill="none"/>` + c(9, 33, 1.6, YL, 'stroke-width="1.5"') + c(39, 33, 1.6, YL, 'stroke-width="1.5"'),
+  // Dart Frag: a toy grenade with a lever and pull ring.
+  'sub:balloon': `<ellipse cx="23" cy="30" rx="12.5" ry="14" fill="${AG}"/>` + `<path d="M11.5 26h23M11 33h24M17 17.5v25M29 17.5v25" fill="none" stroke-width="1.8" stroke-opacity=".5"/>` + r(17, 9, 12, 8, '#c9cfe6', 2.5) + p('M27 10l9 3-1 12-3-1 1-8-6-2z', '#c9cfe6') + c(11, 12, 4, 'none', `stroke="${YL}" stroke-width="2.6"`) + r(11, 28, 24, 4, PK, 1.5) + shine('M14 23c1-3 3-5 6-6'),
+  // RC Buggy: a radio-control car carrying a dart charge.
+  'sub:beetle': `<path d="M35 20V7" fill="none"/>` + p('M35 7l7 2.5-7 2.5z', PK) + r(6, 20, 36, 12, AG, 4) + p('M12 20l4-7h12l5 7z', TL) + r(22, 14, 12, 6, YL, 2) + c(13, 34, 6.5, '#2a2440') + c(35, 34, 6.5, '#2a2440') + c(13, 34, 2.2, '#c9cfe6', NS) + c(35, 34, 2.2, '#c9cfe6', NS) + shine('M10 24h14'),
+  // Trip Mine: a flat disc with a warning light and feelers.
+  'sub:sprinkler': `<path d="M12 28L5 17M36 28l7-11" fill="none" stroke-width="2.6"/>` + c(5, 16, 2, YL) + c(43, 16, 2, YL) + `<ellipse cx="24" cy="34" rx="19" ry="8" fill="${AG}"/>` + `<ellipse cx="24" cy="30" rx="14" ry="6" fill="#7fa04f"/>` + p('M17 29a7 7 0 0 1 14 0z', PK) + shine('M20 26c1-2 3-3 5-3') + dart(24, 12, -90, 0.9),
+  // Air Raid: a toy bomber dropping darts.
+  'special:storm': p('M4 17c8-5 30-5 39 1 2 2 0 5-4 5H10c-4 0-8-3-6-6z', AG) + p('M18 20l-9 9h9l8-9z', '#7fa04f') + p('M6 17l-2-9h6l5 8z', '#7fa04f') + p('M30 13a5 5 0 0 1 9 2z', TL) + c(45, 19, 1.6, YL) + `<path d="M45 12v14" fill="none" stroke-width="2"/>` + r(21, 14.5, 6, 3, PK, 1, NS) + dart(15, 38, 100) + dart(26, 40, 100) + dart(37, 37, 100),
+  // Bunker Dome: a pop-up bunker.
+  'special:bubble': p('M5 38a19 19 0 0 1 38 0z', AG) + r(3, 36, 42, 6, '#7fa04f', 3) + r(15, 26, 18, 5, '#2a2440', 2) + `<path d="M14 21l4 5M34 21l-4 5M24 19v7" fill="none" stroke-width="2" stroke-opacity=".45"/>` + r(21, 14, 6, 4, PK, 1.5) + shine('M11 30c1-6 5-10 10-11'),
+  // Stomper Mech: a chunky walker with a glass cockpit and dart pods.
+  'special:frog': `<path d="M24 11V5" fill="none"/>` + c(24, 4.5, 2.2, YL) + r(3, 15, 9, 12, '#7fa04f', 3) + r(36, 15, 9, 12, '#7fa04f', 3) + c(7.5, 21, 2, TL) + c(40.5, 21, 2, TL) + r(10, 11, 28, 20, AG, 7) + p('M15 22a9 8 0 0 1 18 0z', TL) + r(14, 24, 20, 3.5, PK, 1.5) + r(12, 31, 8, 9, '#7fa04f', 2.5) + r(28, 31, 8, 9, '#7fa04f', 2.5) + r(9, 39, 13, 5.5, '#2a2440', 2.5) + r(26, 39, 13, 5.5, '#2a2440', 2.5) + shine('M18 18c2-2 5-3 8-3'),
 };
 
 /** Inline SVG for a gear key such as "main:pistol", or '' when there is no drawn icon for it. */

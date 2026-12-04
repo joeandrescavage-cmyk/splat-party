@@ -956,21 +956,24 @@ export function buildGear(k, gear, teamColor, at, kBody = k) {
   }
 }
 
-/** Rideable Mecha-Frog special. */
+/** Rideable Stomper Mech special: a chunky toy walker in army green with a glass cockpit and dart pods. */
 export function buildFrog(scene, teamColor, material) {
   const node = new B.TransformNode('frog', scene);
   const k = new Kit(scene, node);
-  k.sphere('#6aa84f', 4.2, [0, 1.6, 0], [1, 0.7, 1.1], 12);
-  k.sphere('#a8d08d', 3.0, [0, 1.3, 0.8], [1, 0.6, 0.8], 10);
+  const ARMY = '#5f8a3c', ARMY2 = '#7fa04f', STEEL = '#c9cfe6', DARK = '#2a2440';
+  k.box(ARMY, 4.0, 2.2, 3.6, [0, 2.3, 0]);                                   // hull
+  k.box(ARMY2, 3.4, 0.5, 3.0, [0, 3.6, -0.1]);
+  k.box(teamColor, 4.06, 0.4, 3.66, [0, 1.9, 0]);                            // team stripe
+  k.sphere('#19e3d1', 2.6, [0, 2.9, 1.5], [1, 0.75, 0.8], 10);               // cockpit glass
+  k.box(DARK, 2.6, 0.3, 0.3, [0, 1.6, 1.86]);
   for (const s of [-1, 1]) {
-    k.sphere('#4f7d3a', 1.8, [s * 2.0, 0.7, -0.6], [0.8, 0.6, 1.4], 8);
-    k.sphere('#d8b04a', 1.7, [s * 1.0, 3.0, 1.0], null, 10);
-    k.sphere('#fbfbf3', 1.3, [s * 1.0, 3.05, 1.35], null, 10);
-    k.sphere('#121212', 0.5, [s * 1.0, 3.1, 1.95], null, 6);
+    k.box(ARMY2, 1.3, 1.4, 1.6, [s * 1.3, 1.0, -0.1]);                       // hips
+    k.box(DARK, 1.7, 0.6, 2.6, [s * 1.3, 0.3, 0.3]);                         // feet
+    k.box(ARMY2, 1.1, 1.3, 2.2, [s * 2.6, 2.9, 0.2]);                        // dart pods on the shoulders
+    for (const [dx, dy] of [[-0.25, 0.3], [0.25, 0.3], [-0.25, -0.3], [0.25, -0.3]]) { k.cyl('#ff8a3d', 0.3, 0.3, 0.5, [s * 2.6 + dx, 2.9 + dy, 1.4], [Math.PI / 2, 0, 0], 6); k.sphere(teamColor, 0.34, [s * 2.6 + dx, 2.9 + dy, 1.7], null, 5); }
   }
-  k.box(teamColor, 3.6, 0.3, 0.3, [0, 1.9, 2.0]);
-  for (const bx of [-1.2, -0.4, 0.4, 1.2]) k.sphere('#d8b04a', 0.25, [bx, 1.9, 2.18], null, 5);
-  k.torus('#2b3d1f', 2.4, 0.12, [0, 1.35, 1.7], [0, 0, 0], 16);
+  k.cyl(STEEL, 0.06, 0.1, 2.2, [-1.3, 4.9, -1.2], null, 4); k.sphere('#ffd23f', 0.36, [-1.3, 6.0, -1.2], null, 6);   // aerial
+  for (const bx of [-1.4, -0.5, 0.5, 1.4]) k.sphere(STEEL, 0.24, [bx, 3.1, -1.84], null, 5);                         // rivets
   k.merge('frogm', material);
   return node;
 }

@@ -2,8 +2,8 @@
 // never with real money). Used by the server (prices, ownership checks) and the
 // browser (shop screen, locker locks).
 //
-// Everyone starts with the Spitfire, the Bulldozer, the Foam Grenade and the
-// Dart Storm. Characters are free. Everything else is bought.
+// Everyone starts with the Spitfire, the Bulldozer, the Dart Frag and the
+// Air Raid. Characters are free. Everything else is bought.
 
 export const STARTER = ['main:pistol', 'main:roller', 'sub:balloon', 'special:storm', 'pet:dog'];
 
@@ -16,10 +16,10 @@ export const CATALOG = [
   { id: 'main:bubbler', cat: 'weapons', price: 1400, name: 'Mega Puff', icon: '🫧', desc: 'Big drifting foam balls that pop into a spray of darts.' },
   { id: 'main:bucket', cat: 'weapons', price: 1800, name: 'Lobster', icon: '🦞', desc: 'Lob dart bombs over walls.' },
   // Abilities (sub weapons and specials)
-  { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'Crab Drone', icon: '🦀', desc: 'A wind-up crab that scuttles forward and pops a dart burst near enemies.' },
-  { id: 'sub:sprinkler',   cat: 'abilities', price: 1000, name: 'Dart Trap', icon: '🪤', desc: 'Drop it and it darts anyone who comes close.' },
-  { id: 'special:bubble',  cat: 'abilities', price: 1400, name: 'Foam Wall', icon: '🧱', desc: 'A foam dome that blocks darts for a few seconds.' },
-  { id: 'special:frog',    cat: 'abilities', price: 2500, name: 'Mecha-Frog', icon: '🐸', desc: 'Ride a giant robot frog that stomps everything flat.' },
+  { id: 'sub:beetle',      cat: 'abilities', price: 800,  name: 'RC Buggy', icon: '🚙', desc: 'A radio-control buggy that drives ahead and pops a dart burst near enemies.' },
+  { id: 'sub:sprinkler',   cat: 'abilities', price: 1000, name: 'Trip Mine', icon: '💥', desc: 'Plant it and it darts anyone who comes close.' },
+  { id: 'special:bubble',  cat: 'abilities', price: 1400, name: 'Bunker Dome', icon: '🛡️', desc: 'A pop-up foam bunker that blocks darts for a few seconds.' },
+  { id: 'special:frog',    cat: 'abilities', price: 2500, name: 'Stomper Mech', icon: '🤖', desc: 'Climb into a giant toy mech that stomps everything flat.' },
   // Perks (pick one; small boosts)
   { id: 'perk:swift',   cat: 'perks', price: 1500, name: 'Speed Demon', icon: '🩴', desc: 'Run 6% faster.' },
   { id: 'perk:bigtank', cat: 'perks', price: 1500, name: 'Extended Mag', icon: '📦', desc: '10% bigger dart mag.' },
