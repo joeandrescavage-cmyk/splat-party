@@ -265,8 +265,8 @@ function battleKit(scene, attach, char, id, material, full) {
   });
   if (!full) return out;
   for (const side of ['Left', 'Right']) {
-    piece(side + 'Leg', [0, 0, 0], k => { k.sphere(c1, 0.62, [0, 0, 0.22], [1, 1.15, 0.6], 8); k.sphere('#f4f0ff', 0.36, [0, 0, 0.34], [1, 1.15, 0.5], 6); k.torus(c2, 0.62, 0.12, [0, 0.18, 0], null, 10); });
-    piece(side + 'ForeArm', [0, 0, 0], k => { k.cyl(c1, 0.44, 0.4, 0.42, [0, -0.3, 0], null, 10); k.cyl(c2, 0.48, 0.48, 0.1, [0, -0.12, 0], null, 10); });
+    piece(side + 'Leg', [0, 0, 0], k => { k.sphere(c1, 0.64, [0, -0.42, 0.2], [1, 1.2, 0.6], 8); k.sphere('#f4f0ff', 0.36, [0, -0.42, 0.33], [1, 1.2, 0.5], 6); k.box(c2, 0.5, 0.1, 0.44, [0, -0.64, 0.02]); k.box(c2, 0.5, 0.1, 0.44, [0, -0.2, 0.02]); });
+    piece(side + 'ForeArm', [0, 0, 0], k => { k.cyl(c1, 0.5, 0.46, 0.4, [0, 0.3, 0], null, 10); k.cyl(c2, 0.54, 0.54, 0.1, [0, 0.5, 0], null, 10); });
   }
   return out;
 }
