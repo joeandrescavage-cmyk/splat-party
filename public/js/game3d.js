@@ -572,11 +572,26 @@ export class Game {
     const top = Math.abs(h - ground) < 2.2 ? ground : h;                   // on the floor/top of something, or against a wall
     this.burst(team, x, y, Math.round(5 * size), top + 0.3, 0.55 * size);
     this.spentDart(team, x, y, ground);
+    if (top === h && h > ground + 0.3) this.wobbleProp(toX(x), toZ(y));                  // hit the side of something: it flinches
     bubbles = false;
     const r = size < 1.2 && (this.ringSkip = !this.ringSkip) ? null : this.rings?.[this.ringN++ % this.rings.length];   // rapid fire: a ring for every other shot
     if (r) { r.t = 0; r.size = size; r.m.material = this.ringMats[team]; r.m.position.set(toX(x), top + 0.12, toZ(y)); r.m.setEnabled(true); }
     const bp = this.bubblePs;
     if (bp && bubbles && this.quality !== 'low') { bp.emitter = new B.Vector3(toX(x), top + 0.2, toZ(y)); bp.manualEmitCount = (bp.manualEmitCount > 0 ? bp.manualEmitCount : 0) + Math.round(3 + size * 3); }
+  }
+  /** A dart thumps into a crate or barrel: the prop gives a quick rubbery wobble. Big structures stay put. */
+  wobbleProp(wx, wz) {
+    if (this.quality === 'low') return;
+    const list = this.arena?.propMeshes; if (!list) return;
+    const pm = list.find(p => p.w <= 6 && p.d <= 6 && wx > p.min.x - 0.7 && wx < p.max.x + 0.7 && wz > p.min.z - 0.7 && wz < p.max.z + 0.7);
+    if (!pm || pm.wobT0) { if (pm) pm.wobT0 = performance.now(); return; }
+    pm.wobT0 = performance.now();
+    const s = this.scene, n = pm.node;
+    const obs = s.onBeforeRenderObservable.add(() => {
+      const t = (performance.now() - pm.wobT0) / 1000, a = Math.max(0, 1 - t / 0.35), w = Math.sin(t * 46) * 0.045 * a;
+      n.scaling.set(1 + w, 1 - w * 1.2, 1 + w);
+      if (a <= 0) { n.scaling.setAll(1); pm.wobT0 = 0; s.onBeforeRenderObservable.remove(obs); }
+    });
   }
   /** A foam dart that hit someone stays stuck on them (suction cup first) until they're tagged out. */
   stickDart(shooterId, victimId) {
@@ -627,7 +642,9 @@ export class Game {
       sign.scaling.setAll(Math.min(1, t / 0.18) * (t > 1.5 ? Math.max(0, 1 - (t - 1.5) / 0.3) : 1)); sign.position.y = ground + 5.2 + t * 0.6;
       if (t > 1.85) { s.onBeforeRenderObservable.remove(obs); box.dispose(); sign.dispose(); }
     });
-    void team;
+    // A pop of confetti foam in every team's colour: festive, small, and gone in a moment.
+    const n = this.quality === 'low' ? 3 : 7;
+    for (let t = 0; t < this.particles.length; t++) this.burst(t, x, y, n, ground + 2.4, 1.15);
   }
   /** A spent foam dart lying where it landed; it fades out after a few seconds. */
   spentDart(team, x, y, ground) {
@@ -1823,6 +1840,11 @@ export class Game {
   animateBody(view, info, imp, moving, firing, dt, t, speed) {
     const p = view.p, L = p.limbs, k = Math.min(1, dt * 12);
     const footless = false;
+    // Faces: a wince when a dart lands, a cheer after a tag, a squint down the sights, and blinking.
+    if (p.face) {
+      p.face.set((view.hitT || 0) > 0.25 ? 'hit' : (view.cheerUntil || 0) > performance.now() ? 'cheer' : firing || view.holdAim ? 'aim' : 'idle');
+      p.face.tick(dt);
+    }
     // Modelled characters: pick the right skeletal animation for what the player is doing.
     if (p.anim) {
       const zv = view.zv || 0;

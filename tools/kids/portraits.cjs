@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const OUT = path.join(__dirname, '../../public/img/portraits/');
-const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'luna', 'finn', 'cole', 'jax', 'mika'];
+const CHARS = ['kai', 'finn', 'jax', 'nova', 'zuri', 'luna', 'rook'];   // the playable cast (ROSTER in shared/config.js)
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 256, height: 256 }, deviceScaleFactor: 1 });
@@ -18,7 +18,8 @@ const CHARS = ['kai', 'rook', 'nova', 'juno', 'zuri', 'dex', 'sage', 'atlas', 'l
       const B = BABYLON, cm = await import('/js/scene/charmodel.js'), mats = await import('/js/scene/materials.js');
       const e = new B.Engine(document.getElementById('tc'), true, { alpha: true, preserveDrawingBuffer: true }), s = new B.Scene(e);
       s.clearColor = new B.Color4(0, 0, 0, 0);
-      const cam = new B.ArcRotateCamera('c', -Math.PI / 2 - 0.35, 1.42, 7.2, new B.Vector3(0, 4.15, 0), s); cam.fov = 0.6;
+      mats.Kit.charDetail = 1;                                   // full kit and face in the portrait
+      const cam = new B.ArcRotateCamera('c', -Math.PI / 2 - 0.35, 1.42, 8.6, new B.Vector3(0, 4.35, 0), s); cam.fov = 0.6;
       new B.HemisphericLight('h', new B.Vector3(0.2, 1, -0.6), s).intensity = 1.0;
       new B.DirectionalLight('d', new B.Vector3(-0.5, -0.6, 0.8), s).intensity = 1.1;
       await cm.loadCharModels(s, [c], ['pistol']);

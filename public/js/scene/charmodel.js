@@ -245,6 +245,81 @@ const SIGNATURE = {
   },
 };
 
+// ---- Faces (Round 10). The skins used to carry a tiny painted face; the playable cast now gets a
+// modelled one (big eyes, brows, an open grin) that can change expression. [iris, brow, lashes]
+const FACES = {
+  kai: ['#6b3f1d', '#2a1f1b', 0], finn: ['#2f8fd8', '#b98a2e', 0], jax: ['#4a2c14', '#3a2415', 0], nova: ['#2fae6a', '#d85f17', 1],
+  zuri: ['#5a3413', '#1c1412', 1], luna: ['#3a7bff', '#2456c8', 1], rook: ['#8a93a3', '#8e96a3', 0],
+};
+/** The skin texture with the old painted eyes, brows and mouth covered in skin colour. */
+function faceless(scene, url) {
+  const t = new B.DynamicTexture('skin' + url, { width: 512, height: 512 }, scene, true, B.Texture.TRILINEAR_SAMPLINGMODE, undefined, false);
+  const img = new Image();
+  img.onload = () => {
+    const c = t.getContext(); if (!c) return;                            // the scene was closed before the picture arrived
+    c.drawImage(img, 0, 0, 512, 512);
+    try {
+      const px = c.getImageData(133, 124, 1, 1).data; c.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`;
+      c.beginPath(); c.ellipse(161, 107, 36, 13, 0, 0, 7); c.fill();                 // eyes and brows
+      c.beginPath(); c.ellipse(161, 138, 20, 10, 0, 0, 7); c.fill();                 // mouth
+    } catch { /* tainted canvas: keep the painted face */ }
+    t.update(false); t._faceReady = true; t.onLoadObservable.notifyObservers(t);
+  };
+  img.onerror = () => { t._faceReady = true; t.onLoadObservable.notifyObservers(t); };
+  img.src = url;
+  t.isReady = () => !!t._faceReady;
+  return t;
+}
+const EXPR = {
+  //        eyes [sx, sy]   brows dy   mouth [sx, sy]
+  idle:  { eye: [1, 1],      brow: 0,     mouth: [1, 1] },
+  hit:   { eye: [1.05, 0.28], brow: -0.2, mouth: [0.55, 1.05] },
+  out:   { eye: [1, 0.14],   brow: -0.08, mouth: [0.7, 0.28] },
+  cheer: { eye: [1.08, 0.62], brow: 0.16, mouth: [1.2, 1.3] },
+  aim:   { eye: [1, 0.72],   brow: -0.14, mouth: [0.8, 0.5] },
+};
+function buildFace(scene, hn, char, id, material, live) {
+  const [iris, brow, lashes] = FACES[char];
+  const fn = new B.TransformNode('face' + id, scene); fn.parent = hn; fn.scaling.setAll(0.72); fn.position.set(0, 0.12, 0.25);
+  const mk = (name, y, build) => { const n = new B.TransformNode(name + id, scene); n.parent = fn; n.position.set(0, y, 0); const k = new Kit(scene, n); build(k); const m = k.merge(name + 'm' + id, material); if (m) m.isPickable = false; return { n, m }; };
+  const EY = 0.02, EZ = 0.98;
+  const eyes = mk('eyes', EY, k => {
+    for (const sx of [-1, 1]) {
+      const x = sx * 0.43;
+      k.sphere('#1b1220', 0.7, [x, 0, EZ - 0.05], [1, 1.12, 0.3], 10);                 // dark rim: reads as an outline
+      k.sphere('#ffffff', 0.64, [x, 0, EZ], [1, 1.12, 0.36], 10);
+      k.sphere(iris, 0.42, [x + sx * -0.03, -0.02, EZ + 0.1], [1, 1.05, 0.3], 8);
+      k.sphere('#140c18', 0.24, [x + sx * -0.03, -0.02, EZ + 0.15], [1, 1.05, 0.3], 6);
+      k.sphere('#ffffff', 0.13, [x + 0.07, 0.11, EZ + 0.19], [1, 1, 0.4], 5);            // the sparkle
+      if (lashes) for (const a of [0.5, 0.95]) k.box('#1b1220', 0.22, 0.07, 0.06, [x + sx * 0.3, 0.2 + a * 0.12, EZ - 0.02], [0, 0, sx * a]);
+    }
+  });
+  const brows = mk('brows', 0.5, k => { for (const sx of [-1, 1]) k.box(brow, 0.46, 0.12, 0.12, [sx * 0.43, 0, EZ + 0.02], [0, 0, -sx * 0.12]); });
+  const mouth = mk('mouth', -0.52, k => {
+    // A grin: flat along the top with a row of teeth, round underneath.
+    k.sphere('#6e1030', 0.7, [0, -0.08, EZ + 0.16], [1, 0.52, 0.16], 10);
+    k.box('#ffffff', 0.6, 0.13, 0.06, [0, 0.07, EZ + 0.2]);
+    k.sphere('#ff6f91', 0.26, [0, -0.17, EZ + 0.2], [1, 0.5, 0.2], 6);
+  });
+  const parts = [eyes.m, brows.m, mouth.m].filter(Boolean);
+  let want = EXPR.idle, blink = 2 + Math.random() * 3, t = 0;
+  const cur = { ex: 1, ey: 1, b: 0, mx: 1, my: 1 };
+  const face = {
+    parts,
+    set(name) { want = EXPR[name] || EXPR.idle; },
+    tick(dt) {
+      if (!live) return;
+      t += dt; blink -= dt;
+      const shut = blink < 0.12; if (blink < 0) blink = 2.2 + Math.random() * 3.5;
+      const k = Math.min(1, dt * 16);
+      cur.ex += (want.eye[0] - cur.ex) * k; cur.ey += ((shut ? 0.08 : want.eye[1]) - cur.ey) * Math.min(1, dt * 30);
+      cur.b += (want.brow - cur.b) * k; cur.mx += (want.mouth[0] - cur.mx) * k; cur.my += (want.mouth[1] - cur.my) * k;
+      eyes.n.scaling.set(cur.ex, cur.ey, 1); brows.n.position.y = 0.5 + cur.b; mouth.n.scaling.set(cur.mx, cur.my, 1);
+    },
+  };
+  return face;
+}
+
 // Toy-battle kit (Round 10): every kid is dressed for a foam dart war: a chest protector, knee pads
 // and wrist guards, in their own two colours. [plate, trim].
 const KIT_COLS = {
@@ -306,7 +381,7 @@ export async function loadCharModels(scene, chars = KID_CHARS, gears = Object.ke
   for (const c of new Set(chars)) {
     const id = KID_CHARS.includes(c) ? c : 'kai';
     if (!scene._models.skins[id]) {
-      const t = new B.Texture(BASE + 'kids/skins/' + id + '.png', scene, false, false);
+      const t = FACES[id] ? faceless(scene, BASE + 'kids/skins/' + id + '.png') : new B.Texture(BASE + 'kids/skins/' + id + '.png', scene, false, false);
       scene._models.skins[id] = t;
       jobs.push(new Promise(r => { if (t.isReady()) r(); else t.onLoadObservable.addOnce(() => r()); setTimeout(r, 8000); }));
     }
@@ -565,6 +640,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     return n;
   };
   const extras = [];
+  let face = null;
   // A long blaster carried diagonally across the back (no strap).
   const backNode = attach('Chest', tune.back || [0, 0.1, 0.5]);
   const slingF = gear === 'soaker' ? SLING.alt : SLING.main, sct = M.blasters[slingF];
@@ -616,6 +692,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     // Matte, so the hair reads as a molded piece instead of a shiny dome.
     const hmat = scene._hairMat ||= Object.assign(new B.StandardMaterial('hairMat', scene), { specularColor: B.Color3.Black() });
     const hm = kh.merge('hair' + id, hmat); if (hm) { hm.isPickable = false; extras.push(hm); }
+    if (FACES[char]) { face = buildFace(scene, hn, char, id, material, Kit.charDetail >= 0.9); extras.push(...face.parts); }
     const sig = SIGNATURE[KID_CHARS.includes(char) ? char : ''];
     if (sig) { const ks = new Kit(scene, hn); sig(ks); const sm = ks.merge('sig' + id, material); if (sm) { sm.isPickable = false; extras.push(sm); } }
   }
@@ -659,7 +736,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
   const parts = [...meshes, ...extras.filter(Boolean), ring, newtMesh, subMesh].filter(Boolean);
   const jawPivot = new B.TransformNode('jaw' + id, scene); jawPivot.parent = tilt;
   let dead = false;
-  const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, legs, groups, animNow: () => current,  gauge, marker, model: true, seed: hashStr(id + char),
+  const out = { root, tilt, body, jawPivot, jawMesh: null, newtNode, newtMesh, subNode, subMesh, limbs: {}, parts, ring, char: cid, anim, aim, legs, groups, animNow: () => current,  gauge, marker, face, model: true, seed: hashStr(id + char),
     hand: handF,                                    // the gun hand (world position = where darts leave the blaster)
     pet: null,
     dispose() {

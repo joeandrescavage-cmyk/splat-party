@@ -39,6 +39,7 @@ export function mountPodium(canvas, places) {
       const nm = new B.StandardMaterial('numm' + i, scene); nm.diffuseTexture = t; nm.emissiveTexture = t; nm.opacityTexture = t; nm.disableLighting = true; num.material = nm;
       num.position.set(sl.x, Math.max(0.8, sl.h / 2), -2.03);
     });
+    const faces = [];
     const list = places.slice(0, 3);
     loadCharModels(scene, list.map(p => p.char), list.map(p => p.main)).then(() => {
       if (disposed) return;
@@ -49,9 +50,10 @@ export function mountPodium(canvas, places) {
         p.root.position.set(sl.x, sl.h, 0); p.root.rotation.y = Math.PI + (i === 1 ? 0.25 : i === 2 ? -0.25 : 0);
         p.root.scaling.setAll(i === 0 ? 0.95 : 0.85);
         p.anim(i === 0 ? 'emote-yes' : 'idle', i === 0 ? 1.1 : 1);
+        p.face?.set(i === 0 ? 'cheer' : 'idle'); faces.push(p.face);
       });
     }).catch(err => console.warn('podium models unavailable', err));
-    engine.runRenderLoop(() => { if (!disposed) scene.render(); });
+    engine.runRenderLoop(() => { if (disposed) return; for (const f of faces) f?.tick(engine.getDeltaTime() / 1000); scene.render(); });
     const onResize = () => engine.resize();
     window.addEventListener('resize', onResize);
     return () => { disposed = true; window.removeEventListener('resize', onResize); try { scene.dispose(); engine.dispose(); } catch { /* ignore */ } };
