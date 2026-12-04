@@ -271,12 +271,12 @@ function faceless(scene, url) {
   return t;
 }
 const EXPR = {
-  //        eyes [sx, sy]   brows dy   mouth [sx, sy]
-  idle:  { eye: [1, 1],      brow: 0,     mouth: [1, 1] },
-  hit:   { eye: [1.05, 0.28], brow: -0.2, mouth: [0.55, 1.05] },
-  out:   { eye: [1, 0.14],   brow: -0.08, mouth: [0.7, 0.28] },
-  cheer: { eye: [1.08, 0.62], brow: 0.16, mouth: [1.2, 1.3] },
-  aim:   { eye: [1, 0.72],   brow: -0.14, mouth: [0.8, 0.5] },
+  //        eyes [sx, sy]    brows dy    mouth [sx, sy]
+  idle:  { eye: [1, 0.9],     brow: 0,     mouth: [1, 1] },
+  hit:   { eye: [1.05, 0.25], brow: -0.14, mouth: [0.5, -0.7] },      // squeezed shut, mouth flipped to an "ow"
+  out:   { eye: [1, 0.12],    brow: -0.06, mouth: [0.7, -0.5] },
+  cheer: { eye: [1.05, 0.55], brow: 0.14,  mouth: [1.2, 1.25] },      // laughing eyes, huge grin
+  aim:   { eye: [1, 0.7],     brow: -0.1,  mouth: [0.8, 0.8] },
 };
 function buildFace(scene, hn, char, id, material, live) {
   const [iris, brow, lashes] = FACES[char];
@@ -288,18 +288,22 @@ function buildFace(scene, hn, char, id, material, live) {
       const x = sx * 0.43;
       k.sphere('#1b1220', 0.7, [x, 0, EZ - 0.05], [1, 1.12, 0.3], 10);                 // dark rim: reads as an outline
       k.sphere('#ffffff', 0.64, [x, 0, EZ], [1, 1.12, 0.36], 10);
-      k.sphere(iris, 0.42, [x + sx * -0.03, -0.02, EZ + 0.1], [1, 1.05, 0.3], 8);
-      k.sphere('#140c18', 0.24, [x + sx * -0.03, -0.02, EZ + 0.15], [1, 1.05, 0.3], 6);
-      k.sphere('#ffffff', 0.13, [x + 0.07, 0.11, EZ + 0.19], [1, 1, 0.4], 5);            // the sparkle
+      k.sphere(iris, 0.54, [x + sx * -0.03, -0.03, EZ + 0.09], [1, 1.05, 0.3], 8);
+      k.sphere('#140c18', 0.34, [x + sx * -0.03, -0.03, EZ + 0.14], [1, 1.05, 0.3], 6);
+      k.sphere('#ffffff', 0.15, [x + 0.08, 0.1, EZ + 0.19], [1, 1, 0.4], 5);            // the sparkle
       if (lashes) for (const a of [0.5, 0.95]) k.box('#1b1220', 0.22, 0.07, 0.06, [x + sx * 0.3, 0.2 + a * 0.12, EZ - 0.02], [0, 0, sx * a]);
     }
   });
-  const brows = mk('brows', 0.5, k => { for (const sx of [-1, 1]) k.box(brow, 0.46, 0.12, 0.12, [sx * 0.43, 0, EZ + 0.02], [0, 0, -sx * 0.12]); });
+  const brows = mk('brows', 0.46, k => { for (const sx of [-1, 1]) k.box(brow, 0.44, 0.1, 0.12, [sx * 0.45, 0, EZ + 0.02], [0, 0, -sx * 0.3]); });
   const mouth = mk('mouth', -0.52, k => {
-    // A grin: flat along the top with a row of teeth, round underneath.
-    k.sphere('#6e1030', 0.7, [0, -0.08, EZ + 0.16], [1, 0.52, 0.16], 10);
-    k.box('#ffffff', 0.6, 0.13, 0.06, [0, 0.07, EZ + 0.2]);
-    k.sphere('#ff6f91', 0.26, [0, -0.17, EZ + 0.2], [1, 0.5, 0.2], 6);
+    // A big happy smile: a curved line turning up at both ends, with a row of teeth showing inside it.
+    const R = 0.5, cy = 0.34;
+    for (let i = 0; i <= 8; i++) {
+      const a = Math.PI * (1.2 + 0.6 * i / 8), x = Math.cos(a) * R, y = cy + Math.sin(a) * R, mid = 1 - Math.abs(i - 4) / 4;
+      k.box('#6e1030', 0.16, 0.09 + 0.05 * mid, 0.07, [x, y, EZ + 0.17], [0, 0, a + Math.PI / 2]);
+      if (i > 0 && i < 8) k.box('#ffffff', 0.15, 0.1 + 0.08 * mid, 0.05, [x * 0.9, y + 0.1 + 0.03 * mid, EZ + 0.16], [0, 0, a + Math.PI / 2]);
+    }
+    for (const sx of [-1, 1]) k.sphere('#ff8fa3', 0.26, [sx * 0.72, 0.08, EZ + 0.02], [1, 0.7, 0.3], 6);   // rosy cheeks
   });
   const parts = [eyes.m, brows.m, mouth.m].filter(Boolean);
   let want = EXPR.idle, blink = 2 + Math.random() * 3, t = 0;
@@ -314,7 +318,7 @@ function buildFace(scene, hn, char, id, material, live) {
       const k = Math.min(1, dt * 16);
       cur.ex += (want.eye[0] - cur.ex) * k; cur.ey += ((shut ? 0.08 : want.eye[1]) - cur.ey) * Math.min(1, dt * 30);
       cur.b += (want.brow - cur.b) * k; cur.mx += (want.mouth[0] - cur.mx) * k; cur.my += (want.mouth[1] - cur.my) * k;
-      eyes.n.scaling.set(cur.ex, cur.ey, 1); brows.n.position.y = 0.5 + cur.b; mouth.n.scaling.set(cur.mx, cur.my, 1);
+      eyes.n.scaling.set(cur.ex, cur.ey, 1); brows.n.position.y = 0.46 + cur.b; mouth.n.scaling.set(cur.mx, cur.my, 1);
     },
   };
   return face;
