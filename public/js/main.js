@@ -739,6 +739,11 @@ function showResults(endMsg, game, conn) {
     <div class="verdict">
       <h1 class="${won ? 'win' : 'lose'}">${resultTitle(rules, won, draw, meLine, scores, myTeam)}</h1>
       <p class="final-score">${resultScore(rules, scores, myTeam, colors, meLine, res.players.length)}</p>
+      ${(() => {   // your own line, right under the score: what you did, and any podium badges you earned
+        const me = res.players.find(p => p.id === you); if (!me) return '';
+        const ri = ranked.findIndex(p => p.id === you), mine = ri >= 0 ? badges(ranked[ri], ri) : [];
+        return `<p class="my-line"><b>You</b><span><i>${me.splats}</i> tag${me.splats === 1 ? '' : 's'}</span><span><i>${me.deaths}</i> out${me.deaths === 1 ? '' : 's'}</span>${me.ducks ? `<span><i>${me.ducks}</i> duck${me.ducks === 1 ? '' : 's'}</span>` : ''}${(me.medals || []).map(m => MEDALS[m] ? `<em>${MEDALS[m].icon} ${esc(MEDALS[m].name)}</em>` : '').join('')}${mine.map(t => `<em>🏅 ${t}</em>`).join('')}</p>`;
+      })()}
       <p class="hint">${esc(res.stageName)} · ${esc(modeName(res.mode))}</p>
       <p class="hint res-count">${(() => { const b = res.players.filter(p => p.bot).length, h = res.players.length - b; return `${h} player${h === 1 ? '' : 's'}${b ? ` + ${b} 🤖 bot${b === 1 ? '' : 's'}` : ''}`; })()}</p>
     </div>

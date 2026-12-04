@@ -96,11 +96,14 @@ export class LocalServer {
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const players = [{ conn, name, loadout }];
     const names = ['Night Shift', 'Boombox', 'Laserdisc', 'Turbo Tim', 'Mixtape', 'Glowstick', 'Neon Eel', 'Glowfang', 'Arcade Ace', 'Rad Vlad', 'Hi-Top', 'Cassette', 'Synthwave', 'Pixel Pete', 'Pinball', 'Joystick', 'Slingshot', 'Night Owl', 'Crush Hour', 'Big Hair', 'Tubular', 'Tape Deck', 'Retro Rex', 'Cherry Bomb'].sort(() => Math.random() - 0.5);
-    const chars = ROSTER;
+    // Deal the kids out so a team isn't four of the same one (and not the one you picked, while others are left).
+    const deck = () => ROSTER.filter(c => c !== loadout?.char).sort(() => Math.random() - 0.5);
+    let chars = deck();
     for (let i = 1; i < per * 2; i++) {
+      if (i === per) chars = deck();                 // the other team gets its own deal: no doubles on a team
       players.push({ bot: true, name: names[i - 1], loadout: {
         main: pick(['pistol', 'soaker', 'tank', 'roller', 'brush', 'bucket']), sub: pick(['balloon', 'beetle', 'sprinkler']),
-        special: pick(['storm', 'bubble', 'frog']), char: pick(chars),
+        special: pick(['storm', 'bubble', 'frog']), char: (chars.length ? chars : (chars = deck())).pop(),
         hat: Math.random() < 0.5 ? pick(['cap', 'beanie', 'bucket', 'headphones', 'goggles', 'visor', 'shades', 'straw', 'hardhat', 'specs']) : null,
         outfit: Math.random() < 0.3 ? pick(['midnight', 'snow', 'camo', 'neon', 'sunset']) : null,
         pet: Math.random() < 0.7 ? pick(['dog', 'cat', 'bunny', 'chick', 'pig', 'penguin', 'fox', 'panda', 'koala', 'crab', 'bee', 'hog']) : null,

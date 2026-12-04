@@ -343,8 +343,10 @@ const KIT_COLS = {
   zuri: ['#ffd23f', '#9b5cff'], luna: ['#3a7bff', '#ffd23f'], rook: ['#d6dbe6', '#ffd23f'],
 };
 const KIT_TUNE = { s: 1 };   // adjusted while previewing
-function battleKit(scene, attach, char, id, material, full) {
-  const [c1, c2] = KIT_COLS[char] || KIT_COLS.kai, out = [];
+function battleKit(scene, attach, char, id, material, full, teamColor = null) {
+  // In a team match the plates are the team's colour with plain cream trim, so you can tell a
+  // friend from a foe by their kit at a glance. Anywhere else each kid wears their own two colours.
+  const [c1, c2] = teamColor ? [teamColor, '#fff6e8'] : KIT_COLS[char] || KIT_COLS.kai, out = [];
   const piece = (bone, pos, build) => { const n = attach(bone, pos); const k = new Kit(scene, n); build(k); const m = k.merge('kit' + bone + id, material); if (m) { m.isPickable = false; out.push(m); } };
   // Chest protector: a chunky plate with a badge, shoulder straps over the top.
   piece('UpperChest', [0, 0, 0], k => {
@@ -545,7 +547,7 @@ function makeSockets(scene, root) {
  * Build a character. Same return shape as the old puppets (root, tilt, body,
  * newtNode, subNode, limbs, parts...) plus `anim(name, speed)` to switch animations.
  */
-export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, wrap = null, recolor, tune = {}, gauge: wantGauge = false, pet = null, petSide = 1 }) {
+export function buildModelPuppet(scene, { char, teamColor, gear, id, material, outfit, hat, wrap = null, recolor, tune = {}, gauge: wantGauge = false, pet = null, petSide = 1, teamKit = false }) {
   const M = scene._models;
   const cid = KID_CHARS.includes(char) ? char : 'kai';
   const root = new B.TransformNode('pup' + id, scene);
@@ -668,7 +670,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
     sr.parent = up; sr.rotationQuaternion = null; sr.rotation.set(0, 0, 0);
     for (const m of sr.getChildMeshes(false)) { m.isPickable = false; applyWrap(scene, m, wrap); extras.push(m); }
   }
-  if (KID_CHARS.includes(char)) extras.push(...battleKit(scene, attach, char, id, material, Kit.charDetail >= 0.9));
+  if (KID_CHARS.includes(char)) extras.push(...battleKit(scene, attach, char, id, material, Kit.charDetail >= 0.9, teamKit ? teamColor : null));
   let gauge = null;
   if (wantGauge) {
     const H = 1.0;
@@ -777,7 +779,7 @@ export function buildModelPuppet(scene, { char, teamColor, gear, id, material, o
  */
 export function buildViewBlaster(scene, parent, { gear, char, teamColor, material, wrap }) {
   const M = scene._models, meshes = [];
-  const node = new B.TransformNode('vmGun', scene); node.parent = parent;
+  const node = new B.TransformNode('vmGun', scene); node.parent = parent; node.scaling.setAll(0.87);   // Round 15: a bit smaller on screen
   const [c1, c2] = KIT_COLS[char] || KIT_COLS.kai;
   if (BLASTERS[gear] && M?.blasters[BLASTERS[gear]]) {
     const bh = new B.TransformNode('vmB', scene); bh.parent = node; bh.scaling.setAll(1.9);

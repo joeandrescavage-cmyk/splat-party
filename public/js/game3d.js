@@ -2000,7 +2000,7 @@ export class Game {
     const p = buildModelPuppet(this.scene, {
       char: info.char, teamColor: this.colors[info.team], gear: info.main, id, material: this.charMat, outfit: this.init.outfit,
       hat: info.hat, wrap: info.wrap, recolor: SHOP_ITEMS['outfit:' + info.outfit]?.colors, gauge: id === this.myId,
-      pet: this.quality === 'low' ? null : info.pet,
+      pet: this.quality === 'low' ? null : info.pet, teamKit: this.rules !== 'ffa' && this.rules !== 'infected',
     });
     const parts = p.parts;
     if (id === this.myId) p.marker?.setEnabled(false);          // you know which one is you; it only sat under the crosshair
@@ -2009,8 +2009,10 @@ export class Game {
     for (const m of parts) { m.alwaysSelectAsActiveMesh = true; m.isPickable = false; }
     p.parts = parts;
     // Outlines cost a second draw of each piece: every piece on strong devices, just body and head otherwise.
-    const outlined = [];      // the modelled characters read clearly without outlines
-    if (!this.outlinesOff) for (const m of outlined) { m.renderOutline = true; m.outlineWidth = 0.035; m.outlineColor = new B.Color3(0.08, 0.05, 0.12); }
+    // Enemies wear a rim in their team colour so they don't get lost against the bright scenery.
+    // Teammates and you stay plain: the rim itself means "not one of yours".
+    const outlined = info.team !== this.myTeam && id !== this.myId && !info.zombie && p.body ? [p.body] : [];
+    if (!this.outlinesOff) for (const m of outlined) { m.renderOutline = true; m.outlineWidth = 0.05; m.outlineColor = B.Color3.FromHexString(this.colors[info.team] || '#ff3d8b'); }
     if (this.ultra) for (const m of parts) this.ultra.addCaster(m);
     const shadow = B.MeshBuilder.CreateGround('shadow' + id, { width: 4.6, height: 4.6 }, this.scene);
     shadow.material = this.charShadowMat; shadow.isPickable = false;
@@ -2044,7 +2046,7 @@ export class Game {
     if (!view) { if (tag) tag.style.display = 'none'; return; }
     if (!tag) {
       tag = document.createElement('div');
-      tag.className = 'nametag' + (info.team === this.myTeam ? ' ally' : ' enemy');
+      tag.className = 'nametag' + (info.team === this.myTeam ? ' ally' : ' enemy'); tag.style.setProperty('--tc', this.colors[info.team] || '#fff');
       tag.innerHTML = `<span class="nm"></span><span class="hp"><i></i></span>`;
       tag.querySelector('.nm').textContent = mine ? '' : info.name;
       this.hudEls.tags.appendChild(tag);
@@ -2053,7 +2055,10 @@ export class Game {
     const pos = B.Vector3.Project(new B.Vector3(toX(x), 6.9, toZ(y)), B.Matrix.Identity(), this.scene.getTransformMatrix(),
       this.cam.viewport.toGlobal(this.engine.getRenderWidth(), this.engine.getRenderHeight()));
     const sx = pos.x / this.dpr, sy = pos.y / this.dpr;
-    const show = pos.z > 0 && pos.z < 1 && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
+    // A name that would land on the score panel is hidden: the panel wins that corner.
+    const top = this.hudTopRect && performance.now() - this.hudTopAt < 2000 ? this.hudTopRect : (this.hudTopAt = performance.now(), this.hudTopRect = this.hud.querySelector('.hud-top')?.getBoundingClientRect() || null);
+    const under = !!top && sy < top.bottom + 14 && sx > top.left - 30 && sx < top.right + 30;
+    const show = pos.z > 0 && pos.z < 1 && !under && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
     tag.style.display = show ? '' : 'none';
     tag._show = show && !mine; tag._sx = sx; tag._sy = sy; tag._d = Math.hypot(x - this.me.x, y - this.me.y);
     tag._hot = this.rules === 'infected' && !!pb.zombie;
@@ -2473,7 +2478,9 @@ export class Game {
     this.xhLocal = { x: sp.x * k, y: cy };
     const cr = this.canvas.getBoundingClientRect(); this.xhairX = cr.left + sp.x * k; this.xhairY = cr.top + cy;
     // Enemy close to the line of fire (the same soft lock-on the server uses)? Go hot.
-    let hot = false;
+    // States: neutral (nothing there), hot (an enemy in the firing line), blocked (an enemy is in
+    // line but a wall or crate is in the way, so the dart won't get there).
+    let hot = false, blocked = false;
     const last = this.snaps[this.snaps.length - 1];
     if (last) for (const [id, p] of last.players) {
       const info = this.infos.get(id);
@@ -2483,9 +2490,11 @@ export class Game {
       let da = Math.atan2(p.y - this.me.y, p.x - this.me.x) - a; da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) > 0.16) continue;
       if (Math.abs(Math.atan2((p.z || 0) - (this.me.z || 0), d / CELL) - pt) > 0.3) continue;
+      if (this.cantSee(p)) { blocked = true; continue; }
       hot = true; break;
     }
     el.classList.toggle('hot', hot);
+    el.classList.toggle('blocked', blocked && !hot);
   }
 
   /** Fade tall props standing between the camera and your character. */
@@ -2873,9 +2882,10 @@ export class Game {
       const [ra, ga, ba] = this.rgb[0], [rb, gb, bb] = this.rgb[1];
       for (let i = 0; i < pt.length; i++) {
         const o = i * 4;
-        if (wl[i]) { d[o] = 40; d[o + 1] = 34; d[o + 2] = 60; d[o + 3] = 255; }
-        else if (pt[i]) { d[o] = 150; d[o + 1] = 214; d[o + 2] = 255; d[o + 3] = 255; }
-        else { d[o] = 230; d[o + 1] = 230; d[o + 2] = 235; d[o + 3] = 200; }
+        // Dark floor, pale walls: the bright dots (you, your team, the other team) are what you read.
+        if (wl[i]) { d[o] = 132; d[o + 1] = 118; d[o + 2] = 188; d[o + 3] = 255; }
+        else if (pt[i]) { d[o] = 44; d[o + 1] = 34; d[o + 2] = 84; d[o + 3] = 235; }
+        else { d[o] = 24; d[o + 1] = 14; d[o + 2] = 50; d[o + 3] = 225; }
       }
       this.mapCtx.putImageData(this.mapImg, 0, 0);
       // Allies & me as dots.
@@ -2883,13 +2893,18 @@ export class Game {
       if (last) for (const [id, p] of last.players) {
         const info = this.infos.get(id);
         if (p.life <= 0 || p.hidden) continue;
-        this.mapCtx.fillStyle = id === this.myId ? '#fff' : info.team === this.myTeam ? '#222' : '#ff2d55';
-        this.mapCtx.beginPath(); this.mapCtx.arc(p.x / CELL, p.y / CELL, id === this.myId ? 2.6 : 1.8, 0, 7); this.mapCtx.fill();
+        if (id === this.myId) continue;
+        // Teammates: round, your colour, white edge. The other team: a diamond in theirs, dark edge.
+        const mate = info.team === this.myTeam, c = this.mapCtx, x = p.x / CELL, y = p.y / CELL;
+        c.fillStyle = this.colors[info.team] || (mate ? '#fff' : '#ff2d55'); c.strokeStyle = mate ? '#fff' : '#000'; c.lineWidth = 0.9;
+        c.beginPath(); if (mate) c.arc(x, y, 2.3, 0, 7); else { c.moveTo(x, y - 3); c.lineTo(x + 3, y); c.lineTo(x, y + 3); c.lineTo(x - 3, y); c.closePath(); }
+        c.fill(); c.stroke();
       }
-      // Which way you're facing.
-      const mex = this.me.x / CELL, mey = this.me.y / CELL, ya = this.yaw ?? 0;
-      this.mapCtx.strokeStyle = '#fff'; this.mapCtx.lineWidth = 1.5;
-      this.mapCtx.beginPath(); this.mapCtx.moveTo(mex, mey); this.mapCtx.lineTo(mex + Math.cos(ya) * 8, mey + Math.sin(ya) * 8); this.mapCtx.stroke();
+      // You: a white arrow pointing the way you're facing.
+      { const c = this.mapCtx, mex = this.me.x / CELL, mey = this.me.y / CELL, ya = this.yaw ?? 0, co = Math.cos(ya), si = Math.sin(ya);
+        c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 0.9; c.beginPath();
+        c.moveTo(mex + co * 5.5, mey + si * 5.5); c.lineTo(mex - co * 3 - si * 3.4, mey - si * 3 + co * 3.4); c.lineTo(mex - co * 1.2, mey - si * 1.2); c.lineTo(mex - co * 3 + si * 3.4, mey - si * 3 - co * 3.4);
+        c.closePath(); c.fill(); c.stroke(); }
       if (this.hillView) {
         const h = this.hillView, c = this.mapCtx;
         c.strokeStyle = h.t >= 0 ? this.colors[h.t] : '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(h.x / CELL, h.y / CELL, h.r / CELL, 0, 7); c.stroke();
@@ -2984,8 +2999,10 @@ export class Game {
   showLineup(box) {
     if (!box) return;
     const solo = this.rules === 'ffa' || this.rules === 'infected';
-    const side = (list, cls, color) => {
-      const row = document.createElement('div'); row.className = 'lu-side ' + cls;
+    const side = (list, cls, color, label) => {
+      const row = document.createElement('div'); row.className = 'lu-side ' + cls; row.style.setProperty('--tc', solo ? '#ff3fa4' : color);
+      if (label) { const l = document.createElement('em'); l.textContent = label; row.append(l); }
+      list = list.slice().sort((a, b) => (b.id === this.myId) - (a.id === this.myId));   // you first
       for (const p of list) {
         const c = document.createElement('div'); c.className = 'lu-kid' + (p.id === this.myId ? ' me' : '');
         c.style.setProperty('--tc', solo ? '#ff3fa4' : color);
@@ -3001,10 +3018,11 @@ export class Game {
     if (solo) box.append(side(ps, 'all'));
     else {
       const vs = document.createElement('b'); vs.className = 'lu-vs'; vs.textContent = 'VS';
-      box.append(side(ps.filter(p => p.team === this.myTeam), 'mine', this.colors[this.myTeam]), vs,
-        side(ps.filter(p => p.team !== this.myTeam), 'theirs', this.colors[1 - this.myTeam]));
+      box.append(side(ps.filter(p => p.team === this.myTeam), 'mine', this.colors[this.myTeam], 'YOUR CREW'), vs,
+        side(ps.filter(p => p.team !== this.myTeam), 'theirs', this.colors[1 - this.myTeam], 'THEM'));
     }
     box.classList.remove('hide');
+    this.hud.classList.add('lining');          // the dart counter and buttons step aside until GO
   }
 
   /** Countdown finished: GO! */
@@ -3012,6 +3030,7 @@ export class Game {
     this.state = 'play';
     const lu = this.hud?.querySelector('.lineup');
     if (lu) { lu.classList.add('out'); setTimeout(() => lu.remove(), 450); }
+    this.hud?.classList.remove('lining');
     const c = this.hudEls?.center;
     if (c) {
       c.textContent = 'GO!'; c.className = 'center-msg start-count go';

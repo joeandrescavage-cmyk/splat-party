@@ -52,3 +52,10 @@ These run without a person:
 
 ## What to write down
 For each clip, one line: *better / same / worse*, plus what you noticed. Then add the range table. Joe's overall call is the result.
+
+## Round 15: questions for the real playtest (no code change yet)
+- **Swamp Things opening.** Bot matches take about 22 s to the first tag, the slowest of any mode. Ask players: does the start drag, or is the wait tense in a good way?
+- **Hill Yeah pace.** It is the busiest mode. Ask: fun-chaotic or too much? Do people know where the hill is and who holds it?
+- **Crew Clash, first 15 seconds.** Does it feel too quiet before the first contact?
+- **Leading a moving target.** `scripts/aim-live.cjs` shows that holding the crosshair on a strafing player with no lead lands about 1 dart in 5 with the Spitfire at mid range. Watch whether new players work out that they need to lead.
+- **Friend or foe.** Team-coloured kit, the rim on the other team and the name pills are new. Ask: could you always tell who to shoot?

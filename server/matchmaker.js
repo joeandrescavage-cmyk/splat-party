@@ -451,16 +451,21 @@ export class Matchmaker {
     }
     const per = MODES[mode].perTeam;
     const usedNames = new Set(humans.map(displayName));
+    // Deal the kids out without repeats (until the roster runs out), skipping the ones people brought.
+    const taken = new Set(humans.map(h => h.loadout?.char));
+    const deck = () => CHARS.filter(c => !taken.has(c)).sort(() => Math.random() - 0.5);
+    let chars = deck();
     const botSlot = () => {
       let name;
       do name = pick(BOT_NAMES); while (usedNames.has(name) && usedNames.size < BOT_NAMES.length);
       usedNames.add(name);
-      return { conn: null, bot: true, name, loadout: { main: pick(MAINS), sub: pick(SUBS), special: pick(SPS), char: pick(CHARS),
+      return { conn: null, bot: true, name, loadout: { main: pick(MAINS), sub: pick(SUBS), special: pick(SPS), char: (chars.length ? chars : (chars = deck().length ? deck() : CHARS.slice())).pop(),
         hat: null, outfit: Math.random() < 0.3 ? pick(BOT_OUTFITS) : null, wrap: Math.random() < 0.35 ? pick(['hotpink', 'ice', 'midnight', 'toxic', 'chrome', 'galaxy', 'neon']) : null,
         pet: Math.random() < 0.7 ? pick(BOT_PETS) : null } };
     };
     const slots = [];
     for (const t of [0, 1]) for (let i = 0; i < per; i++) {
+      if (i === 0) chars = deck();                           // each team gets its own deal: no doubles on a team
       const c = teams[t][i];
       if (!c && extra.noBots) continue;                      // bots off: only the real players
       slots.push(c ? { conn: c, name: displayName(c), loadout: c.loadout, rookie: !!c.rookie, team: t } : { ...botSlot(), team: t });

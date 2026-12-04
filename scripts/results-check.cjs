@@ -1,13 +1,13 @@
 // Results screen check (Round 13, E4): ends a Practice match early at phone portrait/landscape, tablet
 // and desktop sizes, and checks the countdown starts at 30, Stay here stops it, and the winner, the
-// score and Play Again are all on screen without scrolling. Screenshots go to the folder given.
+// score, your own line, the podium name cards and Play Again are all on screen without scrolling. Screenshots go to the folder given.
 //   node scripts/results-check.cjs [outDir] [baseUrl]   (server must be running)
 const { chromium } = require('playwright');
 const S = process.argv[2] || '.', BASE = process.argv[3] || 'http://127.0.0.1:3000';
 let bad = 0;
 (async () => {
   const b = await chromium.launch();
-  for (const [name, vp, touch] of [['phone-portrait', { width: 375, height: 667 }, true], ['phone-landscape', { width: 667, height: 375 }, true], ['tablet', { width: 768, height: 1024 }, true], ['desktop', { width: 1280, height: 720 }, false]]) {
+  for (const [name, vp, touch] of [['phone-portrait', { width: 375, height: 667 }, true], ['phone-landscape', { width: 667, height: 375 }, true], ['tablet', { width: 768, height: 1024 }, true], ['small-laptop', { width: 1024, height: 576 }, false], ['desktop', { width: 1280, height: 720 }, false]]) {
     const ctx = await b.newContext({ viewport: vp, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2 });
     const pg = await ctx.newPage();
     pg.on('pageerror', e => console.log('ERR', e.message));
@@ -22,9 +22,12 @@ let bad = 0;
     await pg.waitForTimeout(1500);
     const r = await pg.evaluate(() => {
       const vis = id => { const e = document.querySelector(id); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), inView: r.top >= 0 && r.bottom <= innerHeight && r.height > 0 }; };
-      return { again: vis('#res-again'), home: vis('#res-home'), cd: document.querySelector('#res-cd b')?.textContent, verdict: vis('.verdict h1'), score: vis('.final-score'), scrollY: scrollY };
+      // Round 15: your own line and the podium name cards must be on the first view too, and clear of the pinned bar.
+      const bar = document.querySelector('.res-bar-in')?.getBoundingClientRect().top ?? innerHeight;
+      const clear = id => { const v = vis(id); return v ? { ...v, clear: v.inView && v.bottom <= bar + 1 } : null; };
+      return { again: vis('#res-again'), home: vis('#res-home'), cd: document.querySelector('#res-cd b')?.textContent, verdict: clear('.verdict h1'), score: clear('.final-score'), mine: clear('.my-line'), cards: clear('.pod-names'), scrollY: scrollY };
     });
-    const okv = r.again?.inView && r.verdict?.inView && r.score?.inView && r.scrollY === 0 && Number(r.cd) >= 28;
+    const okv = r.again?.inView && r.verdict?.clear && r.score?.clear && r.mine?.clear && r.cards?.clear && r.scrollY === 0 && Number(r.cd) >= 28;
     if (!okv) bad++;
     console.log(okv ? '  ✓' : '  ✗', name, JSON.stringify(r));
     await pg.screenshot({ path: `${S}/results-${name}.png` });

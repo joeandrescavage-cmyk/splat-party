@@ -1535,22 +1535,31 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 .kid-box p { margin: 0; }
 
 /* Match-start line-up: both sides with faces, over the fly-in. */
-.lineup { position: absolute; left: 50%; top: 132px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; pointer-events: none; transition: opacity .4s, transform .4s; max-width: 96vw; }
+.lineup { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; transition: opacity .4s, transform .4s; width: max-content; max-width: 96vw; z-index: 6;
+  padding: 10px 14px; border-radius: 20px; background: rgba(18, 8, 40, .72); border: 2px solid rgba(255,255,255,.14); box-shadow: 0 8px 0 rgba(0,0,0,.3); }
 .lineup.hide { display: none; }
-.lineup.out { opacity: 0; transform: translateX(-50%) translateY(-30px); }
-.lu-side { display: flex; gap: 6px; justify-content: center; }
-.lu-side.all { flex-wrap: wrap; }
-.lu-kid { width: 78px; padding: 6px 4px 5px; border-radius: 16px 10px 15px 9px / 10px 15px 9px 13px; background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 80%, #000 0%), color-mix(in srgb, var(--tc) 55%, #120a26)); border: 3px solid #fff3; box-shadow: 0 5px 0 rgba(0,0,0,.4); text-align: center; animation: luIn .45s cubic-bezier(.2,1.5,.4,1) both; }
-.lu-side.theirs .lu-kid { animation-name: luInR; }
-.lu-kid:nth-child(2) { animation-delay: .08s; } .lu-kid:nth-child(3) { animation-delay: .16s; } .lu-kid:nth-child(4) { animation-delay: .24s; } .lu-kid:nth-child(n+5) { animation-delay: .32s; }
-.lu-kid.me { border-color: #ffd23f; box-shadow: 0 5px 0 rgba(0,0,0,.4), 0 0 16px #ffd23f99; }
-.lu-kid i { width: 58px; height: 58px; border-radius: 50%; background: #120a26aa; display: block; margin: 0 auto 3px; overflow: hidden; }
+.lineup.out { opacity: 0; transform: translateX(-50%) translateY(30px); }
+#hud.lining .hud-bottom, #hud.lining .goal-tip { opacity: 0; transition: opacity .3s; }
+/* Each side is one row of name chips in its team colour: yours on top with you first. */
+.lu-side { display: flex; align-items: center; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.lu-side em { font-style: normal; font-weight: 900; font-size: 11px; letter-spacing: .08em; color: var(--tc); width: 84px; text-align: right; margin-right: 2px; text-shadow: 0 1px 0 #000; }
+.lu-side.all em { display: none; }
+.lu-kid { display: flex; align-items: center; gap: 6px; padding: 3px 11px 3px 3px; border-radius: 999px; background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 82%, #000 0%), color-mix(in srgb, var(--tc) 58%, #120a26)); border: 2px solid #fff3; box-shadow: 0 3px 0 rgba(0,0,0,.4); animation: luIn .4s cubic-bezier(.2,1.5,.4,1) both; }
+.lu-side.theirs .lu-kid { animation-name: luInR; filter: saturate(.9); }
+.lu-kid:nth-of-type(2) { animation-delay: .06s; } .lu-kid:nth-of-type(3) { animation-delay: .12s; } .lu-kid:nth-of-type(4) { animation-delay: .18s; } .lu-kid:nth-of-type(n+5) { animation-delay: .24s; }
+.lu-kid.me { border-color: #ffd23f; box-shadow: 0 3px 0 rgba(0,0,0,.4), 0 0 14px #ffd23f99; }
+.lu-kid i { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #120a26aa; display: block; overflow: hidden; }
+.lu-side.mine .lu-kid i { width: 40px; height: 40px; }
 .lu-kid img { width: 100%; height: 100%; display: block; transform: scale(1.75); transform-origin: 50% 30%; }
-.lu-kid span { display: block; font-weight: 800; font-size: 12px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lu-vs { font-size: 38px; font-weight: 900; color: #ffd23f; text-shadow: 0 4px 0 rgba(0,0,0,.5), 0 0 18px rgba(255,63,164,.7); }
-@keyframes luIn { from { opacity: 0; transform: translateX(-60px) scale(.7); } }
-@keyframes luInR { from { opacity: 0; transform: translateX(60px) scale(.7); } }
-@media (max-width: 760px), (max-height: 500px) { .lineup { gap: 6px; top: 106px; } .lu-kid { width: 54px; padding: 4px 2px; } .lu-kid i { width: 42px; height: 42px; } .lu-kid span { font-size: 10px; } .lu-vs { font-size: 24px; } }
+.lu-kid span { font-weight: 800; font-size: 13px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.45); white-space: nowrap; }
+.lu-vs { font-size: 15px; font-weight: 900; line-height: 1; color: #ffd23f; text-shadow: 0 2px 0 rgba(0,0,0,.5); letter-spacing: .1em; }
+@keyframes luIn { from { opacity: 0; transform: translateX(-40px) scale(.8); } }
+@keyframes luInR { from { opacity: 0; transform: translateX(40px) scale(.8); } }
+@media (max-width: 760px), (max-height: 500px) {
+  .lineup { padding: 6px 8px; gap: 3px; border-radius: 14px; }
+  .lu-side { gap: 4px; } .lu-side em { width: 62px; font-size: 9px; }
+  .lu-kid { padding: 2px 8px 2px 2px; gap: 4px; } .lu-kid i, .lu-side.mine .lu-kid i { width: 26px; height: 26px; } .lu-kid span { font-size: 10.5px; } .lu-vs { font-size: 11px; }
+}
 @media (prefers-reduced-motion: reduce) { .lu-kid { animation: none; } }
 
 /* Drawn gear icons (blasters, gadgets, specials). */
@@ -1589,3 +1598,53 @@ svg.gi { width: 1.5em; height: 1.5em; display: inline-block; vertical-align: mid
 
 /* First person: the blaster owns the bottom-right corner, so the map moves up to the top left. */
 #hud:not(.touch-on) .minimap:not(.big) { bottom: auto; right: auto; left: 12px; top: 58px; width: 150px; }
+
+/* ---- Round 15: first-person HUD pass. Darts are the loud thing; everything else steps back. ---- */
+#hud .hud-bottom { gap: 10px; align-items: flex-end; }
+#hud .ammo { padding: 8px 16px 9px; }
+#hud .ammo .ammo-num b { font-size: 40px; line-height: .95; }
+#hud .ammo .ammo-num small { font-size: 15px; opacity: .7; }
+#hud .special, #hud .dash { transform: scale(.82); transform-origin: 50% 100%; opacity: .62; transition: opacity .2s, transform .2s; margin: 0 -4px; }
+#hud .special.full, #hud .dash.ready { opacity: 1; }
+#hud .special.full { transform: scale(.94); }
+#hud .streak { transform: scale(.8); transform-origin: 50% 100%; opacity: .7; }
+#hud .streak.hot { opacity: 1; }
+/* Desktop: the streak chips leave the middle for the bottom-left corner. */
+#hud:not(.touch-on) .hud-bottom { left: 0; right: 0; transform: none; justify-content: center; pointer-events: none; }
+#hud:not(.touch-on) .hud-bottom > * { pointer-events: auto; }
+#hud:not(.touch-on) .streak { position: absolute; left: 12px; bottom: -18px; transform-origin: 0 100%; }
+#hud:not(.touch-on) .minimap:not(.big) { width: min(196px, 24vw); }
+#hud.touch-on .minimap:not(.big) { width: 138px; }
+#hud .minimap { background: rgba(20, 10, 44, .55); }
+/* Crosshair: small and quiet until it matters. */
+.xhair i { inset: 9px; border-width: 2.5px; opacity: .9; }
+.xhair b { width: 4px; height: 4px; margin: -2px; }
+.xhair.hot i { inset: 5px; border-width: 3px; opacity: 1; }
+.xhair.blocked i { inset: 8px; border-color: #b9b3cf; border-style: dashed; opacity: .85; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
+.xhair.blocked b { width: 14px; height: 3px; margin: -1.5px -7px; border-radius: 2px; background: #b9b3cf; transform: rotate(-45deg); }
+.hitmark { width: 34px; height: 34px; margin: -17px; }
+.hitmark::before, .hitmark::after { width: 5px; margin-left: -2.5px; }
+/* Name tags: a team-coloured pill, so a name says whose side it is on before you read it. */
+.nametag .nm { display: inline-block; padding: 0 7px 1px; border-radius: 9px; background: rgba(12, 6, 30, .62); border: 1.5px solid var(--tc, rgba(255,255,255,.5)); -webkit-text-stroke: 0; text-shadow: 0 1px 0 #000; font-size: 13px; }
+.nametag.enemy .nm { color: #fff; background: color-mix(in srgb, var(--tc, #ff3d8b) 42%, rgba(12, 6, 30, .8)); }
+.nametag.ally .nm { color: #fff; opacity: .92; }
+.nametag .nm:empty { display: none; }
+#hud.touch-on .nametag .nm { font-size: 10px; padding: 0 5px; }
+
+/* ---- Round 15: results fit the first view. Headline, score, your line and the podium (with its
+   name cards) all sit above the pinned bar; team lists and XP scroll underneath as before. ---- */
+.my-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; margin: 6px 0 4px; font-weight: 800; font-size: 15px; }
+.my-line b { color: var(--lime); letter-spacing: .06em; text-transform: uppercase; font-size: 13px; }
+.my-line span { padding: 3px 11px; border-radius: 999px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14); }
+.my-line span i { font-style: normal; font-family: var(--display); font-size: 1.15em; color: #fff; margin-right: 3px; }
+.my-line em { font-style: normal; padding: 3px 10px; border-radius: 999px; background: rgba(255,201,60,.18); color: #ffc93c; font-size: 13px; }
+.verdict h1 { font-size: clamp(34px, min(8vw, 11vh), 84px) !important; margin: 0 0 6px !important; padding: 4px 40px; }
+.verdict .hint { display: inline-block; margin: 2px 6px 0; font-size: 14px; }
+.podium { margin: 2px auto 10px; }
+.podium canvas { height: clamp(96px, calc(100vh - 470px), 260px); }
+.pod-card { padding: 6px 6px; }
+@media (max-height: 460px) {            /* phone on its side: no room for the 3D podium above the bar */
+  .verdict h1 { font-size: 30px !important; margin: 0 !important; }
+  .final-score { margin: 0; } .my-line { margin: 2px 0; font-size: 13px; } .verdict .res-count { display: none; }
+  .podium canvas { display: none; } .pod-names { margin-top: 6px; }
+}
