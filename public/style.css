@@ -1533,3 +1533,22 @@ body.rookie #home .lb-playbtn b { font-size: 46px; }
 /* Kid accounts: friends panel note where the friend list would be. */
 .kid-box { background: rgba(255,210,63,.1); border: 2px solid rgba(255,210,63,.45); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
 .kid-box p { margin: 0; }
+
+/* Match-start line-up: both sides with faces, over the fly-in. */
+.lineup { position: absolute; left: 50%; top: 132px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; pointer-events: none; transition: opacity .4s, transform .4s; max-width: 96vw; }
+.lineup.hide { display: none; }
+.lineup.out { opacity: 0; transform: translateX(-50%) translateY(-30px); }
+.lu-side { display: flex; gap: 6px; justify-content: center; }
+.lu-side.all { flex-wrap: wrap; }
+.lu-kid { width: 78px; padding: 6px 4px 5px; border-radius: 16px 10px 15px 9px / 10px 15px 9px 13px; background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 80%, #000 0%), color-mix(in srgb, var(--tc) 55%, #120a26)); border: 3px solid #fff3; box-shadow: 0 5px 0 rgba(0,0,0,.4); text-align: center; animation: luIn .45s cubic-bezier(.2,1.5,.4,1) both; }
+.lu-side.theirs .lu-kid { animation-name: luInR; }
+.lu-kid:nth-child(2) { animation-delay: .08s; } .lu-kid:nth-child(3) { animation-delay: .16s; } .lu-kid:nth-child(4) { animation-delay: .24s; } .lu-kid:nth-child(n+5) { animation-delay: .32s; }
+.lu-kid.me { border-color: #ffd23f; box-shadow: 0 5px 0 rgba(0,0,0,.4), 0 0 16px #ffd23f99; }
+.lu-kid i { width: 58px; height: 58px; border-radius: 50%; background: #120a26aa; display: block; margin: 0 auto 3px; overflow: hidden; }
+.lu-kid img { width: 100%; height: 100%; display: block; transform: scale(1.75); transform-origin: 50% 30%; }
+.lu-kid span { display: block; font-weight: 800; font-size: 12px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lu-vs { font-size: 38px; font-weight: 900; color: #ffd23f; text-shadow: 0 4px 0 rgba(0,0,0,.5), 0 0 18px rgba(255,63,164,.7); }
+@keyframes luIn { from { opacity: 0; transform: translateX(-60px) scale(.7); } }
+@keyframes luInR { from { opacity: 0; transform: translateX(60px) scale(.7); } }
+@media (max-width: 760px), (max-height: 500px) { .lineup { gap: 6px; top: 106px; } .lu-kid { width: 54px; padding: 4px 2px; } .lu-kid i { width: 42px; height: 42px; } .lu-kid span { font-size: 10px; } .lu-vs { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .lu-kid { animation: none; } }

@@ -2486,6 +2486,7 @@ export class Game {
       <div class="feed"></div>
       <div class="banner"></div>
       <div class="center-msg"></div>
+      <div class="lineup hide"></div>
       <div class="hud-bottom">
         <div class="ammo" role="button" aria-label="Darts left. Tap to reload."><div class="ammo-num"><b>0</b><small>/0</small></div><div class="ammo-bar"><i></i></div><span class="ammo-tip">DARTS</span></div>
         <div class="special"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5"/></svg><b>E</b><span class="sp-name"></span></div>
@@ -2501,6 +2502,7 @@ export class Game {
       <div class="qc"><button class="qc-open" aria-label="Quick chat">💬</button><div class="qc-menu">${QUICK_CHAT.map((q, i) => `<button data-qc="${i}"><kbd>${i + 1}</kbd> ${q}</button>`).join('')}</div></div>
       <canvas class="owls"></canvas>`;
     const q = s => h.querySelector(s);
+    if (this.state === 'countdown' && !this.init.career) this.showLineup(q('.lineup'));
     this.hudEls = {
       timer: q('.timer'), tags: q('.tags'), feed: q('.feed'), banner: q('.banner'), center: q('.center-msg'),
       race: q('.race'), raceMe: q('.race .me'), raceThem: q('.race .them'), dots: h.querySelectorAll('.team-dot'),
@@ -2921,9 +2923,41 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ end of match
+  /**
+   * The line-up shown over the fly-in: who is on which side, with faces, before the match starts.
+   * Team modes put your side on the left; free-for-all modes show everyone in one row.
+   */
+  showLineup(box) {
+    if (!box) return;
+    const solo = this.rules === 'ffa' || this.rules === 'infected';
+    const side = (list, cls, color) => {
+      const row = document.createElement('div'); row.className = 'lu-side ' + cls;
+      for (const p of list) {
+        const c = document.createElement('div'); c.className = 'lu-kid' + (p.id === this.myId ? ' me' : '');
+        c.style.setProperty('--tc', solo ? '#ff3fa4' : color);
+        const img = document.createElement('img'); img.alt = ''; img.src = `/img/portraits/${encodeURIComponent(p.char)}.png`;
+        img.onerror = () => { img.style.visibility = 'hidden'; };
+        const n = document.createElement('span'); n.textContent = p.id === this.myId ? 'YOU' : p.name;
+        const f = document.createElement('i'); f.append(img);
+        c.append(f, n); row.append(c);
+      }
+      return row;
+    };
+    const ps = this.init.players;
+    if (solo) box.append(side(ps, 'all'));
+    else {
+      const vs = document.createElement('b'); vs.className = 'lu-vs'; vs.textContent = 'VS';
+      box.append(side(ps.filter(p => p.team === this.myTeam), 'mine', this.colors[this.myTeam]), vs,
+        side(ps.filter(p => p.team !== this.myTeam), 'theirs', this.colors[1 - this.myTeam]));
+    }
+    box.classList.remove('hide');
+  }
+
   /** Countdown finished: GO! */
   startPlay() {
     this.state = 'play';
+    const lu = this.hud?.querySelector('.lineup');
+    if (lu) { lu.classList.add('out'); setTimeout(() => lu.remove(), 450); }
     const c = this.hudEls?.center;
     if (c) {
       c.textContent = 'GO!'; c.className = 'center-msg start-count go';
