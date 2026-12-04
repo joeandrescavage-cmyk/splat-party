@@ -34,6 +34,7 @@ Tip: in Practice the bots move. To get a still target, use Training → Full tra
 
 ## Automatic checks
 These run without a person:
+- `node scripts/aim-probe.cjs http://localhost:3000` also runs `scripts/aim-live.cjs` (Round 15): a real first-person Practice match where the crosshair is put on a bot (near, mid, max range, on a deck above, below, strafing, behind a crate), the trigger is held, and the match's own hit count is checked. Round 15 result: 7/7.
 - `node scripts/aim-probe.cjs http://localhost:3000` checks, in a real browser, whether a dart sent at a target under the crosshair hits it, at 6 distances, for hip-fire and for aiming. Round 9 result:
 
   | | Hip fire | Aiming |

@@ -72,7 +72,8 @@ const BASE = process.argv[2] || 'http://127.0.0.1:3000';
     // through teammates), and with no enemy, to whatever is behind the teammate.
     const mate = [];
     {
-      g.mouse.right = false; g.aiming = false; g.pitch = -0.2;   // crosshair on a chest about 10 cells out g.state = 'play'; for (let i = 0; i < 4; i++) g.updateCamera(1); g.state = 'probe';
+      g.mouse.right = false; g.aiming = false; g.pitch = -0.02;   // crosshair on a chest partway out
+      g.state = 'play'; for (let i = 0; i < 4; i++) g.updateCamera(1); g.state = 'probe';
       const md = g.meDraw(), px = md.x / CELL, py = md.y / CELL, z0 = md.z || 0, fx = Math.cos(g.yaw), fy = Math.sin(g.yaw);
       const k = g.engine.getRenderWidth() / (g.canvas.clientWidth || 1), r = g.canvas.getBoundingClientRect();
       const ray = g.scene.createPickingRay((g.xhairX - r.left) * k, (g.xhairY - r.top) * k, B.Matrix.Identity(), g.cam);
@@ -93,6 +94,9 @@ const BASE = process.argv[2] || 'http://127.0.0.1:3000';
   console.table(out.rows); console.table(out.mate);
   const hips = out.rows.filter(r => !r.ads), ads = out.rows.filter(r => r.ads);
   console.log(`hip fire: ${hips.filter(r => r.hit).length}/${hips.length} distances hit · aiming: ${ads.filter(r => r.hit).length}/${ads.length} · teammate cases: ${out.mate.filter(m => m.ok).length}/${out.mate.length}`);
-  process.exitCode = out.rows.every(r => r.hit) && out.mate.every(m => m.ok) ? 0 : 1;
+  const rayOk = out.rows.every(r => r.hit) && out.mate.every(m => m.ok);
   await b.close();
+  // Then the live test: a real match, the real trigger, hits counted by the match itself.
+  const live = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'aim-live.cjs'), BASE], { stdio: 'inherit' });
+  process.exitCode = rayOk && live.status === 0 ? 0 : 1;
 })();

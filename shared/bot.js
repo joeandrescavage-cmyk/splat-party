@@ -1,6 +1,6 @@
 // Server-side bot AI. Bots fill empty slots and replace players who disconnect.
 // They produce the same input object a human client would.
-import { CELL, MAINS, SUBS, PLAYER } from './config.js';
+import { CELL, MAINS, SUBS, PLAYER, ABILITY } from './config.js';
 import { lineBlocked, sightBlocked, blankInput, cellIndex, standAt, groundAt, JUMP } from './sim.js';
 
 const COARSE = 4; // cells per pathfinding node
@@ -219,8 +219,9 @@ export class BotBrain {
     if (!(m.rules === 'tdm' || m.rules === 'confirm') || !m.nests?.[p.team]) return false;
     const mates = m.players.filter(q => q.team === p.team);
     if (mates.length < 3) return false;
-    const bot = mates.filter(q => q.bot).sort((a, b) => a.id - b.id)[0];
-    return bot === p;
+    // Guard duty rotates every 25 seconds, so no one bot spends the whole match away from the fight.
+    const bots = mates.filter(q => q.bot).sort((a, b) => a.id - b.id);
+    return bots[Math.floor(m.tick / 750) % bots.length] === p;
   }
 
   /** A spot on our own side, a third of the way from home toward the middle, spread a little. */
@@ -365,7 +366,30 @@ export class BotBrain {
   }
 
   think() {
+    this.decide();
+    if (this.m.botDebug) this.tally();
+  }
+
+  /**
+   * Debug counters (only when match.botDebug is set, see scripts/engage.js): ticks alive, moving,
+   * with an enemy in sight, with one in sight and in reach of the blaster, firing, and with nobody.
+   */
+  tally() {
+    const p = this.p, d = (this.dbg ||= { alive: 0, moving: 0, sight: 0, inReach: 0, firing: 0, noTarget: 0 });
+    if (!p.alive) return;
+    d.alive++;
+    if (Math.hypot(p.vx, p.vy) > 0.3) d.moving++;
+    const q = this.spotted;
+    if (q) { d.sight++; if (Math.hypot(q.x - p.x, q.y - p.y) <= this.reach()) d.inReach++; } else d.noTarget++;
+    if (p.input?.f) d.firing++;
+  }
+
+  /** How far this bot's blaster really reaches (px). */
+  reach() { const g = MAINS[this.p.main]; return g.range * (ABILITY.rangeMul?.[this.p.char] || 1); }
+
+  decide() {
     const p = this.p, m = this.m;
+    this.spotted = null;
     const inp = blankInput(p.a);
     p.input = inp;
     if (!p.alive) { this.path = []; this.target = null; return; }
@@ -377,10 +401,19 @@ export class BotBrain {
     // Darts: reload (R) when the mag is low and nobody's in sight; an empty mag reloads by itself.
     this.refilling = false;
 
-    const spotted = this.nearestEnemy(g.kind === 'roller' ? 150 : g.range + 40);
+    // Bots notice an enemy from further off than they can hit one. `reach` is the old firing
+    // envelope; a short-range blaster (Bulldozer, Fan Hammer, and the slow, wide Mega Puff) has to
+    // get inside `close` to do any good, so its bot runs at what it sees instead of hanging back.
+    const reach = g.kind === 'roller' ? 150 : g.range + 40;
+    const close = g.kind === 'roller' ? 95 : p.main === 'bubbler' ? 120 : 0;
+    const spotted = this.nearestEnemy(Math.max(reach, 300));
+    this.spotted = spotted;
     if (spotted && spotted.id === this.seenId) this.seenT++;
     else { this.seenId = spotted ? spotted.id : 0; this.seenT = 0; }
     const enemy = spotted && this.seenT >= this.reaction ? spotted : null;
+    const eDist = enemy ? Math.hypot(enemy.x - p.x, enemy.y - p.y) : Infinity;
+    const canHit = eDist <= reach;                       // close enough to open fire
+    const closing = enemy && close && eDist > close && !p.zombie;
     if (!spotted && p.ink < p.inkMax * 0.4) inp.r = true;
 
     if (!this.target || --this.repath <= 0) this.pickTarget(this.refilling);
@@ -399,8 +432,12 @@ export class BotBrain {
     // Zombies always chase; survivors keep moving.
     if (p.zombie && enemy && m.tick % 20 === 0) { this.target = { x: enemy.x, y: enemy.y, z: enemy.z }; this.planPath(); }
     // Chase enemies (the braver bots more often).
-    if (enemy && !this.refilling && this.aggression > 0.35 && m.tick % 30 === 0 && !(this.isAnchor() && Math.hypot(enemy.x - p.x, enemy.y - p.y) > 160)) {
-      this.target = { x: enemy.x, y: enemy.y, z: enemy.z }; this.planPath();
+    if (enemy && !this.refilling && (closing ? m.tick % 15 === p.id % 15 : this.aggression > 0.35 && m.tick % 30 === 0) && !(this.isAnchor() && eDist > 160)) {
+      // Closing with a short-range blaster: come in off the straight line (this bot's own side), so
+      // it isn't a walk down the barrel, then straight at them for the last stretch.
+      const side = eDist > 170 && closing ? (this.lane < 0.5 ? -1 : 1) * Math.min(70, eDist * 0.3) : 0;
+      const t = { x: enemy.x - (enemy.y - p.y) / eDist * side, y: enemy.y + (enemy.x - p.x) / eDist * side, z: enemy.z };
+      this.target = side && !this.passable(t) ? { x: enemy.x, y: enemy.y, z: enemy.z } : t; this.planPath();
     }
 
     // Follow path.
@@ -494,9 +531,11 @@ export class BotBrain {
 
     // Sprint between fights (and away from them when out of darts).
     if (this.refilling) { inp.n = this.path.length > 1; return; }
-    if (!enemy && this.path.length > 2) { inp.n = true; return; }
+    if (!canHit && this.path.length > 2) { inp.n = true; if (enemy) inp.a = moveAng ?? p.a; return; }
+    // Short-range blaster with someone in view but too far to hurt: run in, don't plink from out there.
+    if (closing && eDist > reach * 0.9 && moveAng !== null) { inp.n = true; inp.a = moveAng; return; }
 
-    if (enemy) {
+    if (enemy && canHit) {
       const lead = Math.random() < 0.5 ? 4 : 0;
       const ex = enemy.x + enemy.vx * lead, ey = enemy.y + enemy.vy * lead;
       inp.a = Math.atan2(ey - p.y, ex - p.x) + (Math.random() - 0.5) * (this.aimErr + (this.handicap || 0) * 0.12) * 2;

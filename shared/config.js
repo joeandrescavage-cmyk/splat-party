@@ -154,8 +154,8 @@ export const COLOR_PAIRS = [
 export const MAINS = {
   pistol: {
     name: 'Spitfire', desc: 'Rapid-fire dart pistol. Short range, zero chill.',
-    kind: 'shot', cooldown: 3, mag: 36, reload: 36, speed: 14.5, range: 170, spread: 0.12,
-    damage: 30, splash: 1.5, trail: true, moveMul: 1, proj: 'shot',
+    kind: 'shot', cooldown: 3, mag: 36, reload: 36, speed: 14.5, range: 165, spread: 0.14,
+    damage: 24, splash: 1.5, trail: true, moveMul: 1, proj: 'shot',
   },
   soaker: {
     name: 'Longshot', desc: 'One heavy dart, slow and far. Ruin someone\'s day from across the room.',
@@ -165,7 +165,7 @@ export const MAINS = {
   tank: {
     name: 'Hailstorm', desc: 'Drum-fed, full-auto, mid-range stream of darts. Eats ammo.',
     kind: 'shot', cooldown: 2, mag: 50, reload: 54, speed: 16, range: 205, spread: 0.06,
-    damage: 16, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
+    damage: 14, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
     name: 'Bulldozer', desc: 'Push a rolling foam barricade that sprays a wide lane. Stand still to fire a fan.',
@@ -179,8 +179,8 @@ export const MAINS = {
   },
   bubbler: {
     name: 'Mega Puff', desc: 'Big slow foam balls that drift around, then pop into a spray of darts.',
-    kind: 'shot', cooldown: 8, mag: 12, reload: 42, speed: 4.4, range: 210, spread: 0.3,
-    damage: 24, splash: 2.6, moveMul: 1, proj: 'bubble',
+    kind: 'shot', cooldown: 7, mag: 12, reload: 42, speed: 6.5, range: 210, spread: 0.26,
+    damage: 36, splash: 2.6, moveMul: 1, proj: 'bubble',
   },
   bucket: {
     name: 'Lobster', desc: 'Lob dart bombs over walls. Nowhere is safe.',
