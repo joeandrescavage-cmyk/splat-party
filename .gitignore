@@ -1,3 +1,8 @@
 data/
 node_modules/
 .env
+
+# screenshots written by the browser check scripts
+/results-*.png
+/shot-*.png
+/coach-*.png
