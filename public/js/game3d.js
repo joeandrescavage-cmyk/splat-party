@@ -17,6 +17,7 @@ import { loadCharModels, buildModelPuppet, buildViewBlaster } from './scene/char
 import { Ultra, strongGPU } from './scene/ultra.js';
 import { PERKS, ITEMS as SHOP_ITEMS } from '/shared/shop.js';
 import { TouchControls, loadAssist } from './touch.js';
+import { TouchCoach, coachDone } from './coach.js';
 
 const B = BABYLON;
 const PI = Math.PI;
@@ -1369,6 +1370,9 @@ export class Game {
       for (const [cls, key] of [['sub', 'sub:' + me.sub], ['spc', 'special:' + me.special]]) { const ic = gearIcon(key), el = this.hud.querySelector(`.tbtn.${cls} span`); if (ic && el) el.innerHTML = ic; }
     }
     this.disposers.push(() => this.touch.destroy());
+    try { this.subKnown = localStorage.getItem('sp_subused') === '1'; } catch { this.subKnown = false; }
+    this.touch.setSubKnown(this.subKnown);
+    this.disposers.push(() => this.coach?.destroy());
     // Gamepad support comes for free via the Gamepad API.
   }
 
@@ -1404,18 +1408,27 @@ export class Game {
       if (!t.aiming && t.sinceLook > 800 && (fwd || side) && fwd > -0.3) this.yaw += Math.atan2(side, Math.max(0.01, fwd)) * 0.04;
       this.pitch = clampPitch(this.pitch + t.rangeDelta);                  // already in radians (see touch.js)
       // Thumb off the aim pad for a bit: ease back to level so you're never stuck staring at the sky or floor.
-      if (!t.aiming && t.sinceLook > 1200) this.pitch += (PITCH0 - this.pitch) * Math.min(1, step * 2);
-      const auto = this.autoFire && this.xhHot && this.me.alive && (this.xhDist || 0) <= this.myRange() + 8;       // auto-fire: crosshair on someone shoots
+      const auto = this.autoFire && this.xhOnTarget && this.me.alive;   // auto-fire: only when the dart would land
+      const help = this.autoFire && this.xhHot && this.me.alive;        // someone close to the crosshair: assist eases you onto them
+      // (Not while there's someone by the crosshair: that pulled the view down off enemies on a deck.)
+      if (!t.aiming && t.sinceLook > 1200 && !help) this.pitch += (PITCH0 - this.pitch) * Math.min(1, step * 2);
       fire = fire || t.firing || auto;
-      if (t.aiming || auto) { const as = this.touch.assist(this.yaw, this.pitch, this.xhairX ?? -1e4, this.xhairY ?? -1e4, this.assistTargets(), { always: auto }); this.yaw = as.yaw; this.pitch = clampPitch(as.pitch); }
+      if (t.aiming || help) { const as = this.touch.assist(this.yaw, this.pitch, this.xhairX ?? -1e4, this.xhairY ?? -1e4, this.assistTargets(), { always: help }); this.yaw = as.yaw; this.pitch = clampPitch(as.pitch); }
       else if (fire) this.yaw = this.aimAssist(this.yaw);
       sprint = sprint || t.swim;
       // Auto-fire also sprints for you: stick pushed most of the way forward while you're not aiming.
       if (this.autoFire && !t.aiming && !t.firing && fwd > 0.85) sprint = true;
       dash = dash || t.dash;
       jump = jump || t.jump;
-      if (t.sub) this.edge.sb = true;
+      if (t.sub) { this.edge.sb = true; if (!this.subKnown) { this.subKnown = true; this.touch.setSubKnown(true); try { localStorage.setItem('sp_subused', '1'); } catch { /* private mode */ } } }
       if (t.special) this.edge.sp = true;
+      // First match on a phone: three small lessons, each done by doing it.
+      if (!this.coach && !this.tutorial && !coachDone() && this.state === 'play') this.coach = new TouchCoach(this.hud, { autoFire: this.autoFire });
+      if (this.coach && !this.coach.done && this.state === 'play' && this.me.alive) {
+        const look = (this.touch.lookTotal || 0) - (this.coachLook || 0); this.coachLook = this.touch.lookTotal || 0;
+        const tags = this.me.streak || 0, tagged = tags > (this.coachTags ?? tags); this.coachTags = tags;
+        this.coach.update({ dt: step, look, moving: !!t.move && Math.hypot(t.move.x, t.move.y) > 0.35, fired: fire && (t.firing || this.xhOnTarget), tagged });
+      }
     }
     // ---- Controller: left stick moves, right stick turns, RT shoots, LT aims, L3 or LB sprints, A jumps
     // (hold to climb), B or X Sugar Rush, RB secondary, Y or R3 special, d-pad quick chat, View map, Menu leaves.
@@ -1455,6 +1468,10 @@ export class Game {
     // chest, not the camera) at that point. Without this, targets nearer than the crosshair's
     // set distance got darts in the floor and farther ones got darts over their heads.
     const sol = this.aimSolve();
+    // Is the crosshair really on someone? (The "hot" colour is deliberately generous, about 9 degrees,
+    // to help you find a target; a dart only lands if the crosshair ray itself meets a body.)
+    // Auto-fire goes by this, so it never sprays darts past an enemy who is merely nearby.
+    this.xhOnTarget = !!sol?.body || (!sol && !!this.xhHot && (this.xhDist || 1e9) < 24);
     const aimAng = sol ? sol.yaw : this.yaw;
     this.me.a = aimAng;
     this.aiming = !!ads && this.me.alive && this.state === 'play';
@@ -1506,11 +1523,11 @@ export class Game {
       if (wy <= Math.min(groundAt(w, ci), 20) + 0.05 || (w.upper && w.upper[ci] && wy <= w.upper[ci] && wy >= w.upper[ci] - 0.6)) { hit = { x: sx, y: sy, h: Math.max(wy, 0.4), R }; break; }
       // A body under the crosshair (or just over its head, up close): aim at its middle.
       const b = bodies.find(b => Math.hypot(b.x - sx, b.y - sy) < BR && wy > b.z + B_LO && wy < b.z + B_HI);
-      if (b) { hit = { x: b.x, y: b.y, h: Math.max(b.z + 1, Math.min(b.z + 3, wy)), R: Math.hypot(b.x - mx, b.y - my) }; break; }
+      if (b) { hit = { x: b.x, y: b.y, h: Math.max(b.z + 1, Math.min(b.z + 3, wy)), R: Math.hypot(b.x - mx, b.y - my), body: true }; break; }
     }
     if (!hit || hit.R < 2.2) return null;                           // right on top of you: plain camera aim
     const sl = (hit.h - h0 + 0.0016 * hit.R * hit.R) / hit.R;
-    return { yaw: Math.atan2(hit.y - my, hit.x - mx), pitch: Math.max(-0.7, Math.min(0.9, Math.atan(sl))), x: hit.x * CELL, y: hit.y * CELL, h: hit.h };
+    return { yaw: Math.atan2(hit.y - my, hit.x - mx), pitch: Math.max(-0.7, Math.min(0.9, Math.atan(sl))), x: hit.x * CELL, y: hit.y * CELL, h: hit.h, body: !!hit.body };
   }
 
   /** Enemies on screen for touch aim assist: client-pixel position plus the yaw/pitch that hits them. */
@@ -1527,7 +1544,12 @@ export class Game {
       if (d < 12 || d > 300 || this.cantSee(p)) continue;
       const sp = B.Vector3.Project(new B.Vector3(toX(p.x), (p.z || 0) + 2.4, toZ(p.y)), B.Matrix.Identity(), tm, vp);
       if (sp.z < 0 || sp.z > 1) continue;                                   // behind the camera
-      out.push({ sx: r.left + sp.x * k, sy: r.top + sp.y * k, yaw: Math.atan2(dy, dx), pitch: Math.atan2((p.z || 0) - (this.me.z || 0), d / CELL) });
+      // The view pitch that puts the crosshair on their chest: the line from your eyes through the
+      // crosshair (which sits on the dart's path 22 cells out) has to pass through it. Feet-to-feet
+      // angle, as before, pulled high or low on decks and ramps.
+      const u = Math.max(1, d / CELL), slope = ((p.z || 0) - (this.me.z || 0) + 1.8 - EYE) / Math.max(0.5, u - 0.3);
+      const pitch = Math.atan((slope * 21.7 + EYE + 0.0016 * 22 * 22 - 1.8) / 22);
+      out.push({ sx: r.left + sp.x * k, sy: r.top + sp.y * k, yaw: Math.atan2(dy, dx), pitch });
     }
     return out;
   }
@@ -2508,6 +2530,14 @@ export class Game {
     el.classList.toggle('hot', hot);
     this.xhHot = hot;
     el.classList.toggle('blocked', blocked && !hot);
+    // The first few times a wall is in the way, say so under the crosshair; after that only now and then.
+    this.blockedT = blocked && !hot ? (this.blockedT || 0) + 1 : 0;
+    if (this.blockedT === 12 && performance.now() > (this.blockHintAt || 0)) {
+      const n = this.blockHints = (this.blockHints ?? (Number(localStorage.getItem('sp_blockhints')) || 0)) + 1;
+      try { localStorage.setItem('sp_blockhints', n); } catch {}
+      this.blockHintAt = performance.now() + (n <= 3 ? 8000 : 180000);
+      const h = el.querySelector('em'); if (h) { h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); }
+    }
   }
 
   /** Fade tall props standing between the camera and your character. */
@@ -2573,7 +2603,7 @@ export class Game {
       <div class="hurt"></div>
       <div class="dmgdir"><i></i></div>
       <div class="hitmark"></div>
-      <div class="xhair off"><i></i><b></b></div>
+      <div class="xhair off"><i></i><b></b><em>Blocked: find another angle</em></div>
       <div class="qc"><button class="qc-open" aria-label="Quick chat">💬</button><div class="qc-menu">${QUICK_CHAT.map((q, i) => `<button data-qc="${i}"><kbd>${i + 1}</kbd> ${q}</button>`).join('')}</div></div>
       <canvas class="owls"></canvas>`;
     const q = s => h.querySelector(s);
@@ -2859,6 +2889,7 @@ export class Game {
     const cd = this.me.dashCd / PLAYER.slideCooldown;
     e.dashFg.style.strokeDashoffset = `${97.4 * cd}`;
     e.dash.classList.toggle('ready', cd <= 0);
+    this.touch.setRushReady(cd <= 0);
     e.buff.textContent = this.me.giantSecs > 0 ? `💥 ${this.me.giantSecs}s` : this.me.buffSecs > 0 ? `${this.init.item.icon} ${this.me.buffSecs}s` : '';
     if (e.streak) {
       const n = this.me.streak || 0;

@@ -76,7 +76,9 @@ const STAGE = process.argv[3] || 'warehouse';
   console.log(`First-person aim test · ${setup.stage} · blaster ${setup.main} (range ${setup.range} cells)`);
 
   // Run one case: stand, aim like a player (crosshair onto the drawn chest), hold the trigger.
-  const run = async (name, key, { expectBlocked = false, moving = false, secs = 12, sample = 20 } = {}) => {
+  // touch: { assist, offDeg, downDeg, expectNone } plays the case as a phone would: nobody presses FIRE,
+  // auto-fire and aim assist do the work, starting with the crosshair that far off the chest.
+  const run = async (name, key, { expectBlocked = false, moving = false, secs = 12, sample = 20, touch = null } = {}) => {
     const pl = setup.places[key];
     if (!pl) return { case: name, note: 'no such spot on this stage', pass: false };
     await pg.evaluate(({ pl, moving }) => {
@@ -112,24 +114,28 @@ const STAGE = process.argv[3] || 'warehouse';
     for (let i = 0; i < 24; i++) { await frames(3); off = await aimStep(); if (off !== null && off < 4) break; }
     await frames(3);
     // A moving target: keep the view turned to where the screen shows it (no lead), every frame.
-    await pg.evaluate(sample => {
+    await pg.evaluate(({ sample, touch }) => {
       const T = window.__aim, { g, bot } = T;
       T.c = { triggers: 0, darts: 0, hits: 0, dmg: 0, tags: 0, done: false, sample }; bot.hp = bot.maxHp; T.strafe = T.strafeNext;
       if (T.strafe && !T.track) T.track = g.scene.onBeforeRenderObservable.add(() => { const pup = g.puppets.get(bot.id)?.p?.root, md = g.meDraw(); if (T.strafe && pup) g.yaw = Math.atan2(-pup.position.z * 8 - md.y, pup.position.x * 8 - md.x); });
-      g.mouse.down = true;
-    }, moving ? 0 : sample);
+      if (touch) {
+        g.touch.show(); g.autoFire = true; g.touch.aimAssist = touch.assist; g.touch.lastLook = performance.now() - 5000;
+        g.yaw += (touch.offDeg || 0) * Math.PI / 180; g.pitch -= (touch.downDeg || 0) * Math.PI / 180; g.xhOnTarget = false;
+      } else g.mouse.down = true;
+    }, { sample: moving ? 0 : sample, touch });
     // The firing window is counted in match ticks (30 a second of game time), not wall-clock time,
     // so a slow machine that runs the match at half speed gets the same number of shots.
     const tick0 = await pg.evaluate(() => window.__aim.M.tick), t0 = Date.now();
     while (Date.now() - t0 < 120000) { await pg.waitForTimeout(200); const st = await pg.evaluate(() => ({ done: window.__aim.c.done, tick: window.__aim.M.tick })); if (st.done || st.tick - tick0 >= secs * 30) break; }
-    await pg.evaluate(() => { window.__aim.g.mouse.down = false; });
+    const hot = await pg.evaluate(() => !!window.__aim.g.xhHot);
+    await pg.evaluate(() => { const g = window.__aim.g; g.mouse.down = false; g.autoFire = false; g.touch.active = false; });
     { const tk = await pg.evaluate(() => window.__aim.M.tick); await pg.waitForFunction(t => window.__aim.M.tick >= t + 30, tk, { timeout: 30000 }).catch(() => {}); }   // darts still in the air land
     const c = await pg.evaluate(() => { const T = window.__aim, c = T.c; T.c = null; T.strafe = null; return c; });
     const acc = c.darts ? Math.round(c.hits / c.darts * 100) : 0;
     const dist = +(Math.hypot(pl.me.x - pl.bot.x, pl.me.y - pl.bot.y) / 8).toFixed(1);
     // What the blaster's own spread allows at this distance (a dart lands if it is within the body's width).
     const expect = Math.round(Math.min(1, setup.hitR / (setup.spread * dist)) * 100);
-    const pass = expectBlocked ? c.darts > 0 && c.hits === 0 : moving ? c.hits >= 2 : c.tags >= 1 && acc >= expect * 0.7;
+    const pass = touch?.expectNone ? c.darts === 0 && hot : expectBlocked ? c.darts > 0 && c.hits === 0 : moving ? c.hits >= 2 : c.tags >= 1 && acc >= expect * 0.7;
     return { case: name, cells: dist, 'my z': +pl.me.z.toFixed(1), 'bot z': +pl.bot.z.toFixed(1), 'aim off px': off === null ? null : Math.round(off), 'trigger ticks': c.triggers, darts: c.darts, hits: c.hits, 'acc %': acc, 'spread allows %': expectBlocked ? 0 : moving ? '(no lead)' : expect, tags: c.tags, pass };
   };
 
@@ -141,9 +147,17 @@ const STAGE = process.argv[3] || 'warehouse';
   rows.push(await run('target below (me on a deck)', 'below'));
   rows.push(await run('moving sideways', 'strafe', { moving: true, secs: 6 }));
   rows.push(await run('crate in between', 'crate', { expectBlocked: true, secs: 2.5 }));
+  // Phone play (Round 17): auto-fire shoots only when the dart would land, and aim assist finds the
+  // right height for someone on a deck.
+  const far = setup.places.max, farD = far ? Math.hypot(far.me.x - far.bot.x, far.me.y - far.bot.y) / 8 : 18;
+  const justOff = Math.atan(setup.hitR / farD) * 180 / Math.PI + 2.5;      // off the body, still inside the "someone's near" zone
+  rows.push(await run('touch: auto-fire, crosshair on them', 'mid', { touch: { assist: 0 } }));
+  rows.push(await run(`touch: auto-fire, ${justOff.toFixed(1)} deg off (must not fire)`, 'max', { touch: { assist: 0, offDeg: justOff, expectNone: true }, secs: 3 }));
+  rows.push(await run('touch: assist onto a deck target', 'above', { touch: { assist: 0.4, offDeg: 3, downDeg: 2.5 } }));
+  rows.push(await run('touch: assist onto a target below', 'below', { touch: { assist: 0.4, offDeg: -3, downDeg: -2.5 } }));
   console.table(rows);
   const bad = rows.filter(r => !r.pass);
-  console.log(bad.length ? `FAIL: ${bad.map(r => r.case).join(', ')}` : `PASS: ${rows.length}/${rows.length} cases. Still targets need a tag and at least 70% of the hits the blaster's spread allows; the crate must stop every dart.`);
+  console.log(bad.length ? `FAIL: ${bad.map(r => r.case).join(', ')}` : `PASS: ${rows.length}/${rows.length} cases. Still targets need a tag and at least 70% of the hits the blaster's spread allows; the crate must stop every dart; auto-fire must stay quiet when the crosshair is only near someone.`);
   process.exitCode = bad.length ? 1 : 0;
   await b.close();
 })();

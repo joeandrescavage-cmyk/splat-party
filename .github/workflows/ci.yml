@@ -29,6 +29,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
       - run: npm run test:aim
       - run: npm run test:results
+      - run: npm run test:coach
   image:
     # Builds the server image and publishes it to GitHub Container Registry.
     needs: test

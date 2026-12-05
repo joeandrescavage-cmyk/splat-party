@@ -79,7 +79,7 @@ export const STREAK = {
 // The Giant Soaker streak: a long, fast, free stream.
 export const GIANT_SOAKER = { name: 'The Big One', kind: 'shot', cooldown: 2, cost: 0, speed: 10.5, range: 260, spread: 0.05, damage: 24, splash: 2.2, trail: true, moveMul: 0.95, proj: 'stream' };
 // Hill Yeah: the team with more kids inside the circle scores a point a second. The circle moves.
-export const HILL = { radius: 56, moveEvery: 40 * TICK_RATE, spots: [0.5, 0.2, 0.8, 0.5, 0.8, 0.2] };
+export const HILL = { radius: 72, moveEvery: 40 * TICK_RATE, spots: [0.5, 0.2, 0.8, 0.5, 0.8, 0.2] };
 // Hand-Me-Downs: everyone climbs the same pile of blasters, two tags a rung; one tag with the last one wins.
 export const LADDER = ['pistol', 'tank', 'bubbler', 'bucket', 'soaker', 'brush', 'roller'];
 export const LADDER_TAGS = 2;
@@ -174,13 +174,13 @@ export const MAINS = {
   },
   brush: {
     name: 'Fan Hammer', desc: 'Fan darts at close range while you sprint. Quick, loud, rude.',
-    kind: 'roller', cooldown: 5, reload: 36, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
-    speed: 14.5, range: 118, damage: 40, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
+    kind: 'roller', cooldown: 9, reload: 36, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
+    speed: 14.5, range: 100, damage: 22, splash: 1.9, moveMul: 1.3, fan: 5, fanStep: 0.13, proj: 'shot',
   },
   bubbler: {
     name: 'Mega Puff', desc: 'Big slow foam balls that drift around, then pop into a spray of darts.',
-    kind: 'shot', cooldown: 7, mag: 12, reload: 42, speed: 6.5, range: 210, spread: 0.26,
-    damage: 36, splash: 2.6, moveMul: 1, proj: 'bubble',
+    kind: 'shot', cooldown: 7, mag: 12, reload: 42, speed: 6.5, range: 210, spread: 0.2,
+    damage: 40, splash: 2.6, moveMul: 1, proj: 'bubble',
   },
   bucket: {
     name: 'Lobster', desc: 'Lob dart bombs over walls. Nowhere is safe.',

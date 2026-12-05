@@ -1661,3 +1661,40 @@ svg.gi { width: 1.5em; height: 1.5em; display: inline-block; vertical-align: mid
 /* Tagged out: a small note on the left; the drop-in map has the right side. */
 #hud .center-msg.respawn { left: 26%; top: 22%; font-size: clamp(14px, 2vw, 20px); padding: 6px 16px; max-width: min(56vw, 520px); border-width: 2px !important; box-shadow: 3px 3px 0 #000 !important; }
 #hud.touch-on .center-msg.respawn { top: 36%; font-size: 12.5px; max-width: 36vw; left: 17%; }
+
+/* ---- Round 17: "blocked" you can't miss, with a short hint the first few times ---- */
+.xhair.blocked i { inset: 5px; border: 4px solid #d9d4ea; border-style: solid; opacity: 1; box-shadow: 0 0 0 2px rgba(0,0,0,.7); }
+.xhair.blocked b { width: 30px; height: 5px; margin: -2.5px -15px; border-radius: 3px; background: #ff5a5a; box-shadow: 0 0 0 2px rgba(0,0,0,.7); transform: rotate(-45deg); }
+.xhair em { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 6px; white-space: nowrap; font-style: normal; font-weight: 800; font-size: 13px; color: #fff; background: rgba(18,8,40,.85); border: 2px solid #ff5a5a; border-radius: 999px; padding: 2px 10px; opacity: 0; pointer-events: none; }
+.xhair em.show { animation: xhHint 2.2s ease-out; }
+@keyframes xhHint { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
+#hud.touch-on .xhair em { font-size: 11px; }
+
+/* ---- Round 17: first match on a phone. Three lessons with a moving finger; fewer buttons until you need them ---- */
+.coach { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.coach-text { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 16px 8px; border-radius: 16px; background: rgba(13,15,26,.82); border: 2px solid #fff; box-shadow: 3px 3px 0 #000; max-width: 72vw; }
+.coach-text b { font-size: clamp(15px, 3.6vw, 22px); font-weight: 900; color: #fff; white-space: nowrap; }
+.coach.ok .coach-text { background: var(--lime); border-color: #000; } .coach.ok .coach-text b { color: #0b0d12; }
+.coach-dots { display: flex; gap: 6px; } .coach-dots u { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.3); text-decoration: none; }
+.coach-dots u.on { background: var(--lime); } .coach.ok .coach-dots u { background: rgba(0,0,0,.25); } .coach.ok .coach-dots u.on { background: #0b0d12; }
+.coach-finger { position: absolute; width: 0; height: 0; }
+.coach-finger i { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.9); border: 3px solid #0b0d12; box-shadow: 0 0 0 7px rgba(255,255,255,.28), 0 0 0 16px rgba(255,255,255,.12); }
+.coach.ok .coach-finger { display: none; }
+.coach-look .coach-finger { left: 60%; top: 46%; animation: coachLook 1.9s ease-in-out infinite; }
+.coach-move .coach-finger { left: 17%; top: 72%; animation: coachMove 1.7s ease-in-out infinite; }
+.coach-fire .coach-finger { left: 50%; top: 50%; animation: coachAim 1.6s ease-in-out infinite; }
+.coach-fire .coach-finger i { background: transparent; border: 4px solid var(--lime); width: 64px; height: 64px; left: -32px; top: -32px; box-shadow: 0 0 0 2px rgba(0,0,0,.6); }
+@keyframes coachLook { 0%, 100% { transform: translate(-13vw, 0); opacity: .35; } 12% { opacity: 1; } 50% { transform: translate(13vw, 0); opacity: 1; } 88% { opacity: 1; } }
+@keyframes coachMove { 0%, 100% { transform: translate(0, 0); opacity: .35; } 15% { opacity: 1; } 50% { transform: translate(0, -9vh); opacity: 1; } 85% { opacity: 1; } }
+@keyframes coachAim { 0%, 100% { transform: scale(1.35); opacity: .5; } 50% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .coach-finger { animation: none !important; } }
+/* While learning, only the buttons the lesson is about. */
+#hud[data-coach] .touch .sub, #hud[data-coach] .touch .spc, #hud[data-coach] .touch .dsh, #hud[data-coach] .touch .swim, #hud[data-coach] .touch .fire2 { display: none; }
+#hud[data-coach="look"] .touch .fire, #hud[data-coach="move"] .touch .fire, #hud[data-coach="look"] .touch .jmp, #hud[data-coach="move"] .touch .jmp { opacity: .35; }
+#hud[data-coach] .streak, #hud[data-coach] .feed, #hud[data-coach] .banner { display: none; }
+/* After that: the special button only appears once it's charged, the gadget stays small until you've
+   tried it, and Sugar Rush shrinks while it cools down. */
+.touch .spc:not(.ready) { display: none; }
+.touch .sub.new { transform: scale(.72); transform-origin: top right; opacity: .7; }
+.touch .dsh { width: 52px; height: 52px; transition: transform .2s, opacity .2s; }
+.touch .dsh.cool { transform: scale(.7); opacity: .45; }

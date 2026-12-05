@@ -19,7 +19,7 @@ export const ASSIST = { off: 0, low: 0.22, medium: 0.4 };
 export function loadAssist() {
   // Touch screens start on Medium (thumbs need the help); controllers start on Low.
   const def = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'medium' : 'low';
-  try { let v = localStorage.getItem('sp_assist'); try { v = JSON.parse(v); } catch {} return v in ASSIST ? v : def; } catch { return def; }
+  try { let v = localStorage.getItem('sp_assist'); try { v = JSON.parse(v); } catch {} return Object.hasOwn(ASSIST, v) ? v : def; } catch { return def; }
 }
 
 // Joystick setup (Settings): size 0.7-1.5, floating (appears under your thumb) or
@@ -119,6 +119,7 @@ export class TouchControls {
           const dyaw = dxp * k, dpit = dyp * k * 0.8;
           // Turn the view right now, on the touch itself, when the game is listening; waiting for the
           // next input tick (30 a second) made looking around feel a beat late on phones.
+          this.lookTotal = (this.lookTotal || 0) + Math.abs(dyaw) + Math.abs(dpit);
           if (this.onLook) this.onLook(dyaw, dpit); else { this.aimDelta += dyaw; this.rangeDelta += dpit; }
           f.lx = t.clientX; f.ly = t.clientY; f.lt = now;
           this.lastLook = now;
@@ -183,6 +184,10 @@ export class TouchControls {
 
   /** Glow the Special button when it's charged. */
   setSpecialReady(ready) { this.el.querySelector('.spc').classList.toggle('ready', !!ready); }
+
+  /** Sugar Rush shrinks while it cools down; the gadget button stays small until you've used it once. */
+  setRushReady(ready) { if (this.rushReady !== ready) { this.rushReady = ready; this.el.querySelector('.dsh').classList.toggle('cool', !ready); } }
+  setSubKnown(known) { this.el.querySelector('.sub').classList.toggle('new', !known); }
 
   /** Read without consuming one-shot presses. */
   peek() { return { active: this.active, firing: !!this.fireTouch, aiming: !!this.look || !!this.fireTouch }; }

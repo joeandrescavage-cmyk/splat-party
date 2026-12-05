@@ -155,7 +155,7 @@ export class BotBrain {
       if (st) { this.target = { x: st.x, y: st.y }; this.planPath(); return; }
     }
     // Hill Yeah: most of the time, get in (or near) the circle.
-    if (m.hill && Math.random() < 0.72) {
+    if (m.hill && Math.random() < 0.97) {
       const an = Math.random() * Math.PI * 2, d = Math.random() * m.hill.r * 0.8;
       this.target = { x: m.hill.x + Math.cos(an) * d, y: m.hill.y + Math.sin(an) * d };
       if (this.passable(this.target)) { this.planPath(); return; }
@@ -444,7 +444,7 @@ export class BotBrain {
     // Go for the level item when it's up and reasonably close (not perfectly).
     if (m.item && !this.refilling && m.tick % 20 === p.id % 20) {
       const d = Math.hypot(m.item.x - p.x, m.item.y - p.y);
-      if (d < 420 && Math.random() < 0.7) { this.target = { x: m.item.x, y: m.item.y }; this.planPath(); }
+      if (d < (m.hill ? 110 : 420) && Math.random() < 0.7) { this.target = { x: m.item.x, y: m.item.y }; this.planPath(); }   // Hill Yeah: only if it's right there
     }
     // Quack Attack: grab nearby ducks (opponents' to score, your own team's to deny).
     if (m.ducks?.length && !this.refilling && m.tick % 15 === p.id % 15) {
@@ -455,7 +455,10 @@ export class BotBrain {
     // Zombies always chase; survivors keep moving.
     if (p.zombie && enemy && m.tick % 20 === 0) { this.target = { x: enemy.x, y: enemy.y, z: enemy.z }; this.planPath(); }
     // Chase enemies (the braver bots more often).
-    if (enemy && !this.refilling && (closing ? m.tick % 15 === p.id % 15 : this.aggression > 0.35 && m.tick % 30 === 0) && !(this.isAnchor() && eDist > 160)) {
+    // Hill Yeah: the hill is the job. Only go after someone who is on or near it; never leave it
+    // to chase a kid across the map.
+    const hillStay = m.hill && enemy && Math.hypot(enemy.x - m.hill.x, enemy.y - m.hill.y) > m.hill.r * 1.5;
+    if (enemy && !hillStay && !this.refilling && (closing ? m.tick % 15 === p.id % 15 : this.aggression > 0.35 && m.tick % 30 === 0) && !(this.isAnchor() && eDist > 160)) {
       // Closing with a short-range blaster: come in off the straight line (this bot's own side), so
       // it isn't a walk down the barrel, then straight at them for the last stretch.
       const side = eDist > 170 && closing ? (this.lane < 0.5 ? -1 : 1) * Math.min(70, eDist * 0.3) : 0;
@@ -565,7 +568,12 @@ export class BotBrain {
       inp.a = Math.atan2(ey - p.y, ex - p.x) + (Math.random() - 0.5) * (this.aimErr + (this.handicap || 0) * 0.12) * 2;
       inp.d = Math.hypot(ex - p.x, ey - p.y);
       inp.f = (m.tick + p.id * 7) % 45 < this.fireDuty;
-      if (g.kind === 'roller') { inp.mx = Math.cos(inp.a); inp.my = Math.sin(inp.a); }
+      if (g.kind === 'roller') {
+        // A fan only fires standing still: inside its reach (but not yet nose to nose)
+        // plant your feet and fan, in bursts, instead of only ever running at them.
+        const fanNow = g.fan && !p.zombie && eDist > 36 && eDist < g.range * 0.9 && (m.tick + p.id * 11) % 40 < (p.main === 'brush' ? 26 : 12);   // the Bulldozer mostly pushes, and fans now and then
+        if (fanNow) { inp.mx = 0; inp.my = 0; } else { inp.mx = Math.cos(inp.a); inp.my = Math.sin(inp.a); }
+      }
       if (p.ink > SUBS[p.sub].cost + 15 && Math.random() < 0.008) inp.sb = true;
     } else {
       // Nobody in sight: look where we're going. An anchor at its post watches the middle instead.

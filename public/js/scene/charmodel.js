@@ -360,12 +360,14 @@ function battleKit(scene, attach, char, id, material, full, teamColor = null) {
     if (teamColor) {
       k.sphere(c1, 1.24, [0, -0.06, -0.4], [1, 0.84, 0.4], 10);
       k.box(c2, 0.5, 0.5, 0.16, [0, -0.02, -0.6], [0, 0, Math.PI / 4]);
-      for (const sx of [-1, 1]) { k.sphere(c1, 0.78, [sx * 0.74, 0.34, 0], [1, 0.72, 1], 8); k.torus(c2, 0.66, 0.08, [sx * 0.74, 0.2, 0], null, 10); }
+      for (const sx of [-1, 1]) { k.sphere(c1, 0.96, [sx * 0.78, 0.36, 0], [1, 0.74, 1.05], 8); k.torus(c2, 0.8, 0.09, [sx * 0.78, 0.2, 0], null, 10); }
     }
   });
   if (!full) return out;
   for (const side of ['Left', 'Right']) {
     piece(side + 'Leg', [0, 0, 0], k => { k.sphere(c1, 0.64, [0, -0.42, 0.2], [1, 1.2, 0.6], 8); k.sphere('#f4f0ff', 0.36, [0, -0.42, 0.33], [1, 1.2, 0.5], 6); k.box(c2, 0.5, 0.1, 0.44, [0, -0.64, 0.02]); k.box(c2, 0.5, 0.1, 0.44, [0, -0.2, 0.02]); });
+    // Team match (Round 17): shoulders and upper arms carry the colour, since they show from every side.
+    if (teamColor) piece(side + 'Arm', [0, 0, 0], k => { k.cyl(c1, 0.62, 0.56, 0.74, [0, 0.42, 0], null, 10); k.cyl(c2, 0.6, 0.6, 0.09, [0, 0.82, 0], null, 10); });
     piece(side + 'ForeArm', [0, 0, 0], k => { k.cyl(c1, 0.52, 0.46, teamColor ? 0.62 : 0.4, [0, teamColor ? 0.22 : 0.3, 0], null, 10); k.cyl(c2, 0.54, 0.54, 0.1, [0, 0.5, 0], null, 10); });
   }
   return out;

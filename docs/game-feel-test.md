@@ -35,6 +35,9 @@ Tip: in Practice the bots move. To get a still target, use Training → Full tra
 ## Automatic checks
 These run without a person:
 - `node scripts/aim-probe.cjs http://localhost:3000` also runs `scripts/aim-live.cjs` (Round 15): a real first-person Practice match where the crosshair is put on a bot (near, mid, max range, on a deck above, below, strafing, behind a crate), the trigger is held, and the match's own hit count is checked. Round 15 result: 7/7.
+- The same run plays four phone cases (Round 17) with nobody pressing FIRE: auto-fire with the crosshair on a bot must tag it; with the crosshair a few degrees off (still inside the highlighted "someone's near" zone, aim assist off) it must not fire a single dart; and with aim assist on it must find a bot on a deck above and one below.
+- `node scripts/coach-check.cjs` (`npm run test:coach`): a first match on a phone-sized touch screen. The three lessons (look, walk, shoot) must each finish by doing the thing, the extra buttons stay hidden meanwhile, and the coach must not come back in the next match.
+- `node scripts/shots.cjs <dir>` saves review screenshots, including `shot-kit-mid.png` and `shot-kit-far.png`: both teams seen from outside at mid and long range, for judging the team kit. `node scripts/hill.js` reports how often bots hold the hill.
 - `node scripts/aim-probe.cjs http://localhost:3000` checks, in a real browser, whether a dart sent at a target under the crosshair hits it, at 6 distances, for hip-fire and for aiming. Round 9 result:
 
   | | Hip fire | Aiming |
