@@ -22,7 +22,7 @@ import { glossMaterial, toonMaterial } from './scene/materials.js';
 import { CATALOG, ITEMS, SHOP_TABS, ownsItem, enforceOwnership, CASH_RULES, RARITY, rarityOf } from '/shared/shop.js';
 import { mountLockerStage } from './lockerStage.js';
 import { drawBeachPad, SUN, POOL, AQUA } from './scene/summerpad.js';
-import { loadStick, saveStick, loadAssist, ASSIST } from './touch.js';
+import { loadStick, saveStick, loadAssist, ASSIST, loadTouchSens } from './touch.js';
 import { revealReward, revealOpen } from './reveal.js';
 import { showTitle } from './title.js';
 import { autoFullscreenOn, attachMatchOverlay, setAutoFullscreen, isTouchDevice, canFullscreen } from './fullscreen.js';
@@ -999,7 +999,8 @@ $('#btn-settings').onclick = () => {
     <label>Field of view <span class="range-val" id="st-fov-val">${store.get('sp_fov', 95)}°</span> <input type="range" id="st-fov" min="80" max="110" step="1" value="${store.get('sp_fov', 95)}"></label>
     <label>Controller sensitivity <input type="range" id="st-padsens" min="0.4" max="2.2" step="0.1" value="${loadPadSens()}"></label>
     <label>Aim assist (touch and controller) <select id="st-assist"><option value="off">Off</option><option value="low">Low</option><option value="medium">Medium</option></select></label>
-    ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', false) ? 'checked' : ''}> Auto-fire: aiming shoots by itself, and pushing the stick all the way forward sprints</label>` : ''}
+    ${isTouchDevice() ? `<br><label><input type="checkbox" id="st-af" ${store.get('sp_autofire', true) ? 'checked' : ''}> Auto-fire: shoots by itself when your crosshair is on someone, and pushing the stick all the way forward sprints</label>
+    <label>Look speed (touch) <input type="range" id="st-touchsens" min="0.5" max="2" step="0.1" value="${loadTouchSens()}"></label>` : ''}
     ${isTouchDevice() ? `<h3>Joystick</h3>
       <label>Size <input type="range" id="st-stsize" min="0.7" max="1.5" step="0.05" value="${stick.size}"></label>
       <label>Style <select id="st-stmode"><option value="float">Floating: appears under your thumb</option><option value="fixed">Fixed: always in the same spot</option></select></label>
@@ -1064,6 +1065,8 @@ $('#btn-settings').onclick = () => {
       const as = b.querySelector('#st-assist').value;
       store.set('sp_assist', as);
       if (S.game) { S.game.assistLevel = as; if (S.game.touch) S.game.touch.aimAssist = ASSIST[as]; }
+      const tsn = b.querySelector('#st-touchsens');
+      if (tsn) { store.set('sp_touchsens', Number(tsn.value)); if (S.game?.touch) S.game.touch.sens = Number(tsn.value); }
       const af = b.querySelector('#st-af');
       if (af) { store.set('sp_autofire', af.checked); if (S.game) S.game.autoFire = af.checked; }
       if (b.querySelector('#st-place')) { saveStick(stick); S.game?.touch?.applyStick?.(stick); }

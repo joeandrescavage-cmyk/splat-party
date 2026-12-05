@@ -8,12 +8,18 @@
 // Appears automatically on the first touch.
 // Swipe aim scales with the screen: a full-width swipe turns about 180 degrees on any phone or
 // tablet (a fixed radians-per-pixel was twice as twitchy on a big tablet as on a small phone).
-const aimSens = () => Math.PI / Math.max(320, window.innerWidth || 800);
+// Round 16 (a 9-year-old on a phone couldn't turn fast enough to see everyone): a swipe across
+// the screen is now most of a full turn, a quick flick turns further than a slow drag (so small
+// careful moves still aim finely), and Settings has a look-speed slider.
+export const loadTouchSens = () => { try { const v = Number(localStorage.getItem('sp_touchsens')); return v >= 0.4 && v <= 2.5 ? v : 1; } catch { return 1; } };
+const aimSens = () => 1.6 * Math.PI / Math.max(320, window.innerWidth || 800);
 const DEAD_ZONE = 6;      // px a new aiming touch must travel before it turns you (a tap on FIRE never nudges aim)
 // Aim assist strength for touch, by the Settings choice (Off / Low / Medium).
 export const ASSIST = { off: 0, low: 0.22, medium: 0.4 };
 export function loadAssist() {
-  try { let v = localStorage.getItem('sp_assist'); try { v = JSON.parse(v); } catch {} return v in ASSIST ? v : 'low'; } catch { return 'low'; }
+  // Touch screens start on Medium (thumbs need the help); controllers start on Low.
+  const def = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'medium' : 'low';
+  try { let v = localStorage.getItem('sp_assist'); try { v = JSON.parse(v); } catch {} return v in ASSIST ? v : def; } catch { return def; }
 }
 
 // Joystick setup (Settings): size 0.7-1.5, floating (appears under your thumb) or
@@ -106,11 +112,16 @@ export class TouchControls {
           if (!f || f.id !== t.identifier) continue;
           // Dead zone: the first few pixels of a new touch don't turn you (then it moves 1:1 from there).
           if (!f.live) { if (Math.hypot(t.clientX - f.ox, t.clientY - f.oy) < DEAD_ZONE) continue; f.live = true; f.lx = t.clientX; f.ly = t.clientY; continue; }
-          const k = aimSens() * (f === this.fireTouch ? 0.85 : 1);   // steadier while shooting
-          this.aimDelta += (t.clientX - f.lx) * k;
-          this.rangeDelta += (f.ly - t.clientY) * k * 0.85;          // up/down: same scale as left/right (a touch slower)
-          f.lx = t.clientX; f.ly = t.clientY;
-          this.lastLook = performance.now();
+          const now = performance.now(), dxp = t.clientX - f.lx, dyp = f.ly - t.clientY;
+          const speed = Math.hypot(dxp, dyp) / Math.max(4, now - (f.lt || now - 16));       // px per ms
+          const accel = 1 + Math.min(1, Math.max(0, speed - 0.25) / 1.2) * 0.9;            // flicks turn up to 1.9x
+          const k = aimSens() * (this.sens ?? (this.sens = loadTouchSens())) * accel * (f === this.fireTouch ? 0.85 : 1);   // steadier while shooting
+          const dyaw = dxp * k, dpit = dyp * k * 0.8;
+          // Turn the view right now, on the touch itself, when the game is listening; waiting for the
+          // next input tick (30 a second) made looking around feel a beat late on phones.
+          if (this.onLook) this.onLook(dyaw, dpit); else { this.aimDelta += dyaw; this.rangeDelta += dpit; }
+          f.lx = t.clientX; f.ly = t.clientY; f.lt = now;
+          this.lastLook = now;
         }
       }
       if (e.cancelable) e.preventDefault();
@@ -200,8 +211,8 @@ export class TouchControls {
    *            would put a dart on them
    * Returns { yaw, pitch } (unchanged when nothing is close, or the thumb isn't aiming).
    */
-  assist(yaw, pitch, cx, cy, targets, { radius = 0.14, maxStep = 0.03 } = {}) {
-    if (!this.active || !(this.look || this.fireTouch) || !targets?.length || this.aimAssist <= 0) return { yaw, pitch };
+  assist(yaw, pitch, cx, cy, targets, { radius = 0.14, maxStep = 0.03, always = false } = {}) {
+    if (!this.active || !(always || this.look || this.fireTouch) || !targets?.length || this.aimAssist <= 0) return { yaw, pitch };
     const R = (window.innerWidth || 800) * radius;
     let best = null, bd = R;
     for (const t of targets) { const d = Math.hypot(t.sx - cx, t.sy - cy); if (d < bd) { bd = d; best = t; } }

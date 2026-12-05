@@ -154,7 +154,7 @@ export const COLOR_PAIRS = [
 export const MAINS = {
   pistol: {
     name: 'Spitfire', desc: 'Rapid-fire dart pistol. Short range, zero chill.',
-    kind: 'shot', cooldown: 3, mag: 36, reload: 36, speed: 14.5, range: 165, spread: 0.14,
+    kind: 'shot', cooldown: 3, mag: 36, reload: 36, speed: 14.5, range: 158, spread: 0.15,
     damage: 24, splash: 1.5, trail: true, moveMul: 1, proj: 'shot',
   },
   soaker: {
@@ -164,7 +164,7 @@ export const MAINS = {
   },
   tank: {
     name: 'Hailstorm', desc: 'Drum-fed, full-auto, mid-range stream of darts. Eats ammo.',
-    kind: 'shot', cooldown: 2, mag: 50, reload: 54, speed: 16, range: 205, spread: 0.06,
+    kind: 'shot', cooldown: 2, mag: 46, reload: 60, speed: 16, range: 200, spread: 0.09,
     damage: 14, splash: 1.15, trail: true, moveMul: 0.8, proj: 'stream',
   },
   roller: {
@@ -174,8 +174,8 @@ export const MAINS = {
   },
   brush: {
     name: 'Fan Hammer', desc: 'Fan darts at close range while you sprint. Quick, loud, rude.',
-    kind: 'roller', cooldown: 6, reload: 36, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
-    speed: 14.5, range: 105, damage: 34, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
+    kind: 'roller', cooldown: 5, reload: 36, cost: 0.09, flickCost: 2.2, width: 2.6, rollDamage: 9,
+    speed: 14.5, range: 118, damage: 40, splash: 1.9, moveMul: 1.3, fan: 4, fanStep: 0.2, proj: 'shot',
   },
   bubbler: {
     name: 'Mega Puff', desc: 'Big slow foam balls that drift around, then pop into a spray of darts.',

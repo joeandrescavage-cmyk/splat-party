@@ -132,14 +132,14 @@ export class BotBrain {
     this.fireDuty = 27;
   }
 
-  nearestEnemy(range) {
+  nearestEnemy(range, overCover = false) {
     const p = this.p;
     let best = null, bd = range;
     for (const q of this.m.players) {
       if (!q.alive || q.squad === p.squad) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d > bd) continue;
-      if (sightBlocked(this.m.world, p.x, p.y, (p.z || 0) + 1.8, q.x, q.y, (q.z || 0) + 1.8)) continue;
+      if (!overCover && sightBlocked(this.m.world, p.x, p.y, (p.z || 0) + 1.8, q.x, q.y, (q.z || 0) + 1.8)) continue;
       best = q; bd = d;
     }
     return best;
@@ -404,9 +404,12 @@ export class BotBrain {
     // Bots notice an enemy from further off than they can hit one. `reach` is the old firing
     // envelope; a short-range blaster (Bulldozer, Fan Hammer, and the slow, wide Mega Puff) has to
     // get inside `close` to do any good, so its bot runs at what it sees instead of hanging back.
-    const reach = g.kind === 'roller' ? 150 : g.range + 40;
+    const reach = g.kind === 'roller' ? 150 : g.kind === 'lob' ? g.range + 12 : g.range + 40;
     const close = g.kind === 'roller' ? 95 : p.main === 'bubbler' ? 120 : 0;
-    const spotted = this.nearestEnemy(Math.max(reach, 300));
+    let spotted = this.nearestEnemy(Math.max(reach, 300));
+    // The Lobster's whole job is lobbing over cover: with nobody in plain view (or only someone too
+    // far to reach), it goes for an enemy tucked behind a crate inside its throw.
+    if (g.kind === 'lob' && (!spotted || Math.hypot(spotted.x - p.x, spotted.y - p.y) > reach)) spotted = this.nearestEnemy(reach, true) || spotted;
     this.spotted = spotted;
     if (spotted && spotted.id === this.seenId) this.seenT++;
     else { this.seenId = spotted ? spotted.id : 0; this.seenT = 0; }
@@ -536,7 +539,8 @@ export class BotBrain {
     if (closing && eDist > reach * 0.9 && moveAng !== null) { inp.n = true; inp.a = moveAng; return; }
 
     if (enemy && canHit) {
-      const lead = Math.random() < 0.5 ? 4 : 0;
+      // A lob hangs in the air, so throw it to where they're walking, not where they were.
+      const lead = g.kind === 'lob' ? eDist / g.speed * (0.45 + Math.random() * 0.4) : Math.random() < 0.5 ? 4 : 0;
       const ex = enemy.x + enemy.vx * lead, ey = enemy.y + enemy.vy * lead;
       inp.a = Math.atan2(ey - p.y, ex - p.x) + (Math.random() - 0.5) * (this.aimErr + (this.handicap || 0) * 0.12) * 2;
       inp.d = Math.hypot(ex - p.x, ey - p.y);

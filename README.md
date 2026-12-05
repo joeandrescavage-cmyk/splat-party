@@ -24,6 +24,18 @@ npm test             # end-to-end multiplayer test
 npm run bench        # server load benchmark
 ```
 
+Browser tests (first-person aim, results layout) drive a real Chromium with Playwright, a dev
+dependency. One-time setup, then run them against a local server:
+
+```bash
+npx playwright install chromium
+PORT=3000 npm run dev &          # the scripts default to http://127.0.0.1:3000
+npm run test:aim                 # crosshair -> trigger -> server hit, 7 cases
+npm run test:results             # results screen fits at phone, tablet and desktop sizes
+```
+
+The production Docker image installs with `npm ci --omit=dev`, so Playwright never ships.
+
 Requires Node.js 22+ (same as `package.json` engines and the `node:22` Docker image).
 
 **Download size** (measured Dec 2026, phone-size landscape screen, cache disabled, compressed

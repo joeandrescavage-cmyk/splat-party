@@ -233,7 +233,8 @@ export class Game {
     this.setupInteractives();
     this.setupLandmarks();
     if (this.init.hill) this.setupHill(this.init.hill);
-    try { this.autoFire = JSON.parse(localStorage.getItem('sp_autofire')) === true; } catch { this.autoFire = false; }
+    // Auto-fire (touch): the blaster shoots by itself while the crosshair is on someone. On unless switched off.
+    try { this.autoFire = JSON.parse(localStorage.getItem('sp_autofire')) !== false; } catch { this.autoFire = true; }
     if (this.init.career) this.setupCareer();
     // Aim line for touch players: shows exactly where you're aiming.
     const al = B.MeshBuilder.CreateGround('aimLine', { width: 0.45, height: 18 }, scene);
@@ -1362,6 +1363,7 @@ export class Game {
     });
     // Touch controls (phones, tablets, touchscreen Chromebooks).
     this.touch = new TouchControls(this.hud, { onPress: () => this.audio?.ensure() });
+    this.touch.onLook = (dyaw, dpit) => { this.yaw = (this.yaw ?? 0) + dyaw; this.pitch = clampPitch((this.pitch ?? PITCH0) + dpit); };   // the view turns with the thumb, not on the next tick
     {   // the touch buttons show the gadget and special you actually brought
       const me = this.init.players.find(p => p.id === this.init.you) || {};
       for (const [cls, key] of [['sub', 'sub:' + me.sub], ['spc', 'special:' + me.special]]) { const ic = gearIcon(key), el = this.hud.querySelector(`.tbtn.${cls} span`); if (ic && el) el.innerHTML = ic; }
@@ -1403,8 +1405,9 @@ export class Game {
       this.pitch = clampPitch(this.pitch + t.rangeDelta);                  // already in radians (see touch.js)
       // Thumb off the aim pad for a bit: ease back to level so you're never stuck staring at the sky or floor.
       if (!t.aiming && t.sinceLook > 1200) this.pitch += (PITCH0 - this.pitch) * Math.min(1, step * 2);
-      fire = fire || t.firing || (this.autoFire && t.aiming);          // auto-fire: aiming shoots
-      if (t.aiming) { const as = this.touch.assist(this.yaw, this.pitch, this.xhairX ?? -1e4, this.xhairY ?? -1e4, this.assistTargets()); this.yaw = as.yaw; this.pitch = clampPitch(as.pitch); }
+      const auto = this.autoFire && this.xhHot && this.me.alive && (this.xhDist || 0) <= this.myRange() + 8;       // auto-fire: crosshair on someone shoots
+      fire = fire || t.firing || auto;
+      if (t.aiming || auto) { const as = this.touch.assist(this.yaw, this.pitch, this.xhairX ?? -1e4, this.xhairY ?? -1e4, this.assistTargets(), { always: auto }); this.yaw = as.yaw; this.pitch = clampPitch(as.pitch); }
       else if (fire) this.yaw = this.aimAssist(this.yaw);
       sprint = sprint || t.swim;
       // Auto-fire also sprints for you: stick pushed most of the way forward while you're not aiming.
@@ -2465,7 +2468,7 @@ export class Game {
     if (!el) return;
     const on = this.state === 'play' && this.me.alive && this.me.form !== 1;
     el.classList.toggle('off', !on);
-    if (!on) return;
+    if (!on) { this.xhHot = false; return; }
     const D = 22, pt = this.pitch ?? PITCH0, a = this.yaw ?? 0;
     const h = camZ + 1.8 + Math.tan(pt) * D - 0.0016 * D * D;
     const pos = new B.Vector3(tx + Math.cos(a) * D, h, tz - Math.sin(a) * D);
@@ -2491,9 +2494,10 @@ export class Game {
       if (Math.abs(da) > 0.16) continue;
       if (Math.abs(Math.atan2((p.z || 0) - (this.me.z || 0), d / CELL) - pt) > 0.3) continue;
       if (this.cantSee(p)) { blocked = true; continue; }
-      hot = true; break;
+      hot = true; this.xhDist = d; break;
     }
     el.classList.toggle('hot', hot);
+    this.xhHot = hot;
     el.classList.toggle('blocked', blocked && !hot);
   }
 
