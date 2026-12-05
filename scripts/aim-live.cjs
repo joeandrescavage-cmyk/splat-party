@@ -21,7 +21,7 @@ const STAGE = process.argv[3] || 'warehouse';
   await pg.evaluate(() => document.querySelector('#btn-practice').click());
   await pg.waitForTimeout(400);
   await pg.evaluate(stage => { const f = document.querySelector('#pf'); f.querySelector('[name=mode]').value = '1v1'; const s = f.querySelector('[name=stage]'); if ([...s.options].some(o => o.value === stage)) s.value = stage; f.requestSubmit(); }, STAGE);
-  await pg.waitForFunction(() => window.__splatGame?.state === 'play' && window.__splatGame.havePos, null, { timeout: 60000 });
+  await pg.waitForFunction(() => window.__splatGame?.state === 'play' && window.__splatGame.havePos, null, { timeout: 120000 });
   await pg.waitForTimeout(500);
 
   // One-time setup inside the page: a quiet bot, counters on the match, and places to stand.

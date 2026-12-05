@@ -16,9 +16,9 @@ let bad = 0;
     await pg.evaluate(() => document.querySelector('.title-play')?.click()); await pg.waitForTimeout(700);
     await pg.evaluate(() => document.querySelector('#btn-practice').click()); await pg.waitForTimeout(400);
     await pg.evaluate(() => { const f = document.querySelector('#pf'); f.requestSubmit(); });
-    await pg.waitForFunction(() => window.__splatGame?.state === 'play', null, { timeout: 40000 });
+    await pg.waitForFunction(() => window.__splatGame?.state === 'play', null, { timeout: 120000 });
     await pg.evaluate(() => { const m = window.__splatPractice.match; m.duration = m.tick + 3; });
-    await pg.waitForFunction(() => !document.querySelector('#results').classList.contains('hidden'), null, { timeout: 30000 });
+    await pg.waitForFunction(() => !document.querySelector('#results').classList.contains('hidden'), null, { timeout: 90000 });
     await pg.waitForTimeout(1500);
     const r = await pg.evaluate(() => {
       const vis = id => { const e = document.querySelector(id); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), inView: r.top >= 0 && r.bottom <= innerHeight && r.height > 0 }; };

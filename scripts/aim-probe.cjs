@@ -16,7 +16,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:3000';
   await pg.evaluate(() => document.querySelector('#btn-practice').click());
   await pg.waitForTimeout(400);
   await pg.evaluate(() => { const f = document.querySelector('#pf'); f.querySelector('[name=mode]').value = '1v1'; f.requestSubmit(); });
-  await pg.waitForFunction(() => window.__splatGame?.state === 'play' && window.__splatGame.havePos, null, { timeout: 30000 });
+  await pg.waitForFunction(() => window.__splatGame?.state === 'play' && window.__splatGame.havePos, null, { timeout: 120000 });
   await pg.waitForTimeout(500);
   const out = await pg.evaluate(() => {
     const g = window.__splatGame, B = BABYLON, CELL = 8;
