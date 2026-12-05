@@ -118,10 +118,12 @@ const STAGE = process.argv[3] || 'warehouse';
       if (T.strafe && !T.track) T.track = g.scene.onBeforeRenderObservable.add(() => { const pup = g.puppets.get(bot.id)?.p?.root, md = g.meDraw(); if (T.strafe && pup) g.yaw = Math.atan2(-pup.position.z * 8 - md.y, pup.position.x * 8 - md.x); });
       g.mouse.down = true;
     }, moving ? 0 : sample);
-    const t0 = Date.now();
-    while (Date.now() - t0 < secs * 1000) { await pg.waitForTimeout(200); if (await pg.evaluate(() => window.__aim.c.done)) break; }
+    // The firing window is counted in match ticks (30 a second of game time), not wall-clock time,
+    // so a slow machine that runs the match at half speed gets the same number of shots.
+    const tick0 = await pg.evaluate(() => window.__aim.M.tick), t0 = Date.now();
+    while (Date.now() - t0 < 120000) { await pg.waitForTimeout(200); const st = await pg.evaluate(() => ({ done: window.__aim.c.done, tick: window.__aim.M.tick })); if (st.done || st.tick - tick0 >= secs * 30) break; }
     await pg.evaluate(() => { window.__aim.g.mouse.down = false; });
-    await pg.waitForTimeout(900);                        // darts still in the air land
+    { const tk = await pg.evaluate(() => window.__aim.M.tick); await pg.waitForFunction(t => window.__aim.M.tick >= t + 30, tk, { timeout: 30000 }).catch(() => {}); }   // darts still in the air land
     const c = await pg.evaluate(() => { const T = window.__aim, c = T.c; T.c = null; T.strafe = null; return c; });
     const acc = c.darts ? Math.round(c.hits / c.darts * 100) : 0;
     const dist = +(Math.hypot(pl.me.x - pl.bot.x, pl.me.y - pl.bot.y) / 8).toFixed(1);
