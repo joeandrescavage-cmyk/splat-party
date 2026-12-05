@@ -1648,3 +1648,16 @@ svg.gi { width: 1.5em; height: 1.5em; display: inline-block; vertical-align: mid
   .final-score { margin: 0; } .my-line { margin: 2px 0; font-size: 13px; } .verdict .res-count { display: none; }
   .podium canvas { display: none; } .pod-names { margin-top: 6px; }
 }
+
+/* ---- Round 16: quieter notices during play, a smaller respawn map ---- */
+#hud:not(.touch-on) .feed { top: 14px; max-width: calc(50vw - 290px); }
+#hud:not(.touch-on) .feed div { font-size: 12.5px; padding: 2px 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-width: 1.5px !important; box-shadow: 2px 2px 0 #000; opacity: .92; }
+#hud:not(.touch-on) .feed div:nth-child(n+4) { display: none; }
+#hud .banner { top: 136px; font-size: clamp(14px, 2.1vw, 24px); padding: 5px 18px; border-width: 3px; box-shadow: 4px 4px 0 #000; max-width: min(52vw, 560px); }
+#hud .banner.final { font-size: clamp(16px, 2.6vw, 30px); }
+#hud.touch-on .banner { top: calc(max(4px, env(safe-area-inset-top)) + 74px); font-size: clamp(12px, 2.4vw, 18px); padding: 3px 12px; max-width: 46vw; }
+/* Choosing where to drop back in: the map sits to one side so you can still watch the match. */
+.minimap.big.pick, #hud.touch-on .minimap.big.pick { width: min(38vw, 400px, 74vh); left: auto; right: max(16px, env(safe-area-inset-right)); top: 54%; transform: translateY(-50%); }
+/* Tagged out: a small note on the left; the drop-in map has the right side. */
+#hud .center-msg.respawn { left: 26%; top: 22%; font-size: clamp(14px, 2vw, 20px); padding: 6px 16px; max-width: min(56vw, 520px); border-width: 2px !important; box-shadow: 3px 3px 0 #000 !important; }
+#hud.touch-on .center-msg.respawn { top: 36%; font-size: 12.5px; max-width: 36vw; left: 17%; }

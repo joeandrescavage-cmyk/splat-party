@@ -168,8 +168,28 @@ export class BotBrain {
     // Hunting: nobody in sight, so go find someone (roughly where they are, flanking by lane),
     // or roam this bot's own lane through the middle of the map.
     const foes = m.players.filter(q => q.alive && q.squad !== p.squad);
-    if (foes.length && Math.random() < 0.72) {
-      const q = foes[Math.floor(Math.random() * foes.length)];
+    const dist = q => Math.hypot(q.x - p.x, q.y - p.y);
+    // Join the fight that's already happening: a teammate who can see an enemy, or one who has just
+    // been hit, is where the action is. (Round 16: bots spent 70-78% of their time with nobody in view.)
+    if (!this.isAnchor()) {
+      let call = null, cd = 900;
+      for (const q of m.players) {
+        if (q === p || !q.alive || q.squad !== p.squad) continue;
+        const seen = q.brain?.spotted?.alive ? q.brain.spotted : null, hurt = !seen && m.tick - (q.lastHurt || -999) < 75 ? q : null;
+        const at = seen || hurt; if (!at) continue;
+        const d = dist(at); if (d < cd) { cd = d; call = at; }
+      }
+      if (call && Math.random() < 0.8) {
+        const lat = (this.lane - 0.5) * 110;                         // arrive from this bot's own side
+        const dx = call.x - p.x, dy = call.y - p.y, len = Math.hypot(dx, dy) || 1;
+        const t = { x: call.x - dy / len * lat, y: call.y + dx / len * lat, z: call.z };
+        this.target = this.passable(t) ? t : { x: call.x, y: call.y, z: call.z }; this.planPath(); return;
+      }
+    }
+    if (foes.length && Math.random() < 0.88) {
+      // Go for one of the two nearest (not anyone on the map), so hunts are short.
+      const near = foes.slice().sort((a, b) => dist(a) - dist(b));
+      const q = near[Math.random() < 0.7 ? 0 : Math.min(1, near.length - 1)];
       // Up on a deck or a bridge: go up after them (by the nearest ramp, or climb).
       if ((q.z || 0) > HIGH) { this.target = { x: q.x, y: q.y, z: q.z }; this.planPath(); return; }
       // Flank: offset sideways from the line between us, by this bot's favourite lane.

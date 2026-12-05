@@ -2061,7 +2061,9 @@ export class Game {
     // A name that would land on the score panel is hidden: the panel wins that corner.
     const top = this.hudTopRect && performance.now() - this.hudTopAt < 2000 ? this.hudTopRect : (this.hudTopAt = performance.now(), this.hudTopRect = this.hud.querySelector('.hud-top')?.getBoundingClientRect() || null);
     const under = !!top && sy < top.bottom + 14 && sx > top.left - 30 && sx < top.right + 30;
-    const show = pos.z > 0 && pos.z < 1 && !under && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
+    // No reading names through walls: an enemy you can't see has no tag.
+    const hiddenFoe = info.team !== this.myTeam && this.me.alive && this.cantSee({ x, y, z: pb.z || 0 });
+    const show = pos.z > 0 && pos.z < 1 && !under && !hiddenFoe && !(pb.form === 1 && pb.sub && info.team !== this.myTeam);
     tag.style.display = show ? '' : 'none';
     tag._show = show && !mine; tag._sx = sx; tag._sy = sy; tag._d = Math.hypot(x - this.me.x, y - this.me.y);
     tag._hot = this.rules === 'infected' && !!pb.zombie;
@@ -2402,7 +2404,14 @@ export class Game {
       // Tagged out: step back out of your own head and watch the time-out from behind.
       this.fp = false;
       const m = 1.6;
-      const goal = new B.Vector3(Math.max(m, Math.min(this.w - m, tx - fx * 9)), camZ + 7, Math.max(-this.h + m, Math.min(-m, tz - fz * 9)));
+      // Back off as far as there's room: with a wall or a crate right behind you the camera stays
+      // close and high instead of ending up inside it.
+      let back = 1.5;
+      for (const d of [9, 7, 5, 3]) {
+        const cx = md.x - Math.cos(this.yaw ?? 0) * d * CELL, cy = md.y - Math.sin(this.yaw ?? 0) * d * CELL, ci = cellIndex(this.world, cx, cy);
+        if (ci >= 0 && groundAt(this.world, ci) < camZ + 5 && !sightBlocked(this.world, md.x, md.y, camZ + 3, cx, cy, camZ + 7)) { back = d; break; }
+      }
+      const goal = new B.Vector3(Math.max(m, Math.min(this.w - m, tx - fx * back)), camZ + 7 + (9 - back) * 0.45, Math.max(-this.h + m, Math.min(-m, tz - fz * back)));
       const k = 1 - Math.pow(0.004, dt);
       this.cam.position = B.Vector3.Lerp(this.cam.position, goal, k);
       this.camTarget = B.Vector3.Lerp(this.camTarget, new B.Vector3(tx, camZ + 2.4, tz), k);

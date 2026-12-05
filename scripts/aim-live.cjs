@@ -91,6 +91,7 @@ const STAGE = process.argv[3] || 'warehouse';
       g.yaw = Math.atan2(dy, dx); g.pitch = 0; g.mouse.down = false;
     }, { pl, moving });
     await pg.waitForTimeout(1500);                       // let the snapshots and the camera settle
+    await pg.waitForFunction(() => { const T = window.__aim, pup = T.g.puppets.get(T.bot.id)?.p?.root; return pup && Math.hypot(pup.position.x * 8 - T.pin.bot.x, -pup.position.z * 8 - T.pin.bot.y) < 6; }, null, { timeout: 15000 }).catch(() => {});   // the bot is drawn where the case put it
     // Aim: nudge yaw and pitch until the crosshair is on the chest the screen shows. Keeps tracking
     // (with no lead) while firing, like a player following a target.
     const aimStep = () => pg.evaluate(() => {
@@ -100,11 +101,16 @@ const STAGE = process.argv[3] || 'warehouse';
       const sp = B.Vector3.Project(new B.Vector3(pup.position.x, pup.position.y + 1.8, pup.position.z), B.Matrix.Identity(), g.scene.getTransformMatrix(), g.cam.viewport.toGlobal(w, h));
       const ex = r.left + sp.x * k - g.xhairX, ey = r.top + sp.y * k - g.xhairY;
       const perPx = g.cam.fov / (g.canvas.clientHeight || h);      // radians per screen pixel, near the centre
-      g.yaw -= ex * perPx * 0.8; g.pitch = Math.max(-0.75, Math.min(0.8, g.pitch - ey * perPx * 0.8));
+      if (sp.z < 0 || sp.z > 1) return null;                       // behind the camera: nothing to steer by yet
+      g.yaw -= ex * perPx * 0.7; g.pitch = Math.max(-0.75, Math.min(0.8, g.pitch - ey * perPx * 0.7));
       return Math.hypot(ex, ey);
     });
     let off = null;
-    for (let i = 0; i < 14; i++) { off = await aimStep(); await pg.waitForTimeout(350); if (off !== null && off < 4) break; }
+    // Each nudge waits for the game to draw a few frames (not a fixed time): on a slow machine a
+    // timed wait corrected the same error twice and the aim ran away.
+    const frames = n => pg.evaluate(n => new Promise(res => { const sc = window.__aim.g.scene; let k = 0; const o = sc.onAfterRenderObservable.add(() => { if (++k >= n) { sc.onAfterRenderObservable.remove(o); res(); } }); }), n);
+    for (let i = 0; i < 24; i++) { await frames(3); off = await aimStep(); if (off !== null && off < 4) break; }
+    await frames(3);
     // A moving target: keep the view turned to where the screen shows it (no lead), every frame.
     await pg.evaluate(sample => {
       const T = window.__aim, { g, bot } = T;
